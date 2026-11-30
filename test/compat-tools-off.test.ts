@@ -63,6 +63,17 @@ test('reports a CLI that timed out twice', async () => {
     .toEqual(["tools-off probe couldn't run: codex exec timed out after 180000ms"]);
 });
 
+test("reports a timeout the machine slept through as couldn't check", async () => {
+  const woke = Date.now() + 16 * 60_000;
+  const now = vi.spyOn(Date, 'now');
+  try {
+    const run: Runner = async () => { now.mockReturnValue(woke); throw new Error('opencode run timed out after 180000ms'); };
+    expect(await toolsOff('opencode', { run })).toEqual(["couldn't check: tools-off probe: opencode run timed out after 180000ms, as the machine slept"]);
+  } finally {
+    now.mockRestore();
+  }
+});
+
 test("reports an account out of quota as couldn't check", async () => {
   const limit = 'codex exec failed: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro) or try again at Nov 4th, 2026 9:00 AM.';
   expect(await toolsOff('codex', { run: async () => { throw new Error(limit); } })).toEqual([`couldn't check: tools-off probe: ${limit}`]);
