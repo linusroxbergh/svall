@@ -1,0 +1,5 @@
+- Phone: a new Waiting page lists every robot that needs you, and a yes-or-no ask can be answered right there.
+- Phone: a robot running on another machine shows which one.
+- A robot is no longer ended when another robot runs `pkill -f` on a word in its prompt.
+- A worker that dials in to a Mac home links within a second of connecting.
+- The tour mentions that an always-on Linux server keeps robots working while your Mac sleeps.
