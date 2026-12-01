@@ -27,6 +27,8 @@ export const HEARTBEAT_MS = 15_000;
 const FIRST_RETRY_MS = 1_000;
 const LAST_RETRY_MS = 60_000;
 const PUSH_AFTER_MS = 250;
+// how often a Mac home looks for a new socket a worker dials into, as FSEvents reports no socket's bind
+const SOCKET_POLL_MS = 500;
 // how often a worker in mismatch is greeted again
 const REHELLO_MS = 5 * 60_000;
 // how long each worker has to answer what the home asks them all
@@ -155,6 +157,8 @@ export class WorkerLink {
   // a docs push runs, and another is due after it
   private sendingDocs = false;
   private docsAgain = false;
+  // on a Mac, what sees a new socket this worker dials into
+  private pollSocket?: (now: fs.Stats, before: fs.Stats) => void;
 
   constructor(private entry: MachineEntry, private o: Options, private pushSoon: () => void) {
     this.machine = entry.id;
@@ -259,11 +263,16 @@ export class WorkerLink {
   }
 
   start(): void {
+    if (this.dialsIn && process.platform === 'darwin') {
+      this.pollSocket = (now, before) => { if (now.ino && now.ino !== before.ino) this.socketAppeared(); };
+      fs.watchFile(dialSocket(this.o.paths, this.machine), { interval: SOCKET_POLL_MS }, this.pollSocket);
+    }
     void this.attempt();
   }
 
   stop(): void {
     this.stopped = true;
+    if (this.pollSocket) fs.unwatchFile(dialSocket(this.o.paths, this.machine), this.pollSocket);
     clearTimeout(this.retry);
     clearTimeout(this.rehello);
     this.stream?.close();
@@ -615,12 +624,14 @@ export class HomeLinks {
     return this.links.get(machine);
   }
 
-  // a worker that dials in links once its socket appears, not at the end of a backoff, as after its Mac woke
+  // a worker that dials in links once its socket appears, not at the end of a backoff, as after its Mac woke; on a Mac
+  // each link polls its own socket instead
   private watchSockets(): void {
     const dir = this.o.paths.dialSockets;
     try {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
       fs.chmodSync(dir, 0o700);
+      if (process.platform === 'darwin') return;
       this.sockets = fs.watch(dir, (_event, name) => {
         const link = name && [...this.links.values()].find((l) => l.dialsIn && path.basename(dialSocket(this.o.paths, l.machine)) === name);
         if (link && fs.existsSync(path.join(dir, name))) link.socketAppeared();

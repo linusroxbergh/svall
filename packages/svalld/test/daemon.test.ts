@@ -257,7 +257,9 @@ runIf('startDaemon', () => {
     await d1.stop();
     await new Tmux(paths.tmuxSock, paths.tmuxConf).killServer();
     const d2 = await start({ home, port: 0, log: silentLogger });
-    await waitFor(async () => !!d2.store.state.robots[c.id].tmux && (await d2.fleet.readScreen(c.id, 20)).includes(`--resume ${sessionId}`));
+    // the screen with its wrapped lines joined: a prompt that holds a long machine name wraps the resume
+    const tmux = new Tmux(paths.tmuxSock, paths.tmuxConf);
+    await waitFor(async () => { const pane = d2.store.state.robots[c.id].tmux?.paneId; return !!pane && (await tmux.run('capture-pane', '-p', '-J', '-t', pane)).includes(`--resume ${sessionId}`); });
     await d2.stop();
   });
 

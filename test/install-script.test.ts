@@ -5,7 +5,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test } from 'vitest';
 
 const SCRIPT = path.join(import.meta.dirname, '../scripts/install.sh');
 const dirs: string[] = [];
@@ -15,16 +15,33 @@ afterEach(() => {
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
 
-// a DMG holding a stand-in Svall.app, served with a latest.json that names it; codesign and spctl are stubs that
-// report the stand-in as signed by `team`
+// a DMG holding a stand-in Svall.app, made once: hdiutil takes seconds, and a fresh CI runner's first image far longer
+let dmg: Buffer;
+beforeAll(() => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svall-install-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'stage/Svall.app/Contents'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'stage/Svall.app/Contents/Info.plist'), '<plist/>');
+    // not named Svall: a release can't build its own DMG while a volume of that name is mounted. On a busy CI runner a
+    // create can fail at random, so it gets three tries
+    for (let tries = 1; ; tries++) {
+      try {
+        execFileSync('hdiutil', ['create', '-volname', 'svall-install-test', '-srcfolder', path.join(dir, 'stage'), '-format', 'UDZO', '-ov', path.join(dir, 'Svall.dmg')]);
+        break;
+      } catch (e) {
+        if (tries === 3) throw e;
+      }
+    }
+    dmg = fs.readFileSync(path.join(dir, 'Svall.dmg'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);
+
+// the DMG, served with a latest.json that names it; codesign and spctl are stubs that report the stand-in as signed by `team`
 async function site(o: { sha?: string; team?: string; retry?: boolean } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svall-install-'));
   dirs.push(dir);
-  fs.mkdirSync(path.join(dir, 'stage/Svall.app/Contents'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'stage/Svall.app/Contents/Info.plist'), '<plist/>');
-  // not named Svall: a release can't build its own DMG while a volume of that name is mounted
-  execFileSync('hdiutil', ['create', '-quiet', '-volname', 'svall-install-test', '-srcfolder', path.join(dir, 'stage'), '-format', 'UDZO', '-ov', path.join(dir, 'Svall.dmg')]);
-  const dmg = fs.readFileSync(path.join(dir, 'Svall.dmg'));
   const sha = o.sha ?? crypto.createHash('sha256').update(dmg).digest('hex');
   const hits = { metadata: 0, download: 0 };
   const server = http.createServer((req, res) => {

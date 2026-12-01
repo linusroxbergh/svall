@@ -100,7 +100,9 @@ runIf('svalld --worker', () => {
     fs.writeFileSync(paths.state, JSON.stringify({ ...emptyState(), islands: { i_a: island }, robots: { c_mine: mine, c_home: others } }));
     const d = await startDaemon({ home, port: 0, worker: true, log: silentLogger });
     try {
-      await waitFor(async () => !!d.store.state.robots.c_mine.tmux && (await d.fleet.readScreen('c_mine', 20)).includes(`--resume ${mine.agent.sessionId}`));
+      // the screen with its wrapped lines joined: a prompt that holds a long machine name wraps the resume
+      const tmux = new Tmux(paths.tmuxSock, paths.tmuxConf);
+      await waitFor(async () => { const pane = d.store.state.robots.c_mine.tmux?.paneId; return !!pane && (await tmux.run('capture-pane', '-p', '-J', '-t', pane)).includes(`--resume ${mine.agent.sessionId}`); });
       await waitFor(() => fs.readFileSync(paths.outbox, 'utf8').includes('c_mine'));
       expect(d.store.state.robots.c_home.tmux).toBeUndefined();
       expect(d.store.state.machines?.[workerFile.homeMachineId as never]?.reachable).not.toBe(true);
@@ -138,9 +140,10 @@ runIf('svalld --worker', () => {
       expect(await api.call('usage.get')).toMatchObject({ result: { available: true, idle: true, windows: [] } });
       // a Mac worker's File menu lists the fleets beside this one; Linux has no app to ask
       expect(await api.call('fleets.list')).toMatchObject(process.platform === 'darwin' ? { result: { fleets: expect.any(Array) } } : { error: { code: 'forbidden' } });
-      // a change is the home's to make, and no home has linked
+      // a change is the home's to make, and no home has linked; a Mac worker is this Mac itself, so it names its home
       const islands = structuredClone(d.store.state.islands);
-      expect(await api.call('island.arrange', {})).toMatchObject({ error: { code: 'not_reachable', message: expect.stringMatching(/ cannot reach this Mac right now; try again when it is awake$/) } });
+      const message = process.platform === 'darwin' ? 'mac is not reachable' : expect.stringMatching(/ cannot reach this Mac right now; try again when it is awake$/);
+      expect(await api.call('island.arrange', {})).toMatchObject({ error: { code: 'not_reachable', message } });
       expect(d.store.state.islands).toEqual(islands);
     } finally {
       api.close();

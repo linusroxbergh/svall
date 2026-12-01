@@ -146,14 +146,13 @@ describe('files of a robot on a worker', () => {
     expect(await dispatch({ id: 1, method: 'repo.watch', params: { id: 'c_1' } }, ctx)).toEqual({ id: 1, result: {} });
     expect(await dispatch({ id: 2, method: 'repo.watch', params: { id: 'c_1' } }, ctx)).toEqual({ id: 2, result: {} });
     expect(calls).toBe(1);
-    fs.writeFileSync(path.join(tree, 'b.txt'), 'new\n');
-    await until(() => expect(got).toContainEqual({ event: 'repo.changed', data: { id: 'c_1' } }));
+    // a watcher that has just started may not hear yet, so each write is made again until it is heard
+    await until(() => { fs.writeFileSync(path.join(tree, 'b.txt'), 'new\n'); expect(got).toContainEqual({ event: 'repo.changed', data: { id: 'c_1' } }); });
 
     sockets.at(-1)!.destroy();
     await until(() => expect(calls).toBe(2));
     got.length = 0;
-    fs.writeFileSync(path.join(tree, 'c.txt'), 'newer\n');
-    await until(() => expect(got).toContainEqual({ event: 'repo.changed', data: { id: 'c_1' } }));
+    await until(() => { fs.writeFileSync(path.join(tree, 'c.txt'), 'newer\n'); expect(got).toContainEqual({ event: 'repo.changed', data: { id: 'c_1' } }); });
     expect(calls).toBe(2);
   });
 
