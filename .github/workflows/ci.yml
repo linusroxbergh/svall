@@ -2,6 +2,9 @@ name: ci
 
 on:
   workflow_dispatch:
+  # a draft is checked once it is marked ready
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -9,6 +12,7 @@ concurrency:
 
 jobs:
   test:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -45,6 +49,7 @@ jobs:
   # robots moved between a home and a worker in two Linux containers, with faults at each phase of a move; see
   # scripts/integration/robot-placement.mjs
   placement:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

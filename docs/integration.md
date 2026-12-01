@@ -229,7 +229,6 @@ often a failed drive waiting to settle, and `run.log` says which. `--points` nar
 
 `.github/workflows/ci.yml` job `placement` runs `pnpm integration:placement` on `ubuntu-24.04`, which is x86-64. When
 it fails, it scans the output folder with `release-scan.mjs --secrets-only` and uploads it only if the scan passed.
-Actions jobs do not start on this repository (billing), so the job has not run on GitHub.
 
 The run uses the Docker host's own architecture: arm64 on an Apple Silicon Mac, x86-64 on the runner. It cannot run
 under user-mode emulation, such as Docker's qemu binfmt on an arm64 host. There every process reads as
