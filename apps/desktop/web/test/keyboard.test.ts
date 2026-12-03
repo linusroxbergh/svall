@@ -475,6 +475,60 @@ describe('installKeyHandlers', () => {
     listeners.keydown({ key: 'Escape', target: { tagName: 'INPUT', blur: () => order.push('blur') }, preventDefault() {} } as unknown as KeyboardEvent);
     expect(order).toEqual(['blur', 'closed']);
   });
+  it('with an island picked the arrows walk its robots as they stand, and stop at its edge', () => {
+    const c = ctx(true);
+    const listeners: Record<string, (e: KeyboardEvent) => void> = {};
+    const win = { addEventListener: (t: string, h: (e: KeyboardEvent) => void) => { listeners[t] = h; }, removeEventListener() {} } as unknown as Window;
+    installKeyHandlers(c, win);
+    c.store.getState().selectIsland('i_b');
+    const taken = vi.fn();
+    const press = (key: string) => listeners.keydown({ key, target: { tagName: 'DIV' }, preventDefault: taken } as unknown as KeyboardEvent);
+    press('ArrowDown');
+    expect(c.store.getState()).toMatchObject({ selectedId: 'c0', sideCardOpen: true, card: undefined });
+    press('ArrowRight');
+    expect(c.store.getState().selectedId).toBe('c1');
+    expect(taken).toHaveBeenCalledTimes(2);
+    press('ArrowRight');
+    press('ArrowDown');
+    expect(c.store.getState().selectedId).toBe('c1');
+    expect(taken).toHaveBeenCalledTimes(2);
+    press('ArrowLeft');
+    expect(c.store.getState().selectedId).toBe('c0');
+    // on the board the island's robots are walked in the sidebar's order
+    c.store.getState().setView('board');
+    press('ArrowDown');
+    expect(c.store.getState()).toMatchObject({ view: 'board', selectedId: 'c1' });
+  });
+  it('leaves the arrows to a field, the editor, an overlay and an open terminal, and to a folded island', () => {
+    const c = ctx(true);
+    const listeners: Record<string, (e: KeyboardEvent) => void> = {};
+    const win = { addEventListener: (t: string, h: (e: KeyboardEvent) => void) => { listeners[t] = h; }, removeEventListener() {} } as unknown as Window;
+    installKeyHandlers(c, win);
+    const right = (target: object = { tagName: 'DIV' }, mods: object = {}) =>
+      listeners.keydown({ key: 'ArrowRight', target, preventDefault() {}, ...mods } as unknown as KeyboardEvent);
+    c.store.getState().select('c0');
+    right({ tagName: 'INPUT' });
+    right({ tagName: 'TEXTAREA' });
+    right({ tagName: 'DIV', closest: (sel: string) => (sel === '.cm-editor' ? {} : null) });
+    right(undefined, { shiftKey: true });
+    right(undefined, { altKey: true });
+    c.store.getState().setPalette(true);
+    right();
+    c.store.getState().setPalette(false);
+    c.store.getState().toggleSettings(true);
+    right();
+    c.store.getState().toggleSettings(false);
+    c.store.getState().focus('c0');
+    right();
+    expect(c.store.getState()).toMatchObject({ selectedId: 'c0', card: 'c0' });
+    c.store.getState().closeCard();
+    c.store.getState().setFleet({ ...fleet(), islands: { ...fleet().islands, i_b: { ...fleet().islands.i_b, collapsed: true } } });
+    right();
+    expect(c.store.getState().selectedId).toBe('c0');
+    c.store.getState().setFleet(fleet());
+    right();
+    expect(c.store.getState().selectedId).toBe('c1');
+  });
   it('handles keydown itself in a browser', async () => {
     const c = ctx(false);
     c.store.getState().focus('c0');

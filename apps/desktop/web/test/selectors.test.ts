@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyState, type ContextItem, type MachineId } from '@svall/protocol';
-import { boardColumns, placesOf, robotsByPriority, robotsOf, contextPctOf, countsByStatus, DISPLAY_STATUSES, firstOfNextIsland, homeIsland, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, isVeiled, mainPr, neighbor, placingAsking, resumeErrorOf, scribePlaces, selectedOf, slotStatus, statusOf, stripOrder, subagentCount, wantsUser } from '../src/selectors.js';
+import { arrowFrom, boardColumns, placesOf, robotsByPriority, robotsOf, contextPctOf, countsByStatus, DISPLAY_STATUSES, firstOfNextIsland, homeIsland, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, isVeiled, mainPr, neighbor, placingAsking, resumeErrorOf, scribePlaces, selectedOf, slotStatus, statusOf, stripOrder, subagentCount, wantsUser } from '../src/selectors.js';
 import { chr, fleet } from './fixtures.js';
 
 describe('selectors', () => {
@@ -106,6 +106,40 @@ describe('selectors', () => {
   });
   it('veils while the resources shelf is open', () => {
     expect(isVeiled({ namingRobot: false, missionPrompt: false, palette: false, resourcesOpen: true, hostOpen: false, fleet: fleet() })).toBe(true);
+  });
+});
+
+describe('arrowFrom', () => {
+  // two rows as a crew of five stands: a, b, c above, d and e centred under them
+  const grid = () => {
+    const f = fleet();
+    for (const [id, x, y] of [['a', 1, 1], ['b', 4, 1], ['c', 7, 1], ['d', 3, 5], ['e', 6, 5]] as const) f.robots[id] = chr(id, 'i_e', { x, y });
+    f.robots.far = chr('far', 'i_b', { x: 10, y: 1 });
+    return f;
+  };
+  const go = (id: string, arrow: 'up' | 'down' | 'left' | 'right', onMap = true) => arrowFrom(grid(), id, arrow, onMap)?.id;
+  it('on the map moves to the nearest robot of the island the arrow points at', () => {
+    expect(go('a', 'right')).toBe('b');
+    expect(go('b', 'left')).toBe('a');
+    expect(go('a', 'down')).toBe('d');
+    expect(go('c', 'down')).toBe('e');
+    expect(go('e', 'up')).toBe('c');
+    expect(go('d', 'right')).toBe('e');
+  });
+  it('stops at the island\'s edge instead of wrapping or leaving it', () => {
+    expect(go('a', 'left')).toBeUndefined();
+    expect(go('a', 'up')).toBeUndefined();
+    expect(go('c', 'right')).toBeUndefined();
+    expect(go('e', 'down')).toBeUndefined();
+  });
+  it('on the board steps through the island in the sidebar\'s order', () => {
+    expect(robotsOf(grid(), 'i_e').map((c) => c.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(go('c', 'down', false)).toBe('d');
+    expect(go('c', 'right', false)).toBe('d');
+    expect(go('c', 'up', false)).toBe('b');
+    expect(go('c', 'left', false)).toBe('b');
+    expect(go('a', 'up', false)).toBeUndefined();
+    expect(go('e', 'down', false)).toBeUndefined();
   });
 });
 
