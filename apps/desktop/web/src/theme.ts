@@ -31,7 +31,7 @@ export const theme = {
   card: { margin: 26, easeMs: 160 }, // tokens.css --map-inset and --dur
   // a press on the board that travels dragPx is a drag; a robot that arrived in a column within arriveMs glows as it is drawn
   board: { dragPx: 4, arriveMs: 1400 }, // arriveMs: tokens.css --dur-arrive
-  // the little box that asks where a link should open, kept clear of the window's own edges
+  // the little box that asks what to do with a link, kept clear of the window's own edges
   linkAsk: { width: 200, height: 144, gap: 6, margin: 8 },
   // a right-click menu keeps this far inside the window
   menu: { margin: 8 },
