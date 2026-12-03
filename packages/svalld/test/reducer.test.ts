@@ -631,6 +631,12 @@ describe('applyStatus', () => {
     expect(applyStatus(withAgent('idle'), { robotId: 'c_a', sessionId: 's', contextPct: 40 }).agent?.contextPct).toBe(40);
     expect(applyStatus(withAgent('idle'), { robotId: 'c_a', sessionId: 's2', contextPct: 40 }).agent?.contextPct).toBeUndefined();
   });
+  it('holds the session cost to the cent, and keeps it through a reading without one', () => {
+    const c = applyStatus(withAgent('idle'), { robotId: 'c_a', sessionId: 's', contextPct: 40, costUsd: 1.2345 });
+    expect(c.agent?.costUsd).toBe(1.23);
+    expect(applyStatus(c, { robotId: 'c_a', sessionId: 's', contextPct: 40, costUsd: 1.2321 })).toBe(c);
+    expect(applyStatus(c, { robotId: 'c_a', sessionId: 's', contextPct: 41 }).agent?.costUsd).toBe(1.23);
+  });
 });
 
 describe('markSeen', () => {

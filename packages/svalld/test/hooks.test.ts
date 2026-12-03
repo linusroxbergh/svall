@@ -258,6 +258,10 @@ describe('normalizeStatus', () => {
     expect(normalizeStatus({ robotId: 'c_1', status: { model: 'x' } })).toBeUndefined();
     expect(normalizeStatus({ status: { contextPct: 5 } })).toBeUndefined();
   });
+  it('reads the session cost, and drops one that is no amount', () => {
+    expect(normalizeStatus({ robotId: 'c_1', status: { contextPct: 5, costUsd: 0.42 } })?.costUsd).toBe(0.42);
+    for (const costUsd of [-1, Number.NaN, '3', null]) expect(normalizeStatus({ robotId: 'c_1', status: { contextPct: 5, costUsd } })).toEqual({ robotId: 'c_1', contextPct: 5 });
+  });
   it('keeps term 2 as the terminal', () => {
     expect(normalizeStatus({ robotId: 'c_a', term: 2, status: { contextPct: 40 } })).toEqual({ robotId: 'c_a', contextPct: 40, term: 2 });
     expect(normalizeStatus({ robotId: 'c_a', status: { contextPct: 40 } })).toEqual({ robotId: 'c_a', contextPct: 40 });
@@ -664,7 +668,7 @@ describe.each(runners)('$name', (run) => {
     expect(Date.now() - t0).toBeLessThan(2500);
   });
 
-  it('reports the context window and passes the wrapped statusline through', async () => {
+  it('reports the context window and cost, and passes the wrapped statusline through', async () => {
     const home = makeHome();
     const sock = path.join(home, 'hooks.sock');
     const events: SocketEvent[] = [];
@@ -674,12 +678,12 @@ describe.each(runners)('$name', (run) => {
         (err, stdout) => (err ? reject(err) : resolve(stdout)));
       p.stdin!.end(JSON.stringify({
         session_id: SID, model: { id: 'claude-opus-5' },
-        context_window: { used_percentage: 9.4, context_window_size: 1_000_000 },
+        context_window: { used_percentage: 9.4, context_window_size: 1_000_000 }, cost: { total_cost_usd: 1.234 },
       }));
     });
     expect(out.trim()).toBe('inner');
     await waitFor(() => events.length === 1);
-    expect(events[0]).toEqual({ status: { robotId: 'c_9', sessionId: SID, contextPct: 9.4, model: 'claude-opus-5' } });
+    expect(events[0]).toEqual({ status: { robotId: 'c_9', sessionId: SID, contextPct: 9.4, model: 'claude-opus-5', costUsd: 1.234 } });
     await r.close();
   });
 

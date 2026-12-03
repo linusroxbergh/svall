@@ -58,6 +58,8 @@ export type StatusEvent = {
   sessionId?: string;
   contextPct: number;
   model?: string;
+  // what Claude Code reckons the session has cost so far, in USD
+  costUsd?: number;
   // 2 when the event comes from the robot's second terminal
   term?: 2;
 };
@@ -133,8 +135,10 @@ export function normalizeStatus(raw: unknown): StatusEvent | undefined {
   if (term === 2) ev.term = 2;
   const id = sessionId(s.sessionId);
   const model = str(s.model);
+  const costUsd = num(s.costUsd);
   if (id) ev.sessionId = id;
   if (model) ev.model = model;
+  if (costUsd !== undefined && costUsd >= 0) ev.costUsd = costUsd;
   return ev;
 }
 

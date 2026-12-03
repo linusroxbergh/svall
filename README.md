@@ -125,7 +125,8 @@ robot shells, but not the OpenCode scribe.
 
 The scribe and mission control run the main agent's CLI, so a Codex-only
 install needs no Claude login. The Usage panel shows Claude and Codex plan
-limits, not API spending.
+limits, and what each Claude robot's current session has cost at Claude Code's
+API prices.
 
 ### Codex and OpenCode
 
@@ -266,7 +267,7 @@ has the steps.
   Work in worktrees tells each agent in a git repo to make a worktree for its
   task and leave the main checkout alone unless you say so.
   `Usage`, next to it, shows the plan limits of your running agents without using any, each
-  under the login it belongs to.
+  under the login it belongs to, and below them each Claude robot's session cost.
 
 ### Keyboard
 

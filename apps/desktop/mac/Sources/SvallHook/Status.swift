@@ -8,6 +8,7 @@ func statusLine(_ s: JSON, robotId: Text, term: Bool) -> Bytes? {
     if let id = s["session_id"]?.string { status.append((text("sessionId"), .string(id))) }
     status.append((text("contextPct"), .number(pct)))
     if let model = s["model"]?["id"]?.string { status.append((text("model"), .string(model))) }
+    if case .number(let cost)? = s["cost"]?["total_cost_usd"] { status.append((text("costUsd"), .number(cost))) }
     var out: [(key: Text, value: JSON)] = [(text("robotId"), .string(robotId))]
     if term { out.append((text("term"), .number(2))) }
     out.append((text("status"), .object(status)))

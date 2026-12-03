@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Copied to $SVALL_HOME/hooks by svalld and `svall setup`. Reports Claude's context reading to svalld, then runs the
+// Copied to $SVALL_HOME/hooks by svalld and `svall setup`. Reports Claude's context and cost readings to svalld, then runs the
 // statusline command it wraps (argv[2]) on the same input and passes its output through.
 import { spawn } from 'node:child_process';
 import net from 'node:net';
@@ -46,6 +46,7 @@ function report(text) {
     sessionId: typeof s.session_id === 'string' ? s.session_id : undefined,
     contextPct: w.used_percentage,
     model: typeof s.model?.id === 'string' ? s.model.id : undefined,
+    costUsd: typeof s.cost?.total_cost_usd === 'number' ? s.cost.total_cost_usd : undefined,
   };
   const sock = net.createConnection(path.join(home, 'hooks.sock'));
   // a daemon that has stopped reading must not delay the statusline: drop the socket once the line is out

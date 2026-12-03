@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { UsageSnapshot, UsageWindow } from '@svall/protocol';
 import { app } from './boot.js';
+import { useApp } from './hooks.js';
 import { resetAt, untilReset } from './usageText.js';
 
 // how often an open panel re-reads the clock, so a countdown left in sight keeps up with it
@@ -27,7 +28,35 @@ function byLogin(windows: UsageWindow[]): [string | undefined, UsageWindow[]][] 
   return [...groups].filter(([, ws]) => ws.length);
 }
 
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+// what each robot's sessions have cost so far by Claude Code's own reckoning, dearest first
+function Costs() {
+  const robots = useApp((s) => s.fleet.robots);
+  const rows = Object.values(robots)
+    .map((c) => ({ c, cost: (c.agent?.costUsd ?? 0) + (c.second?.agent?.costUsd ?? 0) }))
+    .filter((r) => r.cost > 0)
+    .sort((a, b) => b.cost - a.cost);
+  if (!rows.length) return null;
+  return (
+    <div className="use-cost" data-testid="usage-cost">
+      <div className="use-head">
+        <span className="use-label">Session cost</span>
+        <b className="tnum" data-testid="usage-cost-total">{usd.format(rows.reduce((n, r) => n + r.cost, 0))}</b>
+      </div>
+      {rows.map(({ c, cost }) => (
+        <div className="use-cost-row" key={c.id} data-testid="usage-cost-row"><span>{c.name}</span><span className="tnum">{usd.format(cost)}</span></div>
+      ))}
+      <div className="use-reset">Each robot's current session, at Claude Code's API prices</div>
+    </div>
+  );
+}
+
 export function UsagePanel() {
+  return <><Limits /><Costs /></>;
+}
+
+function Limits() {
   const [snapshot, setSnapshot] = useState<UsageSnapshot>();
   const [error, setError] = useState<string>();
   const [now, setNow] = useState(() => Date.now());

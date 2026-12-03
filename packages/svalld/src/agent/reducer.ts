@@ -224,15 +224,17 @@ export function applyHook<T extends Slot>(c: T, e: HookEvent, now: number, alive
   return next;
 }
 
-// Claude Code's own context reading; a statusline from a session the robot has moved on from is stale
+// Claude Code's own context and cost readings; a statusline from a session the robot has moved on from is stale.
+// Cost is held to the cent, so a reading that moves it less changes nothing
 export function applyStatus<T extends Slot>(c: T, e: StatusEvent): T {
   if (!c.agent) return c;
   if (e.sessionId && c.agent.sessionId !== e.sessionId) return c;
   const pct = Math.round(e.contextPct);
   const model = e.model ?? c.agent.model;
-  if (c.agent.contextPct === pct && c.agent.model === model) return c;
+  const costUsd = e.costUsd === undefined ? c.agent.costUsd : Math.round(e.costUsd * 100) / 100;
+  if (c.agent.contextPct === pct && c.agent.model === model && c.agent.costUsd === costUsd) return c;
   const next = structuredClone(c);
-  next.agent = { ...next.agent!, contextPct: pct, model };
+  next.agent = { ...next.agent!, contextPct: pct, model, ...(costUsd !== undefined && { costUsd }) };
   return next;
 }
 

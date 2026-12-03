@@ -47,6 +47,9 @@
 .use-win .meter > span { height: 7px; }
 .use-reset { font-size: var(--text-sm); color: var(--ink-3); }
 .use-note { font-size: var(--text-md); line-height: var(--lh); color: var(--ink-2); }
+.use-cost { display: flex; flex-direction: column; gap: var(--sp-sm); margin-top: var(--sp-2xl); padding-top: var(--sp-xl); border-top: 1px solid var(--line-soft); }
+.use-cost-row { display: flex; justify-content: space-between; gap: var(--sp-lg); font-size: var(--text-md); color: var(--ink-2); }
+.use-cost-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* the phone link shares the utility dock with the usage meter */
 .mob { display: flex; flex-direction: column; gap: var(--sp-xl); }

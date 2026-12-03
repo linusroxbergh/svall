@@ -70,6 +70,8 @@ export const Agent = z.object({
   status: AgentStatus,
   contextPct: z.number().optional(),
   model: z.string().optional(),
+  // what Claude Code reckons the session has cost so far, in USD at its own prices
+  costUsd: z.number().optional(),
   brief: z.string().optional(),
   // what a blocked agent asked, from the notification that blocked it, or why an API error ended its turn
   prompt: z.string().optional(),
