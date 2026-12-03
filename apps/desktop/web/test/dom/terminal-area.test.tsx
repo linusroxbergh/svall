@@ -68,6 +68,22 @@ test('a robot that goes dormant while open waits for the button', () => {
   expect(call).not.toHaveBeenCalled();
 });
 
+test('a window lost while its opened card is in view waits for the button, said outside act as svalld says it', async () => {
+  vi.useRealTimers();
+  act(() => store.getState().focus('c0'));
+  render(<TerminalArea id="c0" />);
+  const f = fleet();
+  delete f.robots.c0.tmux;
+  const g = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  g.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    await new Promise<void>((r) => setTimeout(() => { store.getState().setFleet(f); r(); }, 5));
+    await new Promise((r) => setTimeout(r, 300));
+  } finally { g.IS_REACT_ACT_ENVIRONMENT = true; }
+  expect(screen.getByTestId('revive')).toBeTruthy();
+  expect(call).not.toHaveBeenCalledWith('robot.revive', { id: 'c0' });
+});
+
 const closedForIdleness = () => {
   const f = fleet();
   f.robots.c0.agent = { kind: 'claude', sessionId: 's', status: 'idle', lastActivityAt: 0 };

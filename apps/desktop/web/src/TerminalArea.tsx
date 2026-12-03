@@ -61,12 +61,16 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
     return () => { if (!closedForIdleness(app.store.getState().fleet, id)) setHeld(true); };
   }, [windowId]);
   const active = useApp((s) => s.active);
+  // only the terminal's first look wakes at once; a later one waits too, so the hold of a window lost while open lands first
+  const opening = useRef(true);
   useEffect(() => {
+    const first = opening.current;
+    opening.current = false;
     if (second || !dormant || held || failed || away || !active) return;
     const t = setTimeout(() => {
       const cur = app.store.getState().fleet.robots[id];
       if (cur && !cur.tmux) void reviveRobot(deps(), id).then((ok) => { if (!ok) setHeld(true); });
-    }, app.store.getState().cardWalked ? 1000 : 0);
+    }, first && !app.store.getState().cardWalked ? 0 : 1000);
     return () => clearTimeout(t);
   }, [id, second, dormant, held, failed, away, active]);
 
