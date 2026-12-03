@@ -125,7 +125,8 @@ robot shells, but not the OpenCode scribe.
 
 The scribe and mission control run the main agent's CLI, so a Codex-only
 install needs no Claude login. The Usage panel shows Claude and Codex plan
-limits, not API spending.
+limits, and Claude Code's tokens today and over the last 7 days on every
+machine, with what they cost at API list prices.
 
 ### Codex and OpenCode
 
@@ -266,7 +267,7 @@ has the steps.
   Work in worktrees tells each agent in a git repo to make a worktree for its
   task and leave the main checkout alone unless you say so.
   `Usage`, next to it, shows the plan limits of your running agents without using any, each
-  under the login it belongs to.
+  under the login it belongs to, then Claude Code's tokens and their cost today and over the last 7 days.
 
 ### Keyboard
 
@@ -431,7 +432,10 @@ send:
   fleet's other robots.
 - Mission control's buttons start the main agent, and the Usage panel asks
   Claude Code for your plan's limits. The Claude scribe and the Usage panel get
-  every value in the fleet's `.env`.
+  every value in the fleet's `.env`. To price your tokens, each daemon
+  downloads [LiteLLM's public model price list](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)
+  from GitHub once a day while the panel is opened; the request carries nothing
+  of yours.
 - A retro sends compacted excerpts of your agents' sessions in its span, with
   the tokens it recognizes masked, and the comments on their PRs, which it
   reads with `gh`, to the main agent's provider.

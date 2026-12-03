@@ -47,6 +47,15 @@
 .use-win .meter > span { height: 7px; }
 .use-reset { font-size: var(--text-sm); color: var(--ink-3); }
 .use-note { font-size: var(--text-md); line-height: var(--lh); color: var(--ink-2); }
+.use-spend { display: flex; flex-direction: column; gap: var(--sp-sm); margin-top: var(--sp-2xl); padding-top: var(--sp-xl); border-top: 1px solid var(--line-soft); }
+.use-spend-row { display: grid; grid-template-columns: 1fr 5.5rem 5.5rem; column-gap: var(--sp-lg); align-items: baseline; font-size: var(--text-md); color: var(--ink); white-space: nowrap; }
+.use-spend-row > :not(:first-child) { text-align: right; }
+.use-spend-row b { font-weight: var(--w-semibold); }
+.use-spend-row[data-sub] { font-size: var(--text-sm); color: var(--ink-3); }
+.use-spend-row[data-sub] > span { padding-left: var(--sp-lg); }
+.use-spend-row[data-sub] b { font-weight: normal; }
+.use-spend-head { font-size: var(--text-sm); color: var(--ink-3); }
+.use-spend .use-reset { margin-top: var(--sp-sm); }
 
 /* the phone link shares the utility dock with the usage meter */
 .mob { display: flex; flex-direction: column; gap: var(--sp-xl); }
