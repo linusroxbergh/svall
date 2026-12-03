@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { HomeReach, HomeWorker, LimitHit, Limits, MachineId, type HomeFacts, type HomeMoving, type ParsedParams, type Robot } from '@svall/protocol';
+import { HomeReach, HomeWorker, LimitHit, Limits, MachineId, SpendSpan, type HomeFacts, type HomeMoving, type ParsedParams, type Robot } from '@svall/protocol';
 import { installCodexHooks, readCodexHooks } from './agent-hooks.js';
 import { systemInfo } from './api/methods.js';
 import { startApi } from './api/server.js';
@@ -67,6 +67,8 @@ import { tmuxConfText, tmuxTooOld } from './tmux/conf.js';
 import { resolveTmux, servingTmux, Tmux } from './tmux/tmux.js';
 import { LoadSampler } from './load/sampler.js';
 import { readProcs } from './load/procs.js';
+import { pricesFetcher } from './usage/prices.js';
+import { spendReader } from './usage/spend.js';
 import { cachedUsage, fleetUsage, usageFetcher } from './usage/usage.js';
 import { readWorkerFile, workerOptions, workerStubs, type Off } from './worker/mode.js';
 import { WorkerMutations } from './worker/mutations.js';
@@ -430,6 +432,8 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const usage = fleetUsage({ state: () => store.state, claude: cachedUsage(usageFetcher({ cwd: path.join(paths.home, 'usage'), envFile: paths.env }), USAGE_TTL_MS), runsHere: (c) => router.runsHere(c) });
   // the home's usage panel counts a worker's robots as the worker reads them
   if (connection) calls['usage.get'] = () => usage();
+  const spend = spendReader({ projects: path.join(claude.dir, 'projects'), prices: pricesFetcher({ file: path.join(paths.cache, 'model-prices.json') }) });
+  if (connection) calls['spend.get'] = (p) => spend(SpendSpan.optional().parse((p as { span?: unknown } | undefined)?.span));
 
   // what only a home runs, each off while the fleet moves and on again if it stays: set as the daemon starts
   const held: { start(): () => void; stop?: () => void }[] = [];
@@ -543,7 +547,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
     await tmux.sourceConf().catch((e: Error) => log.error(`tmux source-file: ${e.message}`));
     const port = opts.port ?? config.port;
     const listen = (at: number) => startApi({
-      host: opts.host ?? config.host, port: at, token, store, fleet, fleets: off.has('fleets') ? workerStubs.fleets : fleetControl(paths.home, realFleetDeps()), terminals, workspace, usage, load: loadHere, mobileControl: off.has('mobile') ? mobile : phoneWithReason(mobile, paths), log,
+      host: opts.host ?? config.host, port: at, token, store, fleet, fleets: off.has('fleets') ? workerStubs.fleets : fleetControl(paths.home, realFleetDeps()), terminals, workspace, usage, spend, load: loadHere, mobileControl: off.has('mobile') ? mobile : phoneWithReason(mobile, paths), log,
       origins: () => [...config.mobile.origins, ...workerPhone?.origins() ?? []], logins: workerPhone ? () => workerPhone.logins() : mobile.logins, key: key.get, pass, push, vapidPublicKey: vapid.publicKey, phones, claude, codex, docs: paths.docs, agentProfiles: paths.agentProfiles, systemInfo: info,
       // diagnostics read the last minute's agent probe
       diagnostics: () => diagnostics({ info: () => systemInfo({ machineId: me, agents: () => agents() }), log: paths.log, home: os.homedir(), macos }),

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AgentKind, Robot, UsageSnapshot } from '@svall/protocol';
+import type { AgentKind, Robot, SpendSnapshot, UsageSnapshot } from '@svall/protocol';
 import { dispatch } from '../../src/api/methods.js';
 import { mergeUsage } from '../../src/usage/merge.js';
 import { placed, robot, stopWorlds, until, world } from '../placement/world.js';
@@ -88,6 +88,20 @@ describe('usage across machines', () => {
     await linked(w);
     expect(await dispatch({ id: 1, method: 'usage.get', params: {} }, w.home.ctx))
       .toEqual({ id: 1, result: { available: true, windows: [...week('d@x.io', 98).windows, ...week('r@x.io', 33).windows] } });
+  });
+
+  it('the home\'s spend.get adds a worker\'s tokens and cost, read over the home\'s days, to its own', async () => {
+    const spend = (cost: number, output: number): SpendSnapshot => {
+      const p = { tokens: { input: 0, output, cacheRead: 0, cacheWrite: 0 }, costUsd: cost, unpriced: [] };
+      return { today: p, week: p, priced: true };
+    };
+    let asked: unknown;
+    const w = world({ home: { robots: fleet }, worker: { robots: fleet }, far: { 'spend.get': async (p: unknown) => { asked = p; return spend(2, 20); } } });
+    await linked(w);
+    const span = { today: 5_000, week: 1_000 };
+    expect(await dispatch({ id: 1, method: 'spend.get', params: { span } }, { ...w.home.ctx, spend: async () => spend(1, 10) })).toEqual({ id: 1, result: spend(3, 30) });
+    // the worker counts over the home's days
+    expect(asked).toEqual({ span });
   });
 
   it('a worker that does not answer leaves the home\'s windows standing', async () => {

@@ -53,6 +53,19 @@ export const UsageSnapshot = z.object({
 });
 export type UsageSnapshot = z.infer<typeof UsageSnapshot>;
 
+// Claude Code's tokens over a span, read off its transcripts; cacheWrite counts both cache lifetimes
+export const TokenCounts = z.object({ input: z.number(), output: z.number(), cacheRead: z.number(), cacheWrite: z.number() });
+export type TokenCounts = z.infer<typeof TokenCounts>;
+// costUsd prices the tokens of every model with a known price; unpriced names the models without one
+export const SpendPeriod = z.object({ tokens: TokenCounts, costUsd: z.number(), unpriced: z.array(z.string()) });
+export type SpendPeriod = z.infer<typeof SpendPeriod>;
+// epoch ms: today from the asking machine's local midnight, week from midnight six days before it
+export const SpendSpan = z.object({ today: z.number(), week: z.number() });
+export type SpendSpan = z.infer<typeof SpendSpan>;
+// priced, whether every machine could read a price list; unread, the connected workers that gave no reading
+export const SpendSnapshot = z.object({ today: SpendPeriod, week: SpendPeriod, priced: z.boolean(), unread: z.array(MachineId).optional() });
+export type SpendSnapshot = z.infer<typeof SpendSnapshot>;
+
 // cpu is a percent of one core; mem is bytes
 export const LoadUsage = z.object({ cpu: z.number(), mem: z.number(), procs: z.number() });
 export type LoadUsage = z.infer<typeof LoadUsage>;
@@ -413,6 +426,7 @@ export const methods = {
     result: z.object({ rows: z.array(SetupRow), backup: z.string().optional(), replaced: z.array(z.string()).optional(), pushFailed: z.string().optional() }),
   },
   'usage.get': { params: z.object({}), result: UsageSnapshot },
+  'spend.get': { params: z.object({ span: SpendSpan.optional() }), result: SpendSnapshot },
   'load.get': { params: z.object({}), result: z.object({ machines: z.array(LoadMachine) }) },
   'mobile.get': { params: z.object({}), result: MobileStatus },
   'mobile.set': { params: z.object({ enabled: z.boolean() }), result: MobileStatus },

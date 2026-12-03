@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resetAt, untilReset } from '../src/usageText.js';
+import { resetAt, tokensText, untilReset } from '../src/usageText.js';
 
 describe('untilReset', () => {
   const now = Date.parse('2026-09-16T12:00:00Z');
@@ -33,5 +33,12 @@ describe('resetAt', () => {
 
   it('says nothing about a timestamp it cannot read', () => {
     expect(resetAt('whenever')).toBe('');
+  });
+});
+
+describe('tokensText', () => {
+  it('gives three figures and the unit', () => {
+    expect([0, 999, 10_239, 816_000_000, 5_637_824_838, 2_000_000].map(tokensText)).toEqual(['0', '999', '10.2k', '816M', '5.64B', '2M']);
+    expect([999_999, 999_960_000].map(tokensText)).toEqual(['1M', '1B']);
   });
 });

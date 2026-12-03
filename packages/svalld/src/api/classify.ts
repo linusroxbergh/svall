@@ -63,6 +63,7 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'retro.mark': 'mutation',
   'retro.apply': 'mutation',
   'usage.get': 'read',
+  'spend.get': 'read',
   'load.get': 'read',
   // listing, creating and starting other fleets on this Mac leaves this one alone
   'fleets.list': 'read',

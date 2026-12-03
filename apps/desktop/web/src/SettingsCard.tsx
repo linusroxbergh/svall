@@ -517,7 +517,7 @@ function Machine() {
             onClick={() => set({ robotMotion: !robotMotion })}>{robotMotion ? 'on' : 'off'}</button></b>
         </div>
         <div className="row">
-          <span>usage meter<Info id="usage">A sidebar button showing plan limits and when they reset.</Info></span>
+          <span>usage meter<Info id="usage">A sidebar button showing plan limits and when they reset, and Claude Code's tokens and their cost today and over 7 days.</Info></span>
           <b><button className="set-switch" role="switch" aria-checked={usageTab} data-testid="set-usage-tab"
             onClick={() => { if (usageTab) app.store.getState().toggleUsage(false); set({ usageTab: !usageTab }); }}>{usageTab ? 'on' : 'off'}</button></b>
         </div>

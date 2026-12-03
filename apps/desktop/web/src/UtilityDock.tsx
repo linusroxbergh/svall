@@ -84,7 +84,7 @@ export function UtilityDock() {
         )}
         {usageTab && (
           <button className="use-tab" data-testid="usage-tab" aria-expanded={usageOpen} aria-controls="corner-panel"
-            data-tip="Plan usage" aria-label="Plan usage" onClick={() => app.store.getState().toggleUsage()}><Meter size="lg" /><span className="use-tab-label">Usage</span></button>
+            data-tip="Usage" aria-label="Usage" onClick={() => app.store.getState().toggleUsage()}><Meter size="lg" /><span className="use-tab-label">Usage</span></button>
         )}
         <button className="use-tab" data-testid="load-tab" aria-expanded={loadOpen} aria-controls="corner-panel"
           data-tip="Load" aria-label="Load" onClick={() => app.store.getState().toggleLoad()}><Pulse size="lg" /><span className="use-tab-label">Load</span></button>
@@ -97,7 +97,7 @@ export function UtilityDock() {
         <div className="use-panel popover" ref={panel} id="corner-panel" style={sidebarOpen ? width : undefined} data-testid={usageOpen ? 'usage-panel' : loadOpen ? 'load-panel' : feedbackOpen ? 'feedback-panel' : 'mobile-panel'}
           data-load={loadOpen || undefined} aria-live={loadOpen || feedbackOpen ? 'off' : 'polite'}>
           <div className="use-panel-title">
-            <span>{usageOpen ? 'Plan usage' : loadOpen ? 'Load' : feedbackOpen ? 'Send feedback' : 'Phone link'}</span>
+            <span>{usageOpen ? 'Usage' : loadOpen ? 'Load' : feedbackOpen ? 'Send feedback' : 'Phone link'}</span>
             {mobileOpen && !away.home && <MobileSwitch testId="mobile-switch" />}
             {/* closing any one of the four closes whichever is open */}
             <CloseX onClose={() => app.store.getState().toggleUsage(false)} testid="corner-panel-close" />

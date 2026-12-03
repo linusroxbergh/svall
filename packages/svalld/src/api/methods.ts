@@ -31,7 +31,8 @@ import type { Retro } from '../retro/service.js';
 import { agentAdapters, type AgentProber } from '../sessions/registry.js';
 import type { Store } from '../store.js';
 import { elsewhere, type TerminalHub, type Viewer } from '../terminals.js';
-import { mergeUsage } from '../usage/merge.js';
+import { mergeSpend, mergeUsage } from '../usage/merge.js';
+import { localSpan, type FetchSpend } from '../usage/spend.js';
 import type { FetchUsage } from '../usage/usage.js';
 import type { WorkerMutations } from '../worker/mutations.js';
 import type { Drops } from '../drops.js';
@@ -41,7 +42,7 @@ import { WorkspaceError } from '../workspace/errors.js';
 import type { Workspace } from '../workspace/workspace.js';
 import { classification } from './classify.js';
 
-export type Ctx = { store: Store; fleet: Fleet; fleets: Fleets; systemInfo: () => Promise<SystemInfo>; diagnostics?: () => Promise<string>; terminals: TerminalHub; workspace: Workspace; usage: FetchUsage; load: () => Promise<LoadMachine>; mobile: Mobile; push: PushStore; vapidPublicKey: string; viewer: Viewer; claude: ClaudePaths; codex?: CodexPaths; docs?: string; agentProfiles?: string; router?: Router; placement?: Placement; links?: Pick<HomeLinks, 'refresh' | 'call' | 'connectedWorkers' | 'for'>; mirror?: Mirror; drops?: Drops; fleetFlag?: (machine: MachineId) => string; mutations?: WorkerMutations; remoteWatches?: RemoteWatches; retro?: Retro; apps?: AppWindows; signal?: AbortSignal;
+export type Ctx = { store: Store; fleet: Fleet; fleets: Fleets; systemInfo: () => Promise<SystemInfo>; diagnostics?: () => Promise<string>; terminals: TerminalHub; workspace: Workspace; usage: FetchUsage; spend?: FetchSpend; load: () => Promise<LoadMachine>; mobile: Mobile; push: PushStore; vapidPublicKey: string; viewer: Viewer; claude: ClaudePaths; codex?: CodexPaths; docs?: string; agentProfiles?: string; router?: Router; placement?: Placement; links?: Pick<HomeLinks, 'refresh' | 'call' | 'connectedWorkers' | 'for'>; mirror?: Mirror; drops?: Drops; fleetFlag?: (machine: MachineId) => string; mutations?: WorkerMutations; remoteWatches?: RemoteWatches; retro?: Retro; apps?: AppWindows; signal?: AbortSignal;
   // the home's: each worker's phone link
   phone?: PhoneFallbacks;
   // on Linux: what this fleet may use of this machine
@@ -59,6 +60,7 @@ export type AppWindows = { show(p: AppShow): number };
 
 // how long New robot waits on a machine to name an island repo's remote
 const PROBE_MS = 5_000;
+const SPEND_ASK_MS = 30_000;
 
 // what starts launchd agents and names fleets stays with the Mac, and so does what its window shows
 const DESKTOP_ONLY = new Set<string>(['fleets.list', 'fleets.create', 'fleets.start', 'fleet.rename', 'fleet.stop', 'machines.setup', 'machines.consent', 'machines.updateAgents', 'machines.setVar', 'machines.limits', 'machines.setLimits', 'machines.copySetupFrom', 'machines.holdsSetup', 'home.setup', 'home.setupConsent', 'app.show', 'feedback.preview', 'drop.part', 'robot.drop', 'fleet.home', 'home.connection', 'home.fallback', 'fleet.config', 'workspace.clones', 'fleet.freeze', 'fleet.thaw', 'fleet.homeCheck', 'fleet.homeMove'] satisfies MethodName[]);
@@ -333,6 +335,16 @@ const handlers: Handlers = {
     if (!links) return usage();
     const [home, workers] = await Promise.all([usage(), askWorkers(links, 'usage.get')]);
     return mergeUsage(home, workers.map((w) => w.answer));
+  },
+  // each machine reads the transcripts on it over the home's days, and a worker's first read of a week of them takes seconds
+  'spend.get': async ({ span }, { spend, links }) => {
+    if (!spend) throw new ApiError('not_found', 'this daemon reads no spend');
+    if (!links) return spend(span);
+    const days = span ?? localSpan(Date.now());
+    const asked = links.connectedWorkers();
+    const [home, workers] = await Promise.all([spend(days), askWorkers(links, 'spend.get', { params: { span: days }, timeoutMs: SPEND_ASK_MS })]);
+    const unread = asked.filter((m) => !workers.some((w) => w.machine === m));
+    return { ...mergeSpend(home, workers.map((w) => w.answer)), ...(unread.length && { unread }) };
   },
   // each worker reads its own robots' load, and one that gives none still has its column
   'load.get': async (_p, { load, links, store }) => {
