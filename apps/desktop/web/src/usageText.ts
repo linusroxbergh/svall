@@ -23,6 +23,7 @@ export function resetAt(iso: string): string {
 
 // three figures and a unit: 816M, 5.64B, 10.2k
 export function tokensText(n: number): string {
-  for (const [div, unit] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'k']] as const) if (n >= div) return `${Number((n / div).toPrecision(3))}${unit}`;
+  // rounded first, so 999,999 reads 1M and not 1000k
+  for (const [div, unit] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'k']] as const) if (Number(n.toPrecision(3)) >= div) return `${Number((n / div).toPrecision(3))}${unit}`;
   return String(Math.round(n));
 }

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { HomeReach, HomeWorker, LimitHit, Limits, MachineId, type HomeFacts, type HomeMoving, type ParsedParams, type Robot } from '@svall/protocol';
+import { HomeReach, HomeWorker, LimitHit, Limits, MachineId, SpendSpan, type HomeFacts, type HomeMoving, type ParsedParams, type Robot } from '@svall/protocol';
 import { installCodexHooks, readCodexHooks } from './agent-hooks.js';
 import { systemInfo } from './api/methods.js';
 import { startApi } from './api/server.js';
@@ -433,7 +433,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   // the home's usage panel counts a worker's robots as the worker reads them
   if (connection) calls['usage.get'] = () => usage();
   const spend = spendReader({ projects: path.join(claude.dir, 'projects'), prices: pricesFetcher({ file: path.join(paths.cache, 'model-prices.json') }) });
-  if (connection) calls['spend.get'] = () => spend();
+  if (connection) calls['spend.get'] = (p) => spend(SpendSpan.optional().parse((p as { span?: unknown } | undefined)?.span));
 
   // what only a home runs, each off while the fleet moves and on again if it stays: set as the daemon starts
   const held: { start(): () => void; stop?: () => void }[] = [];

@@ -78,6 +78,12 @@ test('a model without a price is named, and without a price list cost is left ou
   expect(note).toBe('Claude Code on every machine; the price list could not be read');
 });
 
+test('a worker that gave no reading is named', async () => {
+  snap = { available: true, windows: [win('week', 'Week')] };
+  spend = { today: period(1, 1), week: period(2, 2), priced: true, unread: ['m_far'] as SpendSnapshot['unread'] };
+  expect((await spendRows()).note).toBe('Claude Code on every machine but m_far, at API list prices');
+});
+
 test('spend that cannot be read says why, and the limits still show', async () => {
   snap = { available: true, windows: [win('week', 'Week')] };
   spend = new Error('this daemon reads no spend');

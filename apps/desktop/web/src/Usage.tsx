@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { SpendSnapshot, TokenCounts, UsageSnapshot, UsageWindow } from '@svall/protocol';
 import { app } from './boot.js';
+import { useApp } from './hooks.js';
 import { resetAt, tokensText, untilReset } from './usageText.js';
 
 // how often an open panel re-reads the clock, so a countdown left in sight keeps up with it
 const TICK_MS = 30_000;
+const SPEND_MS = 60_000;
 
 function Limit({ label, pct, resetsAt, now }: { label: string; pct: number; resetsAt?: string; now: number }) {
   const width = Math.min(100, Math.max(0, pct));
@@ -35,18 +37,23 @@ const total = (t: TokenCounts): number => t.input + t.output + t.cacheRead + t.c
 function Spend() {
   const [spend, setSpend] = useState<SpendSnapshot>();
   const [error, setError] = useState<string>();
+  const machines = useApp((s) => s.fleet.machines);
   useEffect(() => {
     let live = true;
-    app.api().call('spend.get', {})
-      .then((s) => { if (live) setSpend(s); })
+    const read = () => app.api().call('spend.get', {})
+      .then((s) => { if (live) { setSpend(s); setError(undefined); } })
       .catch((e: Error) => { if (live) setError(e.message); });
-    return () => { live = false; };
+    void read();
+    const every = setInterval(() => void read(), SPEND_MS);
+    return () => { live = false; clearInterval(every); };
   }, []);
 
-  if (error) return <div className="use-spend use-note" data-error data-testid="spend-error">{error}</div>;
+  // a reading already shown stays over a later failure
+  if (error && !spend) return <div className="use-spend use-note" data-error data-testid="spend-error">{error}</div>;
   if (!spend) return <div className="use-spend use-note" data-testid="spend-loading">Reading token usage…</div>;
   const { today, week } = spend;
   const unpriced = [...new Set([...today.unpriced, ...week.unpriced])];
+  const where = spend.unread?.length ? `Claude Code on every machine but ${spend.unread.map((m) => machines?.[m]?.name ?? m).join(', ')}` : 'Claude Code on every machine';
   const row = (label: string, a: string, b: string, sub?: boolean) => (
     <div className="use-spend-row" data-sub={sub || undefined} key={label}><span>{label}</span><b className="tnum">{a}</b><b className="tnum">{b}</b></div>
   );
@@ -57,7 +64,7 @@ function Spend() {
       {row('Tokens', tokensText(total(today.tokens)), tokensText(total(week.tokens)))}
       {KINDS.map(([k, label]) => row(label, tokensText(today.tokens[k]), tokensText(week.tokens[k]), true))}
       <div className="use-reset" data-testid="spend-note">
-        {spend.priced ? 'Claude Code on every machine, at API list prices' : 'Claude Code on every machine; the price list could not be read'}
+        {spend.priced ? `${where}, at API list prices` : `${where}; the price list could not be read`}
         {spend.priced && unpriced.length > 0 && `. No price yet for ${unpriced.join(', ')}, so its tokens add no cost`}
       </div>
     </div>

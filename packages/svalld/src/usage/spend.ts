@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { SpendPeriod, SpendSnapshot } from '@svall/protocol';
-import { priceOf, type FetchPrices, type ModelPrice } from './prices.js';
+import type { SpendPeriod, SpendSnapshot, SpendSpan } from '@svall/protocol';
+import { priceOf, type FetchPrices, type ModelPrice, type Prices } from './prices.js';
 
-export type FetchSpend = () => Promise<SpendSnapshot>;
+export type FetchSpend = (span?: SpendSpan) => Promise<SpendSnapshot>;
 
 // one API request: when, on which model, its tokens in the order Rates prices them, and how it was served
 type Request = { at: number; model: string; tokens: [input: number, write5m: number, write1h: number, cacheRead: number, output: number]; fast: boolean; us: boolean };
 // a transcript read up to offset, the end of its last whole line
-type Scanned = { size: number; mtimeMs: number; offset: number; requests: Map<string, Request> };
+type Scanned = { ino: number; size: number; mtimeMs: number; offset: number; requests: Map<string, Request> };
 
 const CHUNK = 4 * 1024 * 1024;
 const STAMP = '"timestamp":"';
@@ -23,8 +23,11 @@ export const midnight = (t: number, days = 0): number => {
   return d.getTime();
 };
 
+/** The span this machine's clock gives. */
+export const localSpan = (t: number): SpendSpan => ({ today: midnight(t), week: midnight(t, 6) });
+
 // every content block of a reply is a line of its own carrying the reply's usage, so a request is keyed by its ids
-function readLines(text: string, since: number, into: Map<string, Request>): void {
+function readLines(file: string, text: string, since: number, into: Map<string, Request>): void {
   for (const line of text.split('\n')) {
     if (!line.includes('"usage"') || !line.includes('"assistant"')) continue;
     // the timestamp comes after the message, so a line older than the span is passed over without parsing it
@@ -38,7 +41,8 @@ function readLines(text: string, since: number, into: Map<string, Request>): voi
     const cache = (u.cache_creation ?? {}) as Record<string, unknown>;
     const write1h = count(cache.ephemeral_1h_input_tokens);
     const write5m = cache.ephemeral_5m_input_tokens === undefined ? Math.max(0, count(u.cache_creation_input_tokens) - write1h) : count(cache.ephemeral_5m_input_tokens);
-    into.set(`${String(m.id)}:${String(e.requestId)}`, {
+    // a line without a message id has nothing to match a copy by, so it counts on its own
+    into.set(typeof m.id === 'string' ? `${m.id}:${String(e.requestId)}` : `${file}#${into.size}`, {
       at: when, model: m.model,
       tokens: [count(u.input_tokens), write5m, write1h, count(u.cache_read_input_tokens), count(u.output_tokens)],
       fast: u.speed === 'fast', us: u.inference_geo === 'us',
@@ -58,7 +62,7 @@ async function scanFile(file: string, from: number, size: number, since: number,
       pos += bytesRead;
       const data = carry.length ? Buffer.concat([carry, buf.subarray(0, bytesRead)]) : buf.subarray(0, bytesRead);
       const last = data.lastIndexOf(10);
-      if (last !== -1) readLines(data.subarray(0, last + 1).toString('utf8'), since, into);
+      if (last !== -1) readLines(file, data.subarray(0, last + 1).toString('utf8'), since, into);
       carry = Buffer.from(data.subarray(last + 1));
     }
     return pos - carry.length;
@@ -77,15 +81,16 @@ function costOf(p: ModelPrice, r: Request): number {
 const period = (): SpendPeriod & { missing: Set<string> } =>
   ({ tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, unpriced: [], missing: new Set() });
 
-/** Claude Code's tokens today and over the last seven days, from every transcript under `projects`, priced by the list
+/** Claude Code's tokens over a span, today's and the week's, from every transcript under `projects`, priced by the list
  *  `prices` gives. A transcript is read once, then only what is added to it. */
 export function spendReader(o: { projects: string; prices: FetchPrices; now?: () => number }): FetchSpend {
   const now = o.now ?? Date.now;
   const scanned = new Map<string, Scanned>();
-  let pending: Promise<SpendSnapshot> | undefined;
+  let pending: Promise<{ requests: Map<string, Request>; list: Prices | undefined }> | undefined;
 
-  const read = async (): Promise<SpendSnapshot> => {
-    const t = now(), today = midnight(t), week = midnight(t, 6);
+  const scan = async () => {
+    // two days before this machine's week, so the span of a home in any other timezone falls inside it
+    const since = midnight(now(), 8);
     const prices = o.prices();
     let names: string[];
     try { names = (await fs.promises.readdir(o.projects, { recursive: true })).filter((n) => n.endsWith('.jsonl')); } catch { names = []; }
@@ -95,11 +100,11 @@ export function spendReader(o: { projects: string; prices: FetchPrices; now?: ()
       let st: fs.Stats;
       // a session can remove its transcript while this reads
       try { st = await fs.promises.stat(file); } catch { scanned.delete(file); continue; }
-      if (st.mtimeMs < week) { scanned.delete(file); continue; }
+      if (st.mtimeMs < since) { scanned.delete(file); continue; }
       let s = scanned.get(file);
-      if (s && s.size === st.size && s.mtimeMs === st.mtimeMs) continue;
-      if (!s || st.size < s.offset) s = { size: 0, mtimeMs: 0, offset: 0, requests: new Map() };
-      try { s.offset = await scanFile(file, s.offset, st.size, week, s.requests); } catch { continue; }
+      if (s && s.ino === st.ino && s.size === st.size && s.mtimeMs === st.mtimeMs) continue;
+      if (!s || s.ino !== st.ino || st.size < s.offset) s = { ino: st.ino, size: 0, mtimeMs: 0, offset: 0, requests: new Map() };
+      try { s.offset = await scanFile(file, s.offset, st.size, since, s.requests); } catch { scanned.delete(file); continue; }
       s.size = st.size;
       s.mtimeMs = st.mtimeMs;
       scanned.set(file, s);
@@ -107,7 +112,12 @@ export function spendReader(o: { projects: string; prices: FetchPrices; now?: ()
     // a request copied into a second transcript, as by a fork, counts once
     const requests = new Map<string, Request>();
     for (const s of scanned.values()) for (const [k, r] of s.requests) requests.set(k, r);
-    const list = await prices;
+    return { requests, list: await prices };
+  };
+
+  return async ({ today, week } = localSpan(now())) => {
+    pending ??= scan().finally(() => { pending = undefined; });
+    const { requests, list } = await pending;
     const spans = { today: period(), week: period() };
     for (const r of requests.values()) {
       if (r.at < week) continue;
@@ -123,10 +133,5 @@ export function spendReader(o: { projects: string; prices: FetchPrices; now?: ()
     }
     const out = ({ missing, ...p }: ReturnType<typeof period>): SpendPeriod => ({ ...p, unpriced: [...missing].sort() });
     return { today: out(spans.today), week: out(spans.week), priced: list !== undefined };
-  };
-
-  return () => {
-    pending ??= read().finally(() => { pending = undefined; });
-    return pending;
   };
 }

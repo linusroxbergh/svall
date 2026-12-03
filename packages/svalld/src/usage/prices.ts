@@ -13,6 +13,7 @@ export type FetchPrices = () => Promise<Prices | undefined>;
 const PRICES_URL = 'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json';
 const FRESH_MS = 24 * 3_600_000;
 const TIMEOUT_MS = 15_000;
+const RETRY_MS = 3_600_000;
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
 
@@ -48,12 +49,14 @@ export function parsePrices(raw: unknown): Prices {
 }
 
 /** The price list held in `file`, fetched again once a day. A stale copy answers at once while the fetch runs, and a
- *  fetch that fails keeps it; with no copy, the fetch is waited on and its failure answers no prices. */
+ *  fetch that fails keeps it and waits an hour to try again; with no copy, the first fetch is waited on and a failed one
+ *  answers no prices. */
 export function pricesFetcher(o: { file: string; url?: string; now?: () => number; fetch?: typeof fetch }): FetchPrices {
   const now = o.now ?? Date.now;
   const get = o.fetch ?? fetch;
   let held: { at: number; prices: Prices } | undefined;
   let pending: Promise<Prices | undefined> | undefined;
+  let failed = -Infinity;
   const read = (): typeof held => {
     try {
       const j = JSON.parse(fs.readFileSync(o.file, 'utf8')) as { at?: unknown; prices?: unknown };
@@ -68,15 +71,15 @@ export function pricesFetcher(o: { file: string; url?: string; now?: () => numbe
       if (!Object.keys(prices).length) throw new Error('no Claude prices in the list');
       held = { at: now(), prices };
       try { writeDurable(o.file, held); } catch { /* held in memory until the next day's fetch */ }
-    } catch { /* the copy held stands */ }
+    } catch { failed = now(); }
     return held?.prices;
   };
   return () => {
     held ??= read();
     const age = held ? now() - held.at : Infinity;
     if (held && age >= 0 && age < FRESH_MS) return Promise.resolve(held.prices);
-    pending ??= refresh().finally(() => { pending = undefined; });
-    return held ? Promise.resolve(held.prices) : pending;
+    if (!pending && now() - failed >= RETRY_MS) pending = refresh().finally(() => { pending = undefined; });
+    return held || !pending ? Promise.resolve(held?.prices) : pending;
   };
 }
 

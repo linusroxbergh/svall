@@ -80,6 +80,18 @@ describe('pricesFetcher', () => {
     expect(await get()).toEqual(prices);
   });
 
+  it('waits an hour after a failed fetch before it tries again', async () => {
+    let t = 0;
+    const fetch = vi.fn(async () => new Response('nope', { status: 503 }));
+    const get = pricesFetcher({ file: file(), now: () => t, fetch });
+    expect(await get()).toBeUndefined();
+    expect(await get()).toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    t += 3_600_000;
+    await get();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('answers no prices with no list held and none fetched', async () => {
     expect(await pricesFetcher({ file: file(), fetch: vi.fn(async () => new Response('nope', { status: 503 })) })()).toBeUndefined();
     expect(await pricesFetcher({ file: file(), fetch: ok({ 'gpt-6': LIST['gpt-6'] }) })()).toBeUndefined();
@@ -174,8 +186,33 @@ describe('spendReader', () => {
     expect((await read()).today.tokens.output).toBe(0);
   });
 
+  it('counts apart the replies that carry no message id', async () => {
+    const bare = (when: string, output: number) => JSON.stringify({ type: 'assistant', message: { model: 'claude-opus-5-5', usage: { output_tokens: output } }, timestamp: when }) + '\n';
+    write('-r/a.jsonl', bare(at(0), 1) + bare(at(0), 2));
+    write('-r/b.jsonl', bare(at(0), 4));
+    expect((await reader(prices)()).today.tokens.output).toBe(7);
+  });
+
+  it('reads again from the start a transcript replaced by another file', async () => {
+    const f = write('-r/s.jsonl', reply('a', at(0), 'claude-opus-5-5', { output: 1 }));
+    const read = reader(prices);
+    expect((await read()).today.tokens.output).toBe(1);
+    const tmp = path.join(dir, 'tmp');
+    fs.writeFileSync(tmp, reply('y', at(0), 'claude-opus-5-5', { output: 2 }) + reply('z', at(0), 'claude-opus-5-5', { output: 4 }));
+    fs.renameSync(tmp, f);
+    expect((await read()).today.tokens.output).toBe(6);
+  });
+
+  it('counts over the span it is given, as a home in another timezone asks', async () => {
+    write('-r/s.jsonl', reply('a', at(7, 20), 'claude-opus-5-5', { output: 1 }) + reply('b', at(0, 1), 'claude-opus-5-5', { output: 2 }));
+    const read = reader(prices);
+    expect((await read()).week.tokens.output).toBe(2);
+    const s = await read({ today: midnight(NOW) + 2 * 3_600_000, week: midnight(NOW, 7) + 18 * 3_600_000 });
+    expect([s.today.tokens.output, s.week.tokens.output]).toEqual([0, 3]);
+  });
+
   it('skips a transcript untouched since before the seven days, and answers nothing without any', async () => {
-    write('-r/old.jsonl', reply('a', at(0), 'claude-opus-5-5', { output: 1 }), midnight(NOW, 7));
+    write('-r/old.jsonl', reply('a', at(0), 'claude-opus-5-5', { output: 1 }), midnight(NOW, 9));
     expect((await reader(prices)()).week.tokens.output).toBe(0);
     fs.rmSync(dir, { recursive: true });
     expect(await reader(prices)()).toEqual({
@@ -192,8 +229,9 @@ describe('spend across machines', () => {
     return { today: p, week: p, priced };
   };
 
-  it('adds each machine\'s tokens and cost', () => {
-    expect(mergeSpend(snap(1, 10, ['claude-b']), [snap(2, 20, ['claude-a', 'claude-b'], false)])).toEqual(snap(3, 30, ['claude-a', 'claude-b']));
+  it('adds each machine\'s tokens and cost, priced while every machine had a price list', () => {
+    expect(mergeSpend(snap(1, 10, ['claude-b']), [snap(2, 20, ['claude-a', 'claude-b'])])).toEqual(snap(3, 30, ['claude-a', 'claude-b']));
+    expect(mergeSpend(snap(1, 10), [snap(0, 20, ['claude-a'], false)]).priced).toBe(false);
     expect(mergeSpend(snap(1, 10, [], false), [])).toEqual(snap(1, 10, [], false));
   });
 
