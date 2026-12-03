@@ -42,7 +42,7 @@ test('a dormant robot the open card walks to wakes once it has stayed in view a 
 });
 
 test('a card closed and opened again on a dormant robot wakes it at once', () => {
-  walkTo('c0');
+  walkTo('c1');
   act(() => { store.getState().closeCard(); store.getState().focus('c1'); });
   render(<TerminalArea id="c1" />);
   act(() => { vi.advanceTimersByTime(0); });
