@@ -634,8 +634,13 @@ describe('applyStatus', () => {
   it('holds the session cost to the cent, and keeps it through a reading without one', () => {
     const c = applyStatus(withAgent('idle'), { robotId: 'c_a', sessionId: 's', contextPct: 40, costUsd: 1.2345 });
     expect(c.agent?.costUsd).toBe(1.23);
-    expect(applyStatus(c, { robotId: 'c_a', sessionId: 's', contextPct: 40, costUsd: 1.2321 })).toBe(c);
     expect(applyStatus(c, { robotId: 'c_a', sessionId: 's', contextPct: 41 }).agent?.costUsd).toBe(1.23);
+  });
+  it('takes a cost that alone moves by less than a dime only with another change', () => {
+    const c = applyStatus(withAgent('idle'), { robotId: 'c_a', sessionId: 's', contextPct: 40, costUsd: 1.23 });
+    expect(applyStatus(c, { robotId: 'c_a', sessionId: 's', contextPct: 40, costUsd: 1.31 })).toBe(c);
+    expect(applyStatus(c, { robotId: 'c_a', sessionId: 's', contextPct: 41, costUsd: 1.31 }).agent?.costUsd).toBe(1.31);
+    expect(applyStatus(c, { robotId: 'c_a', sessionId: 's', contextPct: 40, costUsd: 1.34 }).agent?.costUsd).toBe(1.34);
   });
 });
 

@@ -8,6 +8,8 @@ export type Slot = { agent?: Agent; unread: boolean };
 const BLOCKING = new Set(['permission_prompt', 'worker_permission_prompt', 'elicitation_dialog', 'elicitation_url_dialog']);
 const TOOL_EVENTS = new Set(['PreToolUse', 'PostToolUse', 'PostToolUseFailure']);
 const TOOL_ACTIVITY_MS = 10_000;
+// a statusline comes with most API calls, and each moves the cost by cents
+const COST_STEP_CENTS = 10;
 
 const unask = (agent: Agent): void => { delete agent.askedTool; delete agent.askedFor; };
 
@@ -225,14 +227,16 @@ export function applyHook<T extends Slot>(c: T, e: HookEvent, now: number, alive
 }
 
 // Claude Code's own context and cost readings; a statusline from a session the robot has moved on from is stale.
-// Cost is held to the cent, so a reading that moves it less changes nothing
+// Cost is held to the cent, and a reading that moves only the cost, by less than a step, changes nothing
 export function applyStatus<T extends Slot>(c: T, e: StatusEvent): T {
   if (!c.agent) return c;
   if (e.sessionId && c.agent.sessionId !== e.sessionId) return c;
   const pct = Math.round(e.contextPct);
   const model = e.model ?? c.agent.model;
-  const costUsd = e.costUsd === undefined ? c.agent.costUsd : Math.round(e.costUsd * 100) / 100;
-  if (c.agent.contextPct === pct && c.agent.model === model && c.agent.costUsd === costUsd) return c;
+  const was = c.agent.costUsd;
+  const costUsd = e.costUsd === undefined ? was : Math.round(e.costUsd * 100) / 100;
+  const costMoved = costUsd !== undefined && (was === undefined || Math.abs(Math.round((costUsd - was) * 100)) >= COST_STEP_CENTS);
+  if (c.agent.contextPct === pct && c.agent.model === model && !costMoved) return c;
   const next = structuredClone(c);
   next.agent = { ...next.agent!, contextPct: pct, model, ...(costUsd !== undefined && { costUsd }) };
   return next;
