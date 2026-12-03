@@ -50,8 +50,8 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   const alpha = useRef(opacity);
   alpha.current = opacity;
 
-  // opening a dormant robot wakes it once it has stayed in view a moment, so passing by wakes nothing.
-  // One whose window is lost while open, bar a close for idleness, or that fails to wake or to resume, waits for the button
+  // opening a dormant robot wakes it; one the open card walks to wakes once it has stayed in view a moment, so passing by
+  // wakes nothing. One whose window is lost while open, bar a close for idleness, or that fails to wake or to resume, waits for the button
   const [held, setHeld] = useState(false);
   const [asked, setAsked] = useState(false);
   const windowId = c?.tmux?.windowId;
@@ -66,7 +66,7 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
     const t = setTimeout(() => {
       const cur = app.store.getState().fleet.robots[id];
       if (cur && !cur.tmux) void reviveRobot(deps(), id).then((ok) => { if (!ok) setHeld(true); });
-    }, 1000);
+    }, app.store.getState().cardWalked ? 1000 : 0);
     return () => clearTimeout(t);
   }, [id, second, dormant, held, failed, away, active]);
 

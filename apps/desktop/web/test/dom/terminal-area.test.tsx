@@ -20,16 +20,37 @@ beforeEach(() => {
 
 afterEach(() => { vi.useRealTimers(); });
 
-test('opening a dormant robot wakes it once it has stayed in view a moment', () => {
+test('opening a dormant robot wakes it at once', () => {
+  act(() => store.getState().focus('c1'));
   render(<TerminalArea id="c1" />);
   expect(screen.getByTestId('resuming')).toBeTruthy();
   expect(screen.queryByTestId('revive')).toBeNull();
+  act(() => { vi.advanceTimersByTime(0); });
+  expect(call).toHaveBeenCalledWith('robot.revive', { id: 'c1' });
+});
+
+// the card open on one robot, then taken to the dormant one
+const walkTo = (id: string) => act(() => { store.getState().focus('c0'); store.getState().focus(id); });
+
+test('a dormant robot the open card walks to wakes once it has stayed in view a moment', () => {
+  walkTo('c1');
+  render(<TerminalArea id="c1" />);
+  act(() => { vi.advanceTimersByTime(999); });
   expect(call).not.toHaveBeenCalled();
-  act(() => { vi.advanceTimersByTime(1000); });
+  act(() => { vi.advanceTimersByTime(1); });
+  expect(call).toHaveBeenCalledWith('robot.revive', { id: 'c1' });
+});
+
+test('a card closed and opened again on a dormant robot wakes it at once', () => {
+  walkTo('c0');
+  act(() => { store.getState().closeCard(); store.getState().focus('c1'); });
+  render(<TerminalArea id="c1" />);
+  act(() => { vi.advanceTimersByTime(0); });
   expect(call).toHaveBeenCalledWith('robot.revive', { id: 'c1' });
 });
 
 test('passing by a dormant robot wakes nothing', () => {
+  walkTo('c1');
   const { unmount } = render(<TerminalArea id="c1" />);
   act(() => { vi.advanceTimersByTime(500); });
   unmount();
