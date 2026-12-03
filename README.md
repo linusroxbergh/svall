@@ -291,6 +291,9 @@ binds when Svall first launches on the Mac stays with Ghostty until you claim it
 | Cmd+Shift+O | Open a fleet | Cmd+Q | Quit |
 | Cmd+Shift+S | Sidebar and side card | | |
 
+With an island or one of its robots selected and no terminal open, the arrow
+keys move between that island's robots.
+
 Clicking a link asks whether to open it in the robot's browser or
 yours, and selecting text copies it. With Shift held, a selection or middle-click
 goes to Ghostty instead of tmux: the selection copies and the middle-click pastes,

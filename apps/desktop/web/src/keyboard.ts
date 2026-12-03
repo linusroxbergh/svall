@@ -4,7 +4,7 @@ import { commitFocused } from './Field.js';
 import { frozenLine } from './placement.js';
 import { chordOf, resolve, type KeyAction } from './keys.js';
 import { isTerminal, mainLeft, showBrowser, shows, toggleBrowserRight } from './panes.js';
-import { robotsOf, firstOfNextIsland, isVeiled, neighbor, panesOf, selectedOf, STARRED } from './selectors.js';
+import { arrowFrom, robotsOf, firstOfNextIsland, isVeiled, neighbor, panesOf, selectedOf, STARRED, type Arrow } from './selectors.js';
 import { zoomBy } from './settings.js';
 import type { AppState, AppStore } from './store/index.js';
 import { secondKey, viewedId } from './terminals.js';
@@ -46,6 +46,17 @@ const islandFirst = (s: AppState): string | undefined => {
   const i = !s.selectedId && s.selectedIslandId ? s.fleet.islands[s.selectedIslandId] : undefined;
   return i && !i.collapsed ? robotsOf(s.fleet, i.id)[0]?.id : undefined;
 };
+
+// with an island or one of its robots picked and no terminal up, an arrow moves to another robot on that island
+const arrowTo = (s: AppState, arrow: Arrow): string | undefined => {
+  if (s.card) return undefined;
+  const first = islandFirst(s);
+  if (first) return first;
+  const c = s.selectedId ? s.fleet.robots[s.selectedId] : undefined;
+  return c && !s.fleet.islands[c.islandId]?.collapsed ? arrowFrom(s.fleet, c.id, arrow, s.view === 'map')?.id : undefined;
+};
+
+const ARROWS: Partial<Record<string, Arrow>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 export async function closeRobot(ctx: Deps, id: string): Promise<void> {
   const s = ctx.store.getState();
@@ -225,7 +236,7 @@ export function installKeyHandlers(ctx: KeyDeps, win: Window = window): () => vo
   const control = (e: KeyboardEvent): boolean => field(e) || (/^(BUTTON|A)$/.test(tag(e)) && keyFocused);
   // the editor owns its keys: Enter inserts a line, Escape closes its search panel
   const inEditor = (e: KeyboardEvent): boolean => Boolean((e.target as Element | null)?.closest?.('.cm-editor'));
-  // plain keys the page itself handles: Esc closes the card, Enter opens the selection's
+  // plain keys the page itself handles: Esc closes the card, Enter opens the selection's, the arrows walk its island
   const onPlain = (e: KeyboardEvent): boolean => {
     if (inEditor(e)) return false;
     if (e.key === 'Escape') {
@@ -235,10 +246,16 @@ export function installKeyHandlers(ctx: KeyDeps, win: Window = window): () => vo
       return true;
     }
     const s = ctx.store.getState();
-    // behind an overlay or a popup the selection is out of sight, so Enter is theirs
-    if (e.key === 'Enter' && !control(e) && !e.metaKey && !isVeiled(s) && !s.linkAsk && !s.usageOpen && !s.mobileOpen && !s.loadOpen && !s.feedbackOpen && !s.settingsOpen) {
+    // behind an overlay or a popup the selection is out of sight, so Enter and the arrows are theirs
+    const hidden = isVeiled(s) || !!s.linkAsk || s.usageOpen || s.mobileOpen || s.loadOpen || s.feedbackOpen || s.settingsOpen;
+    if (e.key === 'Enter' && !control(e) && !e.metaKey && !hidden) {
       // the key is spent here: a control still holding the focus must not activate on it as well
       if (s.selectedId) { e.preventDefault(); s.focus(s.selectedId); return true; }
+    }
+    const arrow = ARROWS[e.key];
+    if (arrow && !field(e) && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !hidden) {
+      const to = arrowTo(s, arrow);
+      if (to) { e.preventDefault(); goTo(ctx, to); return true; }
     }
     return false;
   };

@@ -91,6 +91,26 @@ export function firstOfNextIsland(f: FleetState, id: string | undefined): Robot 
   return undefined;
 }
 
+export type Arrow = 'up' | 'down' | 'left' | 'right';
+
+// the island-mate an arrow moves to: on the map the nearest whose cell lies that way, a cell aside costing two ahead;
+// on the board, which draws no island, the one before or after in the sidebar
+export function arrowFrom(f: FleetState, id: string, arrow: Arrow, onMap: boolean): Robot | undefined {
+  const from = f.robots[id];
+  if (!from) return undefined;
+  const crew = robotsOf(f, from.islandId);
+  const back = arrow === 'up' || arrow === 'left';
+  if (!onMap) return crew[crew.indexOf(from) + (back ? -1 : 1)];
+  const across = arrow === 'left' || arrow === 'right';
+  let best: Robot | undefined, least = Infinity;
+  for (const c of crew) {
+    const dx = c.cell.x - from.cell.x, dy = c.cell.y - from.cell.y;
+    const ahead = (back ? -1 : 1) * (across ? dx : dy), cost = ahead + 2 * Math.abs(across ? dy : dx);
+    if (ahead > 0 && cost < least) { best = c; least = cost; }
+  }
+  return best;
+}
+
 // why a terminal that lies dormant could not resume
 export const resumeErrorOf = (slot: { tmux?: unknown; resumeError?: string } | undefined): string | undefined =>
   slot && !slot.tmux ? slot.resumeError : undefined;
