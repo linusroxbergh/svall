@@ -708,6 +708,17 @@ runIf('Fleet prompts', () => {
     expect(fs.existsSync(task!)).toBe(false);
   });
 
+  it('answers a run handed over as an argument without waiting for the agent to report in', async () => {
+    const bin = makeHome();
+    fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\n', { mode: 0o755 });
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+    cleanup.push(async () => { vi.unstubAllEnvs(); });
+    const { fleet } = await boot({ runTimeoutMs: 60_000 });
+    const c = await fleet.createRobot({ islandId: 'home', cwd: '/tmp', command: 'claude', run: 'fix the flaky test' });
+    expect(c.runSent).toBe(true);
+    expect(c.agent).toBeUndefined();
+  });
+
   it('hands codex a pointer to its first prompt as an argument and follows its hooks', async () => {
     // the fake codex, for this test's own tmux server and the shell in its pane
     vi.stubEnv('PATH', `${path.join(import.meta.dirname, 'fixtures/bin')}:${process.env.PATH}`);

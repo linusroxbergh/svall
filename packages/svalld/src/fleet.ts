@@ -586,10 +586,10 @@ export class Fleet extends EventEmitter<Events> {
     await opening;
     this.refresh(id);
     if (!p.run) return this.robot(id);
-    const timeoutMs = this.deps.runTimeoutMs ?? RUN_TIMEOUT_MS;
-    let runSent = await this.prompts.waitForAgent(id, timeoutMs);
     // an agent has its prompt already, and submits it once it is up
     if (prompt) return { ...this.robot(id), runSent: true };
+    const timeoutMs = this.deps.runTimeoutMs ?? RUN_TIMEOUT_MS;
+    let runSent = await this.prompts.waitForAgent(id, timeoutMs);
     if (runSent) {
       // the window can die between the agent attaching and the send; the robot stays, without its prompt
       try { await this.run(id, p.run, true); } catch { runSent = false; }
