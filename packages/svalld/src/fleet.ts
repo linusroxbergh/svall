@@ -597,8 +597,8 @@ export class Fleet extends EventEmitter<Events> {
       // the window can die between the agent attaching and the send; the robot stays, without its prompt
       try { await this.run(id, p.run, true); } catch { runSent = false; }
     }
-    // Claude Code reports in only once its trust question for an unfamiliar directory is answered, so the wait can
-    // lapse with the pane sitting on that question
+    // an agent started some other way, as Claude Code by a wrapper, reports in only once its trust question for an
+    // unfamiliar directory is answered, so the wait can lapse with the pane sitting on that question
     if (!runSent) this.deps.log.error(`robot ${id}: no agent reported in within ${timeoutMs}ms, prompt not sent`);
     // a report waits on the run; the user's own first prompt is not it
     if (!runSent && p.report) this.deps.store.update((d) => { if (d.robots[id]) delete d.robots[id].report; });
