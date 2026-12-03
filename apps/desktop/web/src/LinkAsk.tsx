@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ContextItem, Robot } from '@svall/protocol';
 import { app } from './boot.js';
-import { openItem, openUrl } from './bridge.js';
+import { copyText, openItem, openUrl } from './bridge.js';
 import { openBeside, opensInside } from './browser.js';
 import { CloseX } from './CloseX.js';
 import { holdCutout } from './cutout.js';
@@ -60,6 +60,7 @@ export function LinkAsk() {
   if (!ask) return null;
   const here = () => { openBeside(app.store, app.browser(), ask.robotId, ask.url); app.store.getState().closeLinkAsk(); giveBack(ask.surface); };
   const outside = () => { openUrl(app.bridge, ask.url); app.store.getState().closeLinkAsk(); giveBack(ask.surface); };
+  const copy = () => { copyText(app.bridge, ask.url); app.store.getState().closeLinkAsk(); app.store.getState().showToast('Copied', 'ok'); giveBack(ask.surface); };
 
   return (
     <div className="linkask panel" ref={box} data-testid="link-ask" role="dialog" aria-label="Where should this link open"
@@ -75,6 +76,7 @@ export function LinkAsk() {
       </div>
       <button className="btn sm pri" data-testid="link-ask-here" onClick={here}>Open here</button>
       <button className="btn sm" data-testid="link-ask-outside" onClick={outside}>Open outside</button>
+      <button className="btn sm" data-testid="link-ask-copy" onClick={copy}>Copy link</button>
     </div>
   );
 }
