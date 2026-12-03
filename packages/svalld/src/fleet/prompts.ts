@@ -32,6 +32,8 @@ export class Prompts {
   private lanes = new Map<string, Promise<unknown>>();
   // the waits under way, which look again when a terminal's held prompts run out, as no change to the fleet says so
   private waiters = new Set<() => void>();
+  // robots launched with their first prompt whose agent has not reported in yet
+  private booting = new Set<string>();
 
   constructor(private deps: Deps) {}
 
@@ -73,6 +75,8 @@ export class Prompts {
     };
     const before = live()?.agent;
     asked(before);
+    // an agent launched with its first prompt takes nothing typed while it boots; what comes is held for the session it reports
+    if (!before && !term && this.booting.has(id)) return false;
     const screen = await this.deps.tmux.screen(paneId);
     const t = live();
     if (!t || t.tmux?.paneId !== paneId || !t.agent !== !before) return false;
@@ -209,6 +213,12 @@ export class Prompts {
       if (!c || !c.tmux) return false;
       return c.agent ? true : undefined;
     }, timeoutMs, false);
+  }
+
+  // a robot boots until its agent reports in, its window goes or the wait runs out
+  boot(id: string, timeoutMs: number): void {
+    this.booting.add(id);
+    void this.waitForAgent(id, timeoutMs).then(() => this.booting.delete(id));
   }
 
   holds(id: string): boolean {
