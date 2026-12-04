@@ -84,6 +84,15 @@ test('a worker that gave no reading is named', async () => {
   expect((await spendRows()).note).toBe('Claude Code on every machine but m_far, at API list prices');
 });
 
+test('a login on a plan shows its limits and no spend', async () => {
+  snap = { available: true, windows: [win('week', 'Week')] };
+  spend = { today: period(0, 0), week: period(0, 0), priced: true, plan: true };
+  render(<UsagePanel />);
+  await screen.findByTestId('usage-windows');
+  await vi.waitFor(() => expect(screen.queryByTestId('spend-loading')).toBeNull());
+  expect(screen.queryByTestId('spend')).toBeNull();
+});
+
 test('spend that cannot be read says why, and the limits still show', async () => {
   snap = { available: true, windows: [win('week', 'Week')] };
   spend = new Error('this daemon reads no spend');

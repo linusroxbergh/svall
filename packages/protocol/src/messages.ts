@@ -62,8 +62,9 @@ export type SpendPeriod = z.infer<typeof SpendPeriod>;
 // epoch ms: today from the asking machine's local midnight, week from midnight six days before it
 export const SpendSpan = z.object({ today: z.number(), week: z.number() });
 export type SpendSpan = z.infer<typeof SpendSpan>;
-// priced, whether every machine could read a price list; unread, the connected workers that gave no reading
-export const SpendSnapshot = z.object({ today: SpendPeriod, week: SpendPeriod, priced: z.boolean(), unread: z.array(MachineId).optional() });
+// priced, whether every machine could read a price list; unread, the connected workers that gave no reading;
+// plan, every machine's Claude login is on a subscription, which bills no tokens, so none are counted
+export const SpendSnapshot = z.object({ today: SpendPeriod, week: SpendPeriod, priced: z.boolean(), unread: z.array(MachineId).optional(), plan: z.literal(true).optional() });
 export type SpendSnapshot = z.infer<typeof SpendSnapshot>;
 
 // cpu is a percent of one core; mem is bytes

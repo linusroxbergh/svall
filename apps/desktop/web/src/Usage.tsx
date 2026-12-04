@@ -33,7 +33,7 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' 
 const KINDS: [keyof TokenCounts, string][] = [['input', 'Input'], ['output', 'Output'], ['cacheRead', 'Cache read'], ['cacheWrite', 'Cache write']];
 const total = (t: TokenCounts): number => t.input + t.output + t.cacheRead + t.cacheWrite;
 
-// Claude Code's tokens today and this week on every machine of the fleet, and what they cost at API list prices
+// Claude Code's tokens today and this week on every machine of the fleet, and what they cost at API list prices, for a login billed per token
 function Spend() {
   const [spend, setSpend] = useState<SpendSnapshot>();
   const [error, setError] = useState<string>();
@@ -51,6 +51,7 @@ function Spend() {
   // a reading already shown stays over a later failure
   if (error && !spend) return <div className="use-spend use-note" data-error data-testid="spend-error">{error}</div>;
   if (!spend) return <div className="use-spend use-note" data-testid="spend-loading">Reading token usage…</div>;
+  if (spend.plan) return null;
   const { today, week } = spend;
   const unpriced = [...new Set([...today.unpriced, ...week.unpriced])];
   const where = spend.unread?.length ? `Claude Code on every machine but ${spend.unread.map((m) => machines?.[m]?.name ?? m).join(', ')}` : 'Claude Code on every machine';

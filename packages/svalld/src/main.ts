@@ -85,6 +85,8 @@ export type Daemon = { port: number; token: string; store: Store; fleet: Fleet; 
 
 // how long a usage reading stands before the panel's next open pays for another
 const USAGE_TTL_MS = 60_000;
+// a login seldom changes plan, and an open panel asks for spend every minute
+const PLAN_TTL_MS = 15 * 60_000;
 // a worker's login and its answer, each worker at once, as the sheet's check waits
 const REACH_MS = 60_000;
 const LOOK_AGAIN_MS = 30_000;
@@ -429,10 +431,12 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const phone = links && new PhoneFallbacks({
     me, file: paths.phoneFallbacks, consent: paths.mirrorConsent, store, links, mobile, vapid, push, contact: config.mobile.pushContact, log,
   });
-  const usage = fleetUsage({ state: () => store.state, claude: cachedUsage(usageFetcher({ cwd: path.join(paths.home, 'usage'), envFile: paths.env }), USAGE_TTL_MS), runsHere: (c) => router.runsHere(c) });
+  const claudeUsage = cachedUsage(usageFetcher({ cwd: path.join(paths.home, 'usage'), envFile: paths.env }), USAGE_TTL_MS);
+  const usage = fleetUsage({ state: () => store.state, claude: claudeUsage, runsHere: (c) => router.runsHere(c) });
   // the home's usage panel counts a worker's robots as the worker reads them
   if (connection) calls['usage.get'] = () => usage();
-  const spend = spendReader({ projects: path.join(claude.dir, 'projects'), prices: pricesFetcher({ file: path.join(paths.cache, 'model-prices.json') }) });
+  const planUsage = cachedUsage(claudeUsage, PLAN_TTL_MS);
+  const spend = spendReader({ projects: path.join(claude.dir, 'projects'), prices: pricesFetcher({ file: path.join(paths.cache, 'model-prices.json') }), plan: async () => (await planUsage()).available });
   if (connection) calls['spend.get'] = (p) => spend(SpendSpan.optional().parse((p as { span?: unknown } | undefined)?.span));
 
   // what only a home runs, each off while the fleet moves and on again if it stays: set as the daemon starts

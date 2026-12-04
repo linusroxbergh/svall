@@ -24,7 +24,8 @@ const addPeriods = (a: SpendPeriod, b: SpendPeriod): SpendPeriod => ({
   unpriced: [...new Set([...a.unpriced, ...b.unpriced])].sort(),
 });
 
-/** Each machine's spend added up; priced while every machine could read a price list. */
+/** Each machine's spend added up; priced while every machine could read a price list, on a plan while every machine is. */
 export const mergeSpend = (home: SpendSnapshot, workers: SpendSnapshot[]): SpendSnapshot => workers.reduce((sum, w) => ({
   today: addPeriods(sum.today, w.today), week: addPeriods(sum.week, w.week), priced: sum.priced && w.priced,
+  ...(sum.plan && w.plan && { plan: true as const }),
 }), home);

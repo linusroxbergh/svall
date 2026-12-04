@@ -80,10 +80,11 @@ function costOf(p: ModelPrice, r: Request): number {
 
 const period = (): SpendPeriod & { missing: Set<string> } =>
   ({ tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, unpriced: [], missing: new Set() });
+const out = ({ missing, ...p }: ReturnType<typeof period>): SpendPeriod => ({ ...p, unpriced: [...missing].sort() });
 
 /** Claude Code's tokens over a span, today's and the week's, from every transcript under `projects`, priced by the list
- *  `prices` gives. A transcript is read once, then only what is added to it. */
-export function spendReader(o: { projects: string; prices: FetchPrices; now?: () => number }): FetchSpend {
+ *  `prices` gives, or none while `plan` says the login is on a subscription. A transcript is read once, then only what is added to it. */
+export function spendReader(o: { projects: string; prices: FetchPrices; plan?: () => Promise<boolean>; now?: () => number }): FetchSpend {
   const now = o.now ?? Date.now;
   const scanned = new Map<string, Scanned>();
   let pending: Promise<{ requests: Map<string, Request>; list: Prices | undefined }> | undefined;
@@ -116,6 +117,8 @@ export function spendReader(o: { projects: string; prices: FetchPrices; now?: ()
   };
 
   return async ({ today, week } = localSpan(now())) => {
+    // a login whose plan could not be read is counted
+    if (await o.plan?.().catch(() => false)) return { today: out(period()), week: out(period()), priced: true, plan: true };
     pending ??= scan().finally(() => { pending = undefined; });
     const { requests, list } = await pending;
     const spans = { today: period(), week: period() };
@@ -131,7 +134,6 @@ export function spendReader(o: { projects: string; prices: FetchPrices; now?: ()
         else span.missing.add(r.model);
       }
     }
-    const out = ({ missing, ...p }: ReturnType<typeof period>): SpendPeriod => ({ ...p, unpriced: [...missing].sort() });
     return { today: out(spans.today), week: out(spans.week), priced: list !== undefined };
   };
 }
