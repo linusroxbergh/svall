@@ -54,7 +54,7 @@ function Spend() {
   if (spend.plan) return null;
   const { today, week } = spend;
   const unpriced = [...new Set([...today.unpriced, ...week.unpriced])];
-  const where = spend.unread?.length ? `Claude Code on every machine but ${spend.unread.map((m) => machines?.[m]?.name ?? m).join(', ')}` : 'Claude Code on every machine';
+  const where = spend.unread?.length ? `Claude Code billed per token on every machine but ${spend.unread.map((m) => machines?.[m]?.name ?? m).join(', ')}` : 'Claude Code billed per token on every machine';
   const row = (label: string, a: string, b: string, sub?: boolean) => (
     <div className="use-spend-row" data-sub={sub || undefined} key={label}><span>{label}</span><b className="tnum">{a}</b><b className="tnum">{b}</b></div>
   );

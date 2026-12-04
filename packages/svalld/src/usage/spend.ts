@@ -11,6 +11,8 @@ type Request = { at: number; model: string; tokens: [input: number, write5m: num
 type Scanned = { ino: number; size: number; mtimeMs: number; offset: number; requests: Map<string, Request> };
 
 const CHUNK = 4 * 1024 * 1024;
+// a login seldom changes plan, and an open panel asks for spend every minute
+const PLAN_MS = 15 * 60_000;
 const STAMP = '"timestamp":"';
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -88,6 +90,16 @@ export function spendReader(o: { projects: string; prices: FetchPrices; plan?: (
   const now = o.now ?? Date.now;
   const scanned = new Map<string, Scanned>();
   let pending: Promise<{ requests: Map<string, Request>; list: Prices | undefined }> | undefined;
+  let plan: { at: number; on: boolean } | undefined;
+
+  // a plan that could not be read stands as last read, and a login never read is counted
+  const onPlan = async (): Promise<boolean> => {
+    if (!o.plan) return false;
+    const t = now(), age = plan ? t - plan.at : Infinity;
+    if (plan && age >= 0 && age < PLAN_MS) return plan.on;
+    plan = { at: t, on: await o.plan().catch(() => plan?.on ?? false) };
+    return plan.on;
+  };
 
   const scan = async () => {
     // two days before this machine's week, so the span of a home in any other timezone falls inside it
@@ -117,8 +129,7 @@ export function spendReader(o: { projects: string; prices: FetchPrices; plan?: (
   };
 
   return async ({ today, week } = localSpan(now())) => {
-    // a login whose plan could not be read is counted
-    if (await o.plan?.().catch(() => false)) return { today: out(period()), week: out(period()), priced: true, plan: true };
+    if (await onPlan()) return { today: out(period()), week: out(period()), priced: true, plan: true };
     pending ??= scan().finally(() => { pending = undefined; });
     const { requests, list } = await pending;
     const spans = { today: period(), week: period() };
