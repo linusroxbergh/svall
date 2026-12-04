@@ -1,0 +1,4 @@
+- The Usage panel shows Claude Code tokens and cost for today and the last 7 days.
+- Arrow keys move between an island's robots.
+- The link prompt has a Copy link button.
+- Opening a sleeping robot wakes it right away.
