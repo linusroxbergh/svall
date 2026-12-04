@@ -11,6 +11,8 @@ type Request = { at: number; model: string; tokens: [input: number, write5m: num
 type Scanned = { ino: number; size: number; mtimeMs: number; offset: number; requests: Map<string, Request> };
 
 const CHUNK = 4 * 1024 * 1024;
+// a login seldom changes plan, and an open panel asks for spend every minute
+const PLAN_MS = 15 * 60_000;
 const STAMP = '"timestamp":"';
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -80,13 +82,24 @@ function costOf(p: ModelPrice, r: Request): number {
 
 const period = (): SpendPeriod & { missing: Set<string> } =>
   ({ tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, unpriced: [], missing: new Set() });
+const out = ({ missing, ...p }: ReturnType<typeof period>): SpendPeriod => ({ ...p, unpriced: [...missing].sort() });
 
 /** Claude Code's tokens over a span, today's and the week's, from every transcript under `projects`, priced by the list
- *  `prices` gives. A transcript is read once, then only what is added to it. */
-export function spendReader(o: { projects: string; prices: FetchPrices; now?: () => number }): FetchSpend {
+ *  `prices` gives, or none while `plan` says the login is on a subscription. A transcript is read once, then only what is added to it. */
+export function spendReader(o: { projects: string; prices: FetchPrices; plan?: () => Promise<boolean>; now?: () => number }): FetchSpend {
   const now = o.now ?? Date.now;
   const scanned = new Map<string, Scanned>();
   let pending: Promise<{ requests: Map<string, Request>; list: Prices | undefined }> | undefined;
+  let plan: { at: number; on: boolean } | undefined;
+
+  // a plan that could not be read stands as last read, and a login never read is counted
+  const onPlan = async (): Promise<boolean> => {
+    if (!o.plan) return false;
+    const t = now(), age = plan ? t - plan.at : Infinity;
+    if (plan && age >= 0 && age < PLAN_MS) return plan.on;
+    plan = { at: t, on: await o.plan().catch(() => plan?.on ?? false) };
+    return plan.on;
+  };
 
   const scan = async () => {
     // two days before this machine's week, so the span of a home in any other timezone falls inside it
@@ -116,6 +129,7 @@ export function spendReader(o: { projects: string; prices: FetchPrices; now?: ()
   };
 
   return async ({ today, week } = localSpan(now())) => {
+    if (await onPlan()) return { today: out(period()), week: out(period()), priced: true, plan: true };
     pending ??= scan().finally(() => { pending = undefined; });
     const { requests, list } = await pending;
     const spans = { today: period(), week: period() };
@@ -131,7 +145,6 @@ export function spendReader(o: { projects: string; prices: FetchPrices; now?: ()
         else span.missing.add(r.model);
       }
     }
-    const out = ({ missing, ...p }: ReturnType<typeof period>): SpendPeriod => ({ ...p, unpriced: [...missing].sort() });
     return { today: out(spans.today), week: out(spans.week), priced: list !== undefined };
   };
 }

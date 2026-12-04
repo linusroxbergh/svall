@@ -65,23 +65,32 @@ test('the panel shows today\'s and the week\'s cost and tokens under the limits,
     ['Cost', '$407.99', '$2,951.15'], ['Tokens', '816M', '839M'],
     ['Input', '10.2k', '10.2k'], ['Output', '2.83M', '26M'], ['Cache read', '789M', '789M'], ['Cache write', '24.9M', '24.9M'],
   ]);
-  expect(note).toBe('Claude Code on every machine, at API list prices');
+  expect(note).toBe('Claude Code billed per token on every machine, at API list prices');
 });
 
 test('a model without a price is named, and without a price list cost is left out', async () => {
   snap = { available: true, windows: [win('week', 'Week')] };
   spend = { today: period(1, 1), week: period(2, 2, ['claude-fable-9']), priced: true };
-  expect((await spendRows()).note).toBe('Claude Code on every machine, at API list prices. No price yet for claude-fable-9, so its tokens add no cost');
+  expect((await spendRows()).note).toBe('Claude Code billed per token on every machine, at API list prices. No price yet for claude-fable-9, so its tokens add no cost');
   spend = { today: period(0, 1, ['claude-opus-5-5']), week: period(0, 2, ['claude-opus-5-5']), priced: false };
   const { rows, note } = await spendRows();
   expect(rows[0]).toEqual(['Cost', '–', '–']);
-  expect(note).toBe('Claude Code on every machine; the price list could not be read');
+  expect(note).toBe('Claude Code billed per token on every machine; the price list could not be read');
 });
 
 test('a worker that gave no reading is named', async () => {
   snap = { available: true, windows: [win('week', 'Week')] };
   spend = { today: period(1, 1), week: period(2, 2), priced: true, unread: ['m_far'] as SpendSnapshot['unread'] };
-  expect((await spendRows()).note).toBe('Claude Code on every machine but m_far, at API list prices');
+  expect((await spendRows()).note).toBe('Claude Code billed per token on every machine but m_far, at API list prices');
+});
+
+test('a login on a plan shows its limits and no spend', async () => {
+  snap = { available: true, windows: [win('week', 'Week')] };
+  spend = { today: period(0, 0), week: period(0, 0), priced: true, plan: true };
+  render(<UsagePanel />);
+  await screen.findByTestId('usage-windows');
+  await vi.waitFor(() => expect(screen.queryByTestId('spend-loading')).toBeNull());
+  expect(screen.queryByTestId('spend')).toBeNull();
 });
 
 test('spend that cannot be read says why, and the limits still show', async () => {

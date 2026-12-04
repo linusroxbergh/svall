@@ -429,10 +429,11 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const phone = links && new PhoneFallbacks({
     me, file: paths.phoneFallbacks, consent: paths.mirrorConsent, store, links, mobile, vapid, push, contact: config.mobile.pushContact, log,
   });
-  const usage = fleetUsage({ state: () => store.state, claude: cachedUsage(usageFetcher({ cwd: path.join(paths.home, 'usage'), envFile: paths.env }), USAGE_TTL_MS), runsHere: (c) => router.runsHere(c) });
+  const claudeUsage = cachedUsage(usageFetcher({ cwd: path.join(paths.home, 'usage'), envFile: paths.env }), USAGE_TTL_MS);
+  const usage = fleetUsage({ state: () => store.state, claude: claudeUsage, runsHere: (c) => router.runsHere(c) });
   // the home's usage panel counts a worker's robots as the worker reads them
   if (connection) calls['usage.get'] = () => usage();
-  const spend = spendReader({ projects: path.join(claude.dir, 'projects'), prices: pricesFetcher({ file: path.join(paths.cache, 'model-prices.json') }) });
+  const spend = spendReader({ projects: path.join(claude.dir, 'projects'), prices: pricesFetcher({ file: path.join(paths.cache, 'model-prices.json') }), plan: async () => (await claudeUsage()).available });
   if (connection) calls['spend.get'] = (p) => spend(SpendSpan.optional().parse((p as { span?: unknown } | undefined)?.span));
 
   // what only a home runs, each off while the fleet moves and on again if it stays: set as the daemon starts

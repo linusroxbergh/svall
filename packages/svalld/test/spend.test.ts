@@ -211,6 +211,38 @@ describe('spendReader', () => {
     expect([s.today.tokens.output, s.week.tokens.output]).toEqual([0, 3]);
   });
 
+  it('counts nothing for a login on a plan, and counts a login whose plan could not be read', async () => {
+    write('-r/s.jsonl', reply('a', at(0), 'claude-opus-5-5', { output: 1 }));
+    const prices = vi.fn(async () => undefined);
+    const plan = (on: () => Promise<boolean>) => spendReader({ projects: dir, prices, plan: on, now: () => NOW })();
+    expect(await plan(async () => true)).toMatchObject({ today: { tokens: { output: 0 }, costUsd: 0 }, week: { tokens: { output: 0 }, costUsd: 0 }, plan: true });
+    expect(prices).not.toHaveBeenCalled();
+    expect((await plan(async () => false)).today.tokens.output).toBe(1);
+    const unread = await plan(async () => { throw new Error('logged out'); });
+    expect([unread.today.tokens.output, unread.plan]).toEqual([1, undefined]);
+  });
+
+  it('holds the plan a quarter hour, and one that could not be read as it was last read', async () => {
+    write('-r/s.jsonl', reply('a', at(0), 'claude-opus-5-5', { output: 1 }));
+    let t = NOW, answer = async () => true;
+    const asked = vi.fn(() => answer());
+    const read = spendReader({ projects: dir, prices: async () => prices, plan: asked, now: () => t });
+    expect((await read()).plan).toBe(true);
+    answer = async () => { throw new Error('timed out'); };
+    t += 14 * 60_000;
+    expect((await read()).plan).toBe(true);
+    expect(asked).toHaveBeenCalledTimes(1);
+    t += 2 * 60_000;
+    expect((await read()).plan).toBe(true);
+    t += 5 * 60_000;
+    expect((await read()).plan).toBe(true);
+    expect(asked).toHaveBeenCalledTimes(2);
+    answer = async () => false;
+    t += 15 * 60_000;
+    expect(await read()).toMatchObject({ today: { tokens: { output: 1 } } });
+    expect(asked).toHaveBeenCalledTimes(3);
+  });
+
   it('skips a transcript untouched since before the seven days, and answers nothing without any', async () => {
     write('-r/old.jsonl', reply('a', at(0), 'claude-opus-5-5', { output: 1 }), midnight(NOW, 9));
     expect((await reader(prices)()).week.tokens.output).toBe(0);
@@ -233,6 +265,13 @@ describe('spend across machines', () => {
     expect(mergeSpend(snap(1, 10, ['claude-b']), [snap(2, 20, ['claude-a', 'claude-b'])])).toEqual(snap(3, 30, ['claude-a', 'claude-b']));
     expect(mergeSpend(snap(1, 10), [snap(0, 20, ['claude-a'], false)]).priced).toBe(false);
     expect(mergeSpend(snap(1, 10, [], false), [])).toEqual(snap(1, 10, [], false));
+  });
+
+  it('is on a plan only while every machine is', () => {
+    const plan = { ...snap(0, 0), plan: true as const };
+    expect(mergeSpend(plan, [plan]).plan).toBe(true);
+    expect(mergeSpend(plan, [snap(2, 20)])).toEqual(snap(2, 20));
+    expect(mergeSpend(snap(2, 20), [plan]).plan).toBeUndefined();
   });
 
   it('spend.get answers this machine\'s reading, and refuses on a daemon that reads none', async () => {
