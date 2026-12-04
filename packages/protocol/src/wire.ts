@@ -3,7 +3,7 @@ import type { MethodName } from './messages.js';
 
 // what a client needs for every call to a daemon, without the schemas of the calls themselves
 
-// how long the daemon waits for a fresh agent to attach before it answers robot.create with a run
+// how long robot.create waits for a fresh agent to attach before typing a run it could not hand over at launch
 export const RUN_TIMEOUT_MS = 30_000;
 /** How long robot.create may clone a remote into its folder: svalld's clone git gives up then. */
 export const CLONE_TIMEOUT_MS = 600_000;
@@ -51,7 +51,7 @@ export const serverWait = (method: MethodName, params: unknown): number => {
   if (method === 'home.connection' || method === 'fleet.homeCheck' || method === 'fleet.homeMove') return HOME_CONNECTION_MS;
   if (method === 'fleet.freeze') return FREEZE_MS;
   if (method === 'retro.plan') return RETRO_PLAN_TIMEOUT_MS;
-  // each fix may start a robot, which waits for its agent as robot.create with a run does
+  // each fix may start a robot, allowed what robot.create with a run is
   if (method === 'retro.mark') return ((params as { marks?: { action?: string }[] }).marks ?? []).filter((m) => m.action === 'fix').length * RUN_TIMEOUT_MS;
   if (method === 'mobile.set') return MOBILE_SET_TIMEOUT_MS;
   if (method === 'fleets.create' || method === 'fleets.start') return FLEET_START_TIMEOUT_MS;

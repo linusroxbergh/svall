@@ -55,6 +55,8 @@ export type UiState = {
   // new only makes one
   fleetPicker?: 'bare' | 'menu' | 'new';
   card?: string;
+  // the card came to its robot from another's, as a walk through robots with it open does
+  cardWalked: boolean;
   cardSize: CardSize;
   active: boolean;
   terminals: Record<string, Terminal>;
@@ -204,6 +206,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     deletingIsland: undefined,
     deletingColumn: undefined,
     card: undefined,
+    cardWalked: false,
     cardSize: 'half',
     active: true,
     terminals: {},
@@ -250,7 +253,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     // a robot's terminal is its card
     focus: (id) => {
       storage?.setFocus(id);
-      set({ card: id, focusedId: id, selectedId: id, selectedIslandId: undefined });
+      set((s) => ({ card: id, cardWalked: s.card === id ? s.cardWalked : s.card !== undefined, focusedId: id, selectedId: id, selectedIslandId: undefined }));
     },
     setStarredRow: (id) => set({ starredRow: id }),
     closeCard: () => set({ card: undefined }),

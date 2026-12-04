@@ -101,6 +101,15 @@ describe('store', () => {
     store.getState().focus('c0');
     expect(store.getState()).toMatchObject({ view: 'map', card: 'c0', focusedId: 'c0' });
   });
+  it('focus on the robot whose card is open keeps how the card came to it', () => {
+    const store = createAppStore();
+    store.getState().focus('c1');
+    store.getState().focus('c1');
+    expect(store.getState().cardWalked).toBe(false);
+    store.getState().focus('c0');
+    store.getState().focus('c0');
+    expect(store.getState().cardWalked).toBe(true);
+  });
   it('a return from the board asks the map for an automatic arrange, unless auto-arrange is off', () => {
     const store = createAppStore(memStorage(), 'board');
     store.getState().setView('map');

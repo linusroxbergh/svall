@@ -282,8 +282,8 @@ export async function newNamedRobot(d: ActionDeps, p: { name: string; note: stri
   return c.id;
 }
 
-// the fleet answers a start only once the agent has booted, but the crew member is in the mirror long
-// before, so it is selected from there; a selection made meanwhile (away from `before`) is the user's
+// the crew member can reach the mirror before the fleet answers its start, so it is selected from there;
+// a selection made meanwhile (away from `before`) is the user's
 function selectOnArrival(d: ActionDeps, before: string | undefined): () => void {
   const known = new Set(Object.keys(d.store.getState().fleet.robots));
   const stop = d.store.subscribe((s) => {

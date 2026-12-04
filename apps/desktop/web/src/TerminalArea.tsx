@@ -50,8 +50,8 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   const alpha = useRef(opacity);
   alpha.current = opacity;
 
-  // opening a dormant robot wakes it once it has stayed in view a moment, so passing by wakes nothing.
-  // One whose window is lost while open, bar a close for idleness, or that fails to wake or to resume, waits for the button
+  // opening a dormant robot wakes it; one the open card walks to wakes once it has stayed in view a moment, so passing by
+  // wakes nothing. One whose window is lost while open, bar a close for idleness, or that fails to wake or to resume, waits for the button
   const [held, setHeld] = useState(false);
   const [asked, setAsked] = useState(false);
   const windowId = c?.tmux?.windowId;
@@ -61,12 +61,16 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
     return () => { if (!closedForIdleness(app.store.getState().fleet, id)) setHeld(true); };
   }, [windowId]);
   const active = useApp((s) => s.active);
+  // only the terminal's first look wakes at once; a later one waits too, so the hold of a window lost while open lands first
+  const opening = useRef(true);
   useEffect(() => {
+    const first = opening.current;
+    opening.current = false;
     if (second || !dormant || held || failed || away || !active) return;
     const t = setTimeout(() => {
       const cur = app.store.getState().fleet.robots[id];
       if (cur && !cur.tmux) void reviveRobot(deps(), id).then((ok) => { if (!ok) setHeld(true); });
-    }, 1000);
+    }, first && !app.store.getState().cardWalked ? 0 : 1000);
     return () => clearTimeout(t);
   }, [id, second, dormant, held, failed, away, active]);
 

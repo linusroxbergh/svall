@@ -20,16 +20,37 @@ beforeEach(() => {
 
 afterEach(() => { vi.useRealTimers(); });
 
-test('opening a dormant robot wakes it once it has stayed in view a moment', () => {
+test('opening a dormant robot wakes it at once', () => {
+  act(() => store.getState().focus('c1'));
   render(<TerminalArea id="c1" />);
   expect(screen.getByTestId('resuming')).toBeTruthy();
   expect(screen.queryByTestId('revive')).toBeNull();
+  act(() => { vi.advanceTimersByTime(0); });
+  expect(call).toHaveBeenCalledWith('robot.revive', { id: 'c1' });
+});
+
+// the card open on one robot, then taken to the dormant one
+const walkTo = (id: string) => act(() => { store.getState().focus('c0'); store.getState().focus(id); });
+
+test('a dormant robot the open card walks to wakes once it has stayed in view a moment', () => {
+  walkTo('c1');
+  render(<TerminalArea id="c1" />);
+  act(() => { vi.advanceTimersByTime(999); });
   expect(call).not.toHaveBeenCalled();
-  act(() => { vi.advanceTimersByTime(1000); });
+  act(() => { vi.advanceTimersByTime(1); });
+  expect(call).toHaveBeenCalledWith('robot.revive', { id: 'c1' });
+});
+
+test('a card closed and opened again on a dormant robot wakes it at once', () => {
+  walkTo('c1');
+  act(() => { store.getState().closeCard(); store.getState().focus('c1'); });
+  render(<TerminalArea id="c1" />);
+  act(() => { vi.advanceTimersByTime(0); });
   expect(call).toHaveBeenCalledWith('robot.revive', { id: 'c1' });
 });
 
 test('passing by a dormant robot wakes nothing', () => {
+  walkTo('c1');
   const { unmount } = render(<TerminalArea id="c1" />);
   act(() => { vi.advanceTimersByTime(500); });
   unmount();
@@ -45,6 +66,22 @@ test('a robot that goes dormant while open waits for the button', () => {
   act(() => { vi.advanceTimersByTime(1000); });
   expect(screen.getByTestId('revive')).toBeTruthy();
   expect(call).not.toHaveBeenCalled();
+});
+
+test('a window lost while its opened card is in view waits for the button, said outside act as svalld says it', async () => {
+  vi.useRealTimers();
+  act(() => store.getState().focus('c0'));
+  render(<TerminalArea id="c0" />);
+  const f = fleet();
+  delete f.robots.c0.tmux;
+  const g = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  g.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    await new Promise<void>((r) => setTimeout(() => { store.getState().setFleet(f); r(); }, 5));
+    await new Promise((r) => setTimeout(r, 300));
+  } finally { g.IS_REACT_ACT_ENVIRONMENT = true; }
+  expect(screen.getByTestId('revive')).toBeTruthy();
+  expect(call).not.toHaveBeenCalledWith('robot.revive', { id: 'c0' });
 });
 
 const closedForIdleness = () => {

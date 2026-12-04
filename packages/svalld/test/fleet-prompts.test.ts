@@ -708,6 +708,48 @@ runIf('Fleet prompts', () => {
     expect(fs.existsSync(task!)).toBe(false);
   });
 
+  it('answers a run handed over as an argument without waiting for the agent to report in', async () => {
+    const bin = makeHome();
+    fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\n', { mode: 0o755 });
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+    cleanup.push(async () => { vi.unstubAllEnvs(); });
+    const { fleet } = await boot({ runTimeoutMs: 60_000 });
+    const c = await fleet.createRobot({ islandId: 'home', cwd: '/tmp', command: 'claude', run: 'fix the flaky test' });
+    expect(c.runSent).toBe(true);
+    expect(c.agent).toBeUndefined();
+  });
+
+  describe('a prompt run into an agent launched with its run', () => {
+    // a stand-in claude that exits at once, leaving the shell in front and no agent on record
+    async function launched(runTimeoutMs: number) {
+      const bin = makeHome();
+      fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\n', { mode: 0o755 });
+      vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+      cleanup.push(async () => { vi.unstubAllEnvs(); });
+      const b = await boot({ runTimeoutMs, pollMs: 60_000 });
+      const lead = await b.fleet.createRobot({ islandId: 'home', cwd: '/tmp', name: 'lead' });
+      const c = await b.fleet.createRobot({ islandId: 'home', cwd: '/tmp', command: 'claude', run: 'fix the flaky test' });
+      return { ...b, lead, c, typed: vi.spyOn(b.tmux, 'sendLine').mockResolvedValue(undefined) };
+    }
+
+    it('is held while the agent boots, and goes to the session that reports in', async () => {
+      const { fleet, tmux, lead, c, typed } = await launched(60_000);
+      expect(await fleet.send(c.id, lead.id, 'also check the docs')).toBe('queued');
+      expect(await fleet.run(c.id, 'and the changelog', true)).toBe('queued');
+      vi.spyOn(tmux, 'screen').mockResolvedValue(pane('claude-empty'));
+      await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'SessionStart', sessionId: 'sess', transcriptPath: '/nope' } });
+      await waitFor(() => typed.mock.calls.length === 1);
+      expect(typed.mock.calls[0][1]).toContain('also check the docs');
+    });
+
+    it('is dropped, not typed into the shell, when the agent never reports in', async () => {
+      const { fleet, c, typed } = await launched(300);
+      expect(await fleet.run(c.id, 'ls', true)).toBe('queued');
+      await waitFor(() => !fleet['prompts'].holds(c.id));
+      expect(typed).not.toHaveBeenCalled();
+    });
+  });
+
   it('hands codex a pointer to its first prompt as an argument and follows its hooks', async () => {
     // the fake codex, for this test's own tmux server and the shell in its pane
     vi.stubEnv('PATH', `${path.join(import.meta.dirname, 'fixtures/bin')}:${process.env.PATH}`);

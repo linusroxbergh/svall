@@ -17,7 +17,7 @@ export function MissionPrompt() {
   // a prompt sent or given up leaves the field empty; one the other dialog's key closed waits for the next open
   const close = () => { setText(''); app.store.getState().setMissionPrompt(false); };
 
-  // the fleet answers only once the agent boots, so the dialog closes as the prompt is in; a refusal brings it back,
+  // the dialog closes as the prompt is in, before the fleet answers; a refusal brings it back,
   // its text filling only a field still empty, and clears the layer of any dialog opened meanwhile
   const send = () => {
     const prompt = text.trim();
