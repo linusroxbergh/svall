@@ -1,0 +1,1 @@
+- The Usage panel shows tokens and cost only when your Claude login is billed per token.
