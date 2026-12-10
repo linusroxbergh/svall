@@ -139,6 +139,7 @@ export class Fleet extends EventEmitter<Events> {
     this.poll = new Poll({
       ...deps, refreshModels: () => this.refreshCodexModels(), scribe: this.scribe, listWindows: () => this.listWindows(), endIdleAgents: () => this.endIdleAgents(),
       resuming: this.resuming, ending: this.ending, track, processes: this.sleep.processes, runsHere,
+      pollMonitors: () => this.agentEvents.pollMonitors(runsHere),
     });
     this.agentEvents = new AgentEvents({
       store, config, log, render: (island, c) => this.render(island, c), refreshLinks: deps.refreshLinks ?? refreshLinks,

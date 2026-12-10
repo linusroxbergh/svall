@@ -33,6 +33,7 @@ const SERVER_CHECK_MS = 60_000;
 export class AgentEvents {
   private hookCwd = new Map<string, string>();
   private rolloutMark = new Map<string, RolloutMark>();
+  private monitorMark = new Map<string, RolloutMark>();
   private servers = new Map<number, { server: Promise<boolean>; at: number }>();
   private listing?: Promise<Proc[]>;
   private chains = new Map<string, Promise<unknown>>();
@@ -67,6 +68,29 @@ export class AgentEvents {
         if ('hook' in e && next.agent?.kind === 'codex' && next.agent.transcriptPath) {
           const t = lastTokenCount(readTail(next.agent.transcriptPath, 64 * 1024));
           if (t) next = applyStatus(next, { robotId: ev.robotId, sessionId: next.agent.sessionId, contextPct: t.pct });
+        }
+        // Codex exposes yielded command sessions in rollout world-state snapshots, not as Monitor hooks.
+        // Follow each terminal separately, and never let a nested run change the holder's indicator.
+        if ('hook' in e && e.hook.backend === 'codex' && !e.hook.agentId && next.agent?.kind === 'codex'
+          && (!e.hook.sessionId || e.hook.sessionId === next.agent.sessionId)
+          && (!e.hook.pid || !next.agent.pid || e.hook.pid === next.agent.pid)) {
+          const key = `${ev.robotId}:${ev.term ?? 1}`;
+          const file = next.agent.transcriptPath;
+          if (e.hook.name === 'SessionStart') {
+            this.monitorMark.delete(key);
+            next = structuredClone(next);
+            delete next.agent?.monitors;
+            if (file) {
+              try { this.monitorMark.set(key, { file, offset: fs.statSync(file).size }); } catch { /* rollout not written yet */ }
+            }
+          } else if (file) {
+            const mark = followRollout(file, e.hook.cwd ?? '/', this.monitorMark.get(key));
+            this.monitorMark.set(key, mark);
+            if (mark.monitors) {
+              next = structuredClone(next);
+              if (mark.monitors.length) next.agent!.monitors = mark.monitors; else delete next.agent!.monitors;
+            }
+          }
         }
         // the brief is the agent's own: a run nested inside it neither gets it nor takes its changes
         if ('hook' in e && next.agent && (e.hook.name === 'SessionStart' || e.hook.name === 'UserPromptSubmit')
@@ -105,6 +129,32 @@ export class AgentEvents {
     return reply;
   }
 
+  /** Follow Codex rollouts on the fleet poll too: a yielded command needs no further hook to appear. */
+  pollMonitors(runsHere: (c: Robot) => boolean): void {
+    const changes: { id: string; term: 1 | 2; session: string; file: string; monitors: string[] }[] = [];
+    for (const c of Object.values(this.deps.store.state.robots).filter(runsHere)) {
+      for (const [term, slot] of [[1, c], [2, c.second]] as const) {
+        const agent = slot?.tmux && slot.agent;
+        if (agent?.kind !== 'codex' || !agent.transcriptPath) continue;
+        const key = `${c.id}:${term}`;
+        const mark = followRollout(agent.transcriptPath, c.cwd, this.monitorMark.get(key));
+        this.monitorMark.set(key, mark);
+        if (mark.monitors && JSON.stringify(mark.monitors) !== JSON.stringify(agent.monitors ?? [])) {
+          changes.push({ id: c.id, term, session: agent.sessionId, file: agent.transcriptPath, monitors: mark.monitors });
+        }
+      }
+    }
+    if (!changes.length) return;
+    this.deps.store.update((d) => {
+      for (const change of changes) {
+        const c = d.robots[change.id];
+        const agent = (change.term === 1 ? c : c?.second)?.agent;
+        if (!agent || agent.kind !== 'codex' || agent.sessionId !== change.session || agent.transcriptPath !== change.file) continue;
+        if (change.monitors.length) agent.monitors = change.monitors; else delete agent.monitors;
+      }
+    });
+  }
+
   /** Records each session a robot running `here` holds now that the record doesn't name yet, such as one held before the
    *  record was kept. A robot on another machine is recorded when it comes here, with the paths it has then. */
   recordCurrent(here: (c: Robot) => boolean): void {
@@ -137,6 +187,8 @@ export class AgentEvents {
   forget(id: string): void {
     this.hookCwd.delete(id);
     this.rolloutMark.delete(id);
+    this.monitorMark.delete(`${id}:1`);
+    this.monitorMark.delete(`${id}:2`);
   }
 
   // a plain `codex` runs its hooks inside Codex's shared server, with the environment of whichever terminal started

@@ -79,7 +79,7 @@ export const Agent = z.object({
   background: z.literal(true).optional(),
   // the background work is shells alone, a server or a watcher that may never end, so the turn reads done once the agent rests
   shellsOnly: z.literal(true).optional(),
-  // task ids of the monitors the session started (Claude Code's Monitor, OpenCode's background shells), which are listed as
+  // task ids of the monitors the session started (Claude Code's Monitor, Codex's yielded commands, OpenCode's background shells), which are listed as
   // background shells but watch on without a turn
   monitors: z.array(z.string()).optional(),
   // subagents with a permission request open; Claude Code's notification that blocks never says whose it is
