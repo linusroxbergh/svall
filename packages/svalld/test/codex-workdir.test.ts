@@ -39,6 +39,33 @@ describe('followRollout', () => {
     expect(read.mock.calls[0][1].byteLength).toBeLessThanOrEqual(4 * 1024 * 1024);
   });
 
+  it('follows Codex command session snapshots and deltas, including partial lines and exits', () => {
+    const file = path.join(makeHome(), 'rollout.jsonl');
+    const world = (full: boolean, sessions: unknown) => JSON.stringify({ type: 'world_state', payload: { full, state: { command_sessions: { sessions } } } }) + '\n';
+    fs.writeFileSync(file, world(true, { '12': { session_id: 12, status: 'Running', in_use: false }, '13': { status: 'Exited' } }));
+    let mark = followRollout(file, '/repo');
+    expect(mark.monitors).toEqual(['12']);
+    const delta = world(false, { '12': { in_use: true }, '14': { status: 'Running' } });
+    fs.appendFileSync(file, delta.slice(0, -1));
+    mark = followRollout(file, '/repo', mark);
+    expect(mark.monitors).toEqual(['12']);
+    fs.appendFileSync(file, '\n' + world(false, { '12': { status: 'Exited' }, '14': null }));
+    mark = followRollout(file, '/repo', mark);
+    expect(mark.monitors).toEqual([]);
+    fs.appendFileSync(file, world(true, { '15': { status: 'Running' } }) + world(true, {}));
+    expect(followRollout(file, '/repo', mark).monitors).toEqual([]);
+  });
+
+  it('removes a command on its completion event before Codex publishes a new snapshot', () => {
+    const file = path.join(makeHome(), 'rollout.jsonl');
+    const world = { type: 'world_state', payload: { full: true, state: { command_sessions: { sessions: { '42': { status: 'Running' }, '43': { status: 'Running' } } } } } };
+    fs.writeFileSync(file, JSON.stringify(world) + '\n');
+    const mark = followRollout(file, '/repo');
+    const completed = (id: string, type = 'CommandExecution') => JSON.stringify({ type: 'event_msg', payload: { type: 'item_completed', item: { type, process_id: id, status: 'failed' } } }) + '\n';
+    fs.appendFileSync(file, completed('43', 'Other') + completed('42'));
+    expect(followRollout(file, '/repo', mark).monitors).toEqual(['43']);
+  });
+
   it('starts over on a new rollout, and holds its mark while the file cannot be read', () => {
     const home = makeHome();
     const a = path.join(home, 'a.jsonl');

@@ -56,6 +56,7 @@ type Deps = {
   // the windows tmux has, less those still closing for idleness or a sleep
   listWindows: () => Promise<LiveWindow[]>;
   endIdleAgents: () => Promise<void>;
+  pollMonitors?: () => void;
   // each revived terminal's resume, by window name, until its session starts
   resuming: Map<string, Resume>;
   // the windows closing, by name, until tmux has closed them
@@ -220,6 +221,7 @@ export class Poll {
         if (second && secondEnded) d.robots[c.id].second = applyHook(second, secondEnded, Date.now());
       }
     });
+    this.deps.pollMonitors?.();
     // what a poll saw in a window says nothing of the next window opened under its name
     for (const key of this.shellStreak.keys()) if (!byName.has(key)) this.shellStreak.delete(key);
     for (const { key, windowId, error } of closing) {
