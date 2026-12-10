@@ -889,9 +889,12 @@ describe('Workspace watch', () => {
     const ws = workspace(roots);
     const v = viewer();
     ws.watch('c', v);
+    const oldWatcher = (ws as unknown as { watches: Map<string, { watcher: fs.FSWatcher }> }).watches.get('c')!.watcher;
     roots.c = b;
     ws.retarget();
     expect(v.events).toEqual([{ event: 'repo.changed', data: { id: 'c' } }]);
+    // A queued event from the closed watcher must not be attributed to the new root.
+    oldWatcher.emit('change', 'change', 'a.txt');
     fs.writeFileSync(path.join(a, 'a.txt'), 'old root\n');
     await new Promise((r) => setTimeout(r, 600));
     expect(v.events.length).toBe(1);

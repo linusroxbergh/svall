@@ -481,6 +481,12 @@ runIf('Fleet agents', () => {
       rows: submitted ? ['  >_ OpenAI Codex (v0.166.0)', '› Hello', '› '] : ['  >_ OpenAI Codex (v0.166.0)', '› Ask Codex to do anything'] });
     await waitForPolls(fleet, 5);
     expect(fleet.robot(c.id).hint).toBeUndefined();
+    // Newer layouts can put the cursor on another row and omit the old header.
+    tmux.screen = async () => ({ command: 'codex', shown: true, cursor: 0, rows: ['Codex', '› Ask Codex to do anything'] });
+    await waitForPolls(fleet, 4);
+    expect(fleet.robot(c.id).hint).toBeUndefined();
+    tmux.screen = async () => ({ command: 'codex', shown: true, cursor: submitted ? 2 : 1,
+      rows: submitted ? ['  >_ OpenAI Codex (v0.166.0)', '› Hello', '› '] : ['  >_ OpenAI Codex (v0.166.0)', '› Ask Codex to do anything'] });
     // A warning raised while Codex was still drawing its welcome screen clears once it appears.
     fleet['deps'].store.update((d) => { d.robots[c.id].hint = 'codex-silent'; });
     await waitFor(() => fleet.robot(c.id).hint === undefined);

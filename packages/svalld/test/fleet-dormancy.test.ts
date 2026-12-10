@@ -9,7 +9,7 @@ import { Fleet } from '../src/fleet.js';
 import { resolvePaths } from '../src/paths.js';
 import type { LiveProc } from '../src/load/procs.js';
 import { boot, cleanup, pane, SID, stopFleets, withAgent } from './fleet-boot.js';
-import { cleanHomes, hasTmux, waitFor } from './helpers.js';
+import { cleanHomes, hasTmux, waitFor, waitForPolls } from './helpers.js';
 
 const runIf = hasTmux() ? describe : describe.skip;
 
@@ -193,10 +193,17 @@ runIf('Fleet dormancy', () => {
 
     it('waits out a shell slow to start, and the robot comes back as it was left', async () => {
       const b = await boot({ resumeGapMs: 0 });
-      // dash's builtins keep sh in front, as a slow rc file does
-      const id = await ended(b, HOUR, { status: 'done' }, true, `: ${SID}; i=0; while [ $i -lt 400000 ]; do i=$((i+1)); done; sleep 600`);
+      // Keep the shell in front until polls have seen it, as a slow rc file does.
+      const ready = path.join(b.home, 'shell-ready');
+      const go = path.join(b.home, 'shell-go');
+      const id = await ended(b, HOUR, { status: 'done' }, true, `: ${SID}; : > '${ready}'; while [ ! -f '${go}' ]; do :; done; exec sleep 600`);
       const since = b.store.state.robots[id].agent!.restingSince;
       b.fleet.resumeResting();
+      await b.fleet.settle();
+      await waitFor(() => fs.existsSync(ready));
+      await waitForPolls(b.fleet, 2);
+      expect(b.store.state.robots[id].agent).toMatchObject({ status: 'done', restingSince: since });
+      fs.writeFileSync(go, '');
       await waitFor(async () => (await b.tmux.listWindows()).find((w) => w.name === id)?.command === 'sleep');
       await b.fleet.onSocketEvent({ hook: { robotId: id, backend: 'claude', name: 'SessionStart', sessionId: SID, pid: 4242 } });
       expect(b.store.state.robots[id].agent).toMatchObject({ status: 'done', restingSince: since });

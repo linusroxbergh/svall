@@ -332,9 +332,15 @@ export class Workspace {
       const top = inside(root, '');
       // outside git nothing quiets what churns below, ~/.claude's transcripts above all, so only the top is watched
       w.deep = fs.existsSync(path.join(top, '.git'));
-      w.watcher = fs.watch(top, { recursive: w.deep }, (_ev, file) => this.touch(id, file));
+      const watcher = fs.watch(top, { recursive: w.deep }, (_ev, file) => {
+        if (w.watcher === watcher) this.touch(id, file);
+      });
+      w.watcher = watcher;
       w.root = root;
-      w.watcher.on('error', (e) => { this.log.error(`watch ${root}: ${String(e)}`); this.parkWatch(w); });
+      watcher.on('error', (e) => {
+        if (w.watcher !== watcher) return;
+        this.log.error(`watch ${root}: ${String(e)}`); this.parkWatch(w);
+      });
     } catch (e) {
       this.log.error(`watch ${root || id}: ${String(e)}`);
       this.parkWatch(w);
@@ -345,6 +351,7 @@ export class Workspace {
   private parkWatch(w: Watch): void {
     clearTimeout(w.timer);
     w.timer = undefined;
+    w.touched.clear();
     w.watcher?.close();
     w.watcher = undefined;
     w.root = '';
@@ -382,13 +389,14 @@ export class Workspace {
   private async flush(id: string, w: Watch): Promise<void> {
     w.timer = undefined;
     const root = w.root;
+    const watcher = w.watcher;
     const touched = [...w.touched];
     w.touched.clear();
     const counts = touched.includes('');
     // a git that cannot run ignores nothing
     const ignored = counts ? 0 : (await ignoredNames(root, touched).catch(() => new Set<string>())).size;
     if (!counts && ignored === touched.length) return;
-    if (this.watches.get(id) !== w) return;
+    if (this.watches.get(id) !== w || w.watcher !== watcher) return;
     for (const v of w.viewers) v.send(changed(id));
   }
 

@@ -294,6 +294,7 @@ export const FleetState = z.object({
   svallPermissions: z.boolean().optional(),
   // the agent CLIs svalld finds on its PATH
   agentsFound: z.array(AgentKind).optional(),
+  codexModels: z.array(z.string()).optional(),
   // the agent the scribe runs: fleet.json's scribe.agent, else the main agent
   scribeAgent: AgentKind.optional(),
   // the model the scribe runs; absent, the CLI picks its own
