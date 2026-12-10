@@ -1,1 +1,3 @@
 - The Usage panel shows tokens and cost only when your Claude login is billed per token.
+- Codex model choices in Settings stay current with the models available in Codex.
+- Codex robots show the monitoring indicator for background commands and avoid a premature missing-updates warning on the welcome screen.
