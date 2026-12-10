@@ -9,7 +9,7 @@ import { markSeen as markSeenPure, settle } from './agent/reducer.js';
 import { condenseTurns, lastMessage, readTail, recordedCwd, userPrompts } from './agent/transcript.js';
 import { addColumn, checkCell, deleteColumn, moveRobot, placeOn, placeRobot, releaseRobot, renameColumn, reorderColumn, reorderRobot, starRobot, unstarRobot } from './arrange.js';
 import { robotKeyEnv, rendererEnv } from './claude.js';
-import { codexPaths } from './codex/install.js';
+import { codexModelList, codexPaths } from './codex/install.js';
 import { codexZshEnv } from './codex/zsh.js';
 import { initConfig, modelPicks, patchFleetConfig, readFleetConfig, saveConfig, saveMainAgent, type Config } from './config.js';
 import { renderBrief } from './context/brief.js';
@@ -137,7 +137,7 @@ export class Fleet extends EventEmitter<Events> {
     const track = (work: Promise<unknown>, what: string) => this.track(work, what);
     this.link = new ControlLink({ store, tmux: deps.tmux, log, events: this, reconcile: () => this.reconcileNow(), track, atShell: (key) => this.poll.atShell(key), runsHere });
     this.poll = new Poll({
-      ...deps, scribe: this.scribe, listWindows: () => this.listWindows(), endIdleAgents: () => this.endIdleAgents(),
+      ...deps, refreshModels: () => this.refreshCodexModels(), scribe: this.scribe, listWindows: () => this.listWindows(), endIdleAgents: () => this.endIdleAgents(),
       resuming: this.resuming, ending: this.ending, track, processes: this.sleep.processes, runsHere,
     });
     this.agentEvents = new AgentEvents({
@@ -170,6 +170,7 @@ export class Fleet extends EventEmitter<Events> {
     for (const c of Object.values(this.deps.store.state.robots)) if (c.tmux) this.seen.set(c.id, now);
     const opening = this.ensureHome();
     this.syncAgents();
+    this.refreshCodexModels();
     this.agentEvents.recordCurrent((c) => this.runsHere(c));
     // The Mac opens on its first robot; a companion on Linux stays unused until work is placed there.
     if (opening && (this.deps.platform ?? process.platform) === 'darwin') {
@@ -466,6 +467,23 @@ export class Fleet extends EventEmitter<Events> {
   private crewCommand(): string {
     const agent = mainAgent(this.deps.config.mainAgent, this.deps.agentsFound ?? []);
     return this.deps.config.home.command ?? AGENTS[agent].crewCommand(this.model('home', agent));
+  }
+
+  private codexModelsStamp?: string;
+
+  // Codex refreshes this catalog itself as account access and available models change.
+  private refreshCodexModels(): void {
+    if (this.deps.remote?.onWorker) return;
+    try {
+      const file = path.join(codexPaths().dir, 'models_cache.json');
+      const stat = fs.statSync(file);
+      const stamp = `${file}:${stat.mtimeMs}:${stat.size}`;
+      if (stamp === this.codexModelsStamp) return;
+      const models = codexModelList(JSON.parse(fs.readFileSync(file, 'utf8')));
+      this.codexModelsStamp = stamp;
+      if (!models.length || JSON.stringify(models) === JSON.stringify(this.deps.store.state.codexModels)) return;
+      this.deps.store.update((d) => { d.codexModels = models; });
+    } catch { /* Keep the last catalog until Codex writes a usable one. */ }
   }
 
   // fleet.json holds the choice; the fleet carries it, and what svalld finds, to the app

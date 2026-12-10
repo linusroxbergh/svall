@@ -44,12 +44,14 @@ async function stoppedPids(pids: number[]): Promise<Set<number>> {
 }
 
 // Codex 0.166 delays SessionStart until the first prompt. Its untouched welcome screen is not a failed hook.
-const onWelcome = (screen: Screen | undefined): boolean => !!screen && screen.command === 'codex' && screen.shown &&
-  screen.rows.some((r) => r.includes('OpenAI Codex')) &&
-  /^\s*›/.test((screen.rows[screen.cursor] ?? '').replace(/\x1b\[[0-9;:]*m/g, '')) &&
+export const onWelcome = (screen: Screen | undefined): boolean => !!screen && screen.command === 'codex' && screen.shown &&
+  (screen.rows.some((r) => /Ask Codex to do anything/i.test(r)) ||
+    (screen.rows.some((r) => r.includes('OpenAI Codex')) &&
+      /^\s*›/.test((screen.rows[screen.cursor] ?? '').replace(/\x1b\[[0-9;:]*m/g, '')))) &&
   screen.rows.filter((r) => /^\s*›/.test(r.replace(/\x1b\[[0-9;:]*m/g, ''))).length === 1;
 
 type Deps = {
+  refreshModels?: () => void;
   store: Store; tmux: Tmux; config: Config; log: Logger; scribe: Scribe; pollMs?: number; staleSessionMs?: number; resumeMs?: number; linkDeps?: Partial<LinkDeps>;
   // the windows tmux has, less those still closing for idleness or a sleep
   listWindows: () => Promise<LiveWindow[]>;
@@ -144,6 +146,7 @@ export class Poll {
   }
 
   private async tick(): Promise<void> {
+    this.deps.refreshModels?.();
     const before = snapshot(this.deps.store.state);
     const activeAt = new Map(Object.values(this.deps.store.state.robots)
       .flatMap((c) => [[c.id, c.agent?.lastActivityAt], [secondName(c.id), c.second?.agent?.lastActivityAt]]));

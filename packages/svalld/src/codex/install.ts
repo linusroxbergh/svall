@@ -24,3 +24,13 @@ export const BWRAP_DENIED = /bwrap:|namespace|operation not permitted/i;
 // its own node, whose path an update keeps
 export const codexHookCommand = (script: string, node?: string): string =>
   `${HOOK_GUARD} { ${helperOr(script, 'codex "$PPID"', node ? nodeRun(node, script) : `node ${shq(script)}`)}; }`;
+
+// Only the models Codex exposes in its picker, in Codex's own order.
+export function codexModelList(raw: unknown): string[] {
+  const models = (raw as { models?: unknown } | null)?.models;
+  if (!Array.isArray(models)) return [];
+  return [...new Set(models.filter((m): m is { slug: string; visibility: string; priority?: number } =>
+    typeof m?.slug === 'string' && m.slug.length > 0 && m.visibility === 'list')
+    .sort((a, b) => (typeof a.priority === 'number' ? a.priority : Infinity) - (typeof b.priority === 'number' ? b.priority : Infinity))
+    .map((m) => m.slug))];
+}

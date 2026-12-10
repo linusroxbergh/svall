@@ -148,7 +148,8 @@ function MainAgent() {
 
 // the models `agent`'s CLI takes, the one set when it is none of them, and the default, which drops the pick; none for OpenCode
 function ModelPick({ of, agent, model, label }: { of: 'scribe' | 'home'; agent: AgentKind; model: string | undefined; label: string }) {
-  const models = MODELS[agent];
+  const codexModels = useApp((s) => s.fleet.codexModels);
+  const models = agent === 'codex' && codexModels?.length ? codexModels : MODELS[agent];
   if (!models.length) return null;
   const options = model && !models.includes(model) ? [model, ...models] : models;
   return (
