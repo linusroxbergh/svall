@@ -587,8 +587,8 @@ Usage: svall robot asks [options] <id>
 print the questions the scribe lifted from a robot's words for you
 
 Options:
-  --clear     drop them all and your last message on them, as when one the
-              scribe left is stale
+  --clear     drop them all and take back your message on them while it waits,
+              as when one the scribe left is stale
   -h, --help  display help for command
 [exit 0]
 $ svall robot asks --no-such-flag

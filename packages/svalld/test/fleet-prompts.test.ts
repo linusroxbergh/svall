@@ -503,8 +503,20 @@ runIf('Fleet prompts', () => {
         const b = await agentPane('claude');
         withAsks(b, { lifted: ['h'], settled: [{ n: 9, label: 'x', at: 1 }] });
         await b.fleet.sendAsks(b.c.id, '1 yes');
-        b.fleet.clearAsks(b.c.id);
+        expect(await b.fleet.clearAsks(b.c.id)).toBeUndefined();
         expect(b.store.state.robots[b.c.id].asks).toEqual({ next: 3, open: [], lifted: ['h'] });
+      });
+
+      it('clear takes back a message still held, and answers its text', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        b.screen.mockResolvedValue(pane('claude-draft'));
+        expect(await b.fleet.sendAsks(b.c.id, '1 yes')).toBe('queued');
+        expect(await b.fleet.clearAsks(b.c.id)).toBe('1 yes');
+        expect(b.store.state.robots[b.c.id].asks).toEqual({ next: 3, open: [] });
+        b.screen.mockResolvedValue(pane('claude-empty'));
+        await new Promise((r) => setTimeout(r, 1200));
+        expect(b.typed).toEqual([]);
       });
     });
 

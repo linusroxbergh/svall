@@ -71,7 +71,7 @@ Handing work to a new robot:
   cmd.command('show <id>').description('print the brief the agent gets').action(run('show'));
 
   cmd.command('asks <id>').description("print the questions the scribe lifted from a robot's words for you")
-    .option('--clear', 'drop them all and your last message on them, as when one the scribe left is stale')
+    .option('--clear', 'drop them all and take back your message on them while it waits, as when one the scribe left is stale')
     .action(run('asks'));
 
   cmd.command('seen <id>').description("mark a robot's last turn seen: done turns idle").action(run('seen'));

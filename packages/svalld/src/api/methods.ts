@@ -177,7 +177,7 @@ const handlers: Handlers = {
   },
   'robot.asks.send': async (p, { fleet }) => ({ delivery: await fleet.sendAsks(p.id, p.text) }),
   'robot.asks.unsend': async (p, { fleet }) => ({ text: await fleet.unsendAsks(p.id) }),
-  'robot.asks.clear': (p, { fleet }) => { fleet.clearAsks(p.id); return {}; },
+  'robot.asks.clear': async (p, { fleet }) => ({ text: await fleet.clearAsks(p.id) }),
   'robot.prompts': (p, { fleet, router }) => router?.forward(p.id, 'robot.prompts', p) ?? { prompts: fleet.readPrompts(p.id, p.limit) },
   'robot.show': (p, { fleet }) => ({ text: fleet.brief(p.id) }),
   'robot.wait': async (p, { fleet, signal }) => ({ status: await fleet.waitFor(p.id, p.until, p.timeoutMs, signal, p.term) }),

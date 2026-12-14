@@ -236,7 +236,9 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       const ch = state.robots[robotId(state, id)];
       if (o.clear) {
         const r = await c.call('robot.asks.clear', { id: ch.id });
-        printResult(r, json(), () => 'cleared');
+        const held = ch.asks?.sent?.delivery === 'queued';
+        printResult(r, json(), () => (r.text ? `cleared, and took back your message on them:\n${r.text}`
+          : held ? `cleared; ${ch.name}'s machine holds your message on them, which goes in when its prompt line frees` : 'cleared'));
         return;
       }
       const open = ch.asks?.open ?? [];

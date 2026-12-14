@@ -261,8 +261,8 @@ export const methods = {
   'robot.asks.send': { params: z.object({ id: z.string(), text: RunText }), result: z.object({ delivery: Delivery }) },
   // takes back a message on the asks that is still queued, and answers its text
   'robot.asks.unsend': { params: Id, result: z.object({ text: z.string() }) },
-  // drops the open and settled asks and the last message on them
-  'robot.asks.clear': { params: Id, result: z.object({}) },
+  // drops the open and settled asks and the last message on them, answering its text when it was taken back; a worker's goes in still
+  'robot.asks.clear': { params: Id, result: z.object({ text: z.string().optional() }) },
   'robot.read': {
     params: z.object({ id: z.string(), source: z.enum(['screen', 'transcript', 'last']).default('screen'), lines: z.number().int().min(1).default(50), term: Term }),
     result: z.object({ text: z.string() }),
