@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultColumns, type Robot, type ContextItem } from '@svall/protocol';
-import { RobotAnswer, IslandAnswer, acceptLine, acceptLinks, acceptName, robotPrompt, islandPrompt, parseAnswer, prEvidence } from '../src/scribe/prompt.js';
+import { defaultColumns, type Asks, type Robot, type ContextItem } from '@svall/protocol';
+import { ASKS_PER_PASS, ASK_LABEL_MAX, LIFTED_MAX, RobotAnswer, IslandAnswer, acceptAsks, acceptLine, acceptLinks, acceptName, normaliseAsk, robotPrompt, islandPrompt, parseAnswer, prEvidence } from '../src/scribe/prompt.js';
 
 const robot = (extra: Partial<Robot> = {}): Robot => ({
   id: 'c', islandId: 'i', cell: { x: 0, y: 0 }, name: 'golden heron', portrait: 'fox', note: '', instructions: '', cwd: '/repo', context: [],
@@ -197,5 +197,66 @@ describe('islandPrompt', () => {
     const island = { id: 'i', name: 'auth', description: '', instructions: '', position: { x: 0, y: 0 }, size: { w: 8, h: 6 }, seed: 1, context: [] };
     expect(islandPrompt({ ...island, folder: '~/x', folderSource: 'manual' }, [robot({})], ['~/a', '~/b'])).toContain('Folder (set by hand): ~/x\nFolders its members start from: ~/a, ~/b\n');
     expect(islandPrompt(island, [robot({})], [])).toContain('Folder: (none)\nFolders its members start from: (none)\n');
+  });
+});
+
+describe('acceptAsks', () => {
+  const transcript = [
+    'USER: plan the install',
+    'CLAUDE: Two things need you. **User-level install:** should `svall setup` write to `~/.claude`, or only the repo? I would go user-level.',
+    'CLAUDE: Agent tool lists — keep both lists, or merge them into one? Merging is simpler.',
+  ].join('\n');
+  const install = 'User-level install: should svall setup write to ~/.claude, or only the repo? I would go user-level.';
+  const lists = 'Agent tool lists — keep both lists, or merge them into one? Merging is simpler.';
+  const ask = (text: string, label = 'x') => ({ label, text });
+
+  it('accepts a passage copied without its markdown', () => {
+    const got = acceptAsks({ asks: [ask(install, 'User-level install')] }, transcript, undefined, 5);
+    expect(got).toEqual({ next: 2, open: [{ n: 1, label: 'User-level install', text: install, at: 5 }], lifted: [expect.any(String)] });
+    expect(normaliseAsk('**a**  _b_\n `c`')).toBe('a b c');
+  });
+
+  it('drops a paraphrase, an empty passage and one too long', () => {
+    expect(acceptAsks({ asks: [ask('Should the install be user-level?'), ask('  ** ')] }, transcript, undefined, 5)).toBeUndefined();
+    const long = `CLAUDE: ${'y'.repeat(2001)}`;
+    expect(acceptAsks({ asks: [ask('y'.repeat(2001))] }, long, undefined, 5)).toBeUndefined();
+  });
+
+  it('does not lift a settled passage again', () => {
+    const first = acceptAsks({ asks: [ask(install)] }, transcript, undefined, 5)!;
+    const settled = acceptAsks({ settled: [1] }, transcript, first, 6)!;
+    expect(settled.open).toEqual([]);
+    expect(acceptAsks({ asks: [ask(`**${install}**`)] }, transcript, settled, 7)).toBeUndefined();
+  });
+
+  it('numbers are never reused after a settle', () => {
+    const one = acceptAsks({ asks: [ask(install)] }, transcript, undefined, 5)!;
+    const two = acceptAsks({ asks: [ask(lists)], settled: [1] }, transcript, one, 6)!;
+    expect(two.open.map((a) => a.n)).toEqual([2]);
+    expect(two.next).toBe(3);
+  });
+
+  it('settled moves an open ask and ignores unknown numbers', () => {
+    const cur: Asks = { next: 3, open: [{ n: 1, label: 'a', text: 'A?', at: 1 }, { n: 2, label: 'b', text: 'B?', at: 1 }], lifted: [] };
+    expect(acceptAsks({ settled: [2, 9] }, transcript, cur, 5)).toEqual({ ...cur, open: [cur.open[0]], settled: [{ n: 2, label: 'b' }] });
+    expect(acceptAsks({ settled: [9] }, transcript, cur, 5)).toBeUndefined();
+  });
+
+  it('caps new asks per pass, keeps a label to one short line and the newest hashes', () => {
+    const many = Array.from({ length: ASKS_PER_PASS + 2 }, (_, i) => `Question ${i}: which way?`);
+    const got = acceptAsks({ asks: many.map((t) => ask(t, 'a label\nthat runs on well past the forty characters it may have')) }, many.join('\n'), undefined, 5)!;
+    expect(got.open).toHaveLength(ASKS_PER_PASS);
+    expect(got.open[0].label.length).toBeLessThanOrEqual(ASK_LABEL_MAX);
+    expect(got.open[0].label).not.toContain('\n');
+    const full: Asks = { next: 1, open: [], lifted: Array.from({ length: LIFTED_MAX }, (_, i) => String(i)) };
+    expect(acceptAsks({ asks: [ask(install)] }, transcript, full, 5)!.lifted).toHaveLength(LIFTED_MAX);
+  });
+});
+
+describe('robotPrompt asks', () => {
+  it('lists the open asks by number, or says there are none', () => {
+    expect(robotPrompt(robot(), 'x', [])).toContain('Open asks: (none)');
+    const c = robot({ asks: { next: 3, open: [{ n: 2, label: 'Agent tool lists', text: 'Keep both?', at: 1 }] } });
+    expect(robotPrompt(c, 'x', [])).toContain('Open asks:\n2 Agent tool lists: Keep both?');
   });
 });
