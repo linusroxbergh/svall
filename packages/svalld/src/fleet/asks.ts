@@ -15,23 +15,30 @@ const plain = (s: string): string => s.replace(/\s+/g, ' ').trim();
 const carriesAsks = (prompt: string, sent: NonNullable<Asks['sent']>): boolean =>
   plain(prompt).includes(plain(askMessage(sent.labels, sent.text)).slice(0, 1000));
 
-// robot.read --last says in brackets why a turn has no answer to give
-const placeholder = (text: string): boolean => /^\[[^]*\]$/.test(text.trim());
+// what robot.read --last says in brackets when a turn has no answer to give
+const placeholder = (text: string): boolean =>
+  /^\[(?:no final message: |its last turn ended on an error: |[^\n]* is still working\]$|[^\n]* is waiting on an answer)/.test(text.trim());
 
 const failed = (s: NonNullable<Asks['sent']>, error: string): void => { s.delivery = 'failed'; s.error = error; };
+
+const moved = (c: Robot, s: NonNullable<Asks['sent']>): boolean =>
+  (!!s.paneId && c.tmux?.paneId !== s.paneId) || (!!s.sessionId && c.agent?.sessionId !== s.sessionId);
+
+/** Fails each message on the asks of a robot `here` that was still held when svalld started, as only svalld's memory held it. */
+export function failHeldAsks(store: Store, here: (c: Robot) => boolean): void {
+  store.update((d) => {
+    for (const c of Object.values(d.robots)) {
+      if (c.asks?.sent?.delivery === 'queued' && here(c)) failed(c.asks.sent, 'svalld restarted before it went in');
+    }
+  });
+}
 
 /**
  * Keeps each robot's message on its asks current from its agent: delivered once the agent takes it as its prompt, which a
  * message held on another machine learns no other way, failed once nothing is left to take it, and the agent's answer stored as
- * the reply when the turn it began ends. `read` is the newest answer as `robot.read --last` gives it; `here`, whether a robot
- * runs on this machine, whose held messages a restart lost. The returned function stops it.
+ * the reply when the turn it began ends. `read` is the newest answer as `robot.read --last` gives it. The returned function stops it.
  */
 export function startAskReplies(o: { store: Store; read: (id: string) => Promise<string>; log: Logger; here: (c: Robot) => boolean; retryMs?: number }): () => void {
-  o.store.update((d) => {
-    for (const c of Object.values(d.robots)) {
-      if (c.asks?.sent?.delivery === 'queued' && o.here(c)) failed(c.asks.sent, 'svalld restarted before it went in');
-    }
-  });
   let before: FleetState = o.store.state;
   const reading = new Set<string>();
   let queued = false;
@@ -63,8 +70,8 @@ export function startAskReplies(o: { store: Store; read: (id: string) => Promise
     const f = o.store.state;
     const queuedOn = Object.values(f.robots).filter((c) => c.asks?.sent?.delivery === 'queued');
     const took = queuedOn.filter((c) => c.agent?.lastPrompt && carriesAsks(c.agent.lastPrompt.text, c.asks!.sent!));
-    // a held message on another machine goes when its agent or terminal does, which the home is not told
-    const lost = queuedOn.filter((c) => !took.includes(c) && !o.here(c) && (!c.tmux || !c.agent));
+    // another machine drops a held message, untold, once the pane or agent session it was sent to is gone
+    const lost = queuedOn.filter((c) => !took.includes(c) && !o.here(c) && (!c.tmux || !c.agent || moved(c, c.asks!.sent!)));
     if (took.length || lost.length) {
       o.store.update((d) => {
         for (const { id } of took) {

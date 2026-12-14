@@ -203,6 +203,8 @@ export const Asks = z.object({
   sent: z.object({
     text: z.string(), labels: z.array(AskRef), at: z.number(),
     delivery: z.enum(['queued', 'delivered', 'failed']), deliveredAt: z.number().optional(), error: z.string().optional(),
+    // the pane and agent session it was sent to, without which a held message is dropped
+    paneId: z.string().optional(), sessionId: z.string().optional(),
     reply: z.object({ text: z.string(), at: z.number() }).optional(),
   }).optional(),
 });

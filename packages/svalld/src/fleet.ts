@@ -1182,7 +1182,10 @@ export class Fleet extends EventEmitter<Events> {
       const asks = Object.hasOwn(d.robots, id) ? d.robots[id].asks : undefined;
       if (!asks) return;
       // a held text can go in, or be dropped, before the send has answered
-      asks.sent = { text, labels, at, ...(went !== undefined ? settled(went) : delivery === 'delivered' ? settled(true) : { delivery }) };
+      asks.sent = {
+        text, labels, at, ...(c.tmux && { paneId: c.tmux.paneId }), ...(c.agent && { sessionId: c.agent.sessionId }),
+        ...(went !== undefined ? settled(went) : delivery === 'delivered' ? settled(true) : { delivery }),
+      };
       delete asks.settled;
     });
     return delivery;

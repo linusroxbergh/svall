@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { isRobotSaid, type Asks, type Robot } from '@svall/protocol';
-import { askMessage, startAskReplies } from '../src/fleet/asks.js';
+import { askMessage, failHeldAsks, startAskReplies } from '../src/fleet/asks.js';
 import { silentLogger } from '../src/log.js';
 import { Store } from '../src/store.js';
 import { cleanHomes, makeHome, waitFor } from './helpers.js';
@@ -32,7 +32,7 @@ describe('startAskReplies', () => {
         asks: { next: 3, open: [], sent: before ?? sent },
       } as Robot;
     });
-    const status = (s: 'working' | 'done') => store.update((d) => { d.robots.c_a.agent!.status = s; });
+    const status = (s: 'working' | 'done' | 'idle') => store.update((d) => { d.robots.c_a.agent!.status = s; });
     const stop = startAskReplies({ store, read, log: silentLogger, here: () => here, retryMs: 5 });
     return { store, status, stop };
   }
@@ -61,7 +61,61 @@ describe('startAskReplies', () => {
 
   it('fails a message held here before a restart, which went with it', () => {
     const w = world(async () => 'x', true, { text: '1 yes', labels, at: 10, delivery: 'queued' });
+    failHeldAsks(w.store, () => true);
     expect(w.store.state.robots.c_a.asks!.sent).toMatchObject({ delivery: 'failed', error: expect.any(String) });
+    w.stop();
+  });
+
+  it('starting again after a pause fails no message still held here', () => {
+    const w = world(async () => 'x', true, { text: '1 yes', labels, at: 10, delivery: 'queued' });
+    w.stop();
+    const again = startAskReplies({ store: w.store, read: async () => 'x', log: silentLogger, here: () => true });
+    expect(w.store.state.robots.c_a.asks!.sent!.delivery).toBe('queued');
+    again();
+  });
+
+  it('fails a message held on another machine once its terminal is gone, though its agent is kept', async () => {
+    const w = world(async () => 'x', false, { text: '1 yes', labels, at: 10, delivery: 'queued' });
+    w.store.update((d) => { d.robots.c_a.agent!.lastPrompt = { id: 'p0', text: 'before', at: 9 }; delete d.robots.c_a.tmux; });
+    await waitFor(() => w.store.state.robots.c_a.asks?.sent?.delivery === 'failed');
+    w.stop();
+  });
+
+  it('fails a message held on another machine once its pane or agent session is not the one it was sent to', async () => {
+    for (const change of [(c: Robot) => { c.agent!.sessionId = 's2'; }, (c: Robot) => { c.tmux!.paneId = '%2'; }]) {
+      const w = world(async () => 'x', false, { text: '1 yes', labels, at: 10, delivery: 'queued', paneId: '%1', sessionId: 's' });
+      w.store.update((d) => { d.robots.c_a.agent!.lastPrompt = { id: 'p0', text: 'before', at: 9 }; });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(w.store.state.robots.c_a.asks!.sent!.delivery).toBe('queued');
+      w.store.update((d) => change(d.robots.c_a));
+      await waitFor(() => w.store.state.robots.c_a.asks?.sent?.delivery === 'failed');
+      w.stop();
+    }
+  });
+
+  it('stores the reply of a turn that ends idle', async () => {
+    const w = world(async () => 'Done.');
+    w.status('idle');
+    await waitFor(() => !!w.store.state.robots.c_a.asks?.sent?.reply);
+    w.stop();
+  });
+
+  it('reads no reply for a turn that was over before the message was known', async () => {
+    let reads = 0;
+    const w = world(async () => { reads++; return 'old'; });
+    w.stop();
+    w.status('done');
+    const again = startAskReplies({ store: w.store, read: async () => { reads++; return 'old'; }, log: silentLogger, here: () => true });
+    w.store.update((d) => { d.robots.c_a.note = 'unrelated'; });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(reads).toBe(0);
+    again();
+  });
+
+  it('stores a reply in brackets that is the answer, not a placeholder', async () => {
+    const w = world(async () => '[x] install done\n[ ] lists: merged, as you said]');
+    w.status('done');
+    await waitFor(() => !!w.store.state.robots.c_a.asks?.sent?.reply);
     w.stop();
   });
 
