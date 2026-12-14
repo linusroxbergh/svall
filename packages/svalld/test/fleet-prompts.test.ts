@@ -425,6 +425,18 @@ runIf('Fleet prompts', () => {
         expect(b.store.state.robots[b.c.id].asks?.sent).toBeUndefined();
       });
 
+      it('never goes into a plain shell, though the agent left while it waited its turn', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        const run = vi.spyOn(b.fleet, 'run');
+        await b.fleet.sendAsks(b.c.id, '1 yes');
+        expect(run.mock.calls[0][5]).toBe(true);
+        const shell = await b.fleet.createRobot({ islandId: b.c.islandId, cwd: '/tmp' });
+        b.screen.mockRestore();
+        await expect(b.fleet.run(shell.id, 'rm -rf `pwd`', true, undefined, undefined, true)).rejects.toBeInstanceOf(Invalid);
+        expect(b.typed).toEqual([message('1 yes')]);
+      });
+
       it('send clears settled and records what went in', async () => {
         const b = await agentPane('claude');
         withAsks(b, { settled: [{ n: 3, label: 'Old' }] });
@@ -470,6 +482,13 @@ runIf('Fleet prompts', () => {
         b.screen.mockResolvedValue(pane('claude-empty'));
         await new Promise((r) => setTimeout(r, 1200));
         expect(b.typed).toEqual([]);
+      });
+
+      it('takes back a message still marked queued that nothing holds any more, as after a restart', async () => {
+        const b = await agentPane('claude');
+        withAsks(b, { sent: { text: '1 yes', labels: [], at: 1, delivery: 'queued' } });
+        expect(await b.fleet.unsendAsks(b.c.id)).toBe('1 yes');
+        expect(b.store.state.robots[b.c.id].asks?.sent).toBeUndefined();
       });
 
       it('unsend after delivery is refused', async () => {

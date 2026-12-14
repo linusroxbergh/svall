@@ -525,7 +525,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
     if (!worker) held.push({ start: () => startRelay({ store, notify: (id, text) => fleet.notify(id, text), log, here: (c) => router.runsHere(c) }) });
     // the home records each message on a robot's asks going in and the answer to it, wherever the robot runs
     const readLast = async (id: string) => (await router.forward(id, 'robot.read', { id, source: 'last' }))?.text ?? fleet.readLast(id);
-    if (!worker) held.push({ start: () => startAskReplies({ store, read: readLast, log }) });
+    if (!worker) held.push({ start: () => startAskReplies({ store, read: readLast, log, here: (c) => router.runsHere(c) }) });
     // each daemon pushes for the robots that run on it; the home also for those on a worker that does not serve the phone
     if (!off.has('push')) {
       held.push({ start: () => startPusher({

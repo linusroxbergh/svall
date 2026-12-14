@@ -168,7 +168,7 @@ const handlers: Handlers = {
   // `unread` is the machine's the robot runs on
   'robot.seen': (p, { fleet, router }) => router?.forward(p.id, 'robot.seen', p) ?? fleet.markSeen(p.id, p.term),
   'robot.second': (p, { fleet }) => fleet.openSecond(p.id),
-  'robot.run': async (p, { fleet }) => ({ delivery: await fleet.run(p.id, p.text, p.enter, p.term) }),
+  'robot.run': async (p, { fleet }) => ({ delivery: await fleet.run(p.id, p.text, p.enter, p.term, undefined, p.agentOnly) }),
   // run goes on to the machine the robot runs on
   'robot.send': async (p, { fleet }) => ({ delivery: await fleet.send(p.id, p.from, p.text, p.report) }),
   // a placed robot's transcript is on the machine it runs on

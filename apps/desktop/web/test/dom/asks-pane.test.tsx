@@ -42,6 +42,18 @@ test('drafting: the asks by number in the robot\'s words under the time they wer
   expect(box().value).toBe('');
 });
 
+test('what is typed while a send is on its way stays in the box', async () => {
+  withAsks({ next: 3, open });
+  render(<RobotPanes id="c0" />);
+  fireEvent.change(box(), { target: { value: '1 yes' } });
+  let answer!: (v: unknown) => void;
+  call.mockImplementationOnce(() => new Promise((r) => { answer = r; }));
+  fireEvent.click(screen.getByTestId('asks-send'));
+  fireEvent.change(box(), { target: { value: '1 yes\nand 2?' } });
+  await act(async () => { answer({ delivery: 'delivered' }); });
+  expect(box().value).toBe('and 2?');
+});
+
 test('a refused send keeps the draft in the box under the reason', async () => {
   withAsks({ next: 3, open });
   render(<RobotPanes id="c0" />);

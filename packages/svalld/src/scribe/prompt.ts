@@ -12,7 +12,7 @@ export const NOTE_MAX = 80;
 export const DESCRIPTION_MAX = 280;
 // a link's chip
 const LABEL_MAX = 40;
-export const ASK_TEXT_MAX = 2000;
+const ASK_TEXT_MAX = 2000;
 export const ASK_LABEL_MAX = 40;
 export const ASKS_PER_PASS = 10;
 export const LIFTED_MAX = 200;
@@ -204,8 +204,9 @@ export function acceptLinks(proposed: NonNullable<RobotAnswer['links']>, text: s
   return out;
 }
 
-// a model copying a passage may drop its markdown or rewrap it
-export const normaliseAsk = (s: string): string => s.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
+// a model copying a passage may drop its markdown, list markers, link syntax and escapes, or rewrap it
+export const normaliseAsk = (s: string): string => s.replace(/\\(.)/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+  .replace(/^[ \t]*(?:(?:[-+>#]+|\d+[.)])[ \t]+)+/gm, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
 
 // the asks after a pass: passages the transcript holds and that were never lifted before take the next numbers, and an open
 // ask the answer calls settled moves to settled; undefined when nothing changes

@@ -21,7 +21,7 @@ describe('askMessage', () => {
 describe('startAskReplies', () => {
   afterEach(() => cleanHomes());
 
-  function world(read: (id: string) => Promise<string>) {
+  function world(read: (id: string) => Promise<string>, here = true, before?: Asks['sent']) {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     const sent: Asks['sent'] = { text: '1 yes', labels, at: 10, delivery: 'delivered', deliveredAt: 11 };
     store.update((d) => {
@@ -29,11 +29,11 @@ describe('startAskReplies', () => {
         id: 'c_a', islandId: 'i', cell: { x: 0, y: 0 }, name: 'kit', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [],
         tmux: { windowId: '@1', paneId: '%1' }, shell: { lastOutputAt: 0 }, unread: false,
         agent: { kind: 'claude', sessionId: 's', status: 'working', lastActivityAt: 11, lastPrompt: { id: 'p1', text: askMessage(labels, '1 yes'), at: 11 } },
-        asks: { next: 3, open: [], sent },
+        asks: { next: 3, open: [], sent: before ?? sent },
       } as Robot;
     });
     const status = (s: 'working' | 'done') => store.update((d) => { d.robots.c_a.agent!.status = s; });
-    const stop = startAskReplies({ store, read, log: silentLogger });
+    const stop = startAskReplies({ store, read, log: silentLogger, here: () => here, retryMs: 5 });
     return { store, status, stop };
   }
 
@@ -50,6 +50,31 @@ describe('startAskReplies', () => {
     w.stop();
   });
 
+  it('stores no placeholder as the reply, and reads again shortly for the answer', async () => {
+    const said = ['[no final message: its last turn was interrupted or ended after a tool call, or it has not had one]', 'Done.'];
+    const w = world(async () => said.shift()!);
+    w.status('done');
+    await waitFor(() => !!w.store.state.robots.c_a.asks?.sent?.reply);
+    expect(w.store.state.robots.c_a.asks!.sent!.reply!.text).toBe('Done.');
+    w.stop();
+  });
+
+  it('fails a message held here before a restart, which went with it', () => {
+    const w = world(async () => 'x', true, { text: '1 yes', labels, at: 10, delivery: 'queued' });
+    expect(w.store.state.robots.c_a.asks!.sent).toMatchObject({ delivery: 'failed', error: expect.any(String) });
+    w.stop();
+  });
+
+  it('fails a message held on another machine once the robot has no agent to take it', async () => {
+    const w = world(async () => 'x', false, { text: '1 yes', labels, at: 10, delivery: 'queued' });
+    w.store.update((d) => { d.robots.c_a.agent!.lastPrompt = { id: 'p0', text: 'before', at: 9 }; });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(w.store.state.robots.c_a.asks!.sent!.delivery).toBe('queued');
+    w.store.update((d) => { delete d.robots.c_a.agent; });
+    await waitFor(() => w.store.state.robots.c_a.asks?.sent?.delivery === 'failed');
+    w.stop();
+  });
+
   it('stores no reply for a turn that some other prompt began', async () => {
     let reads = 0;
     const w = world(async () => { reads++; return 'other'; });
@@ -62,7 +87,7 @@ describe('startAskReplies', () => {
   });
 
   it('marks a message queued on another machine delivered once the robot takes it as its prompt', async () => {
-    const w = world(async () => 'ok');
+    const w = world(async () => 'ok', false);
     w.store.update((d) => { d.robots.c_a.asks!.sent = { text: '1 yes', labels, at: 10, delivery: 'queued' }; });
     await waitFor(() => w.store.state.robots.c_a.asks?.sent?.delivery === 'delivered');
     expect(w.store.state.robots.c_a.asks!.sent!.deliveredAt).toBe(11);

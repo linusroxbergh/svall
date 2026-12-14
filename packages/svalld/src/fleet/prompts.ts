@@ -39,7 +39,8 @@ export class Prompts {
 
   // Text goes into an agent's prompt line only while it shows empty: a draft or a dialog the agent did not report holds it,
   // a question it reported refuses it. Each agent queues a prompt sent mid-turn itself. Keys typed into the terminal pass no gate
-  async run(id: string, text: string, enter: boolean, term?: 2, sent?: (ok: boolean) => void): Promise<Delivery> {
+  // agentOnly refuses a terminal with no agent, as a robot's message is refused
+  async run(id: string, text: string, enter: boolean, term?: 2, sent?: (ok: boolean) => void, agentOnly?: boolean): Promise<Delivery> {
     const { fleet } = this.deps;
     const c = fleet.robot(id);
     // a dormant agent wakes with the text as its launch prompt; typed while it boots, a prompt can lose its Enter.
@@ -55,7 +56,7 @@ export class Prompts {
       const t = fleet.terminal(id, term);
       const free = await this.free(c.name, id, term, t.tmux.paneId);
       // a shell would run a robot's message as commands, its lines one by one
-      if (free === undefined && isRobotSaid(text)) throw new Invalid(`${c.name} runs no agent; svall robot run types into its terminal`);
+      if (free === undefined && (agentOnly || isRobotSaid(text))) throw new Invalid(`${c.name} runs no agent; svall robot run types into its terminal`);
       // a shell, or a program other than an agent, takes the text as it comes
       if (free === undefined || (free && !this.held.has(lane))) {
         await this.send(id, text, enter, term);

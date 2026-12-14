@@ -1146,9 +1146,10 @@ export class Fleet extends EventEmitter<Events> {
   }
 
   // `sent` hears whether a held text went in, here; a worker's tells nobody
-  run(id: string, text: string, enter: boolean, term?: 2, sent?: (ok: boolean) => void): Promise<Delivery> {
+  run(id: string, text: string, enter: boolean, term?: 2, sent?: (ok: boolean) => void, agentOnly?: boolean): Promise<Delivery> {
     this.still(id);
-    return this.deps.remote?.forward(id, 'robot.run', { id, text, enter, term })?.then((r) => r.delivery) ?? this.prompts.run(id, text, enter, term, sent);
+    return this.deps.remote?.forward(id, 'robot.run', { id, text, enter, term, ...(agentOnly && { agentOnly }) })?.then((r) => r.delivery)
+      ?? this.prompts.run(id, text, enter, term, sent, agentOnly);
   }
 
   /** Types the user's message on robot `id`'s open asks into its prompt, under their numbers and labels; refused with none
@@ -1173,7 +1174,7 @@ export class Fleet extends EventEmitter<Events> {
           const s = Object.hasOwn(d.robots, id) ? d.robots[id].asks?.sent : undefined;
           if (s?.at === at) Object.assign(s, settled(ok));
         });
-      });
+      }, true);
     } finally {
       this.sendingAsks.delete(id);
     }
@@ -1193,7 +1194,10 @@ export class Fleet extends EventEmitter<Events> {
     const s = c.asks?.sent;
     if (s?.delivery !== 'queued') throw new Invalid(`${c.name} holds no message of yours on its asks to take back`);
     if (this.deps.remote?.placedAt(id)) throw new Invalid(`${c.name}'s machine holds your message; it goes in when its prompt line frees`);
-    if (!(await this.prompts.unhold(id, askMessage(s.labels, s.text)))) throw new Invalid(`your message to ${c.name} has gone in`);
+    // still queued with nothing held, it went with a restart
+    if (!(await this.prompts.unhold(id, askMessage(s.labels, s.text))) && this.robot(id).asks?.sent?.delivery !== 'queued') {
+      throw new Invalid(`your message to ${c.name} has gone in`);
+    }
     this.deps.store.update((d) => { const a = Object.hasOwn(d.robots, id) ? d.robots[id].asks : undefined; if (a?.sent?.at === s.at) delete a.sent; });
     return s.text;
   }

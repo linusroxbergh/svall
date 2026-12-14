@@ -1,8 +1,9 @@
-import type { AskRef, Asks, FleetState } from '@svall/protocol';
+import type { AskRef, Asks, FleetState, Robot } from '@svall/protocol';
 import type { Logger } from '../log.js';
 import type { Store } from '../store.js';
 
-export const REPLY_MAX = 8000;
+const REPLY_MAX = 8000;
+const RETRY_MS = 2000;
 
 /** The user's message on a robot's open asks, under the numbers and labels it answers, as typed into the robot's prompt. */
 export const askMessage = (open: AskRef[], text: string): string =>
@@ -11,50 +12,73 @@ export const askMessage = (open: AskRef[], text: string): string =>
 const plain = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
 // a hook clips a long prompt and an agent may wrap a paste, so the message is known by its head
-export const carriesAsks = (prompt: string, sent: NonNullable<Asks['sent']>): boolean =>
+const carriesAsks = (prompt: string, sent: NonNullable<Asks['sent']>): boolean =>
   plain(prompt).includes(plain(askMessage(sent.labels, sent.text)).slice(0, 1000));
+
+// robot.read --last says in brackets why a turn has no answer to give
+const placeholder = (text: string): boolean => /^\[[^]*\]$/.test(text.trim());
+
+const failed = (s: NonNullable<Asks['sent']>, error: string): void => { s.delivery = 'failed'; s.error = error; };
 
 /**
  * Keeps each robot's message on its asks current from its agent: delivered once the agent takes it as its prompt, which a
- * message held on another machine learns no other way, and the agent's answer stored as the reply when the turn it began ends.
- * `read` is the newest answer as `robot.read --last` gives it. The returned function stops it.
+ * message held on another machine learns no other way, failed once nothing is left to take it, and the agent's answer stored as
+ * the reply when the turn it began ends. `read` is the newest answer as `robot.read --last` gives it; `here`, whether a robot
+ * runs on this machine, whose held messages a restart lost. The returned function stops it.
  */
-export function startAskReplies(o: { store: Store; read: (id: string) => Promise<string>; log: Logger }): () => void {
+export function startAskReplies(o: { store: Store; read: (id: string) => Promise<string>; log: Logger; here: (c: Robot) => boolean; retryMs?: number }): () => void {
+  o.store.update((d) => {
+    for (const c of Object.values(d.robots)) {
+      if (c.asks?.sent?.delivery === 'queued' && o.here(c)) failed(c.asks.sent, 'svalld restarted before it went in');
+    }
+  });
   let before: FleetState = o.store.state;
   const reading = new Set<string>();
   let queued = false;
   let stopped = false;
 
-  const reply = (id: string, at: number): void => {
+  // the turn the message began has ended and nothing answered it yet
+  const owed = (c: Robot | undefined, at: number): boolean => {
+    const s = c?.asks?.sent, a = c?.agent;
+    return s?.at === at && s.delivery === 'delivered' && !s.reply && (a?.status === 'done' || a?.status === 'idle') && !!a.lastPrompt && carriesAsks(a.lastPrompt.text, s);
+  };
+  // a transcript can land after the turn's end is heard, so a turn with nothing to show yet is read once more
+  const reply = (id: string, at: number, again = true): void => {
     reading.add(id);
-    o.read(id).then((text) => o.store.update((d) => {
-      const s = Object.hasOwn(d.robots, id) ? d.robots[id].asks?.sent : undefined;
-      if (s?.at === at && !s.reply) s.reply = { text: text.slice(0, REPLY_MAX), at: Date.now() };
-    }), (e: unknown) => o.log.info(`no reply read for ${id}'s asks: ${String(e)}`)).finally(() => reading.delete(id));
+    o.read(id).then((text) => {
+      if (placeholder(text)) throw new Error(text);
+      o.store.update((d) => {
+        const s = Object.hasOwn(d.robots, id) ? d.robots[id].asks?.sent : undefined;
+        if (s?.at === at && !s.reply) s.reply = { text: text.slice(0, REPLY_MAX), at: Date.now() };
+      });
+    }).catch((e: unknown) => {
+      o.log.info(`no reply read for ${id}'s asks: ${String(e)}`);
+      if (again && !stopped) setTimeout(() => { if (!stopped && owed(o.store.state.robots[id], at)) reply(id, at, false); }, o.retryMs ?? RETRY_MS).unref?.();
+    }).finally(() => reading.delete(id));
   };
 
   const pass = (): void => {
     queued = false;
     if (stopped) return;
     const f = o.store.state;
-    const took = Object.values(f.robots).filter((c) => {
-      const s = c.asks?.sent, p = c.agent?.lastPrompt;
-      return s?.delivery === 'queued' && p && carriesAsks(p.text, s);
-    });
-    if (took.length) {
+    const queuedOn = Object.values(f.robots).filter((c) => c.asks?.sent?.delivery === 'queued');
+    const took = queuedOn.filter((c) => c.agent?.lastPrompt && carriesAsks(c.agent.lastPrompt.text, c.asks!.sent!));
+    // a held message on another machine goes when its agent or terminal does, which the home is not told
+    const lost = queuedOn.filter((c) => !took.includes(c) && !o.here(c) && (!c.tmux || !c.agent));
+    if (took.length || lost.length) {
       o.store.update((d) => {
         for (const { id } of took) {
           const s = d.robots[id].asks!.sent!;
           s.delivery = 'delivered';
           s.deliveredAt = d.robots[id].agent!.lastPrompt!.at;
         }
+        for (const { id, name } of lost) failed(d.robots[id].asks!.sent!, `${name}'s terminal or agent went before it went in`);
       });
     }
     for (const c of Object.values(o.store.state.robots)) {
-      const s = c.asks?.sent, a = c.agent;
+      const s = c.asks?.sent;
       const was = Object.hasOwn(before.robots, c.id) ? before.robots[c.id].agent?.status : undefined;
-      if (s?.delivery !== 'delivered' || s.reply || reading.has(c.id) || !a?.lastPrompt || !carriesAsks(a.lastPrompt.text, s)) continue;
-      if (was === 'working' && (a.status === 'done' || a.status === 'idle')) reply(c.id, s.at);
+      if (s && !reading.has(c.id) && was === 'working' && owed(c, s.at)) reply(c.id, s.at);
     }
     before = o.store.state;
   };

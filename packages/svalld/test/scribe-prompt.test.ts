@@ -216,6 +216,12 @@ describe('acceptAsks', () => {
     expect(normaliseAsk('**a**  _b_\n `c`')).toBe('a b c');
   });
 
+  it('accepts a copy without its list markers, link syntax or escapes', () => {
+    const said = 'CLAUDE: Where should it install?\n- **user-level**, in `~/.claude`\n- project-level, as [PR #12](https://x.test/12) does\n> 1. keep\\_it';
+    const copy = 'Where should it install?\nuser-level, in ~/.claude\nproject-level, as PR #12 does\nkeep_it';
+    expect(acceptAsks({ asks: [ask(copy)] }, said, undefined, 5)?.open).toHaveLength(1);
+  });
+
   it('drops a paraphrase, an empty passage and one too long', () => {
     expect(acceptAsks({ asks: [ask('Should the install be user-level?'), ask('  ** ')] }, transcript, undefined, 5)).toBeUndefined();
     const long = `CLAUDE: ${'y'.repeat(2001)}`;

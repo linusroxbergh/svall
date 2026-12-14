@@ -35,12 +35,15 @@ export function AsksPane({ id, aside }: Props) {
   }, [id, sent?.at, sent?.delivery]);
 
   const send = () => {
-    const text = (app.store.getState().askDrafts[id] ?? '').trim();
+    const raw = app.store.getState().askDrafts[id] ?? '';
+    const text = raw.trim();
     if (!text || busy) return;
     setBusy(true);
     setRefused(undefined);
+    // what was typed while it was on its way stays
+    const sentOff = () => { const cur = app.store.getState().askDrafts[id] ?? ''; setDraft(cur.startsWith(raw) ? cur.slice(raw.length).trimStart() : cur); };
     deps().api.call('robot.asks.send', { id, text })
-      .then(() => setDraft(''), (e: Error) => setRefused(e.message))
+      .then(sentOff, (e: Error) => setRefused(e.message))
       .finally(() => setBusy(false));
   };
   const sendRef = useRef(send);
