@@ -23,6 +23,9 @@ export function AsksPane({ id, aside }: Props) {
   const sent = asks?.sent;
   const view = asksView(asks);
   const open = !!asks?.open.length;
+  const error = refused ?? (sent?.delivery === 'failed' ? sent.error : undefined);
+  // a draft or a reason outlives the asks it was written for
+  const boxed = open || !!draft || !!error;
   const setDraft = (text: string) => app.store.getState().setAskDraft(id, text);
 
   useEffect(() => { if (!aside) box.current?.focus(); }, [id, aside, open]);
@@ -54,7 +57,7 @@ export function AsksPane({ id, aside }: Props) {
     const on = () => sendRef.current();
     el?.addEventListener('chordsend', on);
     return () => el?.removeEventListener('chordsend', on);
-  }, [open]);
+  }, [boxed]);
 
   const takeBack = () => {
     setRefused(undefined);
@@ -65,14 +68,13 @@ export function AsksPane({ id, aside }: Props) {
   };
 
   if (!c) return null;
-  if (view === 'empty') {
+  if (view === 'empty' && !boxed) {
     return (
       <div className="asks-empty" data-testid="asks-empty">
         <div><b>Nothing waits on you here.</b>{scribeOff ? 'The scribe is off, so questions are not lifted. Turn it on in Settings.' : `What ${c.name} raises next will show in this pane.`}</div>
       </div>
     );
   }
-  const error = refused ?? (sent?.delivery === 'failed' ? sent.error : undefined);
   return (
     <div className="asks" data-testid="asks">
       <div className="asks-list">
@@ -98,7 +100,7 @@ export function AsksPane({ id, aside }: Props) {
           </div>
         )}
       </div>
-      {open && (
+      {boxed && (
         <div className="asks-box">
           {error && <div className="banner dan" data-testid="asks-refused"><span>Not sent: {error}</span></div>}
           <div className="asks-meta">To <b>{c.name}</b>, typed into its terminal</div>

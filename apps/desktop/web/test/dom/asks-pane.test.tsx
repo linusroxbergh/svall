@@ -108,6 +108,22 @@ test('a message that could not go in says why and puts its text back in the box 
   expect(box().value).toBe('');
 });
 
+test('a message that could not go in after every ask settled still says why, with its text in the box', () => {
+  const settled = [{ n: 1, label: 'User-level install', at: AT }];
+  withAsks({ next: 2, open: [], settled, sent: { text: '1 run it', labels: open, at: AT + 1, delivery: 'failed', error: 'gone' } });
+  render(<RobotPanes id="c0" />);
+  expect(screen.getByTestId('asks-refused').textContent).toBe('Not sent: gone');
+  expect(box().value).toBe('1 run it');
+});
+
+test('the draft stays in view when the last open ask settles while the user types', () => {
+  withAsks({ next: 3, open });
+  render(<RobotPanes id="c0" />);
+  fireEvent.change(box(), { target: { value: '1 yes' } });
+  withAsks({ next: 3, open: [], settled: open.map(({ n, label, at }) => ({ n, label, at })) });
+  expect(box().value).toBe('1 yes');
+});
+
 test('new asks arriving while the user types append below, leaving the numbers and the draft as they were', () => {
   withAsks({ next: 3, open });
   render(<RobotPanes id="c0" />);
