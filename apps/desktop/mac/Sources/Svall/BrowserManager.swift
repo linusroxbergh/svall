@@ -107,9 +107,9 @@ final class BrowserManager: NSObject, WKUIDelegate, WKNavigationDelegate {
         open(target, in: v)
     }
 
-    // a page on disk may read the files beside it, as its styles and pictures sit there
+    // a page on disk may embed any file, as in any browser, so styles and pictures in a folder above it load too
     private func open(_ url: URL, in v: BrowserView) {
-        if url.isFileURL { v.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent()) }
+        if url.isFileURL { v.loadFileURL(url, allowingReadAccessTo: URL(fileURLWithPath: "/")) }
         else { v.load(URLRequest(url: url)) }
     }
 
@@ -133,7 +133,7 @@ final class BrowserManager: NSObject, WKUIDelegate, WKNavigationDelegate {
 
     // a tab's main frame loads the web, a page on disk, its own blobs and a popup's blank start; a mailto is offered to the mail
     // app and the rest, javascript: among it, is refused. a subframe, srcdoc and data urls among it, is the page's own business.
-    // WebKit itself keeps a web page from going to a file
+    // WebKit itself keeps a web page from going to a file, all but by window.open, which the popups refuse
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         if navigationAction.targetFrame?.isMainFrame != true { return decisionHandler(.allow) }
@@ -207,6 +207,8 @@ final class BrowserManager: NSObject, WKUIDelegate, WKNavigationDelegate {
             mail(url, from: webView)
             return nil
         }
+        // WebKit would not load it, but the tab would keep its url for the next launch to
+        if navigationAction.request.url?.isFileURL == true, webView.url?.isFileURL != true { return nil }
         guard let from = (webView as? BrowserView)?.tab else { return nil }
         let tab = "t_" + String(UUID().uuidString.lowercased().filter { $0 != "-" }.prefix(8))
         let v = make(tab: tab, configuration: configuration)
