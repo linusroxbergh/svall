@@ -500,6 +500,17 @@ runIf('Fleet prompts', () => {
         expect(b.store.state.robots[b.c.id].asks?.sent).toBeUndefined();
       });
 
+      it('take back of a message dropped meanwhile says it did not go in', async () => {
+        const b = await agentPane('claude');
+        withAsks(b, { sent: { text: '1 yes', labels: [], at: 1, delivery: 'queued' } });
+        const prompts = (b.fleet as unknown as { prompts: { unhold(): Promise<boolean> } }).prompts;
+        vi.spyOn(prompts, 'unhold').mockImplementation(async () => {
+          b.store.update((d) => { d.robots[b.c.id].asks!.sent!.delivery = 'failed'; });
+          return false;
+        });
+        await expect(b.fleet.unsendAsks(b.c.id)).rejects.toThrow(`your message to ${b.c.name} did not go in and is no longer held`);
+      });
+
       it('unsend after delivery is refused', async () => {
         const b = await agentPane('claude');
         withAsks(b);

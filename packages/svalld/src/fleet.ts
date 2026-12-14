@@ -1197,9 +1197,11 @@ export class Fleet extends EventEmitter<Events> {
     const s = c.asks?.sent;
     if (s?.delivery !== 'queued') throw new Invalid(`${c.name} holds no message of yours on its asks to take back`);
     if (this.deps.remote?.placedAt(id)) throw new Invalid(`${c.name}'s machine holds your message; it goes in when its prompt line frees`);
-    // still queued with nothing held, it went with a restart
-    if (!(await this.prompts.unhold(id, askMessage(s.labels, s.text))) && this.robot(id).asks?.sent?.delivery !== 'queued') {
-      throw new Invalid(`your message to ${c.name} has gone in`);
+    const held = await this.prompts.unhold(id, askMessage(s.labels, s.text));
+    const now = this.robot(id).asks?.sent;
+    // still queued with nothing held, it went with a restart and is taken back
+    if (!held && (now?.at !== s.at || now.delivery !== 'queued')) {
+      throw new Invalid(`your message to ${c.name} ${now?.at === s.at && now.delivery === 'delivered' ? 'has gone in' : 'did not go in and is no longer held'}`);
     }
     this.deps.store.update((d) => { const a = Object.hasOwn(d.robots, id) ? d.robots[id].asks : undefined; if (a?.sent?.at === s.at) delete a.sent; });
     return s.text;
