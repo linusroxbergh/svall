@@ -226,7 +226,9 @@ has the steps.
   hour, and each costs money on an API key. A new fleet asks before turning the
   scribe on, and you can turn it off in Settings. With board placing on, the
   same pass also moves the robot to the board column that fits, unless you
-  placed it by hand.
+  placed it by hand. It also lifts the decisions the agent put to you, word
+  for word, into the robot's Asks pane, and marks settled the ones since
+  answered.
 
 ## The desktop app
 
@@ -257,6 +259,10 @@ has the steps.
   rewrites reloads unless you have changed it.
 - **Changes** (Cmd+4): each file's diff against HEAD, or against the point
   where the branch left main.
+- **Asks** (Cmd+5): the questions the robot put to you, numbered, in its own
+  words, with one box that answers them all. What you send goes into its
+  prompt as yours, and its reply shows below. A robot with open asks needs
+  you, like an unread or blocked one.
 - **Resources** (Cmd+Shift+R, or the lighthouse islet on the map): what `~/.claude`,
   `~/.codex`, the fleet's docs and each repository give your agents.
   `~/.claude.json` and `~/.codex/auth.json` hold tokens and never open.
@@ -284,7 +290,7 @@ binds when Svall first launches on the Mac stays with Ghostty until you claim it
 | Cmd+J | Next robot | Cmd+K | Previous robot |
 | Cmd+Shift+J | Next island | Cmd+M | Map or board |
 | Cmd+I | Side card | Cmd+Enter | Card size |
-| Cmd+1 to 4 | Terminal, browser, files, changes | Cmd+B | Browser beside the terminal |
+| Cmd+1 to 5 | Terminal, browser, files, changes, asks | Cmd+B | Browser beside the terminal |
 | Cmd+L | Address bar | Cmd+G | Prompt mission control |
 | Cmd+Shift+R | Resources | Cmd+Shift+P | Every command, by name |
 | Cmd+, | Settings | Cmd+- / = / 0 | Zoom |
@@ -317,6 +323,7 @@ and `input` are ignored.
     svall robot new ... --run "<prompt>" --report  # from inside a robot: it hears when that one is done, blocked or stops
     svall robot revive <id>                        # a dormant robot, resumed
     svall robot show <id>                          # the brief its agent gets
+    svall robot asks <id> [--clear]                # the questions the scribe lifted for you, or drop them
 
 - A name works wherever an id does. `--json` prints machine-readable output,
   `-p <fleet>` targets another fleet, and `--term 2` a split robot's second
