@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyState, type ContextItem, type MachineId } from '@svall/protocol';
-import { arrowFrom, boardColumns, placesOf, robotsByPriority, robotsOf, contextPctOf, countsByStatus, DISPLAY_STATUSES, firstOfNextIsland, homeIsland, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, isVeiled, mainPr, neighbor, placingAsking, resumeErrorOf, scribePlaces, selectedOf, slotStatus, statusOf, stripOrder, subagentCount, wantsUser } from '../src/selectors.js';
+import { arrowFrom, boardColumns, placesOf, robotsByPriority, robotsOf, contextPctOf, countsByStatus, DISPLAY_STATUSES, firstOfNextIsland, homeIsland, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, isVeiled, mainPr, neighbor, placingAsking, resumeErrorOf, scribePlaces, selectedOf, slotStatus, statusOf, stripOrder, subagentCount, waitsOnPhone, wantsUser } from '../src/selectors.js';
 import { chr, fleet } from './fixtures.js';
 
 describe('selectors', () => {
@@ -84,6 +84,14 @@ describe('selectors', () => {
     const blocked = chr('x', 'i', { x: 0, y: 0 }, { machine: vault, agent: { kind: 'claude', sessionId: 's', transcriptPath: 't', status: 'blocked', lastActivityAt: 0 } });
     expect(wantsUser(blocked, { machines: { [vault]: { name: 'linus-vault', reachable: false, since: 0 } } })).toBe(false);
     expect(wantsUser(blocked, { machines: { [vault]: { name: 'linus-vault', reachable: true, since: 0 } } })).toBe(true);
+  });
+  it('a working robot with an open ask wants the user, one with only settled asks does not, and the phone counts neither', () => {
+    const working = { kind: 'claude' as const, sessionId: 's', transcriptPath: 't', status: 'working' as const, lastActivityAt: 0 };
+    const asking = chr('x', 'i', { x: 0, y: 0 }, { agent: working, asks: { next: 2, open: [{ n: 1, label: 'a', text: 'A?', at: 0 }] } });
+    const settled = chr('x', 'i', { x: 0, y: 0 }, { agent: working, asks: { next: 2, open: [], settled: [{ n: 1, label: 'a' }] } });
+    expect(wantsUser(asking, {})).toBe(true);
+    expect(wantsUser(settled, {})).toBe(false);
+    expect(waitsOnPhone(asking, {})).toBe(false);
   });
   it('shows a robot with no window as idle, whatever turn or question its agent was left on', () => {
     for (const status of ['working', 'blocked'] as const) {

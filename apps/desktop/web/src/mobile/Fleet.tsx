@@ -6,7 +6,7 @@ import { Caret, Check, Gear, More, Plus } from '../icons.js';
 import { MachineLine } from '../indicators.js';
 import { elsewhere, homeName, machineName, machineOf } from '../placement.js';
 import { figureOf, figureUrl } from '../portraits.js';
-import { islandCwd, startCwds, startOf, statusOf, wantsUser } from '../selectors.js';
+import { islandCwd, startCwds, startOf, statusOf, waitsOnPhone } from '../selectors.js';
 import { phone } from './boot.js';
 import { CloseRobot } from './CloseRobot.js';
 import { movedTo, sections, statusLabel, subtitle, waiting } from './list.js';
@@ -20,7 +20,7 @@ type RowProps = { c: Robot; revealed: boolean; onOpen(id: string): void; onRevea
 
 export const Row = memoByValue(function Row({ c, revealed, onOpen, onReveal, onClose }: RowProps): JSX.Element {
   const status = useApp((s) => statusOf(c, s.fleet, s.via));
-  const asks = useApp((s) => wantsUser(c, s.fleet, s.via));
+  const asks = useApp((s) => waitsOnPhone(c, s.fleet, s.via));
   // a worker closes and marks read only its own robots
   const here = useApp((s) => !elsewhere(c, s.via));
   const machine = useApp((s) => machineOf(s.fleet, c, s.via));
@@ -160,7 +160,7 @@ export function Fleet({ onOpen, onWaiting }: { onOpen(id: string): void; onWaiti
               <Caret dir={folded ? 'right' : 'down'} size="sm" />
               <span>{island.name}</span>
               {folded && robots.length > 0 && (
-                <small>{robots.length}{robots.some((c) => wantsUser(c, fleet, via)) && <i className="pip" />}</small>
+                <small>{robots.length}{robots.some((c) => waitsOnPhone(c, fleet, via)) && <i className="pip" />}</small>
               )}
             </button>
             {edits(island) && <button type="button" className="ib touch" aria-label={`${island.name} options`} onClick={() => setSheet({ kind: 'islandMenu', islandId: island.id })}><More size="md" /></button>}

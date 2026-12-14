@@ -1,6 +1,6 @@
 import { shownAgent, type Agent, type Robot, type FleetState, type Island } from '@svall/protocol';
 import { elsewhere, type Via } from '../placement.js';
-import { robotsByPriority, islandsSorted, slotStatus, statusOf, wantsUser, type DisplayStatus } from '../selectors.js';
+import { robotsByPriority, islandsSorted, slotStatus, statusOf, waitsOnPhone, type DisplayStatus } from '../selectors.js';
 
 export type Section = { island: Island; robots: Robot[] };
 
@@ -19,7 +19,7 @@ export function sections(f: FleetState, via?: Via): Section[] {
   return out;
 }
 
-export const waiting = (f: FleetState, via?: Via): number => Object.values(f.robots).filter((c) => wantsUser(c, f, via)).length;
+export const waiting = (f: FleetState, via?: Via): number => Object.values(f.robots).filter((c) => waitsOnPhone(c, f, via)).length;
 
 /** A robot's second line: what the blocked terminal's agent asks while it is blocked, else its note, on one line. */
 export const subtitle = (c: Robot, blocked = false): string =>
@@ -29,12 +29,12 @@ export const subtitle = (c: Robot, blocked = false): string =>
 export function nextWaiting(f: FleetState, id: string, via?: Via): Robot | undefined {
   const order = sections(f, via).flatMap((s) => s.robots);
   const at = order.findIndex((c) => c.id === id);
-  return [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))].find((c) => wantsUser(c, f, via));
+  return [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))].find((c) => waitsOnPhone(c, f, via));
 }
 
 /** What waits on the user, in the list's order: robots blocked on an answer, and apart from them those with unread work. */
 export function waitingOn(f: FleetState, via?: Via): { asks: Robot[]; unread: Robot[] } {
-  const all = sections(f, via).flatMap((s) => s.robots).filter((c) => wantsUser(c, f, via));
+  const all = sections(f, via).flatMap((s) => s.robots).filter((c) => waitsOnPhone(c, f, via));
   const asks = all.filter((c) => statusOf(c, f, via) === 'blocked');
   return { asks, unread: all.filter((c) => !asks.includes(c)) };
 }
