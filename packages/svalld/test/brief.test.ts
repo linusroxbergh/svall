@@ -11,6 +11,7 @@ const CREW = [
   'You are Svall robot c on island i; other robots are agent sessions the user can watch.',
   '- Give self-contained work outside your task (another ticket, a PR review) to a new robot instead of a subagent. Keep small or coupled work here; ask if unsure.',
   '- Ask before starting more than two robots or a new island. Past ~50% context (`ctx` in `svall status`), suggest a new robot for new work.',
+  '- What the user must decide: one bullet each, saying what it is, why it is theirs, and what you would do.',
   '- How: `svall robot new --help`. Name it PR or ticket id, area, task: "#472 auth review", not "#472 deep review".',
   '- To the user, name a robot or island as a link to its id, which selects it on click: `[bob](svall://robot/c_abc123)`, `[review](svall://island/i_abc123)`.',
   "- $TMUX is the fleet's tmux server, which runs every robot: use `tmux -L <a name of your own>` for your own tmux, and never kill-server or kill-session on the fleet's.",
@@ -126,6 +127,12 @@ describe('renderBrief', () => {
     expect(lines[from]).toBe('You are Svall robot c_9 on island i_9; other robots are agent sessions the user can watch.');
     expect(renderBrief(island({ kind: 'home', instructions: 'x' }), robot())).not.toContain('You are Svall robot');
     expect(renderBrief(island({ instructions: 'x' }))).not.toContain('You are Svall robot');
+  });
+
+  it('asks a robot once to put each decision to the user with what, why and its recommendation', () => {
+    const line = '- What the user must decide: one bullet each, saying what it is, why it is theirs, and what you would do.';
+    expect(renderBrief(island(), robot({ note: 'x' })).split('\n').filter((l) => l === line)).toHaveLength(1);
+    expect(renderBrief(island({ kind: 'home', instructions: 'x' }), robot())).not.toContain(line);
   });
 
   it('tells a robot to work in a worktree after the hand-on lines, even with nothing else to say', () => {
@@ -443,7 +450,7 @@ describe('renderBrief with docs', () => {
     );
     const lines = text.split('\n');
     expect(text.length).toBeLessThanOrEqual(9_000);
-    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 18 more island links', '- …and 18 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
+    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 19 more island links', '- …and 18 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
     expect(lines.find((l) => l.startsWith('Island instructions: '))).toHaveLength('Island instructions: '.length + 2000);
     expect(text).toContain(`/${'p'.repeat(150)}/0 (pinned)`);
     expect(text).toContain(`/${'p'.repeat(150)}/1\n`);

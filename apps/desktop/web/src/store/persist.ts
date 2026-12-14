@@ -49,6 +49,7 @@ export type AppStorage = {
   getSideWidths(): SideWidths | undefined; setSideWidths(v: SideWidths): void;
   getFilesTree(): FilesTree | undefined; setFilesTree(v: FilesTree): void;
   getSections(): Sections | undefined; setSections(v: Sections): void;
+  getAskDrafts(): Record<string, string> | undefined; setAskDrafts(v: Record<string, string>): void;
 };
 
 const FOCUS_KEY = 'svall.focused';
@@ -61,6 +62,7 @@ const GROUPS_KEY = 'svall.resources.tiers';
 const SIDES_KEY = 'svall.side.widths';
 const TREE_KEY = 'svall.files.tree';
 const SECTIONS_KEY = 'svall.side.sections';
+const DRAFTS_KEY = 'svall.asks.drafts';
 export const SETTINGS_KEY = 'svall.settings';
 // the first-run tour's step, or 'done'
 export const TOUR_KEY = 'svall.tour';
@@ -83,6 +85,8 @@ const isSides = (v: unknown): v is SideWidths =>
   typeof v === 'object' && v !== null && typeof (v as SideWidths).sidebar === 'number' && typeof (v as SideWidths).card === 'number';
 const isTree = (v: unknown): v is FilesTree =>
   typeof v === 'object' && v !== null && typeof (v as FilesTree).open === 'boolean' && ['number', 'undefined'].includes(typeof (v as FilesTree).width);
+const isDrafts = (v: unknown): v is Record<string, string> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string');
 const isSections = (v: unknown): v is Sections =>
   typeof v === 'object' && v !== null && Object.values(v).every((x: Section) => typeof x === 'object' && x !== null
     && ['boolean', 'undefined'].includes(typeof x.shut) && (x.height === undefined || (Number.isFinite(x.height) && x.height > 0)));
@@ -132,6 +136,8 @@ export function localAppStorage(fleet?: string): AppStorage | undefined {
       setFilesTree: (v) => write(TREE_KEY, JSON.stringify(v)),
       getSections: () => readJson(liftRobot(read(SECTIONS_KEY)), isSections),
       setSections: (v) => write(SECTIONS_KEY, JSON.stringify(v)),
+      getAskDrafts: () => readJson(read(DRAFTS_KEY), isDrafts),
+      setAskDrafts: (v) => write(DRAFTS_KEY, JSON.stringify(v)),
       getSettings: () => { const raw = read(SETTINGS_KEY); if (raw === null) return undefined; try { return readSettings(JSON.parse(raw)); } catch { return undefined; } },
       setSettings: (v) => write(SETTINGS_KEY, JSON.stringify(v)),
       getSavedBindings: () => savedBindings(ls, own(SETTINGS_KEY)),

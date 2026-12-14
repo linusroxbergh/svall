@@ -46,6 +46,9 @@ function world(answers: (call: Call) => string | Promise<string>, brief: (island
 }
 
 const answer = (o: object) => () => JSON.stringify(o);
+// the agent's next answer, at the end of its transcript
+const say = (c: Robot, text: string) =>
+  fs.appendFileSync(c.agent!.transcriptPath!, `${JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } })}\n`);
 
 afterEach(() => cleanHomes());
 
@@ -305,6 +308,38 @@ describe('Scribe, automatically', () => {
     w.scribe.tick();
     await settle();
     expect(w.calls).toHaveLength(1);
+  });
+
+  it('lifts the asks a resting robot put to the user, without an island pass or a brief change, and lists them on its next pass', async () => {
+    const w = world(answer({ asks: [{ label: 'Install', text: 'Should the install be user-level?' }] }));
+    w.island('i1');
+    w.robot('a');
+    say(w.store.state.robots.a, 'Should the install be **user-level**?');
+    w.scribe.tick();
+    await settle();
+    const a = w.store.state.robots.a;
+    expect(a.asks?.open).toEqual([{ n: 1, label: 'Install', text: 'Should the install be user-level?', at: a.agent!.lastActivityAt }]);
+    expect(w.calls[0].prompt).toContain('Open asks: (none)');
+    expect(a.agent!.brief).toBeUndefined();
+    w.advance(SETTLE_MS);
+    say(a, 'x'.repeat(4000));
+    w.scribe.tick();
+    await settle();
+    expect(w.calls).toHaveLength(2);
+    expect(w.calls[1].system).not.toContain('island');
+    expect(w.calls[1].prompt).toContain('Open asks:\n1 Install: Should the install be user-level?');
+    expect(w.store.state.robots.a.asks?.next).toBe(2);
+  });
+
+  it('lifts an ask from the end of an answer longer than the transcript keeps of an entry', async () => {
+    const w = world(answer({ asks: [{ label: 'Port', text: 'Which port should it take?' }] }));
+    w.island('i1');
+    w.robot('a');
+    say(w.store.state.robots.a, `${'z'.repeat(3000)} Which port should it take?`);
+    w.scribe.tick();
+    await settle();
+    expect(w.calls[0].prompt).toContain("The agent's newest answer, whole:");
+    expect(w.store.state.robots.a.asks?.open.map((q) => q.text)).toEqual(['Which port should it take?']);
   });
 
   it('neither shows nor moves the column while placing waits on its ask or is off', async () => {
@@ -578,6 +613,16 @@ describe('Scribe, swept', () => {
     w.scribe.tick();
     await settle();
     expect(w.store.state.robots.a.note).toBe('n');
+  });
+
+  it('a names-only sweep leaves asks alone', async () => {
+    const w = world(answer({ name: { value: 'docs plan', reason: 'generated' }, asks: [{ label: 'Port', text: 'Which port?' }], settled: [1] }));
+    w.island('i1');
+    w.robot('a', { asks: { next: 2, open: [{ n: 1, label: 'Install', text: 'User-level?', at: 1 }] } });
+    say(w.store.state.robots.a, 'Which port?');
+    await w.scribe.sweep({ names: true });
+    expect(w.store.state.robots.a.name).toBe('docs plan');
+    expect(w.store.state.robots.a.asks).toEqual({ next: 2, open: [{ n: 1, label: 'Install', text: 'User-level?', at: 1 }] });
   });
 
   it('runs a sweep asking for something else after the one running, rather than joining it', async () => {

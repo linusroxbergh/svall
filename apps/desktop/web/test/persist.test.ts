@@ -116,6 +116,7 @@ describe('localAppStorage', () => {
     s.setFilesTree({ open: false, width: 320 });
     s.setSections({ 'robot.note': { height: 140 }, 'robot.details': { shut: true } });
     s.setSettings({ ...DEFAULT_SETTINGS, zoom: 1.25 });
+    s.setAskDrafts({ c1: '1 yes' });
     const r = store();
     expect(r.getFocus()).toBe('c1');
     expect(r.getView()).toBe('board');
@@ -125,6 +126,7 @@ describe('localAppStorage', () => {
     expect(r.getFilesTree()).toEqual({ open: false, width: 320 });
     expect(r.getSections()).toEqual({ 'robot.note': { height: 140 }, 'robot.details': { shut: true } });
     expect(r.getSettings()?.zoom).toBe(1.25);
+    expect(r.getAskDrafts()).toEqual({ c1: '1 yes' });
   });
 
   it('answers nothing for a key that was never written', () => {
@@ -161,6 +163,7 @@ describe('localAppStorage', () => {
     mem.setItem('svall.files.tree', '{"open":"yes","width":"wide"}');
     mem.setItem('svall.side.sections', '{"robot.note":{"height":"tall"}}');
     mem.setItem(SETTINGS_KEY, '{');
+    mem.setItem('svall.asks.drafts', '{"c1":5}');
     const s = store();
     expect(s.getView()).toBeUndefined();
     expect(s.getHalfCard()).toBeUndefined();
@@ -170,6 +173,7 @@ describe('localAppStorage', () => {
     expect(s.getFilesTree()).toBeUndefined();
     expect(s.getSections()).toBeUndefined();
     expect(s.getSettings()).toBeUndefined();
+    expect(s.getAskDrafts()).toBeUndefined();
     mem.setItem('svall.side.sections', '{"robot.note":{"height":-5},"island.docs":{"height":1e400}}');
     expect(store().getSections()).toBeUndefined();
   });

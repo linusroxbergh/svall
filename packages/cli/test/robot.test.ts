@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Command } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, WORKTREE_ACTION, type MoveSheet, type Refusal, type Robot, type SetupRow } from '@svall/protocol';
+import { ApiError, WORKTREE_ACTION, type Asks, type MoveSheet, type Refusal, type Robot, type SetupRow } from '@svall/protocol';
 import type { Client } from '../src/client.js';
 import { agentFor, termOf } from '../src/commands/robot.js';
 import { robotCommands } from '../src/definitions/robot.js';
@@ -564,5 +564,30 @@ describe('robot move to a machine', () => {
       await expect(cmd.parseAsync(['move', 'c_1', ...flags], { from: 'user' }), flags.join(' ')).rejects.toThrow(/cannot be used with/);
     }
     await expect(run(daemon(), ['c_1', '--machine', 'trift'])).rejects.toThrow('no machine "trift"');
+  });
+});
+
+describe('robot asks', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  const asks = { next: 3, open: [{ n: 1, label: 'Install', text: 'User-level?', at: 1 }, { n: 2, label: 'Lists', text: 'Keep both,\nor merge?', at: 1 }] };
+  const run = async (args: string[], cleared: { text?: string } = {}, sent?: Asks['sent']) => {
+    let out = '';
+    vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
+    const calls: [string, unknown][] = [];
+    const robots = { c_a: { ...base, asks: { ...asks, ...(sent && { sent }) } } };
+    const client = { call: async (m: string, p: unknown) => { calls.push([m, p]); return m === 'state.get' ? { version: 12, islands: {}, robots } : cleared; }, close() {} };
+    await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['node', 'robot', 'asks', 'a', ...args]);
+    return { out, calls: calls.map(([m, p]) => (m === 'state.get' ? m : [m, p])) };
+  };
+
+  it('prints each open ask by its number and label, or clears them', async () => {
+    expect((await run([])).out).toBe('1 Install: User-level?\n2 Lists: Keep both,\nor merge?\n');
+    expect(await run(['--clear'])).toEqual({ out: 'cleared\n', calls: ['state.get', ['robot.asks.clear', { id: 'c_a' }]] });
+  });
+
+  it('says what clear took back, and that a message held on another machine goes in still', async () => {
+    expect((await run(['--clear'], { text: '1 yes' })).out).toBe('cleared, and took back your message on them:\n1 yes\n');
+    const held = { text: '1 yes', labels: [], at: 1, delivery: 'queued' as const };
+    expect((await run(['--clear'], {}, held)).out).toBe(`cleared; ${base.name}'s machine may still hold your message on them, which goes in when its prompt line frees:\n1 yes\n`);
   });
 });

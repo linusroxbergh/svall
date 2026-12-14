@@ -252,10 +252,18 @@ export const methods = {
   // starts the robot's second terminal when it has none
   'robot.second': { params: Id, result: Robot },
   // an agent waiting on an answer refuses the text with `blocked`; one with a draft or a dialog on screen holds it, queued
-  'robot.run': { params: z.object({ id: z.string(), text: RunText, enter: z.boolean().default(true), term: Term }), result: z.object({ delivery: Delivery }) },
+  // agentOnly: refused where no agent runs, rather than typed into a shell
+  'robot.run': { params: z.object({ id: z.string(), text: RunText, enter: z.boolean().default(true), term: Term, agentOnly: z.boolean().optional() }), result: z.object({ delivery: Delivery }) },
   // robot `from`'s message, typed as robot.run types it after a line naming the sender (robotMessage), which its cap leaves room for
   // report: `from` is owed a report on it
   'robot.send': { params: z.object({ id: z.string(), from: z.string(), text: z.string().max(RUN_TEXT_MAX - 1024), report: z.boolean().optional() }), result: z.object({ delivery: SendDelivery }) },
+  // types the user's message on the robot's open asks into its prompt, after their numbers and labels (askMessage); refused while one is queued.
+  // The state keeps it, so it is bound as a note is
+  'robot.asks.send': { params: z.object({ id: z.string(), text: z.string().max(ROBOT_NOTE_MAX) }), result: z.object({ delivery: Delivery }) },
+  // takes back a message on the asks that is still queued, and answers its text
+  'robot.asks.unsend': { params: Id, result: z.object({ text: z.string() }) },
+  // drops the open and settled asks and the last message on them, answering its text when it was taken back; a worker's may go in still
+  'robot.asks.clear': { params: Id, result: z.object({ text: z.string().optional() }) },
   'robot.read': {
     params: z.object({ id: z.string(), source: z.enum(['screen', 'transcript', 'last']).default('screen'), lines: z.number().int().min(1).default(50), term: Term }),
     result: z.object({ text: z.string() }),

@@ -14,7 +14,7 @@ export type KeyAction =
   | { type: 'toggleResources' }
   | { type: 'zoom'; steps: number }
   | { type: 'toggleCardSize' }
-  | { type: 'showPane'; pane: 'terminal' | 'browser' | 'files' | 'changes' }
+  | { type: 'showPane'; pane: 'terminal' | 'browser' | 'files' | 'changes' | 'asks' }
   | { type: 'nextIsland' }
   | { type: 'toggleBrowser' }
   | { type: 'focusAddress' }
@@ -27,7 +27,7 @@ export type ActionId =
   | 'newRobot' | 'missionControl' | 'arrange' | 'closeRobot'
   | 'prevRobot' | 'nextRobot' | 'nextIsland'
   | 'toggleView' | 'toggleSideCard' | 'toggleSides' | 'toggleCardSize' | 'toggleSettings' | 'toggleResources'
-  | 'paneTerminal' | 'paneBrowser' | 'paneFiles' | 'paneChanges'
+  | 'paneTerminal' | 'paneBrowser' | 'paneFiles' | 'paneChanges' | 'paneAsks'
   | 'toggleBrowser' | 'focusAddress' | 'openLink' | 'openFleets' | 'palette'
   | 'zoomIn' | 'zoomOut' | 'zoomReset'
   | 'quit';
@@ -55,6 +55,7 @@ export const ACTIONS: Record<ActionId, ActionSpec> = {
   paneBrowser: { label: 'Browser pane', action: { type: 'showPane', pane: 'browser' }, chord: 'cmd+2' },
   paneFiles: { label: 'Files pane', action: { type: 'showPane', pane: 'files' }, chord: 'cmd+3' },
   paneChanges: { label: 'Changes pane', action: { type: 'showPane', pane: 'changes' }, chord: 'cmd+4' },
+  paneAsks: { label: 'Asks pane', action: { type: 'showPane', pane: 'asks' }, chord: 'cmd+5' },
   toggleBrowser: { label: 'Browser on the right', action: { type: 'toggleBrowser' }, chord: 'cmd+b' },
   focusAddress: { label: 'Address bar', action: { type: 'focusAddress' }, chord: 'cmd+l' },
   openLink: { label: 'Open the first link', action: { type: 'openLink' }, chord: 'cmd+u' },
@@ -73,8 +74,9 @@ export const actionIds = (): ActionId[] => Object.keys(ACTIONS) as ActionId[];
 // only what the user changed: a chord of their own, or null for an action they left unbound
 export type Bindings = Partial<Record<ActionId, Chord | null>>;
 
+// a shipped chord the user gave another action stays theirs, as for an action added since they chose it
 export const chordFor = (id: ActionId, b: Bindings = {}): Chord | null =>
-  id in b ? (b[id] ?? null) : ACTIONS[id].chord;
+  id in b ? (b[id] ?? null) : Object.values(b).includes(ACTIONS[id].chord) ? null : ACTIONS[id].chord;
 
 export const sameChords = (a: Bindings, b: Bindings): boolean => actionIds().every((id) => chordFor(id, a) === chordFor(id, b));
 

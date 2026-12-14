@@ -219,6 +219,14 @@ describe('phone waiting page', () => {
     expect(asks.length + unread.length).toBe(waiting(f));
   });
 
+  it('leaves out a robot whose only need is the asks the scribe lifted', () => {
+    const f = fleet();
+    f.robots.c3 = chr('c3', 'i_b', { x: 1, y: 1 }, { agent: agent('working'), asks: { next: 2, open: [{ n: 1, label: 'a', text: 'A?', at: 0 }] } });
+    expect(waiting(f)).toBe(0);
+    expect(waitingOn(f)).toEqual({ asks: [], unread: [] });
+    expect(nextWaiting(f, 'c0')).toBeUndefined();
+  });
+
   it('reads the ask from the terminal that is blocked, the main one first', () => {
     const main = agent('blocked', { prompt: 'Allow Bash?', askedTool: 'Bash', askedFor: 'pnpm test', promptId: 'p1' });
     const second = agent('blocked', { prompt: 'Allow Edit?', askedTool: 'Edit', askedFor: 'a.ts', promptId: 'p2' });

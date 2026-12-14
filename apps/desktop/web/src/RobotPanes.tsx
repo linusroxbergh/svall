@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { openSecondTerminal } from './actions.js';
+import { AsksPane } from './AsksPane.js';
 import { app, deps } from './boot.js';
 import { BrowserArea } from './BrowserArea.js';
 import { useApp } from './hooks.js';
@@ -20,6 +21,7 @@ const KINDS: { kind: Kind; label: string; action: ActionId }[] = [
   { kind: 'browser', label: 'Browser', action: 'paneBrowser' },
   { kind: 'files', label: 'Files', action: 'paneFiles' },
   { kind: 'changes', label: 'Changes', action: 'paneChanges' },
+  { kind: 'asks', label: 'Asks', action: 'paneAsks' },
 ];
 
 type Props = { id: string; opacity?: number; lead?: React.ReactNode; trail?: React.ReactNode };
@@ -58,6 +60,7 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
     // a move takes the files to another machine, and the views mount anew to watch them there
     const at = `${id}@${c.machine ?? ''}`;
     return surface === 'browser' ? <BrowserArea key={id} id={id} aside={aside} />
+      : surface === 'asks' ? <AsksPane key={id} id={id} aside={aside} />
       : surface === 'files' ? <FilesArea key={at} id={id} />
       : surface === 'changes' ? <Changes key={at} id={id} />
       // the side is in the key so a terminal moved across remounts and takes or leaves the keyboard anew
@@ -75,6 +78,7 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
               data-tip={side === 'left' ? keyTip(label, action, bindings) : label} onClick={() => set(pick(panes, side, kind))}>
               {kind === 'terminal' && c.second && isTerminal(surface) && <i className="sdot" data-status={slotStatus(c, surface === 'terminal2' ? 2 : 1)} />}
               {kind === 'terminal' && surface === 'terminal2' ? 'Terminal 2' : label}
+              {kind === 'asks' && !!c.asks?.open.length && <span className="count tnum" data-testid={`pane-${side}-asks-count`}>{c.asks.open.length}</span>}
             </button>
           ))}
         </span>

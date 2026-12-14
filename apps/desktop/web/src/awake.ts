@@ -1,7 +1,7 @@
 import { lastActive, type FleetState, type PhoneSession } from '@svall/protocol';
 import type { Bridge } from './bridge.js';
 import { isPlaced, type Via } from './placement.js';
-import { slotStatus, wantsUser } from './selectors.js';
+import { slotStatus, waitsOnPhone } from './selectors.js';
 import type { KeepAwake } from './settings.js';
 import type { AppStore } from './store/index.js';
 
@@ -23,7 +23,7 @@ export function needOf(f: FleetState, phones: PhoneSession[], via?: Via): Need {
       if (a.shellsOnly) need.shells += Number(Boolean((term === 1 ? c : c.second)?.tmux));
       else if (slotStatus(c, term) === 'working') need.working++;
     }
-    need.waiting += Number(wantsUser(c, f, via));
+    need.waiting += Number(waitsOnPhone(c, f, via));
   }
   for (const p of phones) need.since = Math.max(need.since, p.since);
   return need;

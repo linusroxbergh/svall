@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../src/settings.js';
 import { createAppStore, FILES_TREE_RANGE, RESOURCE_COL_RANGE, SIDE_WIDTH_RANGE, type AppStorage, type FilesTree, type HalfCard, type ResourceCols, type Section, type SideWidths, type View } from '../src/store/index.js';
 import { chr, fleet } from './fixtures.js';
 
-type Mem = AppStorage & { focus?: string; view?: View; sidebar?: boolean; half?: HalfCard; cols?: ResourceCols; size?: HalfCard; sides?: SideWidths; tree?: FilesTree; settings?: Settings; groups?: Tier[]; sections?: Record<string, Section> };
+type Mem = AppStorage & { focus?: string; view?: View; sidebar?: boolean; half?: HalfCard; cols?: ResourceCols; size?: HalfCard; sides?: SideWidths; tree?: FilesTree; settings?: Settings; groups?: Tier[]; sections?: Record<string, Section>; drafts?: Record<string, string> };
 
 const memStorage = (): Mem => {
   const s: Mem = {
@@ -22,6 +22,7 @@ const memStorage = (): Mem => {
     getSavedBindings: () => s.settings?.bindings,
     getResourceGroups: () => s.groups, setResourceGroups: (v) => { s.groups = v; },
     getSections: () => s.sections, setSections: (v) => { s.sections = v; },
+    getAskDrafts: () => s.drafts, setAskDrafts: (v) => { s.drafts = v; },
   };
   return s;
 };
@@ -29,6 +30,13 @@ const memStorage = (): Mem => {
 const shellInfo = (ghosttyKeys?: Record<string, string>) => ({ home: '/h', log: [], op: false, ghosttyKeys });
 
 describe('store', () => {
+  it("keeps each robot's Asks draft across a restart, and forgets an emptied one", () => {
+    const mem = memStorage();
+    createAppStore(mem).getState().setAskDraft('c0', '1 yes');
+    expect(createAppStore(mem).getState().askDrafts).toEqual({ c0: '1 yes' });
+    createAppStore(mem).getState().setAskDraft('c0', '');
+    expect(mem.drafts).toEqual({});
+  });
   it('mirrors the fleet through patches', () => {
     const store = createAppStore();
     store.getState().setFleet(fleet());

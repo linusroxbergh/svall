@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { z } from 'zod';
 import { ApiError, bareUrl, columnOf, placingOn, type Column, type Robot, type ContextItem, type Island } from '@svall/protocol';
-import { condenseTurns, readTail } from '../agent/transcript.js';
+import { condenseTurns, lastMessage, readTail } from '../agent/transcript.js';
 import { carryBrief } from '../context/brief.js';
 import { expandTranscript } from '../context/launch.js';
 import { prFirst } from '../context/items.js';
@@ -13,7 +13,7 @@ import { memberStarts } from '../workspace/island-folder.js';
 import { eligible, REST_MS, type Seen } from './eligible.js';
 import {
   RobotAnswer, DESCRIPTION_MAX, IslandAnswer, NOTE_MAX, SYSTEM_ROBOT, SYSTEM_ISLAND,
-  acceptLine, acceptLinks, acceptName, robotPrompt, islandPrompt, parseAnswer, prEvidence,
+  acceptAsks, acceptLine, acceptLinks, acceptName, robotPrompt, islandPrompt, parseAnswer, prEvidence,
 } from './prompt.js';
 import type { RunScribe } from './run.js';
 
@@ -275,16 +275,19 @@ export class Scribe {
     if (!transcript.trim()) { this.seen.set(c.id, { lastPassAt: this.now(), path, bytes }); return undefined; }
     const others = Object.values(this.deps.store.state.robots).filter((o) => o.id !== c.id).map((o) => o.name);
     const prLinks = prEvidence(c, transcript, tail);
+    // the transcript clips each entry, which can cut an ask off the end of a long answer
+    const said = lastMessage(c.agent!.kind, tail);
+    const last = said && !transcript.includes(said) ? said : undefined;
     let answer: RobotAnswer;
     try {
-      answer = parseAnswer(RobotAnswer, await this.ask(SYSTEM_ROBOT, robotPrompt(c, transcript, others, prLinks, columns)));
+      answer = parseAnswer(RobotAnswer, await this.ask(SYSTEM_ROBOT, robotPrompt(c, transcript, others, prLinks, columns, last)));
     } catch (e) {
       this.failed(c.id, path);
       throw e;
     }
     // a pass that writes only names or columns leaves this transcript's note and links to the next pass
     if (!only) this.seen.set(c.id, { lastPassAt: this.now(), path, bytes });
-    return { answer, evidence: [transcript, ...prLinks].join('\n') };
+    return { answer, evidence: [transcript, ...prLinks, ...(last ? [last] : [])].join('\n') };
   }
 
   // a machine away is asked again once a robot at rest would be; one that made no pass, once the agent has done something
@@ -346,6 +349,14 @@ export class Scribe {
       if (lines.length && island) {
         if (here) carry(cur, prevBrief, this.deps.brief(island, cur));
         if (island.kind !== 'home') this.dirty.set(island.id, this.now());
+      }
+      // no brief or island prompt holds the asks
+      const asks = only ? undefined : acceptAsks(a, transcript, cur.asks, cur.agent?.lastActivityAt ?? this.now());
+      if (asks) {
+        const added = asks.open.filter((q) => q.n >= (cur.asks?.next ?? 1));
+        const settled = (cur.asks?.open ?? []).filter((q) => !asks.open.some((o) => o.n === q.n));
+        cur.asks = asks;
+        lines.push(`${cur.name}  asks: ${[...added.map((q) => `+${q.n} ${q.label}`), ...settled.map((q) => `${q.n} settled`)].join(', ')}`);
       }
       // no brief or island prompt holds the column; a hand move made meanwhile wins
       const wanted = (only === 'columns' || (!only && placingOn(d))) && a.column?.trim().toLowerCase();

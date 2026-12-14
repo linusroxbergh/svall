@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RELAY_LIMIT, robotMessage, shownAgent, type AgentKind, type Robot } from '@svall/protocol';
+import { RELAY_LIMIT, robotMessage, shownAgent, type AgentKind, type Asks, type Robot } from '@svall/protocol';
 import { readComposer } from '../src/agent/composer.js';
 import { markDormant, RESUME_NOTE } from '../src/dormancy.js';
 import { Dormant, Invalid } from '../src/errors.js';
@@ -157,8 +157,8 @@ runIf('Fleet prompts', () => {
     const kinds = Object.keys(SCREENS) as AgentKind[];
 
     // an agent of `kind` on a pane whose screen the test sets, and what reaches the pane
-    async function agentPane(kind: AgentKind) {
-      const b = await boot({ pollMs: 60_000 });
+    async function agentPane(kind: AgentKind, remote?: NonNullable<Parameters<typeof boot>[0]>['remote']) {
+      const b = await boot({ pollMs: 60_000, remote });
       const c = await b.fleet.createRobot({ islandId: b.fleet.createIsland({ name: 'x' }).id, cwd: '/tmp' });
       const hook = (h: Partial<HookEvent>) => b.fleet.onSocketEvent({ hook: { robotId: c.id, backend: kind, name: 'Notification', sessionId: 'sess', ...h } });
       await hook({ name: 'SessionStart', transcriptPath: '/nope' });
@@ -400,6 +400,154 @@ runIf('Fleet prompts', () => {
       screen.mockResolvedValue(pane('codex-empty'));
       await new Promise((r) => setTimeout(r, 1200));
       expect(typed).toEqual([]);
+    });
+
+    describe("a message on the robot's asks", () => {
+      const open = [{ n: 1, label: 'Install', text: 'User-level?', at: 1 }, { n: 2, label: 'Lists', text: 'Merge?', at: 1 }];
+      const withAsks = (b: Awaited<ReturnType<typeof agentPane>>, asks: Partial<Asks> = {}) =>
+        b.store.update((d) => { d.robots[b.c.id].asks = { next: 3, open, ...asks }; });
+      const message = (text: string) => `On what you raised for me to decide:\n1 Install\n2 Lists\n\n${text}`;
+
+      it('send with no open asks is refused', async () => {
+        const b = await agentPane('claude');
+        await expect(b.fleet.sendAsks(b.c.id, 'hi')).rejects.toBeInstanceOf(Invalid);
+        withAsks(b, { open: [] });
+        await expect(b.fleet.sendAsks(b.c.id, 'hi')).rejects.toBeInstanceOf(Invalid);
+        expect(b.typed).toEqual([]);
+      });
+
+      it('send while the agent waits on an answer is refused and records nothing', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        b.screen.mockResolvedValue(pane(DIALOG.claude));
+        await b.hook({ notificationType: 'permission_prompt', message: 'Claude needs your permission to use Bash' });
+        await expect(b.fleet.sendAsks(b.c.id, '1 yes')).rejects.toMatchObject({ code: 'blocked' });
+        expect(b.store.state.robots[b.c.id].asks?.sent).toBeUndefined();
+      });
+
+      it('never goes into a plain shell, though the agent left while it waited its turn', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        const run = vi.spyOn(b.fleet, 'run');
+        await b.fleet.sendAsks(b.c.id, '1 yes');
+        expect(run.mock.calls[0][5]).toBe(true);
+        const shell = await b.fleet.createRobot({ islandId: b.c.islandId, cwd: '/tmp' });
+        b.screen.mockRestore();
+        await expect(b.fleet.run(shell.id, 'rm -rf `pwd`', true, undefined, undefined, true)).rejects.toBeInstanceOf(Invalid);
+        expect(b.typed).toEqual([message('1 yes')]);
+      });
+
+      it('send clears settled and records what went in', async () => {
+        const b = await agentPane('claude');
+        withAsks(b, { settled: [{ n: 3, label: 'Old', at: 1 }] });
+        expect(await b.fleet.sendAsks(b.c.id, '1 yes')).toBe('delivered');
+        expect(b.typed).toEqual([message('1 yes')]);
+        const asks = b.store.state.robots[b.c.id].asks!;
+        expect(asks.settled).toBeUndefined();
+        expect(asks.sent).toMatchObject({ text: '1 yes', labels: [{ n: 1, label: 'Install' }, { n: 2, label: 'Lists' }], delivery: 'delivered' });
+      });
+
+      it('a held message turns delivered when it goes in, and a second send meanwhile is refused', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        b.screen.mockResolvedValue(pane('claude-draft'));
+        expect(await b.fleet.sendAsks(b.c.id, '1 yes')).toBe('queued');
+        expect(b.store.state.robots[b.c.id].asks?.sent?.delivery).toBe('queued');
+        await expect(b.fleet.sendAsks(b.c.id, 'again')).rejects.toBeInstanceOf(Invalid);
+        b.screen.mockResolvedValue(pane('claude-empty'));
+        await waitFor(() => b.store.state.robots[b.c.id].asks?.sent?.delivery === 'delivered');
+        expect(b.typed).toEqual([message('1 yes')]);
+        expect(b.store.state.robots[b.c.id].asks!.sent!.deliveredAt).toBeTypeOf('number');
+      });
+
+      it('a second send while the first is on its way is refused', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        const first = b.fleet.sendAsks(b.c.id, '1 yes');
+        await expect(b.fleet.sendAsks(b.c.id, 'again')).rejects.toBeInstanceOf(Invalid);
+        expect(await first).toBe('delivered');
+        expect(b.typed).toEqual([message('1 yes')]);
+      });
+
+      it('a dropped held message turns failed', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        b.screen.mockResolvedValue(pane('claude-draft'));
+        expect(await b.fleet.sendAsks(b.c.id, '1 yes')).toBe('queued');
+        await b.hook({ name: 'SessionEnd' });
+        await b.hook({ name: 'SessionStart', sessionId: 'other', transcriptPath: '/nope' });
+        await waitFor(() => b.store.state.robots[b.c.id].asks?.sent?.delivery === 'failed');
+        expect(b.store.state.robots[b.c.id].asks!.sent!.error).toBeTruthy();
+        expect(b.typed).toEqual([]);
+      });
+
+      it('unsend returns the text of a queued message, and nothing goes in', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        b.screen.mockResolvedValue(pane('claude-draft'));
+        expect(await b.fleet.sendAsks(b.c.id, '1 yes')).toBe('queued');
+        expect(await b.fleet.unsendAsks(b.c.id)).toBe('1 yes');
+        expect(b.store.state.robots[b.c.id].asks?.sent).toBeUndefined();
+        b.screen.mockResolvedValue(pane('claude-empty'));
+        await new Promise((r) => setTimeout(r, 1200));
+        expect(b.typed).toEqual([]);
+      });
+
+      it('takes back a message still marked queued that nothing holds any more, as after a restart', async () => {
+        const b = await agentPane('claude');
+        withAsks(b, { sent: { text: '1 yes', labels: [], at: 1, delivery: 'queued' } });
+        expect(await b.fleet.unsendAsks(b.c.id)).toBe('1 yes');
+        expect(b.store.state.robots[b.c.id].asks?.sent).toBeUndefined();
+      });
+
+      it('take back of a message dropped meanwhile says it did not go in', async () => {
+        const b = await agentPane('claude');
+        withAsks(b, { sent: { text: '1 yes', labels: [], at: 1, delivery: 'queued' } });
+        const prompts = (b.fleet as unknown as { prompts: { unhold(): Promise<boolean> } }).prompts;
+        vi.spyOn(prompts, 'unhold').mockImplementation(async () => {
+          b.store.update((d) => { d.robots[b.c.id].asks!.sent!.delivery = 'failed'; });
+          return false;
+        });
+        await expect(b.fleet.unsendAsks(b.c.id)).rejects.toThrow(`your message to ${b.c.name} did not go in and is no longer held`);
+      });
+
+      it('unsend after delivery is refused', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        expect(await b.fleet.sendAsks(b.c.id, '1 yes')).toBe('delivered');
+        await expect(b.fleet.unsendAsks(b.c.id)).rejects.toBeInstanceOf(Invalid);
+        expect(b.store.state.robots[b.c.id].asks?.sent?.text).toBe('1 yes');
+      });
+
+      it('clear drops the asks and the message but keeps the numbering', async () => {
+        const b = await agentPane('claude');
+        withAsks(b, { lifted: ['h'], settled: [{ n: 9, label: 'x', at: 1 }] });
+        await b.fleet.sendAsks(b.c.id, '1 yes');
+        expect(await b.fleet.clearAsks(b.c.id)).toBeUndefined();
+        expect(b.store.state.robots[b.c.id].asks).toEqual({ next: 3, open: [], lifted: ['h'] });
+      });
+
+      it('on a robot another machine runs, take back is refused and clear drops the record of the message it holds', async () => {
+        const far = new Set<string>();
+        const b = await agentPane('claude', { placedAt: (id: string) => (far.has(id) ? 'w1' : undefined), forward: () => undefined, runsHere: () => true } as never);
+        withAsks(b, { sent: { text: '1 yes', labels: [], at: 1, delivery: 'queued' } });
+        far.add(b.c.id);
+        await expect(b.fleet.unsendAsks(b.c.id)).rejects.toBeInstanceOf(Invalid);
+        expect(await b.fleet.clearAsks(b.c.id)).toBeUndefined();
+        expect(b.store.state.robots[b.c.id].asks).toEqual({ next: 3, open: [] });
+      });
+
+      it('clear takes back a message still held, and answers its text', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        b.screen.mockResolvedValue(pane('claude-draft'));
+        expect(await b.fleet.sendAsks(b.c.id, '1 yes')).toBe('queued');
+        expect(await b.fleet.clearAsks(b.c.id)).toBe('1 yes');
+        expect(b.store.state.robots[b.c.id].asks).toEqual({ next: 3, open: [] });
+        b.screen.mockResolvedValue(pane('claude-empty'));
+        await new Promise((r) => setTimeout(r, 1200));
+        expect(b.typed).toEqual([]);
+      });
     });
 
     it("waits out the user's own turn, so a wait takes the end of the held prompt's turn", async () => {

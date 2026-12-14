@@ -29,6 +29,7 @@ describe('keys', () => {
     expect(b['cmd+0']).toEqual({ type: 'zoom', steps: 0 });
     expect(b['cmd+3']).toEqual({ type: 'showPane', pane: 'files' });
     expect(b['cmd+4']).toEqual({ type: 'showPane', pane: 'changes' });
+    expect(b['cmd+5']).toEqual({ type: 'showPane', pane: 'asks' });
     expect(b['cmd+enter']).toEqual({ type: 'toggleCardSize' });
     expect(b['cmd+o']).toBeUndefined();
     expect(b['cmd+s']).toBeUndefined();
@@ -69,6 +70,11 @@ describe('overrides', () => {
     expect(b['cmd+n']).toEqual({ type: 'newRobot' });
     expect(b['cmd+t']).toBeUndefined();
     expect(chordFor('newRobot', { newRobot: 'cmd+n' })).toBe('cmd+n');
+  });
+  it('leaves a shipped chord to the action the user gave it, as for an action added since', () => {
+    const b = resolve({ paneTerminal: 'cmd+5' });
+    expect(b['cmd+5']).toEqual({ type: 'showPane', pane: 'terminal' });
+    expect(chordFor('paneAsks', { paneTerminal: 'cmd+5' })).toBeNull();
   });
   it('leaves an action unbound when its chord is declined', () => {
     const b = resolve({ quit: null });

@@ -168,13 +168,16 @@ const handlers: Handlers = {
   // `unread` is the machine's the robot runs on
   'robot.seen': (p, { fleet, router }) => router?.forward(p.id, 'robot.seen', p) ?? fleet.markSeen(p.id, p.term),
   'robot.second': (p, { fleet }) => fleet.openSecond(p.id),
-  'robot.run': async (p, { fleet }) => ({ delivery: await fleet.run(p.id, p.text, p.enter, p.term) }),
+  'robot.run': async (p, { fleet }) => ({ delivery: await fleet.run(p.id, p.text, p.enter, p.term, undefined, p.agentOnly) }),
   // run goes on to the machine the robot runs on
   'robot.send': async (p, { fleet }) => ({ delivery: await fleet.send(p.id, p.from, p.text, p.report) }),
   // a placed robot's transcript is on the machine it runs on
   'robot.read': async (p, { fleet, router }) => router?.forward(p.id, 'robot.read', p) ?? {
     text: p.source === 'screen' ? await fleet.readScreen(p.id, p.lines, p.term) : p.source === 'last' ? fleet.readLast(p.id, p.term) : fleet.readTranscript(p.id, p.lines, p.term),
   },
+  'robot.asks.send': async (p, { fleet }) => ({ delivery: await fleet.sendAsks(p.id, p.text) }),
+  'robot.asks.unsend': async (p, { fleet }) => ({ text: await fleet.unsendAsks(p.id) }),
+  'robot.asks.clear': async (p, { fleet }) => ({ text: await fleet.clearAsks(p.id) }),
   'robot.prompts': (p, { fleet, router }) => router?.forward(p.id, 'robot.prompts', p) ?? { prompts: fleet.readPrompts(p.id, p.limit) },
   'robot.show': (p, { fleet }) => ({ text: fleet.brief(p.id) }),
   'robot.wait': async (p, { fleet, signal }) => ({ status: await fleet.waitFor(p.id, p.until, p.timeoutMs, signal, p.term) }),

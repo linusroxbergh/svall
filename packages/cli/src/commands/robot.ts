@@ -232,6 +232,19 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     printResult(r, json(), () => r.text);
     }),
 
+    asks: (id: string, o: { clear?: boolean }) => withFleet(connect, async (c, state) => {
+      const ch = state.robots[robotId(state, id)];
+      if (o.clear) {
+        const r = await c.call('robot.asks.clear', { id: ch.id });
+        const held = ch.asks?.sent?.delivery === 'queued' ? ch.asks.sent.text : undefined;
+        printResult(r, json(), () => (r.text ? `cleared, and took back your message on them:\n${r.text}`
+          : held ? `cleared; ${ch.name}'s machine may still hold your message on them, which goes in when its prompt line frees:\n${held}` : 'cleared'));
+        return;
+      }
+      const open = ch.asks?.open ?? [];
+      printResult(open, json(), () => open.map((a) => `${a.n} ${a.label}: ${a.text}`).join('\n') || `${ch.name} has no open asks`);
+    }),
+
     seen: (id: string) => withFleet(connect, async (c, state) => {
     const ch = await c.call('robot.seen', { id: robotId(state, id) });
     printResult(ch, json(), () => `${ch.id} ${stateOf(ch)}`);

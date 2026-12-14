@@ -318,6 +318,8 @@ Commands:
   update [options] <id>          change a robot's name, note, island, context,
                                  instructions or agent profile
   show <id>                      print the brief the agent gets
+  asks [options] <id>            print the questions the scribe lifted from a
+                                 robot's words for you
   seen <id>                      mark a robot's last turn seen: done turns idle
   revive [options] <id>          resume a dormant robot's session in a new
                                  terminal
@@ -579,6 +581,25 @@ svall: robot.show {"id":"x"}
 $ svall --json robot show x
 svall: robot.show {"id":"x"}
 [exit 1]
+$ svall robot asks --help
+Usage: svall robot asks [options] <id>
+
+print the questions the scribe lifted from a robot's words for you
+
+Options:
+  --clear     drop them all and take back your message on them while it waits,
+              as when one the scribe left is stale
+  -h, --help  display help for command
+[exit 0]
+$ svall robot asks --no-such-flag
+error: unknown option '--no-such-flag'
+[exit 1]
+$ svall robot asks x
+x has no open asks
+[exit 0]
+$ svall --json robot asks x
+[]
+[exit 0]
 $ svall robot seen --help
 Usage: svall robot seen [options] <id>
 
@@ -969,9 +990,10 @@ Arguments:
 
 Options:
   --left <pane>        the left pane (choices: "terminal", "browser", "files",
-                       "changes")
+                       "changes", "asks")
   --right <pane>       the right pane, or none for the left alone (choices:
-                       "terminal", "browser", "files", "changes", "none")
+                       "terminal", "browser", "files", "changes", "asks",
+                       "none")
   --ratio <share>      the left pane's share of the card, 0.25 to 0.75
   --file <path>        open a file in the robot's Files, as a link in its
                        terminal would
