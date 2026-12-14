@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dispatch } from '../../src/api/methods.js';
 import { markDormant } from '../../src/dormancy.js';
 import { updateAgents, unreachableLine } from '../../src/placement/router.js';
@@ -17,6 +17,19 @@ describe('routing calls for placed robots', () => {
     await w.link();
     expect(await dispatch({ id: 1, method: 'robot.run', params: { id: 'c_1', text: 'go on' } }, w.home.ctx)).toEqual({ id: 1, result: { delivery: 'queued' } });
     expect(asked).toEqual([{ id: 'c_1', text: 'go on', enter: true }]);
+  });
+
+  it("robot.run's refusal of a terminal with no agent reaches the worker's run", async () => {
+    const asked: unknown[] = [];
+    const far = world({ home: { robots: { c_1: onW1 } }, worker: { robots: { c_1: onW1 } }, far: { 'robot.run': async (p) => { asked.push(p); return { delivery: 'queued' }; } } });
+    await far.link();
+    await dispatch({ id: 1, method: 'robot.run', params: { id: 'c_1', text: 'go on', agentOnly: true } }, far.home.ctx);
+    expect(asked).toEqual([{ id: 'c_1', text: 'go on', enter: true, agentOnly: true }]);
+    const w = world({ home: { robots: { c_1: onW1 } }, worker: { robots: { c_1: onW1 } } });
+    const run = vi.spyOn(w.worker.fleet, 'run').mockResolvedValue('delivered');
+    await w.link();
+    await dispatch({ id: 2, method: 'robot.run', params: { id: 'c_1', text: 'go on', agentOnly: true } }, w.home.ctx);
+    expect(run.mock.calls[0]?.[5]).toBe(true);
   });
 
   it("robot.send on the home for a robot placed on w1 goes over the link as a run of the message, named for its sender", async () => {
