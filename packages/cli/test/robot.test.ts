@@ -566,3 +566,21 @@ describe('robot move to a machine', () => {
     await expect(run(daemon(), ['c_1', '--machine', 'trift'])).rejects.toThrow('no machine "trift"');
   });
 });
+
+describe('robot asks', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  const asks = { next: 3, open: [{ n: 1, label: 'Install', text: 'User-level?', at: 1 }, { n: 2, label: 'Lists', text: 'Keep both,\nor merge?', at: 1 }] };
+  const run = async (...args: string[]) => {
+    let out = '';
+    vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
+    const calls: string[] = [];
+    const client = { call: async (m: string) => { calls.push(m); return m === 'state.get' ? { version: 12, islands: {}, robots: { c_a: { ...base, asks } } } : {}; }, close() {} };
+    await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['node', 'robot', 'asks', 'a', ...args]);
+    return { out, calls };
+  };
+
+  it('prints each open ask by its number and label, or clears them', async () => {
+    expect((await run()).out).toBe('1 Install: User-level?\n2 Lists: Keep both,\nor merge?\n');
+    expect(await run('--clear')).toEqual({ out: 'cleared\n', calls: ['state.get', 'robot.asks.clear'] });
+  });
+});

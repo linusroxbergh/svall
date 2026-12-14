@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TIMEOUT_MS, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
+import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TIMEOUT_MS, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
 import { AGENTS, mainAgent } from './agents.js';
 import { listAgentProfiles, readAgentProfile, seedAgentProfiles } from './agent-profiles.js';
 import { markSeen as markSeenPure, settle } from './agent/reducer.js';
@@ -26,6 +26,7 @@ import { AgentEvents } from './fleet/agent-events.js';
 import { ControlLink, type PaneEvents } from './fleet/control.js';
 import { Poll, resumeOf, type Resume } from './fleet/poll.js';
 import { Prompts, type WaitResult } from './fleet/prompts.js';
+import { askMessage } from './fleet/asks.js';
 import { countRelayed, dropInbox, holdRelayed } from './fleet/relay.js';
 import { repairBrief } from './sessions/repair.js';
 import type { SocketEvent } from './hooks/receiver.js';
@@ -111,6 +112,8 @@ export class Fleet extends EventEmitter<Events> {
   // each revived terminal's resume, by window name, until its session starts
   private resuming = new Map<string, Resume>();
   private stopped = false;
+  // robots a message on their asks is being typed into, so a second is refused before the first is recorded
+  private sendingAsks = new Set<string>();
   private held = false;
   private activated?: Promise<void>;
   // the background writes in flight, which a settle waits for
@@ -1146,6 +1149,62 @@ export class Fleet extends EventEmitter<Events> {
   run(id: string, text: string, enter: boolean, term?: 2, sent?: (ok: boolean) => void): Promise<Delivery> {
     this.still(id);
     return this.deps.remote?.forward(id, 'robot.run', { id, text, enter, term })?.then((r) => r.delivery) ?? this.prompts.run(id, text, enter, term, sent);
+  }
+
+  /** Types the user's message on robot `id`'s open asks into its prompt, under their numbers and labels; refused with none
+   *  open, with one not yet gone in, or with no agent to take it. */
+  async sendAsks(id: string, text: string): Promise<Delivery> {
+    const c = this.robot(id);
+    if (!c.asks?.open.length) throw new Invalid(`${c.name} has no open asks`);
+    if (c.asks.sent?.delivery === 'queued' || this.sendingAsks.has(id)) throw new Invalid(`your last message to ${c.name} has not gone in yet; take it back or wait for it`);
+    if (!c.agent && !isAgentCommand(c.revive?.command ?? '')) throw new Invalid(`${c.name} runs no agent to take it`);
+    const labels = c.asks.open.map(({ n, label }) => ({ n, label }));
+    const at = Date.now();
+    const error = `${c.name}'s terminal or agent went before it went in`;
+    const settled = (ok: boolean): Pick<NonNullable<Asks['sent']>, 'delivery' | 'deliveredAt' | 'error'> =>
+      (ok ? { delivery: 'delivered', deliveredAt: Date.now() } : { delivery: 'failed', error });
+    let went: boolean | undefined;
+    let delivery: Delivery;
+    this.sendingAsks.add(id);
+    try {
+      delivery = await this.run(id, askMessage(labels, text), true, undefined, (ok) => {
+        went = ok;
+        this.deps.store.update((d) => {
+          const s = Object.hasOwn(d.robots, id) ? d.robots[id].asks?.sent : undefined;
+          if (s?.at === at) Object.assign(s, settled(ok));
+        });
+      });
+    } finally {
+      this.sendingAsks.delete(id);
+    }
+    this.deps.store.update((d) => {
+      const asks = Object.hasOwn(d.robots, id) ? d.robots[id].asks : undefined;
+      if (!asks) return;
+      // a held text can go in, or be dropped, before the send has answered
+      asks.sent = { text, labels, at, ...(went !== undefined ? settled(went) : delivery === 'delivered' ? settled(true) : { delivery }) };
+      delete asks.settled;
+    });
+    return delivery;
+  }
+
+  /** Takes back the user's message on robot `id`'s asks while it waits to go in here, and answers its text. */
+  async unsendAsks(id: string): Promise<string> {
+    const c = this.robot(id);
+    const s = c.asks?.sent;
+    if (s?.delivery !== 'queued') throw new Invalid(`${c.name} holds no message of yours on its asks to take back`);
+    if (this.deps.remote?.placedAt(id)) throw new Invalid(`${c.name}'s machine holds your message; it goes in when its prompt line frees`);
+    if (!(await this.prompts.unhold(id, askMessage(s.labels, s.text)))) throw new Invalid(`your message to ${c.name} has gone in`);
+    this.deps.store.update((d) => { const a = Object.hasOwn(d.robots, id) ? d.robots[id].asks : undefined; if (a?.sent?.at === s.at) delete a.sent; });
+    return s.text;
+  }
+
+  /** Drops robot `id`'s open and settled asks and the message on them; what is numbered and lifted stays so. */
+  clearAsks(id: string): void {
+    this.robot(id);
+    this.deps.store.update((d) => {
+      const a = d.robots[id].asks;
+      if (a) d.robots[id].asks = { next: a.next, open: [], ...(a.lifted && { lifted: a.lifted }) };
+    });
   }
 
   /** `text` as robot `from`'s message to robot `id`, for `run` to type; refused to itself. */

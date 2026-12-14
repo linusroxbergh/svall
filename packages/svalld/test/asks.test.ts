@@ -1,0 +1,71 @@
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { isRobotSaid, type Asks, type Robot } from '@svall/protocol';
+import { askMessage, startAskReplies } from '../src/fleet/asks.js';
+import { silentLogger } from '../src/log.js';
+import { Store } from '../src/store.js';
+import { cleanHomes, makeHome, waitFor } from './helpers.js';
+
+const labels = [{ n: 1, label: 'User-level install' }, { n: 2, label: 'Agent tool lists' }];
+
+describe('askMessage', () => {
+  it('askMessage puts the numbered labels above the text', () => {
+    expect(askMessage(labels, '1 yes\n2 merge them')).toBe('On what you raised for me to decide:\n1 User-level install\n2 Agent tool lists\n\n1 yes\n2 merge them');
+  });
+
+  it("the message reads as the user's prompt", () => {
+    expect(isRobotSaid(askMessage(labels, '[svall] 3 skip'))).toBe(false);
+  });
+});
+
+describe('startAskReplies', () => {
+  afterEach(() => cleanHomes());
+
+  function world(read: (id: string) => Promise<string>) {
+    const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
+    const sent: Asks['sent'] = { text: '1 yes', labels, at: 10, delivery: 'delivered', deliveredAt: 11 };
+    store.update((d) => {
+      d.robots.c_a = {
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 0 }, name: 'kit', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [],
+        tmux: { windowId: '@1', paneId: '%1' }, shell: { lastOutputAt: 0 }, unread: false,
+        agent: { kind: 'claude', sessionId: 's', status: 'working', lastActivityAt: 11, lastPrompt: { id: 'p1', text: askMessage(labels, '1 yes'), at: 11 } },
+        asks: { next: 3, open: [], sent },
+      } as Robot;
+    });
+    const status = (s: 'working' | 'done') => store.update((d) => { d.robots.c_a.agent!.status = s; });
+    const stop = startAskReplies({ store, read, log: silentLogger });
+    return { store, status, stop };
+  }
+
+  it('the reply is stored once for the turn that answered it', async () => {
+    let reads = 0;
+    const w = world(async () => { reads++; return `Done: ${'x'.repeat(9000)}`; });
+    w.status('done');
+    await waitFor(() => !!w.store.state.robots.c_a.asks?.sent?.reply);
+    expect(w.store.state.robots.c_a.asks!.sent!.reply!.text).toHaveLength(8000);
+    w.status('working');
+    w.status('done');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(reads).toBe(1);
+    w.stop();
+  });
+
+  it('stores no reply for a turn that some other prompt began', async () => {
+    let reads = 0;
+    const w = world(async () => { reads++; return 'other'; });
+    w.store.update((d) => { d.robots.c_a.agent!.lastPrompt = { id: 'p2', text: 'something else', at: 12 }; });
+    w.status('done');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(reads).toBe(0);
+    expect(w.store.state.robots.c_a.asks!.sent!.reply).toBeUndefined();
+    w.stop();
+  });
+
+  it('marks a message queued on another machine delivered once the robot takes it as its prompt', async () => {
+    const w = world(async () => 'ok');
+    w.store.update((d) => { d.robots.c_a.asks!.sent = { text: '1 yes', labels, at: 10, delivery: 'queued' }; });
+    await waitFor(() => w.store.state.robots.c_a.asks?.sent?.delivery === 'delivered');
+    expect(w.store.state.robots.c_a.asks!.sent!.deliveredAt).toBe(11);
+    w.stop();
+  });
+});

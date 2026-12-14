@@ -256,6 +256,12 @@ export const methods = {
   // robot `from`'s message, typed as robot.run types it after a line naming the sender (robotMessage), which its cap leaves room for
   // report: `from` is owed a report on it
   'robot.send': { params: z.object({ id: z.string(), from: z.string(), text: z.string().max(RUN_TEXT_MAX - 1024), report: z.boolean().optional() }), result: z.object({ delivery: SendDelivery }) },
+  // types the user's message on the robot's open asks into its prompt, after their numbers and labels (askMessage); refused while one is queued
+  'robot.asks.send': { params: z.object({ id: z.string(), text: RunText }), result: z.object({ delivery: Delivery }) },
+  // takes back a message on the asks that is still queued, and answers its text
+  'robot.asks.unsend': { params: Id, result: z.object({ text: z.string() }) },
+  // drops the open and settled asks and the last message on them
+  'robot.asks.clear': { params: Id, result: z.object({}) },
   'robot.read': {
     params: z.object({ id: z.string(), source: z.enum(['screen', 'transcript', 'last']).default('screen'), lines: z.number().int().min(1).default(50), term: Term }),
     result: z.object({ text: z.string() }),

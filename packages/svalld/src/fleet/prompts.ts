@@ -221,6 +221,22 @@ export class Prompts {
     void this.waitForAgent(id, timeoutMs).then(() => this.booting.delete(id));
   }
 
+  /** Takes back a prompt held for a robot's main terminal, by its text; false once it has gone in or when none is held. */
+  unhold(id: string, text: string): Promise<boolean> {
+    const lane = laneOf(id);
+    return this.inLane(lane, async () => {
+      const queue = this.held.get(lane);
+      const at = queue?.findIndex((p) => p.text === text) ?? -1;
+      if (!queue || at < 0) return false;
+      queue.splice(at, 1);
+      if (!queue.length) {
+        this.held.delete(lane);
+        for (const look of this.waiters) look();
+      }
+      return true;
+    });
+  }
+
   holds(id: string): boolean {
     return this.held.has(laneOf(id)) || this.held.has(laneOf(id, 2));
   }
