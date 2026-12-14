@@ -74,8 +74,9 @@ export const actionIds = (): ActionId[] => Object.keys(ACTIONS) as ActionId[];
 // only what the user changed: a chord of their own, or null for an action they left unbound
 export type Bindings = Partial<Record<ActionId, Chord | null>>;
 
+// a shipped chord the user gave another action stays theirs, as for an action added since they chose it
 export const chordFor = (id: ActionId, b: Bindings = {}): Chord | null =>
-  id in b ? (b[id] ?? null) : ACTIONS[id].chord;
+  id in b ? (b[id] ?? null) : Object.values(b).includes(ACTIONS[id].chord) ? null : ACTIONS[id].chord;
 
 export const sameChords = (a: Bindings, b: Bindings): boolean => actionIds().every((id) => chordFor(id, a) === chordFor(id, b));
 
