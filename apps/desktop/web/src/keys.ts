@@ -14,7 +14,7 @@ export type KeyAction =
   | { type: 'toggleResources' }
   | { type: 'zoom'; steps: number }
   | { type: 'toggleCardSize' }
-  | { type: 'showPane'; pane: 'terminal' | 'browser' | 'files' | 'changes' }
+  | { type: 'showPane'; pane: 'terminal' | 'browser' | 'files' | 'changes' | 'asks' }
   | { type: 'nextIsland' }
   | { type: 'toggleBrowser' }
   | { type: 'focusAddress' }
@@ -27,7 +27,7 @@ export type ActionId =
   | 'newRobot' | 'missionControl' | 'arrange' | 'closeRobot'
   | 'prevRobot' | 'nextRobot' | 'nextIsland'
   | 'toggleView' | 'toggleSideCard' | 'toggleSides' | 'toggleCardSize' | 'toggleSettings' | 'toggleResources'
-  | 'paneTerminal' | 'paneBrowser' | 'paneFiles' | 'paneChanges'
+  | 'paneTerminal' | 'paneBrowser' | 'paneFiles' | 'paneChanges' | 'paneAsks'
   | 'toggleBrowser' | 'focusAddress' | 'openLink' | 'openFleets' | 'palette'
   | 'zoomIn' | 'zoomOut' | 'zoomReset'
   | 'quit';
@@ -55,6 +55,7 @@ export const ACTIONS: Record<ActionId, ActionSpec> = {
   paneBrowser: { label: 'Browser pane', action: { type: 'showPane', pane: 'browser' }, chord: 'cmd+2' },
   paneFiles: { label: 'Files pane', action: { type: 'showPane', pane: 'files' }, chord: 'cmd+3' },
   paneChanges: { label: 'Changes pane', action: { type: 'showPane', pane: 'changes' }, chord: 'cmd+4' },
+  paneAsks: { label: 'Asks pane', action: { type: 'showPane', pane: 'asks' }, chord: 'cmd+5' },
   toggleBrowser: { label: 'Browser on the right', action: { type: 'toggleBrowser' }, chord: 'cmd+b' },
   focusAddress: { label: 'Address bar', action: { type: 'focusAddress' }, chord: 'cmd+l' },
   openLink: { label: 'Open the first link', action: { type: 'openLink' }, chord: 'cmd+u' },

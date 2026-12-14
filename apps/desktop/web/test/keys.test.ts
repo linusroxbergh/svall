@@ -29,6 +29,7 @@ describe('keys', () => {
     expect(b['cmd+0']).toEqual({ type: 'zoom', steps: 0 });
     expect(b['cmd+3']).toEqual({ type: 'showPane', pane: 'files' });
     expect(b['cmd+4']).toEqual({ type: 'showPane', pane: 'changes' });
+    expect(b['cmd+5']).toEqual({ type: 'showPane', pane: 'asks' });
     expect(b['cmd+enter']).toEqual({ type: 'toggleCardSize' });
     expect(b['cmd+o']).toBeUndefined();
     expect(b['cmd+s']).toBeUndefined();

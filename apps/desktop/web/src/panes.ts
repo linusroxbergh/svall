@@ -1,7 +1,7 @@
 // what a pane can hold; terminal2 is the robot's second terminal
-export type Surface = 'terminal' | 'terminal2' | 'browser' | 'files' | 'changes';
+export type Surface = 'terminal' | 'terminal2' | 'browser' | 'files' | 'changes' | 'asks';
 // what a pane's control offers: Terminal stands for whichever terminal the other side does not hold
-export type Kind = 'terminal' | 'browser' | 'files' | 'changes';
+export type Kind = 'terminal' | 'browser' | 'files' | 'changes' | 'asks';
 export type Side = 'left' | 'right';
 export type Panes = { left: Surface; right?: Surface };
 
@@ -24,7 +24,7 @@ export function pick(p: Panes, side: Side, kind: Kind): Panes {
   return put(p, side, kind);
 }
 
-// ⌘1–⌘4: the left pane takes the kind; a terminal asked for by key is the main one, swapped over if it is on the right
+// ⌘1–⌘5: the left pane takes the kind; a terminal asked for by key is the main one, swapped over if it is on the right
 export function mainLeft(p: Panes, kind: Kind): Panes {
   if (kind !== 'terminal') return pick(p, 'left', kind);
   if (p.right === 'terminal') return { left: 'terminal', right: p.left };

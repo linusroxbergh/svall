@@ -103,6 +103,8 @@ export type UiState = {
   sideWidths: SideWidths;
   filesTree: FilesTree;
   sections: Sections;
+  // what the user is writing in each robot's Asks box, kept across a restart
+  askDrafts: Record<string, string>;
   dropHover?: DropTarget;
   // what macOS allows for banners, as the shell last read it
   notifyPermission: NotifyPermission;
@@ -175,6 +177,7 @@ export type UiActions = {
   toggleFilesTree(open?: boolean): void;
   setFilesTreeWidth(width: number, persist?: boolean): void;
   setSection(name: string, section: Section, persist?: boolean): void;
+  setAskDraft(id: string, text: string): void;
   setDropHover(t?: DropTarget): void;
 };
 
@@ -239,6 +242,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     sideWidths: storage?.getSideWidths() ?? DEFAULT_SIDE_WIDTHS,
     filesTree: storage?.getFilesTree() ?? { open: true },
     sections: storage?.getSections() ?? {},
+    askDrafts: storage?.getAskDrafts() ?? {},
     dropHover: undefined,
     setActive: (active) => set({ active }),
     // the card goes along to the other view
@@ -349,6 +353,12 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     setSideWidths: (widths, persist = true) => set(() => { const w = clampSides(widths); if (persist) storage?.setSideWidths(w); return { sideWidths: w }; }),
     toggleFilesTree: (open) => set((s) => { const t = { ...s.filesTree, open: open ?? !s.filesTree.open }; storage?.setFilesTree(t); return { filesTree: t }; }),
     setFilesTreeWidth: (width, persist = true) => set((s) => { const t = { ...s.filesTree, width: clampTree(width) }; if (persist) storage?.setFilesTree(t); return { filesTree: t }; }),
+    setAskDraft: (id, text) => set((s) => {
+      const { [id]: _, ...rest } = s.askDrafts;
+      const askDrafts = text ? { ...rest, [id]: text } : rest;
+      storage?.setAskDrafts(askDrafts);
+      return { askDrafts };
+    }),
     setSection: (name, section, persist = true) => set((s) => {
       const sections = { ...s.sections, [name]: section };
       if (persist) storage?.setSections(sections);

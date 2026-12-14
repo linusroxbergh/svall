@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from 'react';
+import { askRows, asksView, codeSpans, sinceWords } from './asks.js';
+import { app, deps } from './boot.js';
+import { useApp } from './hooks.js';
+import { clock } from './phoneText.js';
+
+// the sends whose text has gone back to the box, by robot, so a failed one comes back once
+const restored = new Map<string, number>();
+
+const Plain = ({ text }: { text: string }) => <>{codeSpans(text).map((p, i) => (p.code ? <code key={i}>{p.text}</code> : <span key={i}>{p.text}</span>))}</>;
+
+type Props = { id: string; aside?: boolean };
+
+// the questions the scribe lifted from a robot's own words, and one box that answers them all as the user's prompt
+export function AsksPane({ id, aside }: Props) {
+  const c = useApp((s) => s.fleet.robots[id]);
+  const scribeOff = useApp((s) => !!(s.fleet.scribeOff || s.fleet.scribeAsk));
+  const draft = useApp((s) => s.askDrafts[id] ?? '');
+  const [refused, setRefused] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const asks = c?.asks;
+  const sent = asks?.sent;
+  const view = asksView(asks);
+  const open = !!asks?.open.length;
+  const setDraft = (text: string) => app.store.getState().setAskDraft(id, text);
+
+  useEffect(() => { if (!aside) box.current?.focus(); }, [id, aside, open]);
+  // a send that failed puts its text back in the box, once
+  useEffect(() => {
+    if (sent?.delivery !== 'failed' || restored.get(id) === sent.at) return;
+    restored.set(id, sent.at);
+    const cur = app.store.getState().askDrafts[id] ?? '';
+    if (!cur.includes(sent.text)) setDraft(cur ? `${sent.text}\n${cur}` : sent.text);
+  }, [id, sent?.at, sent?.delivery]);
+
+  const send = () => {
+    const text = (app.store.getState().askDrafts[id] ?? '').trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setRefused(undefined);
+    deps().api.call('robot.asks.send', { id, text })
+      .then(() => setDraft(''), (e: Error) => setRefused(e.message))
+      .finally(() => setBusy(false));
+  };
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  // the shell takes ⌘↩ before the page sees it, and hands it to a field that sends on it
+  useEffect(() => {
+    const el = box.current;
+    const on = () => sendRef.current();
+    el?.addEventListener('chordsend', on);
+    return () => el?.removeEventListener('chordsend', on);
+  }, [open]);
+
+  const takeBack = () => {
+    setRefused(undefined);
+    deps().api.call('robot.asks.unsend', { id }).then(({ text }) => {
+      const cur = app.store.getState().askDrafts[id] ?? '';
+      setDraft(cur ? `${text}\n${cur}` : text);
+    }, (e: Error) => setRefused(e.message));
+  };
+
+  if (!c) return null;
+  if (view === 'empty') {
+    return (
+      <div className="asks-empty" data-testid="asks-empty">
+        <div><b>Nothing waits on you here.</b>{scribeOff ? 'The scribe is off, so questions are not lifted. Turn it on in Settings.' : `What ${c.name} raises next will show in this pane.`}</div>
+      </div>
+    );
+  }
+  const error = refused ?? (sent?.delivery === 'failed' ? sent.error : undefined);
+  return (
+    <div className="asks" data-testid="asks">
+      <div className="asks-list">
+        {askRows(asks!).map((r) => (r.kind === 'raised'
+          ? <div key={`at${r.at}`} className="asks-meta">Raised {clock(r.at)}, {sinceWords(r.at)}</div>
+          : r.kind === 'settled'
+            ? <div key={r.n} className="asks-q settled" data-testid="ask-settled"><span className="asks-n">{r.n}</span><div><b>{r.label}</b> · settled</div></div>
+            : <div key={r.ask.n} className="asks-q" data-testid="ask-open"><span className="asks-n">{r.ask.n}</span><div><b>{r.ask.label}:</b> <Plain text={r.ask.text} /></div></div>))}
+        {sent && sent.delivery !== 'failed' && (
+          <div className="asks-said me" data-testid="asks-sent">
+            <span className="asks-meta">
+              You, {clock(sent.at)} · {sent.delivery === 'queued'
+                ? <>queued, goes in when its prompt line frees · <button className="asks-link" data-testid="asks-take-back" onClick={takeBack}>take back</button></>
+                : `delivered ${clock(sent.deliveredAt ?? sent.at)}`}
+            </span>
+            <span>{sent.text}</span>
+          </div>
+        )}
+        {sent?.reply && (
+          <div className="asks-said" data-testid="asks-reply">
+            <span className="asks-meta">{c.name}, {clock(sent.reply.at)}</span>
+            <span><Plain text={sent.reply.text} /></span>
+          </div>
+        )}
+      </div>
+      {open && (
+        <div className="asks-box">
+          {error && <div className="banner dan" data-testid="asks-refused"><span>Not sent: {error}</span></div>}
+          <div className="asks-meta">To <b>{c.name}</b>, typed into its terminal</div>
+          <div className="asks-row">
+            <textarea ref={box} className="fld" data-testid="asks-box" data-send-chord="cmd+enter" rows={3} value={draft} placeholder={`Message ${c.name}`}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && e.metaKey) { e.preventDefault(); e.stopPropagation(); send(); } }} />
+            <button className="btn pri" data-testid="asks-send" disabled={busy || !draft.trim()} onClick={send}>Send</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

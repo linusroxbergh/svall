@@ -33,6 +33,14 @@ describe('panes', () => {
     expect(mainLeft({ left: 'terminal', right: 'browser' }, 'browser')).toEqual({ left: 'browser', right: 'terminal' });
     expect(mainLeft({ left: 'terminal' }, 'changes')).toEqual({ left: 'changes' });
   });
+  it("pick(panes, side, 'asks') behaves like the other non-terminal kinds", () => {
+    expect(pick({ left: 'terminal' }, 'left', 'asks')).toEqual({ left: 'asks' });
+    expect(pick({ left: 'terminal', right: 'files' }, 'right', 'asks')).toEqual({ left: 'terminal', right: 'asks' });
+    expect(pick({ left: 'terminal', right: 'asks' }, 'left', 'asks')).toEqual({ left: 'asks', right: 'terminal' });
+    expect(mainLeft({ left: 'terminal' }, 'asks')).toEqual({ left: 'asks' });
+    expect(split({ left: 'asks' })).toEqual({ left: 'asks', right: 'terminal' });
+    expect(kindOf('asks')).toBe('asks');
+  });
   it('the browser key opens it on the right, closes it there, and turns a lone browser back to the terminal', () => {
     expect(toggleBrowserRight({ left: 'terminal' })).toEqual({ left: 'terminal', right: 'browser' });
     expect(toggleBrowserRight({ left: 'terminal', right: 'browser' })).toEqual({ left: 'terminal' });

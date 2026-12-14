@@ -383,6 +383,22 @@ describe('installKeyHandlers', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(c.store.getState().focusedId).toBe('c1');
   });
+  it('gives a chord the shell swallowed to the focused field that sends on it, rather than its command', async () => {
+    const c = ctx(true);
+    const sends: string[] = [];
+    const field = { dataset: { sendChord: 'cmd+enter' }, dispatchEvent: (e: Event) => { sends.push(e.type); return true; } };
+    const doc = { activeElement: field as unknown as Element };
+    installKeyHandlers(c, { addEventListener() {}, removeEventListener() {}, document: doc } as unknown as Window);
+    const size = c.store.getState().cardSize;
+    c.bridge.emit({ type: 'key', chord: 'cmd+enter' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sends).toEqual(['chordsend']);
+    expect(c.store.getState().cardSize).toBe(size);
+    doc.activeElement = { dataset: {} } as unknown as Element;
+    c.bridge.emit({ type: 'key', chord: 'cmd+enter' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.store.getState().cardSize).not.toBe(size);
+  });
   it('tells the shell again when a chord is changed, so the old one stops being swallowed', async () => {
     const c = ctx(true);
     installKeyHandlers(c, { addEventListener() {}, removeEventListener() {} } as unknown as Window);

@@ -990,9 +990,10 @@ Arguments:
 
 Options:
   --left <pane>        the left pane (choices: "terminal", "browser", "files",
-                       "changes")
+                       "changes", "asks")
   --right <pane>       the right pane, or none for the left alone (choices:
-                       "terminal", "browser", "files", "changes", "none")
+                       "terminal", "browser", "files", "changes", "asks",
+                       "none")
   --ratio <share>      the left pane's share of the card, 0.25 to 0.75
   --file <path>        open a file in the robot's Files, as a link in its
                        terminal would

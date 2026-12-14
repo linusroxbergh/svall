@@ -201,6 +201,9 @@ export function installKeyHandlers(ctx: KeyDeps, win: Window = window): () => vo
   // a chord pressed while settings waits for one is the answer to that, not a command
   const run = (chord: string) => {
     if (ctx.store.getState().capturingKey) return;
+    // a field that sends on a chord, as the Asks box does on ⌘↩, takes it from the command it is bound to
+    const field = win.document?.activeElement as HTMLElement | null | undefined;
+    if (field?.dataset?.sendChord === chord) { field.dispatchEvent(new Event('chordsend')); return; }
     const a = map()[chord];
     if (a) dispatchKey(a, ctx).catch((e: Error) => console.warn(`${a.type}: ${e.message}`));
   };
