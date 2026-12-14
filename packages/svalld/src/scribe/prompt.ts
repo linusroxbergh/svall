@@ -18,7 +18,7 @@ export const ASKS_PER_PASS = 10;
 export const LIFTED_MAX = 200;
 
 export const SYSTEM_ROBOT = `You describe one coding agent's work for a map of a fleet of agents. You get its name, directory, branch, note, links, and the end of its transcript. Reply with one JSON object and nothing else:
-{"name": {"value": "...", "reason": "generated" | "identifier"}, "note": "...", "links": [{"url": "...", "label": "..."}], "column": "...", "asks": [{"label": "...", "text": "..."}], "settled": [1]}
+{"name": {"value": "...", "reason": "generated" | "identifier"}, "note": "...", "links": [{"url": "...", "label": "..."}], "column": "...", "asks": [{"label": "...", "text": "..."}], "settled": [0]}
 
 name: omit it unless the name should change. Any name that is not a placeholder is the user's and keeps its words.
 - generated: the current name is marked as a generated placeholder. Replace it whenever you can write a note.
@@ -54,8 +54,9 @@ export const RobotAnswer = z.object({
   // absent keeps the scribe's links as they are
   links: z.array(z.object({ url: z.string(), label: z.string().default('') })).nullish(),
   column: z.string().nullish(),
-  asks: z.array(z.object({ label: z.string().default(''), text: z.string() })).nullish(),
-  settled: z.array(z.number().int()).nullish(),
+  // asks of the wrong shape are dropped, not the rest of the answer
+  asks: z.array(z.object({ label: z.string().default(''), text: z.string() })).nullish().catch(undefined),
+  settled: z.array(z.number().int()).nullish().catch(undefined),
 });
 export type RobotAnswer = z.infer<typeof RobotAnswer>;
 

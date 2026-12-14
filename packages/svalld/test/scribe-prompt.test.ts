@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultColumns, type Asks, type Robot, type ContextItem } from '@svall/protocol';
-import { ASKS_PER_PASS, ASK_LABEL_MAX, LIFTED_MAX, RobotAnswer, IslandAnswer, acceptAsks, acceptLine, acceptLinks, acceptName, normaliseAsk, robotPrompt, islandPrompt, parseAnswer, prEvidence } from '../src/scribe/prompt.js';
+import { ASKS_PER_PASS, ASK_LABEL_MAX, LIFTED_MAX, RobotAnswer, IslandAnswer, SYSTEM_ROBOT, acceptAsks, acceptLine, acceptLinks, acceptName, normaliseAsk, robotPrompt, islandPrompt, parseAnswer, prEvidence } from '../src/scribe/prompt.js';
 
 const robot = (extra: Partial<Robot> = {}): Robot => ({
   id: 'c', islandId: 'i', cell: { x: 0, y: 0 }, name: 'golden heron', portrait: 'fox', note: '', instructions: '', cwd: '/repo', context: [],
@@ -122,6 +122,12 @@ describe('parseAnswer', () => {
     expect(a).toEqual({ note: 'x', name: { value: 'deploy web', reason: 'generated' } });
     expect(parseAnswer(IslandAnswer, '{"description": "d"}')).toEqual({ description: 'd' });
     expect(parseAnswer(RobotAnswer, '{"note": "x", "links": null}')).toEqual({ note: 'x', links: null });
+  });
+  it('drops asks or settled of the wrong shape and keeps the rest of the answer', () => {
+    expect(parseAnswer(RobotAnswer, '{"note": "x", "settled": ["2"], "asks": [{"label": "a"}]}')).toEqual({ note: 'x' });
+  });
+  it('shows no ask number in the shape the scribe answers in, which a copy of it would settle', () => {
+    expect(SYSTEM_ROBOT).toMatch(/"settled": \[0\]/);
   });
   it('reads the first object of an answer that goes on after it', () => {
     expect(parseAnswer(RobotAnswer, '{"note": "a } in {it}"}\n\n{"links": []}')).toEqual({ note: 'a } in {it}' });
@@ -255,7 +261,10 @@ describe('acceptAsks', () => {
     expect(got.open[0].label.length).toBeLessThanOrEqual(ASK_LABEL_MAX);
     expect(got.open[0].label).not.toContain('\n');
     const full: Asks = { next: 1, open: [], lifted: Array.from({ length: LIFTED_MAX }, (_, i) => String(i)) };
-    expect(acceptAsks({ asks: [ask(install)] }, transcript, full, 5)!.lifted).toHaveLength(LIFTED_MAX);
+    const lifted = acceptAsks({ asks: [ask(install)] }, transcript, full, 5)!.lifted!;
+    expect(lifted).toHaveLength(LIFTED_MAX);
+    expect(lifted).not.toContain('0');
+    expect(lifted.at(-2)).toBe(String(LIFTED_MAX - 1));
   });
 });
 
