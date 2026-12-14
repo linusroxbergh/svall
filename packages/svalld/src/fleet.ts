@@ -1206,15 +1206,13 @@ export class Fleet extends EventEmitter<Events> {
   }
 
   /** Drops robot `id`'s open and settled asks and the message on them, taking it back while it waits to go in here, and
-   *  answers its text then; a message another machine holds goes in still. What is numbered and lifted stays so. */
+   *  answers its text then; one another machine holds may go in still. What is numbered and lifted stays so. */
   async clearAsks(id: string): Promise<string | undefined> {
-    const far = !!this.deps.remote?.placedAt(id);
     const queued = this.robot(id).asks?.sent?.delivery === 'queued';
-    const text = queued && !far ? await this.unsendAsks(id).catch(() => undefined) : undefined;
+    const text = queued && !this.deps.remote?.placedAt(id) ? await this.unsendAsks(id).catch(() => undefined) : undefined;
     this.deps.store.update((d) => {
       const a = Object.hasOwn(d.robots, id) ? d.robots[id].asks : undefined;
-      const held = far && a?.sent?.delivery === 'queued' ? a.sent : undefined;
-      if (a) d.robots[id].asks = { next: a.next, open: [], ...(a.lifted && { lifted: a.lifted }), ...(held && { sent: held }) };
+      if (a) d.robots[id].asks = { next: a.next, open: [], ...(a.lifted && { lifted: a.lifted }) };
     });
     return text;
   }

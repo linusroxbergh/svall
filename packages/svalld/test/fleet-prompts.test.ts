@@ -157,8 +157,8 @@ runIf('Fleet prompts', () => {
     const kinds = Object.keys(SCREENS) as AgentKind[];
 
     // an agent of `kind` on a pane whose screen the test sets, and what reaches the pane
-    async function agentPane(kind: AgentKind) {
-      const b = await boot({ pollMs: 60_000 });
+    async function agentPane(kind: AgentKind, remote?: NonNullable<Parameters<typeof boot>[0]>['remote']) {
+      const b = await boot({ pollMs: 60_000, remote });
       const c = await b.fleet.createRobot({ islandId: b.fleet.createIsland({ name: 'x' }).id, cwd: '/tmp' });
       const hook = (h: Partial<HookEvent>) => b.fleet.onSocketEvent({ hook: { robotId: c.id, backend: kind, name: 'Notification', sessionId: 'sess', ...h } });
       await hook({ name: 'SessionStart', transcriptPath: '/nope' });
@@ -460,6 +460,15 @@ runIf('Fleet prompts', () => {
         expect(b.store.state.robots[b.c.id].asks!.sent!.deliveredAt).toBeTypeOf('number');
       });
 
+      it('a second send while the first is on its way is refused', async () => {
+        const b = await agentPane('claude');
+        withAsks(b);
+        const first = b.fleet.sendAsks(b.c.id, '1 yes');
+        await expect(b.fleet.sendAsks(b.c.id, 'again')).rejects.toBeInstanceOf(Invalid);
+        expect(await first).toBe('delivered');
+        expect(b.typed).toEqual([message('1 yes')]);
+      });
+
       it('a dropped held message turns failed', async () => {
         const b = await agentPane('claude');
         withAsks(b);
@@ -505,6 +514,16 @@ runIf('Fleet prompts', () => {
         await b.fleet.sendAsks(b.c.id, '1 yes');
         expect(await b.fleet.clearAsks(b.c.id)).toBeUndefined();
         expect(b.store.state.robots[b.c.id].asks).toEqual({ next: 3, open: [], lifted: ['h'] });
+      });
+
+      it('on a robot another machine runs, take back is refused and clear drops the record of the message it holds', async () => {
+        const far = new Set<string>();
+        const b = await agentPane('claude', { placedAt: (id: string) => (far.has(id) ? 'w1' : undefined), forward: () => undefined, runsHere: () => true } as never);
+        withAsks(b, { sent: { text: '1 yes', labels: [], at: 1, delivery: 'queued' } });
+        far.add(b.c.id);
+        await expect(b.fleet.unsendAsks(b.c.id)).rejects.toBeInstanceOf(Invalid);
+        expect(await b.fleet.clearAsks(b.c.id)).toBeUndefined();
+        expect(b.store.state.robots[b.c.id].asks).toEqual({ next: 3, open: [] });
       });
 
       it('clear takes back a message still held, and answers its text', async () => {

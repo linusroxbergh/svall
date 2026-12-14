@@ -588,6 +588,6 @@ describe('robot asks', () => {
   it('says what clear took back, and that a message held on another machine goes in still', async () => {
     expect((await run(['--clear'], { text: '1 yes' })).out).toBe('cleared, and took back your message on them:\n1 yes\n');
     const held = { text: '1 yes', labels: [], at: 1, delivery: 'queued' as const };
-    expect((await run(['--clear'], {}, held)).out).toBe(`cleared; ${base.name}'s machine holds your message on them, which goes in when its prompt line frees\n`);
+    expect((await run(['--clear'], {}, held)).out).toBe(`cleared; ${base.name}'s machine may still hold your message on them, which goes in when its prompt line frees:\n1 yes\n`);
   });
 });
