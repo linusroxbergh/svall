@@ -142,6 +142,18 @@ test('a first ask arriving leaves the keys where the user is typing, as under Se
   expect(document.activeElement).toBe(screen.getByTestId('elsewhere'));
 });
 
+test('the Raised line counts on while nothing else changes', () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'Date'] });
+  try {
+    withAsks({ next: 3, open });
+    render(<RobotPanes id="c0" />);
+    act(() => { vi.advanceTimersByTime(30 * 60_000); });
+    expect(screen.getByText(/^Raised /).textContent).toBe(`Raised ${clock(AT)}, 54 minutes ago`);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('new asks arriving while the user types append below, leaving the numbers and the draft as they were', () => {
   withAsks({ next: 3, open });
   render(<RobotPanes id="c0" />);

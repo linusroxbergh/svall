@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { askRows, asksView, codeSpans, sinceWords } from './asks.js';
 import { app, deps } from './boot.js';
-import { useApp } from './hooks.js';
+import { useApp, useTick } from './hooks.js';
 import { clock } from './phoneText.js';
 
 // the sends whose text has gone back to the box, by robot, so a failed one comes back once
@@ -19,6 +19,7 @@ export function AsksPane({ id, aside }: Props) {
   const [refused, setRefused] = useState<string>();
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  useTick(60_000);
   const asks = c?.asks;
   const sent = asks?.sent;
   const view = asksView(asks);
