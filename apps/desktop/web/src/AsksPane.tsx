@@ -28,7 +28,14 @@ export function AsksPane({ id, aside }: Props) {
   const boxed = open || !!draft || !!error;
   const setDraft = (text: string) => app.store.getState().setAskDraft(id, text);
 
-  useEffect(() => { if (!aside) box.current?.focus(); }, [id, aside, open]);
+  // the box takes the keys as the pane opens, and as it shows later only when no other field has them
+  const mounted = useRef(false);
+  useEffect(() => {
+    const s = app.store.getState();
+    const idle = !document.activeElement || document.activeElement === document.body;
+    if (!aside && !s.settingsOpen && !s.keepPageFocus && (!mounted.current || idle)) box.current?.focus();
+    mounted.current = true;
+  }, [id, aside, boxed]);
   // a send that failed puts its text back in the box, once
   useEffect(() => {
     if (sent?.delivery !== 'failed' || restored.get(id) === sent.at) return;

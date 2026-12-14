@@ -134,6 +134,14 @@ test('the draft stays in view when the last open ask settles while the user type
   expect(box().value).toBe('1 yes');
 });
 
+test('a first ask arriving leaves the keys where the user is typing, as under Settings', () => {
+  render(<><input data-testid="elsewhere" /><RobotPanes id="c0" /></>);
+  act(() => store.getState().toggleSettings(true));
+  screen.getByTestId('elsewhere').focus();
+  withAsks({ next: 3, open });
+  expect(document.activeElement).toBe(screen.getByTestId('elsewhere'));
+});
+
 test('new asks arriving while the user types append below, leaving the numbers and the draft as they were', () => {
   withAsks({ next: 3, open });
   render(<RobotPanes id="c0" />);
