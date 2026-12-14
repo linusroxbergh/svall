@@ -69,7 +69,8 @@ export function startAskReplies(o: { store: Store; read: (id: string) => Promise
     if (stopped) return;
     const f = o.store.state;
     const queuedOn = Object.values(f.robots).filter((c) => c.asks?.sent?.delivery === 'queued');
-    const took = queuedOn.filter((c) => c.agent?.lastPrompt && carriesAsks(c.agent.lastPrompt.text, c.asks!.sent!));
+    const took = queuedOn.filter((c) => c.agent?.lastPrompt && c.agent.lastPrompt.id !== c.asks!.sent!.lastPromptId
+      && carriesAsks(c.agent.lastPrompt.text, c.asks!.sent!));
     // another machine drops a held message, untold, once the pane or agent session it was sent to is gone
     const lost = queuedOn.filter((c) => !took.includes(c) && !o.here(c) && (!c.tmux || !c.agent || moved(c, c.asks!.sent!)));
     if (took.length || lost.length) {

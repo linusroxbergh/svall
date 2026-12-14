@@ -1184,6 +1184,7 @@ export class Fleet extends EventEmitter<Events> {
       // a held text can go in, or be dropped, before the send has answered
       asks.sent = {
         text, labels, at, ...(c.tmux && { paneId: c.tmux.paneId }), ...(c.agent && { sessionId: c.agent.sessionId }),
+        ...(c.agent?.lastPrompt && { lastPromptId: c.agent.lastPrompt.id }),
         ...(went !== undefined ? settled(went) : delivery === 'delivered' ? settled(true) : { delivery }),
       };
       delete asks.settled;

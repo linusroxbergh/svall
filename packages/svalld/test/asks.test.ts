@@ -140,6 +140,16 @@ describe('startAskReplies', () => {
     w.stop();
   });
 
+  it('does not take the prompt before a message on another machine, though it reads the same, for that message going in', async () => {
+    const w = world(async () => 'ok', false);
+    w.store.update((d) => { d.robots.c_a.asks!.sent = { text: '1 yes', labels, at: 12, delivery: 'queued', lastPromptId: 'p1' }; });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(w.store.state.robots.c_a.asks!.sent!.delivery).toBe('queued');
+    w.store.update((d) => { d.robots.c_a.agent!.lastPrompt = { id: 'p2', text: askMessage(labels, '1 yes'), at: 13 }; });
+    await waitFor(() => w.store.state.robots.c_a.asks?.sent?.delivery === 'delivered');
+    w.stop();
+  });
+
   it('marks a message queued on another machine delivered once the robot takes it as its prompt', async () => {
     const w = world(async () => 'ok', false);
     w.store.update((d) => { d.robots.c_a.asks!.sent = { text: '1 yes', labels, at: 10, delivery: 'queued' }; });
