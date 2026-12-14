@@ -6,11 +6,17 @@ const ask = (n: number, at: number) => ({ n, label: `L${n}`, text: `T${n}`, at }
 
 describe('askRows', () => {
   it('puts the asks in number order, open and settled alike, each run raised at one time under one line', () => {
-    const a: Asks = { next: 5, open: [ask(2, 10), ask(3, 20), ask(4, 20)], settled: [{ n: 1, label: 'L1' }] };
+    const a: Asks = { next: 5, open: [ask(2, 10), ask(3, 20), ask(4, 20)], settled: [{ n: 1, label: 'L1', at: 10 }] };
     expect(askRows(a)).toEqual([
-      { kind: 'settled', n: 1, label: 'L1' },
-      { kind: 'raised', at: 10 }, { kind: 'open', ask: ask(2, 10) },
+      { kind: 'raised', at: 10 }, { kind: 'settled', n: 1, label: 'L1' }, { kind: 'open', ask: ask(2, 10) },
       { kind: 'raised', at: 20 }, { kind: 'open', ask: ask(3, 20) }, { kind: 'open', ask: ask(4, 20) },
+    ]);
+  });
+
+  it('raises a run once, above its first row, though settled asks sit among its open ones', () => {
+    const a: Asks = { next: 4, open: [ask(2, 10)], settled: [{ n: 1, label: 'L1', at: 10 }, { n: 3, label: 'L3', at: 10 }] };
+    expect(askRows(a)).toEqual([
+      { kind: 'raised', at: 10 }, { kind: 'settled', n: 1, label: 'L1' }, { kind: 'open', ask: ask(2, 10) }, { kind: 'settled', n: 3, label: 'L3' },
     ]);
   });
 });
@@ -19,7 +25,7 @@ describe('asksView', () => {
   const sent = { text: 'x', labels: [], at: 1, delivery: 'delivered' as const };
   it('says which of its four states the pane is in', () => {
     expect(asksView(undefined)).toBe('empty');
-    expect(asksView({ next: 2, open: [], settled: [{ n: 1, label: 'a' }] })).toBe('empty');
+    expect(asksView({ next: 2, open: [], settled: [{ n: 1, label: 'a', at: 1 }] })).toBe('empty');
     expect(asksView({ next: 2, open: [ask(1, 1)] })).toBe('drafting');
     expect(asksView({ next: 2, open: [ask(1, 1)], sent: { ...sent, delivery: 'queued' } })).toBe('sent');
     expect(asksView({ next: 2, open: [], sent })).toBe('sent');

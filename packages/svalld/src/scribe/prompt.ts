@@ -225,7 +225,7 @@ export function acceptAsks(a: Pick<RobotAnswer, 'asks' | 'settled'>, transcript:
     added.push({ n: next++, label: acceptLine(label, ASK_LABEL_MAX) ?? acceptLine(text, ASK_LABEL_MAX)!, text: text.trim(), at });
   }
   if (!added.length && !settling.length) return undefined;
-  const settled = [...(cur?.settled ?? []), ...settling.map(({ n, label }) => ({ n, label }))];
+  const settled = [...(cur?.settled ?? []), ...settling.map(({ n, label, at }) => ({ n, label, at }))];
   return {
     ...cur, next, lifted: lifted.slice(-LIFTED_MAX),
     open: [...(cur?.open ?? []).filter((q) => !done.has(q.n)), ...added],

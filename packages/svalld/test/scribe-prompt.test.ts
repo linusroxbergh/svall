@@ -242,9 +242,9 @@ describe('acceptAsks', () => {
     expect(two.next).toBe(3);
   });
 
-  it('settled moves an open ask and ignores unknown numbers', () => {
+  it('settled moves an open ask, with when it was raised, and ignores unknown numbers', () => {
     const cur: Asks = { next: 3, open: [{ n: 1, label: 'a', text: 'A?', at: 1 }, { n: 2, label: 'b', text: 'B?', at: 1 }], lifted: [] };
-    expect(acceptAsks({ settled: [2, 9] }, transcript, cur, 5)).toEqual({ ...cur, open: [cur.open[0]], settled: [{ n: 2, label: 'b' }] });
+    expect(acceptAsks({ settled: [2, 9] }, transcript, cur, 5)).toEqual({ ...cur, open: [cur.open[0]], settled: [{ n: 2, label: 'b', at: 1 }] });
     expect(acceptAsks({ settled: [9] }, transcript, cur, 5)).toBeUndefined();
   });
 

@@ -439,7 +439,7 @@ runIf('Fleet prompts', () => {
 
       it('send clears settled and records what went in', async () => {
         const b = await agentPane('claude');
-        withAsks(b, { settled: [{ n: 3, label: 'Old' }] });
+        withAsks(b, { settled: [{ n: 3, label: 'Old', at: 1 }] });
         expect(await b.fleet.sendAsks(b.c.id, '1 yes')).toBe('delivered');
         expect(b.typed).toEqual([message('1 yes')]);
         const asks = b.store.state.robots[b.c.id].asks!;
@@ -501,7 +501,7 @@ runIf('Fleet prompts', () => {
 
       it('clear drops the asks and the message but keeps the numbering', async () => {
         const b = await agentPane('claude');
-        withAsks(b, { lifted: ['h'], settled: [{ n: 9, label: 'x' }] });
+        withAsks(b, { lifted: ['h'], settled: [{ n: 9, label: 'x', at: 1 }] });
         await b.fleet.sendAsks(b.c.id, '1 yes');
         b.fleet.clearAsks(b.c.id);
         expect(b.store.state.robots[b.c.id].asks).toEqual({ next: 3, open: [], lifted: ['h'] });

@@ -77,11 +77,12 @@ test('sent: the message waits with a way to take it back, which puts its text ba
 test('replied: settled asks dim to a line, the message says when it went in, and the robot\'s reply follows', () => {
   const later = AT + 120_000;
   withAsks({
-    next: 4, open: [open[1]], settled: [{ n: 1, label: 'User-level install' }, { n: 3, label: 'Live config' }],
+    next: 4, open: [open[1]], settled: [{ n: 1, label: 'User-level install', at: AT }, { n: 3, label: 'Live config', at: AT }],
     sent: { text: '1 run it', labels: open, at: AT, delivery: 'delivered', deliveredAt: later, reply: { text: '1 is done.', at: later } },
   });
   render(<RobotPanes id="c0" />);
   expect(lines('ask-settled')).toEqual(['1User-level install · settled', '3Live config · settled']);
+  expect(screen.getByTestId('asks').querySelector('.asks-list')?.firstElementChild?.textContent).toMatch(/^Raised /);
   expect(screen.getByTestId('pane-left-asks-count').textContent).toBe('1');
   expect(screen.getByTestId('asks-sent').textContent).toBe(`You, ${clock(AT)} · delivered ${clock(later)}1 run it`);
   expect(screen.getByTestId('asks-reply').textContent).toBe(`c0, ${clock(later)}1 is done.`);

@@ -198,7 +198,7 @@ export type AskRef = z.infer<typeof AskRef>;
 export const Asks = z.object({
   next: z.number().int().min(1),
   open: z.array(Ask),
-  settled: z.array(AskRef).optional(),
+  settled: z.array(Ask.omit({ text: true })).optional(),
   lifted: z.array(z.string()).optional(),
   sent: z.object({
     text: z.string(), labels: z.array(AskRef), at: z.number(),

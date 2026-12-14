@@ -88,7 +88,7 @@ describe('selectors', () => {
   it('a working robot with an open ask wants the user, one with only settled asks does not, and the phone counts neither', () => {
     const working = { kind: 'claude' as const, sessionId: 's', transcriptPath: 't', status: 'working' as const, lastActivityAt: 0 };
     const asking = chr('x', 'i', { x: 0, y: 0 }, { agent: working, asks: { next: 2, open: [{ n: 1, label: 'a', text: 'A?', at: 0 }] } });
-    const settled = chr('x', 'i', { x: 0, y: 0 }, { agent: working, asks: { next: 2, open: [], settled: [{ n: 1, label: 'a' }] } });
+    const settled = chr('x', 'i', { x: 0, y: 0 }, { agent: working, asks: { next: 2, open: [], settled: [{ n: 1, label: 'a', at: 0 }] } });
     expect(wantsUser(asking, {})).toBe(true);
     expect(wantsUser(settled, {})).toBe(false);
     expect(waitsOnPhone(asking, {})).toBe(false);

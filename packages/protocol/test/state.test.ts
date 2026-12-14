@@ -115,7 +115,7 @@ describe('state schemas', () => {
     const base = { id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'n', portrait: 'fox', note: '', instructions: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false };
     expect(Robot.parse(base).asks).toBeUndefined();
     const asks = {
-      next: 3, open: [{ n: 2, label: 'Agent tool lists', text: 'Keep both lists?', at: 5 }], settled: [{ n: 1, label: 'User-level install' }], lifted: ['ab12'],
+      next: 3, open: [{ n: 2, label: 'Agent tool lists', text: 'Keep both lists?', at: 5 }], settled: [{ n: 1, label: 'User-level install', at: 5 }], lifted: ['ab12'],
       sent: { text: '1 yes', labels: [{ n: 1, label: 'User-level install' }], at: 6, delivery: 'delivered', deliveredAt: 7, reply: { text: 'Done.', at: 8 } },
     };
     expect(Robot.parse({ ...base, asks }).asks).toEqual(asks);

@@ -9,18 +9,17 @@ export const asksView = (a?: Asks): AsksView =>
 
 export type AskRow = { kind: 'raised'; at: number } | { kind: 'open'; ask: Ask } | { kind: 'settled'; n: number; label: string };
 
-/** The pane's list by number, settled asks among the open, each run of open asks raised at one time under one line. */
+/** The pane's list by number, settled asks among the open, each run raised at one time under one line above its first row. */
 export function askRows(a: Asks): AskRow[] {
-  const n = (r: Exclude<AskRow, { kind: 'raised' }>) => (r.kind === 'open' ? r.ask.n : r.n);
   const all = [
-    ...a.open.map((ask) => ({ kind: 'open', ask }) as const),
-    ...(a.settled ?? []).map(({ n: num, label }) => ({ kind: 'settled', n: num, label }) as const),
-  ].sort((x, y) => n(x) - n(y));
+    ...a.open.map((ask) => ({ n: ask.n, at: ask.at, row: { kind: 'open', ask } as const })),
+    ...(a.settled ?? []).map(({ n, label, at }) => ({ n, at, row: { kind: 'settled', n, label } as const })),
+  ].sort((x, y) => x.n - y.n);
   const rows: AskRow[] = [];
   let at: number | undefined;
   for (const r of all) {
-    if (r.kind === 'open' && r.ask.at !== at) rows.push({ kind: 'raised', at: (at = r.ask.at) });
-    rows.push(r);
+    if (r.at !== at) rows.push({ kind: 'raised', at: (at = r.at) });
+    rows.push(r.row);
   }
   return rows;
 }
