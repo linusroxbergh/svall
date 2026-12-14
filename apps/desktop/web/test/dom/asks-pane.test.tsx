@@ -154,6 +154,16 @@ test('the Raised line counts on while nothing else changes', () => {
   }
 });
 
+test('a failed message cleared from the box stays out of it when the pane opens again', () => {
+  withAsks({ next: 3, open, sent: { text: '1 run it', labels: open, at: AT + 2, delivery: 'failed', error: 'gone' } });
+  const first = render(<RobotPanes id="c0" />);
+  expect(box().value).toBe('1 run it');
+  fireEvent.change(box(), { target: { value: '' } });
+  first.unmount();
+  render(<RobotPanes id="c0" />);
+  expect(box().value).toBe('');
+});
+
 test('new asks arriving while the user types append below, leaving the numbers and the draft as they were', () => {
   withAsks({ next: 3, open });
   render(<RobotPanes id="c0" />);
