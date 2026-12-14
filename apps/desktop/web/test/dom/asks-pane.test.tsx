@@ -42,6 +42,16 @@ test('drafting: the asks by number in the robot\'s words under the time they wer
   expect(box().value).toBe('');
 });
 
+test('the box sends on the chord the shell hands it', async () => {
+  withAsks({ next: 3, open });
+  render(<RobotPanes id="c0" />);
+  expect(box().dataset.sendChord).toBe('cmd+enter');
+  fireEvent.change(box(), { target: { value: '1 yes' } });
+  call.mockResolvedValueOnce({ delivery: 'delivered' });
+  await act(async () => { box().dispatchEvent(new Event('chordsend')); });
+  expect(call).toHaveBeenCalledWith('robot.asks.send', { id: 'c0', text: '1 yes' });
+});
+
 test('what is typed while a send is on its way stays in the box', async () => {
   withAsks({ next: 3, open });
   render(<RobotPanes id="c0" />);

@@ -387,7 +387,7 @@ describe('installKeyHandlers', () => {
     const c = ctx(true);
     const sends: string[] = [];
     const field = { dataset: { sendChord: 'cmd+enter' }, dispatchEvent: (e: Event) => { sends.push(e.type); return true; } };
-    const doc = { activeElement: field as unknown as Element };
+    const doc = { activeElement: field as unknown as Element, hasFocus: () => true };
     installKeyHandlers(c, { addEventListener() {}, removeEventListener() {}, document: doc } as unknown as Window);
     const size = c.store.getState().cardSize;
     c.bridge.emit({ type: 'key', chord: 'cmd+enter' });
@@ -397,6 +397,23 @@ describe('installKeyHandlers', () => {
     doc.activeElement = { dataset: {} } as unknown as Element;
     c.bridge.emit({ type: 'key', chord: 'cmd+enter' });
     await new Promise((r) => setTimeout(r, 0));
+    expect(c.store.getState().cardSize).not.toBe(size);
+  });
+  it('runs the command of a chord the field does not send on, or of one pressed while a terminal has the keys', async () => {
+    const c = ctx(true);
+    const sends: string[] = [];
+    const field = { dataset: { sendChord: 'cmd+enter' }, dispatchEvent: (e: Event) => { sends.push(e.type); return true; } };
+    let page = true;
+    installKeyHandlers(c, { addEventListener() {}, removeEventListener() {}, document: { activeElement: field, hasFocus: () => page } } as unknown as Window);
+    const open = c.store.getState().settingsOpen;
+    c.bridge.emit({ type: 'key', chord: 'cmd+,' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.store.getState().settingsOpen).toBe(!open);
+    page = false;
+    const size = c.store.getState().cardSize;
+    c.bridge.emit({ type: 'key', chord: 'cmd+enter' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sends).toEqual([]);
     expect(c.store.getState().cardSize).not.toBe(size);
   });
   it('tells the shell again when a chord is changed, so the old one stops being swallowed', async () => {
