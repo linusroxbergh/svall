@@ -47,6 +47,11 @@ describe('needOf', () => {
     expect(needOf(f, [phone('me')])).toMatchObject({ working: 0, waiting: 2, phones: 1 });
   });
 
+  it('does not count a robot whose only need is its open asks', () => {
+    const f = patch(fleet(), 'c0', { agent: agent('idle'), asks: { next: 2, open: [{ n: 1, label: 'Install', text: 'User-level?', at: 1 }] } });
+    expect(needOf(f, [])).toMatchObject({ waiting: 0 });
+  });
+
   it('counts nothing of a robot that runs on a worker, which needs nothing of this Mac', () => {
     const W = '4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a' as NonNullable<Robot['machine']>;
     let f = patch(fleet(), 'c0', { agent: agent('working', { lastActivityAt: 500 }), second: second('working'), machine: W });

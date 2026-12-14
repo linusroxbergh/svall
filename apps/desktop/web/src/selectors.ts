@@ -155,7 +155,7 @@ export function robotsByPriority(f: FleetState, via?: Via): Robot[] {
   return order.map((c, i) => ({ c, i })).sort((a, b) => priorityOf(a.c, f, via) - priorityOf(b.c, f, via) || a.i - b.i).map((x) => x.c);
 }
 
-/** What the phone and its Home Screen badge count as waiting on the user: an unread turn, or an agent blocked on a question. */
+/** What the phone, its Home Screen badge and keep-awake count as waiting on the user: an unread turn, or an agent blocked on a question. */
 export const waitsOnPhone = (c: Robot, f: Pick<FleetState, 'machines'>, via?: Via): boolean => isUnread(c) || statusOf(c, f, via) === 'blocked';
 /** What the desktop marks as needing the user: what the phone counts, or questions the scribe lifted that are still open. */
 export const wantsUser = (c: Robot, f: Pick<FleetState, 'machines'>, via?: Via): boolean => waitsOnPhone(c, f, via) || !!c.asks?.open.length;
