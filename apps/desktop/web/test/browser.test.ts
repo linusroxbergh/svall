@@ -121,6 +121,22 @@ describe('browser manager', () => {
     expect(sent.filter((m) => m.type === 'openUrl')).toEqual([]);
   });
 
+  it('asks where an html page followed in a terminal opens, by its file url, and reads nothing yet', () => {
+    const { bridge, calls, store } = fakes();
+    bridge.emit({ type: 'term.openUrl', id: 'c0-2', url: 'mocks/My Page.HTML.', x: 120, y: 340 });
+    expect(store.getState().linkAsk).toEqual({ url: 'file:///tmp/mocks/My%20Page.HTML', page: '/tmp/mocks/My Page.HTML', robotId: 'c0', x: 120, y: 340, surface: 'c0-2' });
+    expect(calls.filter((k) => k.method === 'fs.read')).toEqual([]);
+  });
+
+  it('opens an html page of a robot on another machine in its Files, as this Mac cannot show it', async () => {
+    const { bridge, calls, store } = fakes();
+    store.getState().applyPatch([{ op: 'add', path: '/robots/c0/machine', value: 'm_studio' }]);
+    bridge.emit({ type: 'term.openUrl', id: 'c0', url: '/tmp/mock.html', x: 0, y: 0 });
+    await Promise.resolve();
+    expect(store.getState().linkAsk).toBeUndefined();
+    expect(calls.filter((k) => k.method === 'fs.read')).toEqual([{ method: 'fs.read', params: { id: 'c0', path: 'mock.html' } }]);
+  });
+
   it('sends a link the browser cannot hold, and one of a robot that is gone, out of the app', () => {
     const { bridge, calls, sent, store } = fakes();
     bridge.emit({ type: 'term.openUrl', id: 'c0', url: 'mailto:a@b.test', x: 0, y: 0 });

@@ -6,8 +6,10 @@ import { openBeside, opensInside } from './browser.js';
 import { CloseX } from './CloseX.js';
 import { holdCutout } from './cutout.js';
 import { useApp } from './hooks.js';
+import { openPath } from './ide/files.js';
 import { terminalOn } from './MoveSheet.js';
 import { cdLine, hasRoute } from './host.js';
+import { shortPath } from './paths.js';
 import { machineOf, robotMachine } from './placement.js';
 import { theme } from './theme.js';
 
@@ -58,9 +60,23 @@ export function LinkAsk() {
   }, [ask]);
 
   if (!ask) return null;
+  const page = ask.page;
   const here = () => { openBeside(app.store, app.browser(), ask.robotId, ask.url); app.store.getState().closeLinkAsk(); giveBack(ask.surface); };
-  const outside = () => { openUrl(app.bridge, ask.url); app.store.getState().closeLinkAsk(); giveBack(ask.surface); };
+  const outside = () => {
+    const s = app.store.getState();
+    if (page) {
+      const machine = robotMachine(s.fleet.robots[ask.robotId] ?? {}, s);
+      app.bridge.send({ type: 'openInBrowser', path: page, ...(machine && { machine }) });
+    } else openUrl(app.bridge, ask.url);
+    s.closeLinkAsk();
+    giveBack(ask.surface);
+  };
   const copy = () => { copyText(app.bridge, webUrl(ask.url) ?? ask.url); app.store.getState().closeLinkAsk(); app.store.getState().showToast('Copied', 'ok'); giveBack(ask.surface); };
+  const edit = (page: string) => {
+    void openPath({ api: app.api(), store: app.store, bridge: app.bridge }, ask.robotId, page, ask.surface === ask.robotId ? 'terminal' : 'terminal2');
+    app.store.getState().closeLinkAsk();
+    giveBack(ask.surface);
+  };
 
   return (
     <div className="linkask panel" ref={box} data-testid="link-ask" role="dialog" aria-label="What to do with this link"
@@ -71,12 +87,14 @@ export function LinkAsk() {
         width: theme.linkAsk.width,
       }}>
       <div className="linkask-head">
-        <span className="linkask-ref mono">{ask.url.replace(/^https?:\/\//, '')}</span>
+        <span className="linkask-ref mono">{page ? shortPath(page) : ask.url.replace(/^https?:\/\//, '')}</span>
         <CloseX onClose={() => { app.store.getState().closeLinkAsk(); giveBack(ask.surface); }} testid="link-ask-close" />
       </div>
       <button className="btn sm pri" data-testid="link-ask-here" onClick={here}>Open here</button>
       <button className="btn sm" data-testid="link-ask-outside" onClick={outside}>Open outside</button>
-      <button className="btn sm" data-testid="link-ask-copy" onClick={copy}>Copy link</button>
+      {page
+        ? <button className="btn sm" data-testid="link-ask-edit" onClick={() => edit(page)}>Open in editor</button>
+        : <button className="btn sm" data-testid="link-ask-copy" onClick={copy}>Copy link</button>}
     </div>
   );
 }

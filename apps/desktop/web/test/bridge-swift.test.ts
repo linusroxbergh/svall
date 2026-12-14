@@ -68,8 +68,8 @@ describe('bridge between the page and the shell', () => {
   });
 
   it('the router hands each local action to the guard on its own id reader, and tells the page this machine again where the id can have changed', () => {
-    expect(router).toMatch(/case \.openFolder, \.reveal, \.openFile, \.folderPick:\s+localActions\.run\(msg\)/);
-    expect(router).not.toMatch(/ExternalURL\.(openFolder|reveal|openFile)\(/);
+    expect(router).toMatch(/case \.openFolder, \.reveal, \.openFile, \.openInBrowser, \.folderPick:\s+localActions\.run\(msg\)/);
+    expect(router).not.toMatch(/ExternalURL\.(openFolder|reveal|openFile|openInBrowser)\(/);
     expect(router).toMatch(/LocalActions\(\s*refuse: \{ \[weak self\] in self\?\.bridge\.send\(\$0\); self\?\.sendShellInfo\(\) \},\s*pickFolder: \{[^}]*\}\)/);
     expect(router).toMatch(/"--plan", "--login-shell"\]\) \{ \[weak self\] ok, text in self\?\.sendShellInfo\(\);/);
     expect(router).toMatch(/stopPortWatch\(\)\s+sendShellInfo\(\)\s+return bridge\.send\(\.connection\(connection\)\)/);

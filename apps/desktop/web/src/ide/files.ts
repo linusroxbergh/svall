@@ -1,3 +1,4 @@
+import type { Robot } from '@svall/protocol';
 import type { Api } from '../api.js';
 import { revealFile, type Bridge } from '../bridge.js';
 import { pick, shows, type Surface } from '../panes.js';
@@ -53,6 +54,16 @@ export async function openFile(d: FilesDeps, id: string, path: string, seed?: st
   d.store.getState().openFile(id, place);
 }
 
+/** The absolute path, and the line, that a link in the robot's terminal names. */
+export function linkTarget(c: Pick<Robot, 'cwd' | 'repo'>, text: string, home: string | undefined): { abs: string; line?: string } {
+  const root = rootOf(c);
+  // the terminal's link takes in the stop that ends a sentence, and the spaces that end a line
+  const [, name, line] = /^(.*?)(?::(\d+))?(?::\d+)?$/.exec(text.trimEnd().replace(/[.!?;]+$/, ''))!;
+  // git gives the root by its real path, so a cwd below a link other than /private's is not under it; the root stands in
+  const cwd = placeOf(c.cwd, root);
+  return { abs: resolve(name, isAbsolute(cwd) ? root : absOf(cwd, root), accountHome(root) ?? accountHome(home)), line };
+}
+
 /** A path followed in the robot's terminal `beside`, as its agent prints it: relative to its cwd, and maybe ending in :line or :line:col.
  *  Files opens on the other side, a file at its line, a folder as the tree's top; a file the editor cannot show goes to the Mac.
  *  Answers the place of the file the editor opened. */
@@ -60,11 +71,7 @@ export async function openPath(d: FilesDeps & { bridge: Pick<Bridge, 'present' |
   const c = d.store.getState().fleet.robots[id];
   if (!c) return;
   const root = rootOf(c);
-  // the terminal's link takes in the stop that ends a sentence, and the spaces that end a line
-  const [, name, line] = /^(.*?)(?::(\d+))?(?::\d+)?$/.exec(text.trimEnd().replace(/[.!?;]+$/, ''))!;
-  // git gives the root by its real path, so a cwd below a link other than /private's is not under it; the root stands in
-  const cwd = placeOf(c.cwd, root);
-  const abs = resolve(name, isAbsolute(cwd) ? root : absOf(cwd, root), accountHome(root) ?? accountHome(d.store.getState().shell?.home));
+  const { abs, line } = linkTarget(c, text, d.store.getState().shell?.home);
   const path = placeOf(abs, root);
   const panes = panesOf(d.store.getState(), id);
   if (!shows(panes, 'files')) d.store.getState().setPanes(id, pick(panes, panes.right === beside ? 'left' : 'right', 'files'));

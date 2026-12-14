@@ -6,7 +6,7 @@ final class LocalActionsTests: XCTestCase {
     private var refused: [[String: Any]] = []
     private var dir = ""
     private let actions: [(type: String, field: String, name: String)] = [
-        ("openFolder", "path", "folder"), ("reveal", "path", "reveal"), ("openFile", "path", "file"), ("folder.pick", "start", "pick"),
+        ("openFolder", "path", "folder"), ("reveal", "path", "reveal"), ("openFile", "path", "file"), ("openInBrowser", "path", "browser"), ("folder.pick", "start", "pick"),
     ]
 
     // what a daemon writes, read back by the id reader the shell itself uses
@@ -28,7 +28,7 @@ final class LocalActionsTests: XCTestCase {
     private var local: LocalActions {
         LocalActions(refuse: { [unowned self] in refused.append($0.json) }, pickFolder: { [unowned self] in ran.append("pick \($0)") },
                      openFolder: { [unowned self] in ran.append("folder \($0)") }, reveal: { [unowned self] in ran.append("reveal \($0)") },
-                     openFile: { [unowned self] in ran.append("file \($0)") })
+                     openFile: { [unowned self] in ran.append("file \($0)") }, openInBrowser: { [unowned self] in ran.append("browser \($0)") })
     }
 
     private func runAll(machine: String?) throws {

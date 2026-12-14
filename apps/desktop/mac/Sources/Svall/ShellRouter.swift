@@ -227,7 +227,7 @@ final class ShellRouter {
             quitFlow.stopped(ok: ok)
         case .openUrl(let url):
             ExternalURL.open(url)
-        case .openFolder, .reveal, .openFile, .folderPick:
+        case .openFolder, .reveal, .openFile, .openInBrowser, .folderPick:
             localActions.run(msg)
         case .setupPlan:
             // the CLI may have made this machine's id, which the page then has to name
