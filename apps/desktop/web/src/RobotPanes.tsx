@@ -78,7 +78,7 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
               data-tip={side === 'left' ? keyTip(label, action, bindings) : label} onClick={() => set(pick(panes, side, kind))}>
               {kind === 'terminal' && c.second && isTerminal(surface) && <i className="sdot" data-status={slotStatus(c, surface === 'terminal2' ? 2 : 1)} />}
               {kind === 'terminal' && surface === 'terminal2' ? 'Terminal 2' : label}
-              {kind === 'asks' && !!c.asks?.open.length && <i className="count" data-testid={`pane-${side}-asks-count`}>{c.asks.open.length}</i>}
+              {kind === 'asks' && !!c.asks?.open.length && <span className="count tnum" data-testid={`pane-${side}-asks-count`}>{c.asks.open.length}</span>}
             </button>
           ))}
         </span>
