@@ -188,6 +188,26 @@ export const TerminalSlot = z.object({
 });
 export type TerminalSlot = z.infer<typeof TerminalSlot>;
 
+// a question the scribe lifted from the robot's own words for the user; n is its number for good
+export const Ask = z.object({ n: z.number().int().min(1), label: z.string(), text: z.string(), at: z.number() });
+export type Ask = z.infer<typeof Ask>;
+export const AskRef = z.object({ n: z.number().int().min(1), label: z.string() });
+export type AskRef = z.infer<typeof AskRef>;
+// next, the number the next ask takes; settled, shown until the next send; lifted, a hash of each text lifted, newest last;
+// sent, the user's last message on them and the robot's reply to it
+export const Asks = z.object({
+  next: z.number().int().min(1),
+  open: z.array(Ask),
+  settled: z.array(AskRef).optional(),
+  lifted: z.array(z.string()).optional(),
+  sent: z.object({
+    text: z.string(), labels: z.array(AskRef), at: z.number(),
+    delivery: z.enum(['queued', 'delivered', 'failed']), deliveredAt: z.number().optional(), error: z.string().optional(),
+    reply: z.object({ text: z.string(), at: z.number() }).optional(),
+  }).optional(),
+});
+export type Asks = z.infer<typeof Asks>;
+
 // a robot is its main terminal and all it knows beside it; its second terminal is a side shell beside the main one
 export const Robot = TerminalSlot.extend({
   id: z.string(),
@@ -243,6 +263,7 @@ export const Robot = TerminalSlot.extend({
   inbox: z.array(z.object({ from: z.string(), text: z.string(), end: z.literal(true).optional() })).optional(),
   // robot messages typed in since prompt `user`, the user's; held, the question shown while the next ones wait on the user
   relayed: z.object({ n: z.number().int(), user: z.string().optional(), held: z.string().optional() }).optional(),
+  asks: Asks.optional(),
 });
 export type Robot = z.infer<typeof Robot>;
 

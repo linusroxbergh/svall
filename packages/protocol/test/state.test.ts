@@ -110,6 +110,17 @@ describe('state schemas', () => {
     expect(c.browser?.tabs[0].title).toBe('Example');
     expect(() => Robot.parse({ ...base, browser: { tabs: [{ id: '', url: 'x', title: '' }] } })).toThrow();
   });
+
+  it('a robot may carry the asks the scribe lifted, each numbered from 1', () => {
+    const base = { id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'n', portrait: 'fox', note: '', instructions: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false };
+    expect(Robot.parse(base).asks).toBeUndefined();
+    const asks = {
+      next: 3, open: [{ n: 2, label: 'Agent tool lists', text: 'Keep both lists?', at: 5 }], settled: [{ n: 1, label: 'User-level install' }], lifted: ['ab12'],
+      sent: { text: '1 yes', labels: [{ n: 1, label: 'User-level install' }], at: 6, delivery: 'delivered', deliveredAt: 7, reply: { text: 'Done.', at: 8 } },
+    };
+    expect(Robot.parse({ ...base, asks }).asks).toEqual(asks);
+    expect(() => Robot.parse({ ...base, asks: { next: 1, open: [{ n: 0, label: 'x', text: 'y', at: 1 }] } })).toThrow();
+  });
 });
 
 describe('Agent', () => {
