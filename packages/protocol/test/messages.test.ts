@@ -84,6 +84,9 @@ describe('messages', () => {
     expect(robotMessage({ name: 'n'.repeat(1000), id: 'c_abcdef' }, sent).length).toBeLessThanOrEqual(RUN_TEXT_MAX);
     expect(methods['robot.create'].params.safeParse({ islandId: 'i', cwd: '/', run: text }).success).toBe(true);
     expect(methods['robot.create'].params.safeParse({ islandId: 'i', cwd: '/', run: `${text}x` }).success).toBe(false);
+    // a message on a robot's asks stays in the state, as a note does
+    expect(methods['robot.asks.send'].params.safeParse({ id: 'c', text: note }).success).toBe(true);
+    expect(methods['robot.asks.send'].params.safeParse({ id: 'c', text: `${note}x` }).success).toBe(false);
   });
   // arranging for a window of no width at all would push every island out to Infinity, which the state cannot hold
   it('arranges for the shape of a real window, and refuses one of no width or no height', () => {
@@ -181,8 +184,12 @@ describe('term.input', () => {
 });
 
 describe('protocol version', () => {
-  it('is 50', () => {
-    expect(PROTOCOL_VERSION).toBe(50);
+  it('is 51', () => {
+    expect(PROTOCOL_VERSION).toBe(51);
+  });
+
+  it('was 50 without robot.run\'s agentOnly, which refuses a terminal with no agent rather than type into its shell', () => {
+    expect(methods['robot.run'].params.parse({ id: 'c_1', text: 'x', agentOnly: true }).agentOnly).toBe(true);
   });
 
   it('was 49 with load.get answering the one machine\'s reading, not each machine\'s', () => {
