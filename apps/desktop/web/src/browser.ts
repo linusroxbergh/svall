@@ -1,8 +1,9 @@
 import { robotOfKey, toUrl, type ContextItem } from '@svall/protocol';
 import type { Api } from './api.js';
 import { openUrl, webUrl, type Bridge, type Rect } from './bridge.js';
-import { openPath } from './ide/files.js';
+import { linkTarget, openPath } from './ide/files.js';
 import { showBrowser } from './panes.js';
+import { machineOf } from './placement.js';
 import { panesOf } from './selectors.js';
 import type { AppStore } from './store/index.js';
 
@@ -47,15 +48,21 @@ export function createBrowserManager(api: Api, bridge: Bridge, store: AppStore):
     }
   };
 
-  // a terminal's link: svall://robot|island/<id> selects it, a path opens in the robot's Files, a web link asks whether it
-  // opens beside the terminal, and anything else, or one from a robot that is gone, goes out to the user's own browser
+  // a terminal's link: svall://robot|island/<id> selects it, a path opens in the robot's Files, a web link or an html page on
+  // this Mac asks whether it opens beside the terminal, and anything else, or one from a robot that is gone, goes out to the user's own browser
   const fromTerminal = (key: string, url: string, x: number, y: number) => {
     const [, kind, target] = /^svall:\/\/(robot|island)\/([\w-]+)$/.exec(url) ?? [];
     const s = state();
     if (kind === 'robot' && s.fleet.robots[target]) { if (s.card) s.focus(target); else s.select(target); return; }
     if (kind === 'island' && s.fleet.islands[target]) { s.selectIsland(target); return; }
     const id = robotOfKey(key);
-    if (state().fleet.robots[id] && !/^[a-z][a-z0-9+.-]*:/i.test(url)) { void openPath({ api, store, bridge }, id, url, key === id ? 'terminal' : 'terminal2'); return; }
+    const c = state().fleet.robots[id];
+    if (c && !/^[a-z][a-z0-9+.-]*:/i.test(url)) {
+      const page = linkTarget(c, url, s.shell?.home).abs;
+      if (/\.html?$/i.test(page) && !machineOf(s.fleet, c, s.via)) state().askLink({ url: `file://${page.split('/').map(encodeURIComponent).join('/')}`, page, robotId: id, x, y, surface: key });
+      else void openPath({ api, store, bridge }, id, url, key === id ? 'terminal' : 'terminal2');
+      return;
+    }
     if (!state().fleet.robots[id] || !/^https?:/i.test(url)) { openUrl(bridge, url); return; }
     state().askLink({ url, robotId: id, x, y, surface: key });
   };

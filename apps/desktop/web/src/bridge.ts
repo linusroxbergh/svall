@@ -77,6 +77,7 @@ export type ToShell =
   | { type: 'reveal'; path: string; machine?: string }
   // a file the editor cannot show: a picture, PDF or film in its own app, text in the text editor, anything else in Finder
   | { type: 'openFile'; path: string; machine?: string }
+  | { type: 'openInBrowser'; path: string; machine?: string }
   | { type: 'copy'; text: string }
   // a line for the app's log, as each toast's words and tone, which a toast too brief to read leaves behind
   | { type: 'log'; text: string }

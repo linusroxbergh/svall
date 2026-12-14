@@ -6,6 +6,7 @@ struct LocalActions {
     var openFolder: (String) -> Void = ExternalURL.openFolder
     var reveal: (String) -> Void = ExternalURL.reveal
     var openFile: (String) -> Void = ExternalURL.openFile
+    var openInBrowser: (String) -> Void = ExternalURL.openInBrowser
     var me: () -> String? = SvallHome.machineId
 
     func run(_ message: ToShell) {
@@ -13,6 +14,7 @@ struct LocalActions {
         case .openFolder(let path, let machine): guarded(machine) { openFolder(path) }
         case .reveal(let path, let machine): guarded(machine) { reveal(path) }
         case .openFile(let path, let machine): guarded(machine) { openFile(path) }
+        case .openInBrowser(let path, let machine): guarded(machine) { openInBrowser(path) }
         case .folderPick(let start, let machine): guarded(machine) { pickFolder(start) }
         default: break
         }

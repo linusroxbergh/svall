@@ -77,7 +77,7 @@ final class BrowserManager: NSObject, WKUIDelegate, WKNavigationDelegate {
             // a url WebKit cannot parse still gets its view, so the address bar can put another in its place
             guard let url else { return }
             v = make(tab: tab, configuration: configuration())
-            if let target = URL(string: url) { v.load(URLRequest(url: target)) }
+            if let target = URL(string: url) { open(target, in: v) }
         }
         overlay.place(v, rect)
         v.isHidden = false
@@ -104,7 +104,13 @@ final class BrowserManager: NSObject, WKUIDelegate, WKNavigationDelegate {
     func load(tab: String, url: String) {
         guard let v = overlay[tab], let target = URL(string: url) else { return }
         v.dismissDialogs()
-        v.load(URLRequest(url: target))
+        open(target, in: v)
+    }
+
+    // a page on disk may embed any file, as in any browser, so styles and pictures in a folder above it load too
+    private func open(_ url: URL, in v: BrowserView) {
+        if url.isFileURL { v.loadFileURL(url, allowingReadAccessTo: URL(fileURLWithPath: "/")) }
+        else { v.load(URLRequest(url: url)) }
     }
 
     func go(tab: String, action: String) {
@@ -125,8 +131,9 @@ final class BrowserManager: NSObject, WKUIDelegate, WKNavigationDelegate {
 
     // MARK: navigation
 
-    // a tab's main frame loads the web, its own blobs and a popup's blank start; a mailto is offered to the mail app and
-    // the rest, javascript: among it, is refused. a subframe, srcdoc and data urls among it, is the page's own business
+    // a tab's main frame loads the web, a page on disk, its own blobs and a popup's blank start; a mailto is offered to the mail
+    // app and the rest, javascript: among it, is refused. a subframe, srcdoc and data urls among it, is the page's own business.
+    // WebKit itself keeps a web page from going to a file, all but by window.open, which the popups refuse
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         if navigationAction.targetFrame?.isMainFrame != true { return decisionHandler(.allow) }
@@ -134,7 +141,7 @@ final class BrowserManager: NSObject, WKUIDelegate, WKNavigationDelegate {
         let scheme = url?.scheme?.lowercased() ?? ""
         // a link marked download is saved rather than shown; a frame's opens in the frame
         if navigationAction.shouldPerformDownload, ["http", "https", "blob", "data"].contains(scheme) { return decisionHandler(.download) }
-        if ["http", "https", "blob"].contains(scheme) || url?.absoluteString == "about:blank" {
+        if ["http", "https", "file", "blob"].contains(scheme) || url?.absoluteString == "about:blank" {
             return decisionHandler(.allow)
         }
         if scheme == "mailto", let url {
@@ -200,6 +207,8 @@ final class BrowserManager: NSObject, WKUIDelegate, WKNavigationDelegate {
             mail(url, from: webView)
             return nil
         }
+        // WebKit would not load it, but the tab would keep its url for the next launch to
+        if navigationAction.request.url?.isFileURL == true, webView.url?.isFileURL != true { return nil }
         guard let from = (webView as? BrowserView)?.tab else { return nil }
         let tab = "t_" + String(UUID().uuidString.lowercased().filter { $0 != "-" }.prefix(8))
         let v = make(tab: tab, configuration: configuration)

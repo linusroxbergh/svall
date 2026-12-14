@@ -45,6 +45,15 @@ enum ExternalURL {
         else { reveal(path) }
     }
 
+    /// Opens a local page in the user's default browser, which need not be the app that opens .html files.
+    static func openInBrowser(_ path: String) {
+        guard FileManager.default.fileExists(atPath: path), let browser = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!) else {
+            NSLog("refused to open in a browser: %@", path)
+            return
+        }
+        NSWorkspace.shared.open([URL(fileURLWithPath: path)], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration())
+    }
+
     private static func run(_ args: [String]) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
