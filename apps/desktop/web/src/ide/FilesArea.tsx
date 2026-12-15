@@ -11,14 +11,14 @@ import { FileTabs } from './FileTabs.js';
 import { Tree } from './Tree.js';
 import { absOf, parent, placeOf, rootOf } from './where.js';
 
-/** The width follows the pointer and is written to storage only on release. */
-function TreeGrip() {
+/** The width follows the pointer and is written to storage only on release; the Files tree and the Changes list share it. */
+export function TreeGrip({ testid, label }: { testid: string; label: string }) {
   const grip = useWidthGrip(
     // a narrow area draws the tree below its stored width, so a drag starts from what is on screen
     (el) => el.previousElementSibling!.getBoundingClientRect().width,
     (from, dx) => app.store.getState().setFilesTreeWidth(from + dx, false),
     () => { const { filesTree, setFilesTreeWidth } = app.store.getState(); if (filesTree.width !== undefined) setFilesTreeWidth(filesTree.width); });
-  return <i className="width-grip" data-testid="files-tree-drag" role="separator" aria-orientation="vertical" aria-label="Resize the files" data-tip="Drag to resize" {...grip} />;
+  return <i className="width-grip" data-testid={testid} role="separator" aria-orientation="vertical" aria-label={label} data-tip="Drag to resize" {...grip} />;
 }
 
 /** The folders from the home folder, or the disk's top, down to the tree's top; each takes the tree up to it. */
@@ -75,7 +75,7 @@ export function FilesArea({ id }: { id: string }) {
           <Tree key={top} id={id} root={root} dir={top} depth={0} tick={tick} onOpen={open} onMenu={(e, path) => fileMenu(e, id, path)} />
         </div>
       )}
-      {tree.open && <TreeGrip />}
+      {tree.open && <TreeGrip testid="files-tree-drag" label="Resize the files" />}
       {tree.open
         ? <button className="ide-hide" data-testid="files-tree-hide" data-tip="Hide the files" aria-label="Hide the files" onClick={() => app.store.getState().toggleFilesTree(false)}><Caret dir="left" /></button>
         : <button className="ide-show" data-testid="files-tree-show" data-tip="Show the files" aria-label="Show the files" onClick={() => app.store.getState().toggleFilesTree(true)}><Caret dir="right" /></button>}

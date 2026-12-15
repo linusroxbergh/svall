@@ -1,5 +1,6 @@
-.ide { position: absolute; inset: 0; display: flex; min-height: 0; }
-.ide-side { width: clamp(140px, 30%, 240px); flex: none; overflow: hidden auto; border-right: 1px solid var(--line-soft); background: var(--surface-1); padding: var(--sp-sm) var(--sp-xs) var(--sp-xl); }
+/* the Files tree and the Changes list share the width they were dragged to, and always leave the editor or diff room */
+.ide { --tree: clamp(140px, var(--tree-w, min(30%, 240px)), 100% - 240px); position: absolute; inset: 0; display: flex; min-height: 0; }
+.ide-side { box-sizing: border-box; width: var(--tree); flex: none; overflow: hidden auto; border-right: 1px solid var(--line-soft); background: var(--surface-1); padding: var(--sp-sm) var(--sp-xs) var(--sp-xl); }
 .ide-root { padding: var(--sp-sm) var(--sp-md) var(--sp-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the tree's folder: the folders above it, which scroll to keep the last in view, and the way back to the robot's root */
 .ide-where { display: flex; align-items: center; gap: var(--sp-xs); padding-right: var(--sp-md); }
@@ -13,9 +14,7 @@
 .ide-back > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tree-robot { flex: none; width: var(--dot-sm); height: var(--dot-sm); border-radius: 50%; background: var(--done); }
 .ide-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
-/* the Files tree takes the width it was dragged to and always leaves the editor room; undragged it is as wide as the Changes list */
-.ide-files { --tree: clamp(140px, var(--tree-w, min(30%, 240px)), 100% - 240px); }
-.ide-files .ide-side { box-sizing: border-box; width: var(--tree); padding-right: var(--edge-lip-w); }
+.ide-files .ide-side { padding-right: var(--edge-lip-w); }
 /* the tree's edge tab, the sidebars' own, inside its border and at the same height whether it is shown or folded */
 .ide-hide { left: calc(var(--tree) - var(--edge-lip-w) - 1px); border-right: 0; border-radius: var(--r-md) 0 0 var(--r-md); }
 .ide-show { left: 0; border-left: 0; border-radius: 0 var(--r-md) var(--r-md) 0; }
