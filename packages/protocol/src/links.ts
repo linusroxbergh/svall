@@ -60,3 +60,9 @@ export const linkGlyph = (kind: ContextKind): string => GLYPH[kind] ?? GLYPH.oth
 // a comment, commit, check run or file view inside a GitHub PR or issue names the PR or issue itself
 export const itemUrl = (url: string): string =>
   url.replace(/^(https?:\/\/(?:www\.)?github\.com\/[^/]+\/[^/]+\/(?:pull|issues)\/\d+)[/?#].*$/i, '$1');
+
+// the robot or island a link names; an agent writes it as a web link, the one kind every agent's terminal lets a click follow
+export function fleetLink(url: string): { kind: 'robot' | 'island'; id: string } | undefined {
+  const [, kind, id] = /^(?:https:\/\/svall\.dev|svall:\/)\/(robot|island)\/([\w-]+)$/.exec(url) ?? [];
+  return kind ? { kind: kind as 'robot' | 'island', id } : undefined;
+}

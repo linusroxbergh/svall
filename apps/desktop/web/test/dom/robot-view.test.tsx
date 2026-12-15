@@ -584,6 +584,40 @@ test('a URL tapped on the terminal opens in a new tab with no hold on the page',
   opened.mockRestore();
 });
 
+test('a link to a robot tapped on the terminal opens that robot, and one to anything else of the fleet opens nothing', () => {
+  store.getState().setFleet(fleet());
+  const onNext = vi.fn();
+  render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={onNext} />);
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+  openLink(new MouseEvent('mouseup'), 'https://svall.dev/robot/c0');
+  expect(onNext).toHaveBeenCalledWith('c0');
+  openLink(new MouseEvent('mouseup'), 'https://svall.dev/robot/c_gone');
+  openLink(new MouseEvent('mouseup'), 'https://svall.dev/island/i_a');
+  expect(onNext).toHaveBeenCalledTimes(1);
+  expect(opened).not.toHaveBeenCalled();
+  opened.mockRestore();
+});
+
+test('a link to a robot in the long-press text opens that robot, not a page', () => {
+  rows = [{ text: 'ask https://svall.dev/robot/c0', isWrapped: false }];
+  store.getState().setFleet(fleet());
+  const onNext = vi.fn();
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={onNext} />);
+    const press = new Event('touchstart');
+    Object.defineProperty(press, 'touches', { value: [{ clientX: 5, clientY: 5 }] });
+    container.querySelector('.screen')!.dispatchEvent(press);
+    act(() => { vi.advanceTimersByTime(400); });
+  } finally {
+    vi.useRealTimers();
+  }
+  const link = screen.getByTestId('phone-select').querySelector('a')!;
+  fireEvent.touchStart(link);
+  expect(fireEvent.click(link)).toBe(false);
+  expect(onNext).toHaveBeenCalledWith('c0');
+});
+
 test('the long-press text links its URLs, a wrapped one on each of its rows, but not under the finger that pressed', () => {
   rows = [{ text: 'PR https://github.com/o/r', isWrapped: false }, { text: '/pull/7 is up', isWrapped: true }];
   store.getState().setFleet(fleet());

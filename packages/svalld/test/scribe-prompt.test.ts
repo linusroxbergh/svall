@@ -54,6 +54,11 @@ describe('acceptLinks', () => {
   const held: ContextItem = { kind: 'other', ref: 'https://held', label: 'held', source: 'scribe', pinned: true };
   const transcript = 'see https://docs.example/a and https://mine and https://docs.example/b';
 
+  it('takes no link that names a robot or island', () => {
+    const said = 'ask https://svall.dev/robot/c_abc123 on https://svall.dev/island/i_abc123';
+    expect(acceptLinks([{ url: 'https://svall.dev/robot/c_abc123', label: 'bob' }, { url: 'https://svall.dev/island/i_abc123', label: 'review' }], said, [])).toEqual([]);
+  });
+
   it('takes URLs the transcript names, keeps held ones with their pin, and drops the rest', () => {
     const out = acceptLinks([
       { url: 'https://docs.example/a', label: 'design doc' },

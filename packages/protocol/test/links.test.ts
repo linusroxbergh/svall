@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contextKind, linkGlyph, linkKind } from '../src/links.js';
+import { contextKind, fleetLink, linkGlyph, linkKind } from '../src/links.js';
 import { LinkKind } from '../src/state.js';
 
 describe('linkKind', () => {
@@ -83,4 +83,19 @@ it('reads a path as a file until the daemon settles it, and has glyphs for both'
   expect(contextKind('https://github.com/a/b/pull/7')).toBe('pr');
   expect(linkGlyph('file')).toBe('FILE');
   expect(linkGlyph('folder')).toBe('DIR');
+});
+
+describe('fleetLink', () => {
+  it('reads the robot or island a link names, as a web link or by the svall scheme', () => {
+    expect(fleetLink('https://svall.dev/robot/c_abc123')).toEqual({ kind: 'robot', id: 'c_abc123' });
+    expect(fleetLink('https://svall.dev/island/i_abc123')).toEqual({ kind: 'island', id: 'i_abc123' });
+    expect(fleetLink('svall://robot/c_abc123')).toEqual({ kind: 'robot', id: 'c_abc123' });
+    expect(fleetLink('svall://island/i_abc123')).toEqual({ kind: 'island', id: 'i_abc123' });
+  });
+
+  it('reads no other link as one', () => {
+    for (const url of ['https://svall.dev/', 'https://svall.dev/robot/', 'https://svall.dev/robot/c_1/x', 'https://svall.dev/docs/c_1', 'https://evil.dev/robot/c_1', 'https://svall.dev.evil.com/robot/c_1', 'http://svall.dev/robot/c_1', 'svall://app/index.html']) {
+      expect(fleetLink(url)).toBeUndefined();
+    }
+  });
 });

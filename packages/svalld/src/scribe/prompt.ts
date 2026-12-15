@@ -1,5 +1,5 @@
 import { z, type ZodType } from 'zod';
-import { bareUrl, columnOf, itemUrl, linkKind, trimEnd, type Asks, type Column, type Robot, type ContextItem, type Island } from '@svall/protocol';
+import { bareUrl, columnOf, fleetLink, itemUrl, linkKind, trimEnd, type Asks, type Column, type Robot, type ContextItem, type Island } from '@svall/protocol';
 import { LINK } from '../agent/jsonl.js';
 import { MAX_REF } from '../context/items.js';
 import { sha256Hex } from '../hash.js';
@@ -185,7 +185,7 @@ export function acceptLine(text: string | null | undefined, max: number): string
   return v || undefined;
 }
 
-// only URLs the text names or the scribe holds, none another source holds or a person took off; the branch's PR too, pin and
+// only URLs the text names or the scribe holds, none another source holds, a person took off or that names a robot or island; the branch's PR too, pin and
 // all, so the work keeps it once its checkout moves on. A held link pinned or with a PR state stays whatever the answer says
 export function acceptLinks(proposed: NonNullable<RobotAnswer['links']>, text: string, context: ContextItem[], removed: string[] = []): ContextItem[] {
   const held = new Map(context.filter((it) => it.source === 'scribe').map((it) => [bareUrl(it.ref), it]));
@@ -194,7 +194,7 @@ export function acceptLinks(proposed: NonNullable<RobotAnswer['links']>, text: s
   const out: ContextItem[] = [];
   for (const { url, label } of proposed) {
     const ref = itemUrl(url.trim());
-    if (ref.length > MAX_REF || !/^https?:\/\/\S+$/.test(ref)) continue;
+    if (ref.length > MAX_REF || !/^https?:\/\/\S+$/.test(ref) || fleetLink(ref)) continue;
     const key = bareUrl(ref);
     if (seen.has(key) || !(text.includes(ref) || held.has(key) || branchPrs.has(key))) continue;
     seen.add(key);
