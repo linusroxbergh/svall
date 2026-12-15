@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import type { AgentKind } from '@svall/protocol';
 import { CLAUDE_HOOKS, CODEX_HOOKS } from '../../packages/svalld/src/hooks/receiver.js';
+import { claudeAdapter } from '../../packages/svalld/src/sessions/claude.js';
+import { CLAUDE_SESSION_ID, claudeTranscript } from './claude-session.js';
 import { hasKey, newest, quotedTypes, rustEnumTags, rustStructFields, tsConstStrings, tsTypeProps } from './extract.js';
 
-/** Vendor files by path; undefined is a file the release no longer has. */
+/** Vendor files and probe results by name; undefined marks missing input. */
 export type Files = Record<string, string | undefined>;
 /** `missing`: what Svall reads that the release no longer declares. `events`: every hook or event the release has. */
 export type Result = { missing: string[]; events: string[] };
@@ -94,12 +96,20 @@ type SdkDoc = { versions: Record<string, { claudeCodeVersion?: string; dist: { t
 let sdkDoc: Promise<SdkDoc> | undefined;
 const sdk = () => (sdkDoc ??= json<SdkDoc>('https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk'));
 const SDK_TYPES = 'sdk.d.ts';
-// no SDK holds Claude Code's config keys or session paths; its native binary, published with each release, holds its JS as plain text
 const CLAUDE_BIN = 'claude';
-const binTarball = (version: string) => `https://registry.npmjs.org/@anthropic-ai/claude-code-darwin-arm64/-/claude-code-darwin-arm64-${version}.tgz`;
-// what the session adapter (src/sessions/claude.ts) reads: projects/<slug>/<id>.jsonl, by the minified joins that
-// build it, and the config and settings keys that trust a folder and accept bypass mode
-const CLAUDE_STRINGS = [',"projects")', '}.jsonl`', '.claude.json', '.config.json', 'settings.local.json',
+const CLAUDE_TRANSCRIPT = 'SessionStart.transcript_path';
+function binTarball(version: string): string {
+  const { platform, arch } = process;
+  if (!['darwin', 'linux'].includes(platform) || !['x64', 'arm64'].includes(arch)) {
+    throw new Unreachable(`Claude Code session probe is unavailable on ${platform}-${arch}`);
+  }
+  const report = platform === 'linux' ? process.report.getReport() as { header: { glibcVersionRuntime?: string } } : undefined;
+  const musl = report && !report.header.glibcVersionRuntime;
+  const name = `claude-code-${platform}-${arch}${musl ? '-musl' : ''}`;
+  return `https://registry.npmjs.org/@anthropic-ai/${name}/-/${name}-${version}.tgz`;
+}
+// the settings keys Svall uses to check folder trust and bypass mode are still visible in the binary
+const CLAUDE_CONFIG_KEYS = ['.claude.json', '.config.json', 'settings.local.json',
   'hasTrustDialogAccepted', 'bypassPermissionsModeAccepted', 'skipDangerousModePermissionPrompt'];
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -125,11 +135,15 @@ const claude: Harness = {
     const pkg = Object.values((await sdk()).versions).find((v) => v.claudeCodeVersion === version);
     // the binary runs to a hundred megabytes and more
     const [types, bin] = await Promise.all([untar(pkg?.dist.tarball, SDK_TYPES), untar(binTarball(version), CLAUDE_BIN, 10 * 60_000)]);
-    return { [SDK_TYPES]: types?.toString('utf8'), [CLAUDE_BIN]: bin?.toString('latin1') };
+    return { [SDK_TYPES]: types?.toString('utf8'), [CLAUDE_BIN]: bin?.toString('latin1'), [CLAUDE_TRANSCRIPT]: bin && claudeTranscript(bin) };
   },
   check(f) {
     const bin = f[CLAUDE_BIN];
-    const sessions = bin === undefined ? ["Claude Code's native binary"] : CLAUDE_STRINGS.filter((w) => !bin.includes(w)).map((w) => `session ${w}`);
+    const sessions = bin === undefined ? ["Claude Code's native binary"] : CLAUDE_CONFIG_KEYS.filter((w) => !bin.includes(w)).map((w) => `session ${w}`);
+    const transcript = f[CLAUDE_TRANSCRIPT];
+    if (bin !== undefined && (!transcript || !claudeAdapter.carries(transcript, transcript, CLAUDE_SESSION_ID))) {
+      sessions.push('session transcript at projects/<slug>/<id>.jsonl');
+    }
     const src = f[SDK_TYPES];
     if (src === undefined) return { missing: [`the Agent SDK's ${SDK_TYPES}`, ...sessions], events: [] };
     const base = tsTypeProps(src, 'BaseHookInput') ?? [];

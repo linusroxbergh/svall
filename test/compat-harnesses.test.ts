@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { CLAUDE_HOOKS, CODEX_HOOKS } from '../packages/svalld/src/hooks/receiver.js';
+import { CLAUDE_SESSION_ID } from '../scripts/compat/claude-session.js';
 import { CLAUDE_FIELDS, CODEX_CONFIG, CODEX_FIELDS, CODEX_LOG, HARNESSES, HELP, OPENCODE_EVENTS, type Files } from '../scripts/compat/harnesses.js';
 
 const ROOT = path.join(import.meta.dirname, '..');
@@ -12,10 +13,12 @@ const claudeSdk = (drop?: string) => [
   'export declare type BaseHookInput = {\n    session_id: string;\n    transcript_path: string;\n    cwd: string;\n};',
   ...CLAUDE_HOOKS.map((e) => `export declare type ${e}HookInput = BaseHookInput & {\n${['hook_event_name', ...CLAUDE_FIELDS[e]].filter((k) => `${e}.${k}` !== drop).map((k) => `    ${k}: string;`).join('\n')}\n};`),
 ].join('\n');
-// what the session adapter reads out of Claude Code's binary, as its bundled JS spells it
-const claudeBin = 'function gg(){return S(Me(),"projects")}let o=S(xb(a),`${e}.jsonl`);S(n,".claude.json");S(n,".config.json");'
-  + 'S(d,".claude","settings.local.json");var zhe={hasTrustDialogAccepted:!1};ue().bypassPermissionsModeAccepted;skipDangerousModePermissionPrompt:x()';
-const claudeFiles = (sdk = claudeSdk()): Files => ({ 'sdk.d.ts': sdk, claude: claudeBin });
+const claudeBin = '.claude.json .config.json settings.local.json hasTrustDialogAccepted bypassPermissionsModeAccepted skipDangerousModePermissionPrompt';
+const claudeFiles = (sdk = claudeSdk()): Files => ({
+  'sdk.d.ts': sdk,
+  claude: claudeBin,
+  'SessionStart.transcript_path': `projects/-work-dir/${CLAUDE_SESSION_ID}.jsonl`,
+});
 
 const codexFiles = (): Files => {
   const files: Files = { 'codex-rs/hooks/schema/generated/': 'stop.command.input.schema.json\nsubagent-start.command.input.schema.json\nstop.command.output.schema.json' };
@@ -66,10 +69,23 @@ describe('checks', () => {
     expect(HARNESSES.claude.check({ ...claudeFiles(), 'sdk.d.ts': undefined }).missing).toEqual(["the Agent SDK's sdk.d.ts"]);
   });
 
-  test('Claude: where a session lies and the keys that trust a folder and accept bypass mode are read from its binary', () => {
+  test('Claude: the SessionStart transcript path must be usable by the session adapter', () => {
+    const unusable = [
+      undefined,
+      `sessions/-work-dir/${CLAUDE_SESSION_ID}.jsonl`,
+      `projects/-work-dir/${CLAUDE_SESSION_ID}.json`,
+      'projects/-work-dir/wrong.jsonl',
+    ];
+    for (const transcript of unusable) {
+      const f = { ...claudeFiles(), 'SessionStart.transcript_path': transcript };
+      expect(HARNESSES.claude.check(f).missing).toEqual(['session transcript at projects/<slug>/<id>.jsonl']);
+    }
+  });
+
+  test('Claude: the keys that trust a folder and accept bypass mode are read from its binary', () => {
     const f = claudeFiles();
-    f.claude = f.claude!.replace('`${e}.jsonl`', '`${e}.json`').replace('hasTrustDialogAccepted', 'trustAccepted');
-    expect(HARNESSES.claude.check(f).missing).toEqual(['session }.jsonl`', 'session hasTrustDialogAccepted']);
+    f.claude = claudeBin.replace('hasTrustDialogAccepted', 'trustAccepted');
+    expect(HARNESSES.claude.check(f).missing).toEqual(['session hasTrustDialogAccepted']);
     expect(HARNESSES.claude.check({ ...claudeFiles(), claude: undefined }).missing).toEqual(["Claude Code's native binary"]);
   });
 
