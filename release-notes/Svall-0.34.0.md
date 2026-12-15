@@ -1,0 +1,5 @@
+- Asks pane (⌘5): a robot's open questions in one place, answered in one message.
+- An html page clicked in a terminal asks where to open.
+- Robot and island links are clickable in Codex.
+- The Changes file list drags to resize.
+- Robots name files by full path, so a click opens them in Files.
