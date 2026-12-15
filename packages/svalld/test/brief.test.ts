@@ -14,6 +14,7 @@ const CREW = [
   '- What the user must decide: one bullet each, saying what it is, why it is theirs, and what you would do.',
   '- How: `svall robot new --help`. Name it PR or ticket id, area, task: "#472 auth review", not "#472 deep review".',
   '- To the user, name a robot or island as a link to its id, which selects it on click: `[bob](https://svall.dev/robot/c_abc123)`, `[review](https://svall.dev/island/i_abc123)`.',
+  '- To the user, name a file by its absolute path, not as a markdown link.',
   "- $TMUX is the fleet's tmux server, which runs every robot: use `tmux -L <a name of your own>` for your own tmux, and never kill-server or kill-session on the fleet's.",
   '- Stop a process you started by its pid, never by name with `pkill -f` or `killall`: a name also matches other robots.',
 ];
@@ -335,11 +336,11 @@ describe('renderBrief with docs', () => {
   });
 
   it('keeps the fleet docs while a lookup list has a note to give up, though the fleet list is longer', () => {
-    const fleet: DocFolder = { tier: 'fleet', dir: '/d/fleet', docs: Array.from({ length: 3 }, (_, n) => ({ name: `rule-${n}`, path: `/d/fleet/${n}.md`, body: String(n).repeat(2200), modifiedAt: 0 })) };
+    const fleet: DocFolder = { tier: 'fleet', dir: '/d/fleet', docs: Array.from({ length: 3 }, (_, n) => ({ name: `rule-${n}`, path: `/d/fleet/${n}.md`, body: String(n).repeat(2150), modifiedAt: 0 })) };
     const repo = Array.from({ length: 2 }, (_, n) => ({ name: `note-${n}`, path: `/d/repos/app-12345678/${n}.md`, description: 'x'.repeat(150), modifiedAt: 1 }));
     const text = renderBrief(island(), robot(), [fleet, ...folders({ repo })]);
     expect(text.length).toBeLessThanOrEqual(9_000);
-    for (const n of [0, 1, 2]) expect(text).toContain(`  ${String(n).repeat(2200)}`);
+    for (const n of [0, 1, 2]) expect(text).toContain(`  ${String(n).repeat(2150)}`);
     expect(text).toMatch(/- …and \d more in \/d\/repos\/app-12345678/);
   });
 
@@ -450,7 +451,7 @@ describe('renderBrief with docs', () => {
     );
     const lines = text.split('\n');
     expect(text.length).toBeLessThanOrEqual(9_000);
-    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 19 more island links', '- …and 18 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
+    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 19 more island links', '- …and 19 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
     expect(lines.find((l) => l.startsWith('Island instructions: '))).toHaveLength('Island instructions: '.length + 2000);
     expect(text).toContain(`/${'p'.repeat(150)}/0 (pinned)`);
     expect(text).toContain(`/${'p'.repeat(150)}/1\n`);

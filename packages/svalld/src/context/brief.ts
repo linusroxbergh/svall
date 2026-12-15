@@ -104,6 +104,8 @@ const crewLines = (island: Island, c: Robot): string[] => [
   '- What the user must decide: one bullet each, saying what it is, why it is theirs, and what you would do.',
   '- How: `svall robot new --help`. Name it PR or ticket id, area, task: "#472 auth review", not "#472 deep review".',
   '- To the user, name a robot or island as a link to its id, which selects it on click: `[bob](https://svall.dev/robot/c_abc123)`, `[review](https://svall.dev/island/i_abc123)`.',
+  // a path Ghostty sees opens in Files on click; Codex shows a file link as its bare name, which Ghostty cannot see
+  '- To the user, name a file by its absolute path, not as a markdown link.',
   "- $TMUX is the fleet's tmux server, which runs every robot: use `tmux -L <a name of your own>` for your own tmux, and never kill-server or kill-session on the fleet's.",
   '- Stop a process you started by its pid, never by name with `pkill -f` or `killall`: a name also matches other robots.',
 ];

@@ -105,4 +105,5 @@ robot's agent gets at SessionStart; `svall robot show <name>` prints it.
 - To the user, name a robot or island as a link to its id, which selects it
   on click: `[bob](https://svall.dev/robot/c_abc123)`,
   `[review](https://svall.dev/island/i_abc123)`.
+- To the user, name a file by its absolute path, not as a markdown link.
 - When you finish, say what you changed, one line per change.
