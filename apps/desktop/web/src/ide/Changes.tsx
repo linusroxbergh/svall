@@ -6,6 +6,7 @@ import { useApp } from '../hooks.js';
 import { pick } from '../panes.js';
 import { panesOf } from '../selectors.js';
 import { Diff } from './Diff.js';
+import { TreeGrip } from './FilesArea.js';
 import { openFile } from './files.js';
 
 type Status = { branch?: string; files: ChangedFile[] };
@@ -18,6 +19,7 @@ export function Changes({ id }: { id: string }) {
   // a worktree is branched off for one piece of work, and HEAD there holds all of it already committed:
   // what the robot has done is the diff against main, so that is where the pane rests until a base is picked
   const worktree = useApp((s) => !!s.fleet.robots[id]?.repo?.isWorktree);
+  const width = useApp((s) => s.filesTree.width);
   const [chosen, setChosen] = useState<DiffBase>();
   const base = chosen ?? (worktree ? 'main' : 'head');
   const [status, setStatus] = useState<Status>();
@@ -62,8 +64,8 @@ export function Changes({ id }: { id: string }) {
 
   if (error) return <div className="ide-empty" data-testid="changes">{error}</div>;
   return (
-    <div className="ide" data-testid="changes">
-      <div className="ide-side">
+    <div className="ide" data-testid="changes" style={width === undefined ? undefined : { '--tree-w': `${width}px` } as React.CSSProperties}>
+      <div className="ide-side" data-testid="changes-list">
         <div className="base-switch">
           <span className="seg" role="group" aria-label="Compare with">
             <Glide at={base} />
@@ -81,6 +83,7 @@ export function Changes({ id }: { id: string }) {
           </button>
         ))}
       </div>
+      <TreeGrip testid="changes-list-drag" label="Resize the changes" />
       <div className="ide-main">
         {file && (
           <div className="diff-head">

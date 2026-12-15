@@ -80,6 +80,39 @@ test('the tree folds away and is dragged wider, and comes back that way after a 
   expect(await width()).toBeCloseTo(before + 80, -1);
 });
 
+test('the Changes list is dragged wider, the Files tree takes the same width, and it stays after a reload', async ({ page, svall }) => {
+  const dir = repo();
+  fs.writeFileSync(path.join(dir, 'src/hello.ts'), 'export const hello = 2;\n');
+  const island = await svall.api.call('island.create', { name: svall.uniq('changes-width') });
+  await svall.api.call('robot.create', { islandId: island.id, cwd: dir, name: 'reader' });
+  const changes = async () => {
+    await page.locator('.kc').first().dblclick();
+    await page.getByTestId('card-size').click();
+    await page.getByTestId('pane-left-changes').click();
+    await expect(page.getByTestId('change-row')).toHaveCount(1);
+  };
+  await svall.open();
+  await changes();
+  const list = page.getByTestId('changes-list');
+  const width = async (el = list) => (await el.boundingBox())!.width;
+
+  const before = await width();
+  const grip = (await page.getByTestId('changes-list-drag').boundingBox())!;
+  const x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 80, y, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => width()).toBeCloseTo(before + 80, -1);
+  const dragged = await width();
+  await page.getByTestId('pane-left-files').click();
+  expect(await width(page.getByTestId('files-tree'))).toBeCloseTo(dragged, 0);
+
+  await svall.open();
+  await changes();
+  expect(await width()).toBeCloseTo(dragged, 0);
+});
+
 test('Markdown preview shows unsaved edits and returns to the editable text', async ({ page, svall }) => {
   const dir = repo();
   fs.writeFileSync(path.join(dir, 'README.md'), '# First\n\n- item\n');
