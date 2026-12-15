@@ -103,7 +103,7 @@ test('a svall link followed in a terminal selects the robot or island it names',
   await expect(card).toHaveAttribute('data-robot', a.id);
   const follow = (url: string) => receive({ type: 'term.openUrl', id: a.id, url, x: 0, y: 0 });
 
-  await follow(`svall://robot/${b.id}`);
+  await follow(`https://svall.dev/robot/${b.id}`);
   await expect(card).toHaveAttribute('data-robot', b.id);
   await follow(`svall://island/${island.id}`);
   await expect(page.getByTestId(`sb-island-${island.id}`)).toHaveAttribute('data-selected', 'true');

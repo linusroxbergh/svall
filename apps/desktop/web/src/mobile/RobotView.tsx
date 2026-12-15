@@ -2,7 +2,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal as Xterm } from '@xterm/xterm';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
-import { shownAgent } from '@svall/protocol';
+import { fleetLink, shownAgent } from '@svall/protocol';
 import { useApp, useFitHeight } from '../hooks.js';
 import { Arrow, Backspace, Caret, Enter, Keyboard, More, ShiftTab, Tab } from '../icons.js';
 import { MachineLine } from '../indicators.js';
@@ -90,11 +90,18 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
   // keys typed straight into the terminal rather than the composer
   const [raw, setRaw] = useState(false);
 
+  // a link that names a robot opens it here; one that names anything else of the fleet has no page to open
+  const followFleet = (uri: string): boolean => {
+    const named = fleetLink(uri);
+    if (named?.kind === 'robot' && phone.store.getState().fleet.robots[named.id]) onNext(named.id);
+    return named !== undefined;
+  };
+
   useEffect(() => {
     const term = new Xterm({ fontSize: sizeRef.current, fontFamily: FONT, theme: theme(), cursorBlink: true, scrollback: 4000 });
     const fit = new FitAddon();
     term.loadAddon(fit);
-    term.loadAddon(new WebLinksAddon((_, uri) => window.open(uri, '_blank', 'noopener,noreferrer')));
+    term.loadAddon(new WebLinksAddon((_, uri) => { if (!followFleet(uri)) window.open(uri, '_blank', 'noopener,noreferrer'); }));
     term.open(host.current!);
     xterm.current = term;
     // a tap on the terminal raises no keyboard: text goes through the composer, or here once raw typing is on
@@ -274,7 +281,8 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
         {frozen && (
           <>
             <pre className="frozen" ref={frozenText} style={frozen.style} data-testid="phone-select"
-              onTouchStart={() => { touchedFrozen.current = true; }} onClick={(e) => { if (!touchedFrozen.current) e.preventDefault(); }}>
+              onTouchStart={() => { touchedFrozen.current = true; }}
+              onClick={(e) => { if (!touchedFrozen.current || followFleet((e.target as Element).closest('a')?.getAttribute('href') ?? '')) e.preventDefault(); }}>
               {frozen.text.map((p, i) => (typeof p === 'string' ? p : <a key={i} href={p.href} target="_blank" rel="noreferrer">{p.text}</a>))}
             </pre>
             <button type="button" className="frozen-done" onClick={() => setFrozen(undefined)}>done</button>

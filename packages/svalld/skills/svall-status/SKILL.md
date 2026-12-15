@@ -22,19 +22,19 @@ Change nothing except your own note.
 
        12 robots: 1 needs you, 2 to review, 2 working, 7 quiet
 
-       **[svall](svall://island/i_abc123)**
+       **[svall](https://svall.dev/island/i_abc123)**
 
-       [bob](svall://robot/c_abc123) · needs you
+       [bob](https://svall.dev/robot/c_abc123) · needs you
        - Status: Stopped fixing SV-41 because the auth test fails on main too, not only on its branch.
        - Action: Tell it to drop the test, skip it for now, or fix main first.
 
-       [review-472](svall://robot/c_def456) · to review
+       [review-472](https://svall.dev/robot/c_def456) · to review
        - Status: Reviewed PR #472 and drafted 2 blocking comments on token refresh, not posted yet.
        - Action: Read them, then have it post or soften them.
 
-       **[website](svall://island/i_def456)**
+       **[website](https://svall.dev/island/i_def456)**
 
-       [deploy](svall://robot/c_ghi789) · to review
+       [deploy](https://svall.dev/robot/c_ghi789) · to review
        - Status: Shipped 0.8.1 to svall.dev and the smoke check passed.
        - Action: Glance at the site, then close it.
 

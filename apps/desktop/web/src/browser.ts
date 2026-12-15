@@ -1,4 +1,4 @@
-import { robotOfKey, toUrl, type ContextItem } from '@svall/protocol';
+import { fleetLink, robotOfKey, toUrl, type ContextItem } from '@svall/protocol';
 import type { Api } from './api.js';
 import { openUrl, webUrl, type Bridge, type Rect } from './bridge.js';
 import { linkTarget, openPath } from './ide/files.js';
@@ -48,13 +48,16 @@ export function createBrowserManager(api: Api, bridge: Bridge, store: AppStore):
     }
   };
 
-  // a terminal's link: svall://robot|island/<id> selects it, a path opens in the robot's Files, a web link or an html page on
+  // a terminal's link: one that names a robot or island selects it if the fleet still has it, a path opens in the robot's Files, a web link or an html page on
   // this Mac asks whether it opens beside the terminal, and anything else, or one from a robot that is gone, goes out to the user's own browser
   const fromTerminal = (key: string, url: string, x: number, y: number) => {
-    const [, kind, target] = /^svall:\/\/(robot|island)\/([\w-]+)$/.exec(url) ?? [];
+    const named = fleetLink(url);
     const s = state();
-    if (kind === 'robot' && s.fleet.robots[target]) { if (s.card) s.focus(target); else s.select(target); return; }
-    if (kind === 'island' && s.fleet.islands[target]) { s.selectIsland(target); return; }
+    if (named) {
+      if (named.kind === 'island') { if (s.fleet.islands[named.id]) s.selectIsland(named.id); }
+      else if (s.fleet.robots[named.id]) { if (s.card) s.focus(named.id); else s.select(named.id); }
+      return;
+    }
     const id = robotOfKey(key);
     const c = state().fleet.robots[id];
     if (c && !/^[a-z][a-z0-9+.-]*:/i.test(url)) {

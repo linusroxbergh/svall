@@ -113,6 +113,26 @@ describe('browser manager', () => {
     expect(calls.filter((k) => k.method === 'browser.open')).toEqual([]);
   });
 
+  it('selects the robot or island a link followed in a terminal names, whichever way it is written, and asks nothing', () => {
+    const { bridge, sent, store } = fakes();
+    bridge.emit({ type: 'term.openUrl', id: 'c0', url: 'https://svall.dev/robot/c1', x: 0, y: 0 });
+    expect(store.getState().selectedId).toBe('c1');
+    bridge.emit({ type: 'term.openUrl', id: 'c1', url: 'svall://robot/c0', x: 0, y: 0 });
+    expect(store.getState().selectedId).toBe('c0');
+    bridge.emit({ type: 'term.openUrl', id: 'c0', url: 'https://svall.dev/island/i_b', x: 0, y: 0 });
+    expect(store.getState().selectedIslandId).toBe('i_b');
+    expect(store.getState().linkAsk).toBeUndefined();
+    expect(sent.filter((m) => m.type === 'openUrl')).toEqual([]);
+  });
+
+  it('does nothing with a link that names a robot or island no longer in the fleet', () => {
+    const { bridge, sent, store } = fakes();
+    bridge.emit({ type: 'term.openUrl', id: 'c0', url: 'https://svall.dev/robot/c_gone', x: 0, y: 0 });
+    bridge.emit({ type: 'term.openUrl', id: 'c0', url: 'svall://island/i_gone', x: 0, y: 0 });
+    expect(store.getState().linkAsk).toBeUndefined();
+    expect(sent.filter((m) => m.type === 'openUrl')).toEqual([]);
+  });
+
   it('opens a path followed in a terminal in the robot\'s Files, not out of the app', async () => {
     const { bridge, calls, sent } = fakes();
     bridge.emit({ type: 'term.openUrl', id: 'c0', url: '/tmp/run.log', x: 0, y: 0 });
