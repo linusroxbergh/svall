@@ -88,6 +88,21 @@ describe('names every object has', () => {
   });
 });
 
+it('dismisses only the named open asks, keeping newer ones, the message and the record of what was lifted', async () => {
+  const paths = resolvePaths(makeHome());
+  const store = Store.load(paths.state, () => {});
+  const ctx = { store, ...unstarted(store, paths) } as unknown as Ctx;
+  const open = [1, 2, 3].map((n) => ({ n, at: n, label: 'Port', text: `Use port ${n}?` }));
+  const sent = { text: '1 yes', labels: [open[0]], at: 2, delivery: 'queued' as const };
+  const asks = { next: 4, open, sent, lifted: ['a', 'b', 'c'] };
+  store.update((d) => { d.robots.c_1 = robot({ id: 'c_1', asks }); });
+  const dismiss = (numbers: number[]) => dispatch({ id: 1, method: 'robot.asks.dismiss', params: { id: 'c_1', numbers } }, ctx);
+  expect(await dismiss([1])).toEqual({ id: 1, result: {} });
+  expect(store.state.robots.c_1.asks).toEqual({ ...asks, open: open.slice(1) });
+  expect(await dismiss([1, 2])).toEqual({ id: 1, result: {} });
+  expect(store.state.robots.c_1.asks).toEqual({ ...asks, open: [open[2]] });
+});
+
 describe('the fleets beside this one', () => {
   const fleets = { list: async () => [], create: async () => '/u/.svall-work', start: async (home: string) => home };
   const ctx = (kind: 'app' | 'phone') => ({ fleets, fleet: { renameFleet() {}, async stopAll() {} }, viewer: { kind } }) as unknown as Ctx;

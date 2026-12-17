@@ -261,8 +261,10 @@ has the steps.
   where the branch left main.
 - **Asks** (Cmd+5): the questions the robot put to you, numbered, in its own
   words, with one box that answers them all. What you send goes into its
-  prompt as yours, and its reply shows below. A robot with open asks needs
-  you, like an unread or blocked one.
+  prompt as yours, and its reply shows below. Use × beside a question or
+  **Dismiss all** to drop open questions without sending anything. Your draft
+  and any queued message stay in place. A robot with open asks needs you,
+  like an unread or blocked one.
 - **Resources** (Cmd+Shift+R, or the lighthouse islet on the map): what `~/.claude`,
   `~/.codex`, the fleet's docs and each repository give your agents.
   `~/.claude.json` and `~/.codex/auth.json` hold tokens and never open.

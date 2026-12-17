@@ -13,7 +13,7 @@ import { memberStarts } from '../workspace/island-folder.js';
 import { eligible, REST_MS, type Seen } from './eligible.js';
 import {
   RobotAnswer, DESCRIPTION_MAX, IslandAnswer, NOTE_MAX, SYSTEM_ROBOT, SYSTEM_ISLAND,
-  acceptAsks, acceptLine, acceptLinks, acceptName, robotPrompt, islandPrompt, parseAnswer, prEvidence,
+  acceptAsks, acceptLine, acceptLinks, acceptName, normaliseAsk, robotPrompt, islandPrompt, parseAnswer, prEvidence,
 } from './prompt.js';
 import type { RunScribe } from './run.js';
 
@@ -53,6 +53,11 @@ export type FarPass = z.infer<typeof FarPass>;
 const transcriptSize = (c: Robot): number => {
   try { return (c.agent?.transcriptPath && fs.statSync(c.agent.transcriptPath, { throwIfNoEntry: false })?.size) || 0; } catch { return 0; }
 };
+
+// As in robot.read --last, a turn can have finished while a background shell keeps running.
+// A blocked turn or one that stopped on an error has no final answer to lift questions from.
+const hasAnswer = ({ agent }: Robot): boolean =>
+  !!agent && !agent.prompt && agent.status !== 'blocked' && (agent.status !== 'working' || !!agent.background);
 
 const scribeKey = (items: ContextItem[]): string =>
   items.filter((it) => it.source === 'scribe').map((it) => `${it.ref} ${it.label} ${it.pinned ?? ''}`).join('\n');
@@ -285,6 +290,12 @@ export class Scribe {
       this.failed(c.id, path);
       throw e;
     }
+    // Only the agent's newest answer can raise a question. The transcript also holds the user's words,
+    // earlier turns and progress before tool calls, which still matter for settling open questions.
+    if (answer.asks?.length) {
+      const newest = normaliseAsk(said ?? '');
+      answer.asks = answer.asks.filter(({ text }) => newest.includes(normaliseAsk(text)));
+    }
     // a pass that writes only names or columns leaves this transcript's note and links to the next pass
     if (!only) this.seen.set(c.id, { lastPassAt: this.now(), path, bytes });
     return { answer, evidence: [transcript, ...prLinks, ...(last ? [last] : [])].join('\n') };
@@ -350,8 +361,10 @@ export class Scribe {
         if (here) carry(cur, prevBrief, this.deps.brief(island, cur));
         if (island.kind !== 'home') this.dirty.set(island.id, this.now());
       }
-      // no brief or island prompt holds the asks
-      const asks = only ? undefined : acceptAsks(a, transcript, cur.asks, cur.agent?.lastActivityAt ?? this.now());
+      // A new prompt may have answered the question while the scribe was reading.
+      const current = hasAnswer(before) && hasAnswer(cur)
+        && before.agent?.sessionId === cur.agent?.sessionId && before.agent?.lastPrompt?.id === cur.agent?.lastPrompt?.id;
+      const asks = only ? undefined : acceptAsks(current ? a : { settled: a.settled }, transcript, cur.asks, cur.agent?.lastActivityAt ?? this.now());
       if (asks) {
         const added = asks.open.filter((q) => q.n >= (cur.asks?.next ?? 1));
         const settled = (cur.asks?.open ?? []).filter((q) => !asks.open.some((o) => o.n === q.n));

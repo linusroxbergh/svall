@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { askRows, asksView, codeSpans, sinceWords } from './asks.js';
 import { app, deps } from './boot.js';
 import { useApp, useTick } from './hooks.js';
+import { Close } from './icons.js';
 import { clock } from './phoneText.js';
 
 // the sends whose text has gone back to the box, by robot, so a failed one comes back once
@@ -48,7 +49,7 @@ export function AsksPane({ id, aside }: Props) {
   const send = () => {
     const raw = app.store.getState().askDrafts[id] ?? '';
     const text = raw.trim();
-    if (!text || busy) return;
+    if (!open || !text || busy) return;
     setBusy(true);
     setRefused(undefined);
     // what was typed while it was on its way stays
@@ -66,6 +67,14 @@ export function AsksPane({ id, aside }: Props) {
     el?.addEventListener('chordsend', on);
     return () => el?.removeEventListener('chordsend', on);
   }, [boxed]);
+
+  const dismiss = (numbers: number[]) => {
+    setBusy(true);
+    setRefused(undefined);
+    deps().api.call('robot.asks.dismiss', { id, numbers })
+      .catch((e: Error) => app.store.getState().showToast(e))
+      .finally(() => setBusy(false));
+  };
 
   const takeBack = () => {
     setRefused(undefined);
@@ -86,11 +95,20 @@ export function AsksPane({ id, aside }: Props) {
   return (
     <div className="asks" data-testid="asks">
       <div className="asks-list">
-        {askRows(asks!).map((r) => (r.kind === 'raised'
-          ? <div key={`at${r.at}`} className="asks-meta">Raised {clock(r.at)}, {sinceWords(r.at)}</div>
+        {asks && askRows(asks).map((r, i) => (r.kind === 'raised'
+          ? <div key={`at${r.at}`} className="asks-meta asks-raised">
+              <span>Raised {clock(r.at)}, {sinceWords(r.at)}</span>
+              {i === 0 && asks.open.length > 1 && <button className="asks-link" disabled={busy}
+                onClick={() => dismiss(asks.open.map((q) => q.n))}>Dismiss all</button>}
+            </div>
           : r.kind === 'settled'
             ? <div key={r.n} className="asks-q settled" data-testid="ask-settled"><span className="asks-n">{r.n}</span><div><b>{r.label}</b> · settled</div></div>
-            : <div key={r.ask.n} className="asks-q" data-testid="ask-open"><span className="asks-n">{r.ask.n}</span><div><b>{r.ask.label}:</b> <Plain text={r.ask.text} /></div></div>))}
+            : <div key={r.ask.n} className="asks-q" data-testid="ask-open">
+                <span className="asks-n">{r.ask.n}</span>
+                <div><b>{r.ask.label}:</b> <Plain text={r.ask.text} /></div>
+                <button className="ib" aria-label={`Dismiss ask ${r.ask.n}`} data-tip="Dismiss ask" disabled={busy}
+                  onClick={() => dismiss([r.ask.n])}><Close /></button>
+              </div>))}
         {sent && sent.delivery !== 'failed' && (
           <div className="asks-said me" data-testid="asks-sent">
             <span className="asks-meta">
@@ -111,12 +129,12 @@ export function AsksPane({ id, aside }: Props) {
       {boxed && (
         <div className="asks-box">
           {error && <div className="banner dan" data-testid="asks-refused"><span>Not sent: {error}</span></div>}
-          <div className="asks-meta">To <b>{c.name}</b>, typed into its terminal</div>
+          <div className="asks-meta">{open ? <>To <b>{c.name}</b>, typed into its terminal</> : 'No open asks to answer.'}</div>
           <div className="asks-row">
             <textarea ref={box} className="fld" data-testid="asks-box" data-send-chord="cmd+enter" rows={3} value={draft} placeholder={`Message ${c.name}`}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && e.metaKey) { e.preventDefault(); e.stopPropagation(); send(); } }} />
-            <button className="btn pri" data-testid="asks-send" disabled={busy || !draft.trim()} onClick={send}>Send</button>
+            <button className="btn pri" data-testid="asks-send" disabled={!open || busy || !draft.trim()} onClick={send}>Send</button>
           </div>
         </div>
       )}

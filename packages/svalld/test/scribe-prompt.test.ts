@@ -233,6 +233,32 @@ describe('acceptAsks', () => {
     expect(acceptAsks({ asks: [ask(copy)] }, said, undefined, 5)?.open).toHaveLength(1);
   });
 
+  it('rejects plans and recommendations even when the scribe copies them exactly', () => {
+    const plan = 'I’ll check the branch against current main, run the repository’s pre-push checks, then open a draft PR and start a Claude Opus robot for the review.';
+    const advice = "I'd **keep the existing API keys without restoring the consumer allowlist**. This follows the recommendation and preserves the integration model we agreed on.";
+    const questions = [
+      'Should I open the PR? I would wait.', "I'd keep both keys. Please confirm before I merge.",
+      'Send me the project ID.', 'Choose a region. I recommend EU.',
+    ];
+    const said = [plan, advice, ...questions].join('\n');
+    const got = acceptAsks({ asks: [ask(plan, 'Draft PR and review'), ask(advice, 'Address PR comments'), ...questions.map((q) => ask(q))] }, said, undefined, 5);
+    expect(got?.open.map((q) => [q.n, q.text])).toEqual(questions.map((q, i) => [i + 1, q]));
+    expect(got?.lifted).toHaveLength(questions.length);
+  });
+
+  it('keeps explicit requests even when the agent also says what it will do', () => {
+    const requests = [
+      'Sign in to GitHub and I’ll retry.',
+      'Run `gh auth login` and I’ll continue.',
+      'I’d like you to authorize the deployment.',
+      'Confirm the release date. I’ll handle the announcement.',
+    ];
+    const plans = ['1. Draft PR and review: I’ll open a draft PR.', "5. **Address PR comments:** I'd keep the keys."];
+    const said = [...plans, ...requests];
+    const got = acceptAsks({ asks: said.map((text) => ask(text)) }, said.join('\n'), undefined, 5);
+    expect(got?.open.map((q) => q.text)).toEqual(requests);
+  });
+
   it('drops a paraphrase, an empty passage and one too long', () => {
     expect(acceptAsks({ asks: [ask('Should the install be user-level?'), ask('  ** ')] }, transcript, undefined, 5)).toBeUndefined();
     const long = `CLAUDE: ${'y'.repeat(2001)}`;

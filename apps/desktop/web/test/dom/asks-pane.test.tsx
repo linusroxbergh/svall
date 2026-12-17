@@ -42,6 +42,48 @@ test('drafting: the asks by number in the robot\'s words under the time they wer
   expect(box().value).toBe('');
 });
 
+test('dismiss one keeps the other number and the draft, and dismissing the last clears the badge', async () => {
+  withAsks({ next: 3, open });
+  render(<RobotPanes id="c0" />);
+  fireEvent.change(box(), { target: { value: '2 merge' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Dismiss ask 1' })); });
+  expect(call).toHaveBeenCalledWith('robot.asks.dismiss', { id: 'c0', numbers: [1] });
+  withAsks({ next: 3, open: [open[1]] });
+  expect(screen.getByTestId('pane-left-asks-count').textContent).toBe('1');
+  expect(screen.queryByText('Dismiss all')).toBeNull();
+  expect(box().value).toBe('2 merge');
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Dismiss ask 2' })); });
+  expect(call).toHaveBeenLastCalledWith('robot.asks.dismiss', { id: 'c0', numbers: [2] });
+  withAsks({ next: 3, open: [] });
+  expect(screen.queryByTestId('pane-left-asks-count')).toBeNull();
+  expect(box().value).toBe('2 merge');
+  expect((screen.getByTestId('asks-send') as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => { box().dispatchEvent(new Event('chordsend')); });
+  expect(call).toHaveBeenCalledTimes(2);
+  fireEvent.change(box(), { target: { value: '' } });
+  expect(screen.getByTestId('asks-empty')).toBeTruthy();
+});
+
+test('dismiss all names only the open asks, leaving the queued message available to take back', async () => {
+  const sent = { text: '1 yes', labels: open, at: AT, delivery: 'queued' as const };
+  withAsks({ next: 4, open, sent, settled: [{ n: 3, label: 'Done', at: AT + 1 }] });
+  render(<RobotPanes id="c0" />);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Dismiss all' })); });
+  expect(call).toHaveBeenCalledWith('robot.asks.dismiss', { id: 'c0', numbers: [1, 2] });
+  withAsks({ next: 4, open: [], sent });
+  expect(screen.getByTestId('asks-take-back')).toBeTruthy();
+  expect(screen.queryByTestId('asks-box')).toBeNull();
+});
+
+test('a failed dismissal leaves the asks and reports the error', async () => {
+  withAsks({ next: 3, open });
+  render(<RobotPanes id="c0" />);
+  call.mockRejectedValueOnce(new Error('offline'));
+  await act(async () => { fireEvent.click(screen.getByText('Dismiss all')); });
+  expect(store.getState().toast?.text).toBe('offline');
+  expect(lines('ask-open')).toHaveLength(2);
+});
+
 test('the box sends on the chord the shell hands it', async () => {
   withAsks({ next: 3, open });
   render(<RobotPanes id="c0" />);
