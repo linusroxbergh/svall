@@ -1208,6 +1208,16 @@ export class Fleet extends EventEmitter<Events> {
     return s.text;
   }
 
+  /** Keeps the numbers and hashes so the scribe cannot raise a dismissed question again. */
+  dismissAsks(id: string, numbers: number[]): void {
+    const dismiss = new Set(numbers);
+    if (!this.robot(id).asks?.open.some((q) => dismiss.has(q.n))) return;
+    this.deps.store.update((d) => {
+      const asks = d.robots[id].asks!;
+      asks.open = asks.open.filter((q) => !dismiss.has(q.n));
+    });
+  }
+
   /** Drops robot `id`'s open and settled asks and the message on them, taking it back while it waits to go in here, and
    *  answers its text then; one another machine holds may go in still. What is numbered and lifted stays so. */
   async clearAsks(id: string): Promise<string | undefined> {

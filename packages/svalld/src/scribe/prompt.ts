@@ -31,7 +31,8 @@ links: full URLs the transcript, the PR evidence or an auto PR names, copied exa
 
 column: one of the column names, the stage the work is at: To do before the first real task, In review while its PR waits on others, Done once merged or finished. Omit it when the column is right or placed by hand.
 
-asks: passages from the agent's own messages that put a decision or a needed input to the user, which the user has not answered since. Copy each passage exactly and whole, as the agent wrote it, with a label of at most 5 words, the agent's own when it gave one. One entry per decision. Leave out what Open asks already lists, progress reports, and questions the agent answered itself. Omit it when there are none.
+asks: only explicit, unanswered requests in the agent's newest answer for the user to decide, approve, supply something or take an action. What exactly must the user do now? If the passage itself doesn't ask them, omit it. Never infer a request from a plan ("I'll open a draft PR"), a recommendation ("I'd keep the current keys"), a progress report, an optional offer, or a question the agent answered itself. Leave out the user's own words and anything already in Open asks.
+Copy the whole request exactly, including the question or instruction itself, with a label of at most 5 words, the agent's own when it gave one. One entry per request. Omit asks when unsure.
 
 settled: the numbers of Open asks that the transcript since shows the user answered, or the agent resolved or dropped. Omit it when there are none.
 
@@ -209,6 +210,13 @@ export function acceptLinks(proposed: NonNullable<RobotAnswer['links']>, text: s
 export const normaliseAsk = (s: string): string => s.replace(/\\(.)/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
   .replace(/^[ \t]*(?:(?:[-+>#]+|\d+[.)])[ \t]+)+/gm, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
 
+// A plan or recommendation on its own can look like a decision. Keep it when the passage also puts a
+// question or request to the user, e.g. "I'd keep both. Please confirm before I merge."
+const planOrAdvice = /\b(?:i|we)(?:['’](?:ll|d)| (?:will|would|plan to|recommend|suggest))\b|\b(?:my|our) recommendation\b/i;
+const directRequest = /[?？؟]|\b(?:please|let me know|(?:need|waiting for) (?:you|your)|(?:can|could|would|will) you)\b/i;
+const imperative = /(?:^|[.!:] )(?:choose|pick|confirm|approve|decide|send|tell|provide|select)\b/i;
+const adviceOnly = (text: string): boolean => planOrAdvice.test(text) && !directRequest.test(text) && !imperative.test(text);
+
 // the asks after a pass: passages the transcript holds and that were never lifted before take the next numbers, and an open
 // ask the answer calls settled moves to settled; undefined when nothing changes
 export function acceptAsks(a: Pick<RobotAnswer, 'asks' | 'settled'>, transcript: string, cur: Asks | undefined, at: number): Asks | undefined {
@@ -221,7 +229,7 @@ export function acceptAsks(a: Pick<RobotAnswer, 'asks' | 'settled'>, transcript:
   for (const { label, text } of (a.asks ?? []).slice(0, ASKS_PER_PASS)) {
     const norm = normaliseAsk(text);
     const hash = sha256Hex(norm);
-    if (!norm || text.length > ASK_TEXT_MAX || !haystack.includes(norm) || lifted.includes(hash)) continue;
+    if (!norm || text.length > ASK_TEXT_MAX || !haystack.includes(norm) || lifted.includes(hash) || adviceOnly(norm)) continue;
     lifted.push(hash);
     added.push({ n: next++, label: acceptLine(label, ASK_LABEL_MAX) ?? acceptLine(text, ASK_LABEL_MAX)!, text: text.trim(), at });
   }

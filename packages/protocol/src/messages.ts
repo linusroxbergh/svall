@@ -262,6 +262,8 @@ export const methods = {
   'robot.asks.send': { params: z.object({ id: z.string(), text: z.string().max(ROBOT_NOTE_MAX) }), result: z.object({ delivery: Delivery }) },
   // takes back a message on the asks that is still queued, and answers its text
   'robot.asks.unsend': { params: Id, result: z.object({ text: z.string() }) },
+  // dismisses only the open questions shown when clicked, leaving any message on them alone
+  'robot.asks.dismiss': { params: Id.extend({ numbers: z.array(z.number().int().positive()).min(1) }), result: z.object({}) },
   // drops the open and settled asks and the last message on them, answering its text when it was taken back; a worker's may go in still
   'robot.asks.clear': { params: Id, result: z.object({ text: z.string().optional() }) },
   'robot.read': {

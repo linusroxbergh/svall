@@ -4,7 +4,9 @@
   font-size: var(--text-lg); line-height: var(--lh); color: var(--ink-2); }
 .asks-meta { font-size: var(--text-sm); color: var(--ink-3); white-space: normal; }
 .asks-meta b { font-weight: var(--w-semibold); color: var(--ink-2); }
-.asks-q { display: grid; grid-template-columns: var(--sp-xl) 1fr; gap: var(--sp-md); }
+.asks-raised { display: flex; justify-content: space-between; gap: var(--sp-md); }
+.asks-raised button { flex: none; }
+.asks-q { display: grid; grid-template-columns: var(--sp-xl) 1fr auto; gap: var(--sp-md); }
 .asks-q > div, .asks-said > span:last-child { white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .asks-q b { font-weight: var(--w-semibold); color: var(--ink); }
 .asks-q.settled, .asks-q.settled b { font-weight: var(--w-regular); color: var(--ink-3); }

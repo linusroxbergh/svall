@@ -331,6 +331,50 @@ describe('Scribe, automatically', () => {
     expect(w.store.state.robots.a.asks?.next).toBe(2);
   });
 
+  it('only raises requests from the latest answer, while the whole transcript can settle an earlier ask', async () => {
+    const user = 'Can you check the build?', progress = 'Why did it fail?', latest = 'Please choose a target.';
+    const w = world(answer({ asks: [user, progress, latest].map((text) => ({ label: 'Build', text })), settled: [1] }));
+    w.island('i1');
+    w.robot('a', { asks: { next: 2, open: [{ n: 1, label: 'Check', text: 'Run the build?', at: 1 }] } });
+    const c = w.store.state.robots.a;
+    fs.appendFileSync(c.agent!.transcriptPath!, [
+      { type: 'user', origin: { kind: 'human' }, message: { content: user } },
+      { type: 'assistant', message: { content: [{ type: 'text', text: progress }, { type: 'tool_use', name: 'Bash' }] } },
+    ].map((e) => JSON.stringify(e)).join('\n') + '\n');
+    say(c, latest);
+    w.scribe.tick();
+    await settle();
+    const asks = w.store.state.robots.a.asks!;
+    expect(asks.open.map((q) => q.text)).toEqual([latest]);
+    expect(asks.settled?.map((q) => q.n)).toEqual([1]);
+  });
+
+  it('leaves progress during work out of asks, even on a sweep', async () => {
+    const text = 'Which port is open?';
+    const w = world(answer({ asks: [{ label: 'Port', text }], note: 'Port check' }));
+    w.island('i1');
+    w.robot('a', { status: 'working' });
+    say(w.store.state.robots.a, text);
+    await w.scribe.sweep({});
+    expect(w.store.state.robots.a.note).toBe('Port check');
+    expect(w.store.state.robots.a.asks).toBeUndefined();
+  });
+
+  it('does not raise a question from a turn the user has since replied to', async () => {
+    const text = 'Which port should I use?';
+    const w = world(() => {
+      w.store.update((d) => { d.robots.a.agent!.lastPrompt = { id: 'new', at: T0, text: '8080' }; });
+      return JSON.stringify({ asks: [{ label: 'Port', text }] });
+    });
+    w.island('i1');
+    w.robot('a');
+    say(w.store.state.robots.a, text);
+    w.scribe.tick();
+    await settle();
+    expect(w.calls).toHaveLength(1);
+    expect(w.store.state.robots.a.asks).toBeUndefined();
+  });
+
   it('lifts an ask from the end of an answer longer than the transcript keeps of an entry', async () => {
     const w = world(answer({ asks: [{ label: 'Port', text: 'Which port should it take?' }] }));
     w.island('i1');
