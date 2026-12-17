@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentStatus, Robot, Island } from '@svall/protocol';
+import { applyHook } from '../src/agent/reducer.js';
 import { briefDiff, briefReply, renderBrief } from '../src/context/brief.js';
 import type { DocFolder } from '../src/docs.js';
 import { silentLogger, type Logger } from '../src/log.js';
@@ -357,6 +358,37 @@ describe('Scribe, automatically', () => {
     say(w.store.state.robots.a, text);
     await w.scribe.sweep({});
     expect(w.store.state.robots.a.note).toBe('Port check');
+    expect(w.store.state.robots.a.asks).toBeUndefined();
+  });
+
+  it('raises a finished turn’s question even if a background shell keeps the robot working', async () => {
+    const text = 'Which account should I use?';
+    const w = world(answer({ asks: [{ label: 'Account', text }] }));
+    w.island('i1');
+    w.robot('a', { status: 'working' });
+    say(w.store.state.robots.a, text);
+    const hook = { robotId: 'a', backend: 'claude', backgroundTasks: 1, backgroundAgents: 0 } as const;
+    const stopped = applyHook(w.store.state.robots.a, { ...hook, name: 'Stop' }, T0);
+    w.store.update((d) => { d.robots.a = stopped; });
+    expect(stopped.agent?.status).toBe('working');
+    await w.scribe.sweep({});
+    const idle = applyHook(w.store.state.robots.a, { ...hook, name: 'Notification', notificationType: 'idle_prompt' }, T0 + 60_000);
+    w.store.update((d) => { d.robots.a = idle; });
+    w.advance(60_000 + REST_MS);
+    w.scribe.tick();
+    await settle();
+    expect(w.store.state.robots.a.asks?.open.map((q) => q.text)).toEqual([text]);
+  });
+
+  it('does not raise progress from a turn that ended on an error', async () => {
+    const text = 'Which account should I use?';
+    const w = world(answer({ asks: [{ label: 'Account', text }] }));
+    w.island('i1');
+    w.robot('a');
+    say(w.store.state.robots.a, text);
+    const failed = applyHook(w.store.state.robots.a, { robotId: 'a', backend: 'claude', name: 'StopFailure', message: 'API error' }, T0);
+    w.store.update((d) => { d.robots.a = failed; });
+    await w.scribe.sweep({});
     expect(w.store.state.robots.a.asks).toBeUndefined();
   });
 

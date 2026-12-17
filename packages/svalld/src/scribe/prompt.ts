@@ -210,11 +210,11 @@ export function acceptLinks(proposed: NonNullable<RobotAnswer['links']>, text: s
 export const normaliseAsk = (s: string): string => s.replace(/\\(.)/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
   .replace(/^[ \t]*(?:(?:[-+>#]+|\d+[.)])[ \t]+)+/gm, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
 
-// A plan or recommendation on its own can look like a decision. Keep it when the passage also puts a
-// question or request to the user, e.g. "I'd keep both. Please confirm before I merge."
-const planOrAdvice = /\b(?:i|we)(?:['’](?:ll|d)| (?:will|would|plan to|recommend|suggest))\b|\b(?:my|our) recommendation\b/i;
-const directRequest = /[?？؟]|\b(?:please|let me know|(?:need|waiting for) (?:you|your)|(?:can|could|would|will) you)\b/i;
-const imperative = /(?:^|[.!:] )(?:choose|pick|confirm|approve|decide|send|tell|provide|select)\b/i;
+// Only veto a passage that starts with the agent's plan, possibly after a label. In
+// "Sign in and I'll retry" the plan follows a request, which can use any verb.
+const planOrAdvice = /^(?:[^.!?:]{1,40}: )?(?:(?:i|we)(?:['’](?:ll|d)| (?:will|would|plan to|recommend|suggest))|(?:my|our) recommendation)\b/i;
+const directRequest = /[?？؟]|\b(?:please|let me know|(?:like|need|waiting for) (?:you|your)|(?:can|could|would|will) you)\b/i;
+const imperative = /[.!:] (?:choose|pick|confirm|approve|decide|send|tell|provide|select)\b/i;
 const adviceOnly = (text: string): boolean => planOrAdvice.test(text) && !directRequest.test(text) && !imperative.test(text);
 
 // the asks after a pass: passages the transcript holds and that were never lifted before take the next numbers, and an open

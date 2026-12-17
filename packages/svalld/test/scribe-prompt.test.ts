@@ -246,6 +246,19 @@ describe('acceptAsks', () => {
     expect(got?.lifted).toHaveLength(questions.length);
   });
 
+  it('keeps explicit requests even when the agent also says what it will do', () => {
+    const requests = [
+      'Sign in to GitHub and I’ll retry.',
+      'Run `gh auth login` and I’ll continue.',
+      'I’d like you to authorize the deployment.',
+      'Confirm the release date. I’ll handle the announcement.',
+    ];
+    const plans = ['1. Draft PR and review: I’ll open a draft PR.', "5. **Address PR comments:** I'd keep the keys."];
+    const said = [...plans, ...requests];
+    const got = acceptAsks({ asks: said.map((text) => ask(text)) }, said.join('\n'), undefined, 5);
+    expect(got?.open.map((q) => q.text)).toEqual(requests);
+  });
+
   it('drops a paraphrase, an empty passage and one too long', () => {
     expect(acceptAsks({ asks: [ask('Should the install be user-level?'), ask('  ** ')] }, transcript, undefined, 5)).toBeUndefined();
     const long = `CLAUDE: ${'y'.repeat(2001)}`;

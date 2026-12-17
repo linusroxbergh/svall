@@ -54,6 +54,11 @@ const transcriptSize = (c: Robot): number => {
   try { return (c.agent?.transcriptPath && fs.statSync(c.agent.transcriptPath, { throwIfNoEntry: false })?.size) || 0; } catch { return 0; }
 };
 
+// As in robot.read --last, a turn can have finished while a background shell keeps running.
+// A blocked turn or one that stopped on an error has no final answer to lift questions from.
+const hasAnswer = ({ agent }: Robot): boolean =>
+  !!agent && !agent.prompt && agent.status !== 'blocked' && (agent.status !== 'working' || !!agent.background);
+
 const scribeKey = (items: ContextItem[]): string =>
   items.filter((it) => it.source === 'scribe').map((it) => `${it.ref} ${it.label} ${it.pinned ?? ''}`).join('\n');
 
@@ -356,10 +361,8 @@ export class Scribe {
         if (here) carry(cur, prevBrief, this.deps.brief(island, cur));
         if (island.kind !== 'home') this.dirty.set(island.id, this.now());
       }
-      // no brief or island prompt holds the asks
-      // A working pass can catch a progress update just before the next tool call. A new prompt can
-      // also have answered the question while the scribe was reading.
-      const current = before.agent?.status !== 'working' && cur.agent?.status !== 'working'
+      // A new prompt may have answered the question while the scribe was reading.
+      const current = hasAnswer(before) && hasAnswer(cur)
         && before.agent?.sessionId === cur.agent?.sessionId && before.agent?.lastPrompt?.id === cur.agent?.lastPrompt?.id;
       const asks = only ? undefined : acceptAsks(current ? a : { settled: a.settled }, transcript, cur.asks, cur.agent?.lastActivityAt ?? this.now());
       if (asks) {
