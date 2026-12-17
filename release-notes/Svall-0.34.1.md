@@ -1,0 +1,2 @@
+- In Asks (⌘5), dismiss one question or all open questions without losing your draft or cancelling a queued reply.
+- Asks shows fewer progress updates and recommendations that don’t need a response.
