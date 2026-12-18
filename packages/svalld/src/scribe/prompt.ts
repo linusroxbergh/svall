@@ -1,8 +1,7 @@
 import { z, type ZodType } from 'zod';
-import { bareUrl, columnOf, fleetLink, itemUrl, linkKind, trimEnd, type Asks, type Column, type Robot, type ContextItem, type Island } from '@svall/protocol';
+import { bareUrl, columnOf, fleetLink, itemUrl, linkKind, trimEnd, type Column, type Robot, type ContextItem, type Island } from '@svall/protocol';
 import { LINK } from '../agent/jsonl.js';
 import { MAX_REF } from '../context/items.js';
-import { sha256Hex } from '../hash.js';
 import { isGeneratedName } from '../names.js';
 import { oneLine } from '../text.js';
 
@@ -12,13 +11,9 @@ export const NOTE_MAX = 80;
 export const DESCRIPTION_MAX = 280;
 // a link's chip
 const LABEL_MAX = 40;
-const ASK_TEXT_MAX = 2000;
-export const ASK_LABEL_MAX = 40;
-export const ASKS_PER_PASS = 10;
-export const LIFTED_MAX = 200;
 
 export const SYSTEM_ROBOT = `You describe one coding agent's work for a map of a fleet of agents. You get its name, directory, branch, note, links, and the end of its transcript. Reply with one JSON object and nothing else:
-{"name": {"value": "...", "reason": "generated" | "identifier"}, "note": "...", "links": [{"url": "...", "label": "..."}], "column": "...", "asks": [{"label": "...", "text": "..."}], "settled": [0]}
+{"name": {"value": "...", "reason": "generated" | "identifier"}, "note": "...", "links": [{"url": "...", "label": "..."}], "column": "..."}
 
 name: omit it unless the name should change. Any name that is not a placeholder is the user's and keeps its words.
 - generated: the current name is marked as a generated placeholder. Replace it whenever you can write a note.
@@ -30,11 +25,6 @@ note: one line under ${NOTE_MAX} characters on the session's overall goal, the f
 links: full URLs the transcript, the PR evidence or an auto PR names, copied exactly, for the things the work is about: every PR it opens, reviews or works on, and its issues, tickets and docs. A PR named by number may have its URL in the PR evidence. Link the item itself, not a comment, commit or file inside it, and not a repository or home page. Leave out links listed as manual, and auto links other than PRs. Keep the scribe links still worth having. Short labels: "#542", "ENG-1907", "design doc". List the PR the work is on first. [] when there are none.
 
 column: one of the column names, the stage the work is at: To do before the first real task, In review while its PR waits on others, Done once merged or finished. Omit it when the column is right or placed by hand.
-
-asks: only explicit, unanswered requests in the agent's newest answer for the user to decide, approve, supply something or take an action. What exactly must the user do now? If the passage itself doesn't ask them, omit it. Never infer a request from a plan ("I'll open a draft PR"), a recommendation ("I'd keep the current keys"), a progress report, an optional offer, or a question the agent answered itself. Leave out the user's own words and anything already in Open asks.
-Copy the whole request exactly, including the question or instruction itself, with a label of at most 5 words, the agent's own when it gave one. One entry per request. Omit asks when unsure.
-
-settled: the numbers of Open asks that the transcript since shows the user answered, or the agent resolved or dropped. Omit it when there are none.
 
 With too little to go on, omit name and note.`;
 
@@ -55,9 +45,6 @@ export const RobotAnswer = z.object({
   // absent keeps the scribe's links as they are
   links: z.array(z.object({ url: z.string(), label: z.string().default('') })).nullish(),
   column: z.string().nullish(),
-  // asks of the wrong shape are dropped, not the rest of the answer
-  asks: z.array(z.object({ label: z.string().default(''), text: z.string() })).nullish().catch(undefined),
-  settled: z.array(z.number().int()).nullish().catch(undefined),
 });
 export type RobotAnswer = z.infer<typeof RobotAnswer>;
 
@@ -117,8 +104,8 @@ export function prEvidence(c: Robot, transcript: string, tail: string): string[]
   return [...found].slice(-8);
 }
 
-// columns is the board's while the scribe places robots; last is the agent's newest answer whole, when the transcript clips it
-export function robotPrompt(c: Robot, transcript: string, others: string[], prLinks: string[] = [], columns?: Column[], last?: string): string {
+// columns is the board's while the scribe places robots
+export function robotPrompt(c: Robot, transcript: string, others: string[], prLinks: string[] = [], columns?: Column[]): string {
   const note = !c.note ? 'Note: (none)' : c.noteSource === 'manual' ? `Note (hand-written): ${c.note}` : `Note: ${c.note}`;
   return [
     `Name: ${c.name}${isGeneratedName(c.name) ? ' (generated placeholder)' : ''}`,
@@ -130,13 +117,11 @@ export function robotPrompt(c: Robot, transcript: string, others: string[], prLi
     columns && `Column${c.columnSource === 'manual' ? ' (placed by hand)' : ''}: ${columnOf({ columns }, c).name}`,
     prLinks.length ? ['PR evidence (candidate links; choose only those this work is about):', ...prLinks.map((url) => `- ${url}`)].join('\n') : '',
     others.length ? `Names other agents have, which a new name must not repeat: ${others.join(', ')}` : '',
-    c.asks?.open.length ? ['Open asks:', ...c.asks.open.map((a) => `${a.n} ${a.label}: ${a.text}`)].join('\n') : 'Open asks: (none)',
     '',
     'Transcript, most recent last:',
     '<transcript>',
     transcript,
     '</transcript>',
-    last && `\nThe agent's newest answer, whole:\n<answer>\n${last}\n</answer>`,
   ].filter((l): l is string => typeof l === 'string').join('\n');
 }
 
@@ -204,40 +189,4 @@ export function acceptLinks(proposed: NonNullable<RobotAnswer['links']>, text: s
   }
   for (const [key, it] of held) if ((it.pinned || it.prState) && !seen.has(key)) out.push(it);
   return out;
-}
-
-// a model copying a passage may drop its markdown, list markers, link syntax and escapes, or rewrap it
-export const normaliseAsk = (s: string): string => s.replace(/\\(.)/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-  .replace(/^[ \t]*(?:(?:[-+>#]+|\d+[.)])[ \t]+)+/gm, '').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim();
-
-// Only veto a passage that starts with the agent's plan, possibly after a label. In
-// "Sign in and I'll retry" the plan follows a request, which can use any verb.
-const planOrAdvice = /^(?:[^.!?:]{1,40}: )?(?:(?:i|we)(?:['’](?:ll|d)| (?:will|would|plan to|recommend|suggest))|(?:my|our) recommendation)\b/i;
-const directRequest = /[?？؟]|\b(?:please|let me know|(?:like|need|waiting for) (?:you|your)|(?:can|could|would|will) you)\b/i;
-const imperative = /[.!:] (?:choose|pick|confirm|approve|decide|send|tell|provide|select)\b/i;
-const adviceOnly = (text: string): boolean => planOrAdvice.test(text) && !directRequest.test(text) && !imperative.test(text);
-
-// the asks after a pass: passages the transcript holds and that were never lifted before take the next numbers, and an open
-// ask the answer calls settled moves to settled; undefined when nothing changes
-export function acceptAsks(a: Pick<RobotAnswer, 'asks' | 'settled'>, transcript: string, cur: Asks | undefined, at: number): Asks | undefined {
-  const done = new Set(a.settled ?? []);
-  const settling = (cur?.open ?? []).filter((q) => done.has(q.n));
-  const haystack = normaliseAsk(transcript);
-  const lifted = [...(cur?.lifted ?? [])];
-  let next = cur?.next ?? 1;
-  const added: Asks['open'] = [];
-  for (const { label, text } of (a.asks ?? []).slice(0, ASKS_PER_PASS)) {
-    const norm = normaliseAsk(text);
-    const hash = sha256Hex(norm);
-    if (!norm || text.length > ASK_TEXT_MAX || !haystack.includes(norm) || lifted.includes(hash) || adviceOnly(norm)) continue;
-    lifted.push(hash);
-    added.push({ n: next++, label: acceptLine(label, ASK_LABEL_MAX) ?? acceptLine(text, ASK_LABEL_MAX)!, text: text.trim(), at });
-  }
-  if (!added.length && !settling.length) return undefined;
-  const settled = [...(cur?.settled ?? []), ...settling.map(({ n, label, at }) => ({ n, label, at }))];
-  return {
-    ...cur, next, lifted: lifted.slice(-LIFTED_MAX),
-    open: [...(cur?.open ?? []).filter((q) => !done.has(q.n)), ...added],
-    ...(settled.length && { settled }),
-  };
 }

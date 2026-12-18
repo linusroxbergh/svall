@@ -4,12 +4,14 @@ import { askRows, asksView, codeSpans, sinceWords } from '../src/asks.js';
 
 const ask = (n: number, at: number) => ({ n, label: `L${n}`, text: `T${n}`, at });
 
+const MIN = 60_000;
+
 describe('askRows', () => {
-  it('puts the asks in number order, open and settled alike, each run raised at one time under one line', () => {
-    const a: Asks = { next: 5, open: [ask(2, 10), ask(3, 20), ask(4, 20)], settled: [{ n: 1, label: 'L1', at: 10 }] };
+  it('puts the asks in number order, open and settled alike, each run raised in one minute under one line', () => {
+    const a: Asks = { next: 5, open: [ask(2, MIN + 900), ask(3, 2 * MIN), ask(4, 2 * MIN + 9000)], settled: [{ n: 1, label: 'L1', at: MIN }] };
     expect(askRows(a)).toEqual([
-      { kind: 'raised', at: 10 }, { kind: 'settled', n: 1, label: 'L1' }, { kind: 'open', ask: ask(2, 10) },
-      { kind: 'raised', at: 20 }, { kind: 'open', ask: ask(3, 20) }, { kind: 'open', ask: ask(4, 20) },
+      { kind: 'raised', at: MIN }, { kind: 'settled', n: 1, label: 'L1' }, { kind: 'open', ask: ask(2, MIN + 900) },
+      { kind: 'raised', at: 2 * MIN }, { kind: 'open', ask: ask(3, 2 * MIN) }, { kind: 'open', ask: ask(4, 2 * MIN + 9000) },
     ]);
   });
 

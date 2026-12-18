@@ -9,16 +9,18 @@ export const asksView = (a?: Asks): AsksView =>
 
 export type AskRow = { kind: 'raised'; at: number } | { kind: 'open'; ask: Ask } | { kind: 'settled'; n: number; label: string };
 
-/** The pane's list by number, settled asks among the open, each run raised at one time under one line above its first row. */
+/** The pane's list by number, settled asks among the open, each run raised in one minute, as the line shows it, under one line above its first row. */
 export function askRows(a: Asks): AskRow[] {
   const all = [
     ...a.open.map((ask) => ({ n: ask.n, at: ask.at, row: { kind: 'open', ask } as const })),
     ...(a.settled ?? []).map(({ n, label, at }) => ({ n, at, row: { kind: 'settled', n, label } as const })),
   ].sort((x, y) => x.n - y.n);
   const rows: AskRow[] = [];
-  let at: number | undefined;
+  let minute: number | undefined;
   for (const r of all) {
-    if (r.at !== at) rows.push({ kind: 'raised', at: (at = r.at) });
+    const m = Math.floor(r.at / 60_000);
+    if (m !== minute) rows.push({ kind: 'raised', at: r.at });
+    minute = m;
     rows.push(r.row);
   }
   return rows;

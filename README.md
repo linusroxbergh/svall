@@ -226,9 +226,7 @@ has the steps.
   hour, and each costs money on an API key. A new fleet asks before turning the
   scribe on, and you can turn it off in Settings. With board placing on, the
   same pass also moves the robot to the board column that fits, unless you
-  placed it by hand. It also lifts the decisions the agent put to you, word
-  for word, into the robot's Asks pane, and marks settled the ones since
-  answered.
+  placed it by hand.
 
 ## The desktop app
 
@@ -259,8 +257,11 @@ has the steps.
   rewrites reloads unless you have changed it.
 - **Changes** (Cmd+4): each file's diff against HEAD, or against the point
   where the branch left main.
-- **Asks** (Cmd+5): the questions the robot put to you, numbered, in its own
-  words, with one box that answers them all. What you send goes into its
+- **Asks** (Cmd+5): Svall tells each robot to save questions, decisions and
+  actions it needs from you and to ask in chat too. Saved questions appear
+  immediately, even with the scribe off. They stay open across turns and
+  restarts until the robot resolves them or you dismiss them. A question
+  mentioned only in chat won't appear here. What you send goes into its
   prompt as yours, and its reply shows below. Use × beside a question or
   **Dismiss all** to drop open questions without sending anything. Your draft
   and any queued message stay in place. A robot with open asks needs you,
@@ -325,7 +326,9 @@ and `input` are ignored.
     svall robot new ... --run "<prompt>" --report  # from inside a robot: it hears when that one is done, blocked or stops
     svall robot revive <id>                        # a dormant robot, resumed
     svall robot show <id>                          # the brief its agent gets
-    svall robot asks <id> [--clear]                # the questions the scribe lifted for you, or drop them
+    svall robot ask --title "Launch" --question "Ship today?" --recommendation "Wait for QA."
+    svall robot resolve 1                         # from the same robot, once answered or no longer needed
+    svall robot asks <id> [--clear]                # open questions for you, or drop them
 
 - A name works wherever an id does. `--json` prints machine-readable output,
   `-p <fleet>` targets another fleet, and `--term 2` a split robot's second
@@ -408,7 +411,7 @@ one you turn off it takes them out:
   OpenCode plugin.
 - With *Let robots run svall without asking* on, as it is by default:
   `permissions.allow` rules in that Claude Code file for the `svall` commands
-  robots use to start, message and wait for each other, with
+  robots use to save and resolve questions, start, message and wait for each other, with
   `~/.claude/svall-permissions.json` recording which rules are Svall's, and
   `~/.codex/rules/svall.rules` for Codex. OpenCode robots get the same rules in
   their environment, and a robot's `svall robot new --command` may then only

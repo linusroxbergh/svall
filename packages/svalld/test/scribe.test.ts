@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentStatus, Robot, Island } from '@svall/protocol';
-import { applyHook } from '../src/agent/reducer.js';
 import { briefDiff, briefReply, renderBrief } from '../src/context/brief.js';
 import type { DocFolder } from '../src/docs.js';
 import { silentLogger, type Logger } from '../src/log.js';
@@ -239,10 +238,11 @@ describe('Scribe, automatically', () => {
     expect(w.store.state.islands.i1).toMatchObject({ description: 'd', folder: '~/mine' });
   });
 
-  it('keeps its change out of a session that has been given no brief yet', async () => {
+  it('keeps its change out of a session given just the default brief', async () => {
     const w = world(answer({ note: 'scribe note' }));
     w.island('i1');
     w.robot('a');
+    w.store.update((d) => { d.robots.a.agent!.brief = renderBrief(d.islands.i1, d.robots.a); });
     w.scribe.tick();
     await settle();
     const s = w.store.state;
@@ -311,111 +311,18 @@ describe('Scribe, automatically', () => {
     expect(w.calls).toHaveLength(1);
   });
 
-  it('lifts the asks a resting robot put to the user, without an island pass or a brief change, and lists them on its next pass', async () => {
-    const w = world(answer({ asks: [{ label: 'Install', text: 'Should the install be user-level?' }] }));
+  it('neither sends open questions to the scribe nor lets a pass add or resolve them', async () => {
+    const asks = { next: 2, open: [{ n: 1, label: 'Region', text: 'Which region?', at: 1 }] };
+    const w = world(answer({ asks: [{ label: 'Build', text: 'Should I deploy?' }], settled: [1], note: 'Deployment' }));
     w.island('i1');
-    w.robot('a');
-    say(w.store.state.robots.a, 'Should the install be **user-level**?');
+    w.robot('a', { asks });
+    say(w.store.state.robots.a, 'Should I deploy?');
     w.scribe.tick();
-    await settle();
-    const a = w.store.state.robots.a;
-    expect(a.asks?.open).toEqual([{ n: 1, label: 'Install', text: 'Should the install be user-level?', at: a.agent!.lastActivityAt }]);
-    expect(w.calls[0].prompt).toContain('Open asks: (none)');
-    expect(a.agent!.brief).toBeUndefined();
-    w.advance(SETTLE_MS);
-    say(a, 'x'.repeat(4000));
-    w.scribe.tick();
-    await settle();
-    expect(w.calls).toHaveLength(2);
-    expect(w.calls[1].system).not.toContain('island');
-    expect(w.calls[1].prompt).toContain('Open asks:\n1 Install: Should the install be user-level?');
-    expect(w.store.state.robots.a.asks?.next).toBe(2);
-  });
-
-  it('only raises requests from the latest answer, while the whole transcript can settle an earlier ask', async () => {
-    const user = 'Can you check the build?', progress = 'Why did it fail?', latest = 'Please choose a target.';
-    const w = world(answer({ asks: [user, progress, latest].map((text) => ({ label: 'Build', text })), settled: [1] }));
-    w.island('i1');
-    w.robot('a', { asks: { next: 2, open: [{ n: 1, label: 'Check', text: 'Run the build?', at: 1 }] } });
-    const c = w.store.state.robots.a;
-    fs.appendFileSync(c.agent!.transcriptPath!, [
-      { type: 'user', origin: { kind: 'human' }, message: { content: user } },
-      { type: 'assistant', message: { content: [{ type: 'text', text: progress }, { type: 'tool_use', name: 'Bash' }] } },
-    ].map((e) => JSON.stringify(e)).join('\n') + '\n');
-    say(c, latest);
-    w.scribe.tick();
-    await settle();
-    const asks = w.store.state.robots.a.asks!;
-    expect(asks.open.map((q) => q.text)).toEqual([latest]);
-    expect(asks.settled?.map((q) => q.n)).toEqual([1]);
-  });
-
-  it('leaves progress during work out of asks, even on a sweep', async () => {
-    const text = 'Which port is open?';
-    const w = world(answer({ asks: [{ label: 'Port', text }], note: 'Port check' }));
-    w.island('i1');
-    w.robot('a', { status: 'working' });
-    say(w.store.state.robots.a, text);
-    await w.scribe.sweep({});
-    expect(w.store.state.robots.a.note).toBe('Port check');
-    expect(w.store.state.robots.a.asks).toBeUndefined();
-  });
-
-  it('raises a finished turn’s question even if a background shell keeps the robot working', async () => {
-    const text = 'Which account should I use?';
-    const w = world(answer({ asks: [{ label: 'Account', text }] }));
-    w.island('i1');
-    w.robot('a', { status: 'working' });
-    say(w.store.state.robots.a, text);
-    const hook = { robotId: 'a', backend: 'claude', backgroundTasks: 1, backgroundAgents: 0 } as const;
-    const stopped = applyHook(w.store.state.robots.a, { ...hook, name: 'Stop' }, T0);
-    w.store.update((d) => { d.robots.a = stopped; });
-    expect(stopped.agent?.status).toBe('working');
-    await w.scribe.sweep({});
-    const idle = applyHook(w.store.state.robots.a, { ...hook, name: 'Notification', notificationType: 'idle_prompt' }, T0 + 60_000);
-    w.store.update((d) => { d.robots.a = idle; });
-    w.advance(60_000 + REST_MS);
-    w.scribe.tick();
-    await settle();
-    expect(w.store.state.robots.a.asks?.open.map((q) => q.text)).toEqual([text]);
-  });
-
-  it('does not raise progress from a turn that ended on an error', async () => {
-    const text = 'Which account should I use?';
-    const w = world(answer({ asks: [{ label: 'Account', text }] }));
-    w.island('i1');
-    w.robot('a');
-    say(w.store.state.robots.a, text);
-    const failed = applyHook(w.store.state.robots.a, { robotId: 'a', backend: 'claude', name: 'StopFailure', message: 'API error' }, T0);
-    w.store.update((d) => { d.robots.a = failed; });
-    await w.scribe.sweep({});
-    expect(w.store.state.robots.a.asks).toBeUndefined();
-  });
-
-  it('does not raise a question from a turn the user has since replied to', async () => {
-    const text = 'Which port should I use?';
-    const w = world(() => {
-      w.store.update((d) => { d.robots.a.agent!.lastPrompt = { id: 'new', at: T0, text: '8080' }; });
-      return JSON.stringify({ asks: [{ label: 'Port', text }] });
-    });
-    w.island('i1');
-    w.robot('a');
-    say(w.store.state.robots.a, text);
-    w.scribe.tick();
-    await settle();
-    expect(w.calls).toHaveLength(1);
-    expect(w.store.state.robots.a.asks).toBeUndefined();
-  });
-
-  it('lifts an ask from the end of an answer longer than the transcript keeps of an entry', async () => {
-    const w = world(answer({ asks: [{ label: 'Port', text: 'Which port should it take?' }] }));
-    w.island('i1');
-    w.robot('a');
-    say(w.store.state.robots.a, `${'z'.repeat(3000)} Which port should it take?`);
-    w.scribe.tick();
-    await settle();
-    expect(w.calls[0].prompt).toContain("The agent's newest answer, whole:");
-    expect(w.store.state.robots.a.asks?.open.map((q) => q.text)).toEqual(['Which port should it take?']);
+    await w.scribe.settled();
+    expect(w.calls[0].system).not.toContain('"asks"');
+    expect(w.calls[0].prompt).not.toContain('Which region?');
+    expect(w.store.state.robots.a.note).toBe('Deployment');
+    expect(w.store.state.robots.a.asks).toEqual(asks);
   });
 
   it('neither shows nor moves the column while placing waits on its ask or is off', async () => {

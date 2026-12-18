@@ -70,8 +70,17 @@ Handing work to a new robot:
 
   cmd.command('show <id>').description('print the brief the agent gets').action(run('show'));
 
-  cmd.command('asks <id>').description("print the questions the scribe lifted from a robot's words for you")
-    .option('--clear', 'drop them all and take back your message on them while it waits, as when one the scribe left is stale')
+  cmd.command('ask').description("save one question in this robot's Asks pane and print its number")
+    .requiredOption('--title <text>', 'short label, up to 80 characters')
+    .requiredOption('--question <text>', 'what the user needs to decide or do, including any conditions')
+    .option('--recommendation <text>', 'what you would do and why')
+    .action(run('ask'));
+
+  cmd.command('resolve [number]').description("mark one of this robot's asks answered or no longer needed; without a number, list its open asks")
+    .action(run('resolve'));
+
+  cmd.command('asks <id>').description("print a robot's open questions for you")
+    .option('--clear', 'drop them all and take back your message on them while it waits')
     .action(run('asks'));
 
   cmd.command('seen <id>').description("mark a robot's last turn seen: done turns idle").action(run('seen'));

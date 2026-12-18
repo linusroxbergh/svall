@@ -158,7 +158,8 @@ links to the machine and before every move, one way, and only what changed on th
   each project whose folder the machine has.
 - **Codex:** `config.toml`, merged by top-level setting, with its MCP servers; `AGENTS.md`; and `~/.agents/skills`. Its
   `notify`, `[desktop]`, `[marketplaces]` and `[plugins]` stay on this Mac, and the machine keeps its own
-  `[projects]` and `[hooks]`.
+  `[projects]` and `[hooks]`. The rules that let Codex run `svall` without asking are not copied, so on a Linux
+  machine a Codex robot may ask you before it saves a question to Asks, until you allow the command there.
 - **OpenCode:** `opencode.json` or `opencode.jsonc`, merged by top-level setting, with its MCP servers; and its commands, skills,
   agents, plugins and `AGENTS.md`.
 

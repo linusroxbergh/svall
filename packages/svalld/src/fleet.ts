@@ -91,6 +91,9 @@ const TRANSCRIPT_TAIL = 4 * 1024 * 1024;
 // the robot messages one robot holds for the user, which state.json keeps
 const HELD_MAX = 20;
 const HELD_BYTES = 1024 * 1024;
+const OPEN_ASKS_MAX = 50;
+// as many settled asks as the pane shows above the open ones
+const SETTLED_ASKS_MAX = 10;
 type LiveRobot = Robot & { tmux: NonNullable<Robot['tmux']> };
 // a revive onto a window still alive sends its prompt as any send goes, which a draft there can hold
 type Revived = Robot & { delivery?: Delivery };
@@ -145,7 +148,7 @@ export class Fleet extends EventEmitter<Events> {
       pollMonitors: () => this.agentEvents.pollMonitors(runsHere),
     });
     this.agentEvents = new AgentEvents({
-      store, config, log, render: (island, c) => this.render(island, c), refreshLinks: deps.refreshLinks ?? refreshLinks,
+      store, config, log, render: (island, c, term) => this.render(island, c, term), refreshLinks: deps.refreshLinks ?? refreshLinks,
       track, processes: this.sleep.processes, sessions: deps.paths.retroSessions, tasks: deps.paths.tasks,
     });
     this.prompts = new Prompts({ fleet: this, store, tmux: deps.tmux, config, log, reviving: this.reviving });
@@ -242,9 +245,9 @@ export class Fleet extends EventEmitter<Events> {
   }
 
   // a profile that is missing or cannot be used is left out, and the side card says why
-  private render(island: Island, c?: Robot): string {
+  private render(island: Island, c?: Robot, term?: 2): string {
     const p = c?.agentProfile ? readAgentProfile(this.deps.paths.agentProfiles, c.agentProfile) : undefined;
-    return renderBrief(island, c, docFolders(this.deps.paths.docs, island, c, c && this.deps.repoRoot?.(c)), p && !('error' in p) ? p : undefined, !this.deps.store.state.worktreesOff, this.asOf());
+    return renderBrief(island, c, docFolders(this.deps.paths.docs, island, c, c && this.deps.repoRoot?.(c)), p && !('error' in p) ? p : undefined, !this.deps.store.state.worktreesOff, this.asOf(), term);
   }
 
   // on a worker whose home is away, the snapshot the brief is rendered from, once it is over an hour old
@@ -1152,6 +1155,34 @@ export class Fleet extends EventEmitter<Events> {
       ?? this.prompts.run(id, text, enter, term, sent, agentOnly);
   }
 
+  // The home allocates numbers even for a robot on a worker. Retrying a save while the
+  // question is open returns its number without changing its timestamp or the user's reply.
+  addAsk(id: string, label: string, text: string): number {
+    const asks = this.robot(id).asks;
+    const existing = asks?.open.find((q) => q.label === label && q.text === text);
+    if (existing) return existing.n;
+    // the state goes whole to every worker, over a link that refuses one past its limit
+    if ((asks?.open.length ?? 0) >= OPEN_ASKS_MAX) throw new Blocked(`${this.robot(id).name} already has ${OPEN_ASKS_MAX} open asks, the most a robot may have; ask the user in chat`);
+    const n = asks?.next ?? 1;
+    this.deps.store.update((d) => {
+      const a = d.robots[id].asks ??= { next: 1, open: [] };
+      a.open.push({ n, label, text, at: Date.now() });
+      a.next = n + 1;
+    });
+    return n;
+  }
+
+  resolveAsk(id: string, n: number): boolean {
+    const ask = this.robot(id).asks?.open.find((q) => q.n === n);
+    if (!ask) return false;
+    this.deps.store.update((d) => {
+      const a = d.robots[id].asks!;
+      a.open = a.open.filter((q) => q.n !== n);
+      a.settled = [...(a.settled ?? []), { n, label: ask.label, at: ask.at }].slice(-SETTLED_ASKS_MAX);
+    });
+    return true;
+  }
+
   /** Types the user's message on robot `id`'s open asks into its prompt, under their numbers and labels; refused with none
    *  open, with one not yet gone in, or with no agent to take it. */
   async sendAsks(id: string, text: string): Promise<Delivery> {
@@ -1208,7 +1239,7 @@ export class Fleet extends EventEmitter<Events> {
     return s.text;
   }
 
-  /** Keeps the numbers and hashes so the scribe cannot raise a dismissed question again. */
+  /** Drops the named open asks; their numbers are not used again. */
   dismissAsks(id: string, numbers: number[]): void {
     const dismiss = new Set(numbers);
     if (!this.robot(id).asks?.open.some((q) => dismiss.has(q.n))) return;
@@ -1219,7 +1250,7 @@ export class Fleet extends EventEmitter<Events> {
   }
 
   /** Drops robot `id`'s open and settled asks and the message on them, taking it back while it waits to go in here, and
-   *  answers its text then; one another machine holds may go in still. What is numbered and lifted stays so. */
+   *  answers its text then; one another machine holds may go in still. Their numbers are not used again. */
   async clearAsks(id: string): Promise<string | undefined> {
     const queued = this.robot(id).asks?.sent?.delivery === 'queued';
     const text = queued && !this.deps.remote?.placedAt(id) ? await this.unsendAsks(id).catch(() => undefined) : undefined;

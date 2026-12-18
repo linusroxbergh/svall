@@ -235,6 +235,9 @@ it('uses OpenCode V2 shell rules to override an ask policy for only the selected
     .at(-1)?.effect;
   expect(decision('svall robot new --name test')).toBe('allow');
   expect(decision('svall robot send c_123 hello')).toBe('allow');
+  expect(decision('svall robot ask --title Ship --question "Ship now?"')).toBe('allow');
+  expect(decision('svall robot resolve 2')).toBe('allow');
+  expect(decision('svall robot asks c_123 --clear')).toBe('ask');
   expect(decision('svall robot wait c_123')).toBe('allow');
   expect(decision('git push')).toBe('ask');
 });

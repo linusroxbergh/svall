@@ -188,12 +188,12 @@ export const TerminalSlot = z.object({
 });
 export type TerminalSlot = z.infer<typeof TerminalSlot>;
 
-// a question the scribe lifted from the robot's own words for the user; n is its number for good
+// a question the robot recorded for its user; n is its number for good
 export const Ask = z.object({ n: z.number().int().min(1), label: z.string(), text: z.string(), at: z.number() });
 export type Ask = z.infer<typeof Ask>;
 export const AskRef = z.object({ n: z.number().int().min(1), label: z.string() });
 export type AskRef = z.infer<typeof AskRef>;
-// next, the number the next ask takes; settled, shown until the next send; lifted, a hash of each text lifted, newest last;
+// next, the number the next ask takes; settled, the newest, shown until the next send; lifted, legacy hashes from the scribe;
 // sent, the user's last message on them and the robot's reply to it
 export const Asks = z.object({
   next: z.number().int().min(1),

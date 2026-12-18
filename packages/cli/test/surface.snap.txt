@@ -318,8 +318,12 @@ Commands:
   update [options] <id>          change a robot's name, note, island, context,
                                  instructions or agent profile
   show <id>                      print the brief the agent gets
-  asks [options] <id>            print the questions the scribe lifted from a
-                                 robot's words for you
+  ask [options]                  save one question in this robot's Asks pane and
+                                 print its number
+  resolve [number]               mark one of this robot's asks answered or no
+                                 longer needed; without a number, list its open
+                                 asks
+  asks [options] <id>            print a robot's open questions for you
   seen <id>                      mark a robot's last turn seen: done turns idle
   revive [options] <id>          resume a dormant robot's session in a new
                                  terminal
@@ -581,14 +585,52 @@ svall: robot.show {"id":"x"}
 $ svall --json robot show x
 svall: robot.show {"id":"x"}
 [exit 1]
+$ svall robot ask --help
+Usage: svall robot ask [options]
+
+save one question in this robot's Asks pane and print its number
+
+Options:
+  --title <text>           short label, up to 80 characters
+  --question <text>        what the user needs to decide or do, including any
+                           conditions
+  --recommendation <text>  what you would do and why
+  -h, --help               display help for command
+[exit 0]
+$ svall robot ask --no-such-flag
+error: required option '--title <text>' not specified
+[exit 1]
+$ svall robot ask --title x --question x
+svall: robot.asks.add {"id":"x","label":"x","text":"x"}
+[exit 1]
+$ svall --json robot ask --title x --question x
+svall: robot.asks.add {"id":"x","label":"x","text":"x"}
+[exit 1]
+$ svall robot resolve --help
+Usage: svall robot resolve [options] [number]
+
+mark one of this robot's asks answered or no longer needed; without a number,
+list its open asks
+
+Options:
+  -h, --help  display help for command
+[exit 0]
+$ svall robot resolve --no-such-flag
+error: unknown option '--no-such-flag'
+[exit 1]
+$ svall robot resolve
+x has no open asks
+[exit 0]
+$ svall --json robot resolve
+[]
+[exit 0]
 $ svall robot asks --help
 Usage: svall robot asks [options] <id>
 
-print the questions the scribe lifted from a robot's words for you
+print a robot's open questions for you
 
 Options:
-  --clear     drop them all and take back your message on them while it waits,
-              as when one the scribe left is stale
+  --clear     drop them all and take back your message on them while it waits
   -h, --help  display help for command
 [exit 0]
 $ svall robot asks --no-such-flag

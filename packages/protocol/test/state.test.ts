@@ -111,7 +111,7 @@ describe('state schemas', () => {
     expect(() => Robot.parse({ ...base, browser: { tabs: [{ id: '', url: 'x', title: '' }] } })).toThrow();
   });
 
-  it('a robot may carry the asks the scribe lifted, each numbered from 1', () => {
+  it('a robot may carry the asks it saved, each numbered from 1', () => {
     const base = { id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'n', portrait: 'fox', note: '', instructions: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false };
     expect(Robot.parse(base).asks).toBeUndefined();
     const asks = {

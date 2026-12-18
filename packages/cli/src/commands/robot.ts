@@ -3,7 +3,7 @@ import path from 'node:path';
 import { homeWord } from '@svall/svalld/machine';
 import { codexPaths } from '@svall/svalld/codex/install';
 import { expandHome } from '@svall/svalld/paths';
-import type { AgentStatus, Blocker, MoveSheet, SendDelivery } from '@svall/protocol';
+import type { AgentStatus, Blocker, MoveSheet, Robot, SendDelivery } from '@svall/protocol';
 import { Refusal, WORKTREE_ACTION, convertLine, moveSummary } from '@svall/protocol/placement';
 import { RELAY_LIMIT } from '@svall/protocol/robot-message';
 import { AgentKind, keptSession } from '@svall/protocol/state';
@@ -16,7 +16,7 @@ import { contextOf, resumeFailures, stateOf } from '../render.js';
 import type { There } from './host.js';
 import { int, parseDuration, point } from './parse.js';
 import { robotId, islandId, machineId, NoMatch } from './resolve.js';
-import { withFleet } from '../client.js';
+import { withClient, withFleet } from '../client.js';
 
 const MODEL_ONLY = /^(claude|codex|opencode) (--model|-m) [\w.:/-]+$/;
 
@@ -37,6 +37,12 @@ function robotStart(agent: string): string | undefined {
 
 // the robot this CLI runs in; a session an older svalld started carries SVALL_CHAR_ID
 const callerRobot = (): string | undefined => process.env.SVALL_ROBOT_ID ?? process.env.SVALL_CHAR_ID;
+
+function askingRobot(): string {
+  const id = callerRobot();
+  if (!id || process.env.SVALL_TERM === '2') throw new Error("run this in a robot's first terminal; anywhere else, ask the user in chat alone");
+  return id;
+}
 
 /** The agent `svall robot new` starts: a named one, or the main agent for a bare --agent or a --run with no --command. */
 export function agentFor(o: { agent?: string | true; claude?: boolean; codex?: boolean; opencode?: boolean; command?: string; run?: string }, main: AgentKind): string | undefined {
@@ -72,6 +78,10 @@ function refuseMove(r: Refusal, json: boolean): void {
 }
 
 export function robotActions(connect: () => Promise<Client>, json: () => boolean, there: (machine: string) => There | Promise<There>) {
+  const printAsks = (c: Robot): void => {
+    const open = c.asks?.open ?? [];
+    printResult(open, json(), () => open.map((a) => `${a.n} ${a.label}: ${a.text}`).join('\n') || `${c.name} has no open asks`);
+  };
   // what run and send print: delivered, queued or held, or the refusal of an agent waiting on an answer, exiting 2
   const deliver = async (send: () => Promise<{ delivery: SendDelivery }>): Promise<void> => {
     try {
@@ -232,6 +242,27 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     printResult(r, json(), () => r.text);
     }),
 
+    ask: (o: { title: string; question: string; recommendation?: string }) => {
+      const id = askingRobot();
+      const question = o.question.trim();
+      if (!question) throw new Error('--question cannot be empty');
+      const text = o.recommendation?.trim() ? `${question}\nRecommendation: ${o.recommendation.trim()}` : question;
+      return withClient(connect, async (c) => {
+        const result = await c.call('robot.asks.add', { id, label: o.title, text });
+        printResult(result, json(), () => `Saved ask ${result.n}. Ask the user in chat too.`);
+      });
+    },
+
+    resolve: (number?: string) => {
+      const id = askingRobot();
+      if (number === undefined) return withFleet(connect, async (_c, state) => printAsks(state.robots[robotId(state, id)]));
+      const n = int(number, 'number', { min: 1 });
+      return withClient(connect, async (c) => {
+        const result = await c.call('robot.asks.resolve', { id, n });
+        printResult(result, json(), () => result.resolved ? `Resolved ask ${n}.` : `Ask ${n} is not open.`);
+      });
+    },
+
     asks: (id: string, o: { clear?: boolean }) => withFleet(connect, async (c, state) => {
       const ch = state.robots[robotId(state, id)];
       if (o.clear) {
@@ -241,8 +272,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
           : held ? `cleared; ${ch.name}'s machine may still hold your message on them, which goes in when its prompt line frees:\n${held}` : 'cleared'));
         return;
       }
-      const open = ch.asks?.open ?? [];
-      printResult(open, json(), () => open.map((a) => `${a.n} ${a.label}: ${a.text}`).join('\n') || `${ch.name} has no open asks`);
+      printAsks(ch);
     }),
 
     seen: (id: string) => withFleet(connect, async (c, state) => {

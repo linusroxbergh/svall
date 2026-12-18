@@ -209,6 +209,35 @@ describe('runSetup', () => {
     expect(fs.existsSync(opencode.plugin)).toBe(false);
   });
 
+  it('finds the svall permissions out of date when a command is new to them, not when the user took a rule out or the setting is off', async () => {
+    const home = makeHome();
+    const [settingsPath, codexDir] = [path.join(home, 'claude', 'settings.json'), path.join(home, 'codex')];
+    const o = { home, settingsPath, launchAgentsDir: path.join(home, 'LaunchAgents'), shimDir: path.join(home, 'bin'), runtime, launchctl: false, codex: codexPaths({ CODEX_HOME: codexDir }), opencode: opencodeIn(home), agents: ['claude' as const, 'codex' as const], svallPermissions: true };
+    const stale = (svallPermissions?: boolean) => setupState({ ...o, svallPermissions }).permissionsStale;
+    const files = { claude: settingsPath, owned: path.join(home, 'claude', 'svall-permissions.json'), codex: path.join(codexDir, 'rules/svall.rules') };
+    const before = (rule: RegExp, ...which: (keyof typeof files)[]) => {
+      for (const f of which) {
+        if (f === 'codex') { fs.writeFileSync(files.codex, fs.readFileSync(files.codex, 'utf8').split('\n').filter((l) => !rule.test(l)).join('\n')); continue; }
+        const json = JSON.parse(fs.readFileSync(files[f], 'utf8'));
+        if (f === 'claude') json.permissions.allow = json.permissions.allow.filter((r: string) => !rule.test(r));
+        fs.writeFileSync(files[f], JSON.stringify(f === 'claude' ? json : json.filter((r: string) => !rule.test(r)), null, 2));
+      }
+    };
+    await runSetup(o);
+    expect(stale(true)).toBe(false);
+    before(/ (ask|resolve):/, 'claude', 'owned');
+    expect([stale(true), stale(false), stale(undefined)]).toEqual([true, false, false]);
+    await runSetup(o);
+    expect(stale(true)).toBe(false);
+    expect(JSON.parse(fs.readFileSync(settingsPath, 'utf8')).permissions.allow).toContain('Bash(svall robot ask:*)');
+    before(/"(ask|resolve)"/, 'codex');
+    expect(stale(true)).toBe(true);
+    await runSetup(o);
+    expect(fs.readFileSync(files.codex, 'utf8')).toContain('["svall","robot","ask"]');
+    before(/ new:/, 'claude');
+    expect(stale(true)).toBe(false);
+  });
+
   it('keeps writing Claude settings when its folder exists without the CLI', async () => {
     const home = makeHome();
     const settingsPath = path.join(home, 'claude', 'settings.json');
