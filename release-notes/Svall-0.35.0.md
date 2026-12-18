@@ -1,0 +1,3 @@
+- Robots now save questions, decisions and requests for you directly in Asks (⌘5) and show them in chat too. Saved questions stay open through long jobs until resolved or dismissed.
+- Asks works with the scribe turned off. No extra model reads your conversations to find questions.
+- If you run robots on another machine, update both machines to use the new Asks.
