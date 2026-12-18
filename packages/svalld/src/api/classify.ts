@@ -25,6 +25,8 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'robot.second': 'terminal',
   'robot.run': 'mutation',
   'robot.send': 'mutation',
+  'robot.asks.add': 'mutation',
+  'robot.asks.resolve': 'mutation',
   'robot.asks.send': 'mutation',
   'robot.asks.unsend': 'mutation',
   'robot.asks.dismiss': 'mutation',

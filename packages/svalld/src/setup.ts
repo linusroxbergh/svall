@@ -95,7 +95,10 @@ export function installHomeTemplate(cwd: string, o: { replaceSettings: boolean; 
   // settings that allow `svall retro findings` gain `svall retro show`, which prints one of its findings
   const shown = retro && !retro.includes('"Bash(svall retro show:') ? retro.replace(/^(\s*)"Bash\(svall retro findings:\*\)"/m, '$1"Bash(svall retro findings:*)",\n$1"Bash(svall retro show:*)"') : retro;
   // settings that allow `svall robot update` gain `svall robot send`, which messages a robot as this one, and so for `char`
-  const current = shown && !shown.includes('"Bash(svall robot send:') ? shown.replace(/^(\s*)"Bash\(svall (robot|char) update:\*\)"/gm, '$1"Bash(svall $2 update:*)",\n$1"Bash(svall $2 send:*)"') : shown;
+  const sent = shown && !shown.includes('"Bash(svall robot send:') ? shown.replace(/^(\s*)"Bash\(svall (robot|char) update:\*\)"/gm, '$1"Bash(svall $2 update:*)",\n$1"Bash(svall $2 send:*)"') : shown;
+  // Upgrade unedited mission control settings. Leave custom permissions to their owner.
+  const previous = shipped.replace(/^ *"Bash\(svall (robot|char) (ask|resolve):\*\)",\n/gm, '');
+  const current = sent === previous ? shipped : sent;
   if (current !== read) {
     writeDurable(settings, Buffer.from(current!), { mode: 0o644 });
     done.push(`home settings -> ${settings}`);

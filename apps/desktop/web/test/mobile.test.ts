@@ -219,7 +219,7 @@ describe('phone waiting page', () => {
     expect(asks.length + unread.length).toBe(waiting(f));
   });
 
-  it('leaves out a robot whose only need is the asks the scribe lifted', () => {
+  it('leaves out a robot whose only need is the asks it saved', () => {
     const f = fleet();
     f.robots.c3 = chr('c3', 'i_b', { x: 1, y: 1 }, { agent: agent('working'), asks: { next: 2, open: [{ n: 1, label: 'a', text: 'A?', at: 0 }] } });
     expect(waiting(f)).toBe(0);

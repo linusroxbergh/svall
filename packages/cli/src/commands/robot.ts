@@ -16,7 +16,7 @@ import { contextOf, resumeFailures, stateOf } from '../render.js';
 import type { There } from './host.js';
 import { int, parseDuration, point } from './parse.js';
 import { robotId, islandId, machineId, NoMatch } from './resolve.js';
-import { withFleet } from '../client.js';
+import { withClient, withFleet } from '../client.js';
 
 const MODEL_ONLY = /^(claude|codex|opencode) (--model|-m) [\w.:/-]+$/;
 
@@ -37,6 +37,12 @@ function robotStart(agent: string): string | undefined {
 
 // the robot this CLI runs in; a session an older svalld started carries SVALL_CHAR_ID
 const callerRobot = (): string | undefined => process.env.SVALL_ROBOT_ID ?? process.env.SVALL_CHAR_ID;
+
+function askingRobot(): string {
+  const id = callerRobot();
+  if (!id || process.env.SVALL_TERM === '2') throw new Error("run this in a robot's first terminal");
+  return id;
+}
 
 /** The agent `svall robot new` starts: a named one, or the main agent for a bare --agent or a --run with no --command. */
 export function agentFor(o: { agent?: string | true; claude?: boolean; codex?: boolean; opencode?: boolean; command?: string; run?: string }, main: AgentKind): string | undefined {
@@ -231,6 +237,26 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     const r = await c.call('robot.show', { id: ch.id });
     printResult(r, json(), () => r.text);
     }),
+
+    ask: (o: { title: string; question: string; recommendation?: string }) => {
+      const id = askingRobot();
+      const question = o.question.trim();
+      if (!question) throw new Error('--question cannot be empty');
+      const text = o.recommendation?.trim() ? `${question}\nRecommendation: ${o.recommendation.trim()}` : question;
+      return withClient(connect, async (c) => {
+        const result = await c.call('robot.asks.add', { id, label: o.title, text });
+        printResult(result, json(), () => `Saved ask ${result.n}. Ask the user in chat too.`);
+      });
+    },
+
+    resolve: (number: string) => {
+      const id = askingRobot();
+      const n = int(number, 'number', { min: 1 });
+      return withClient(connect, async (c) => {
+        const result = await c.call('robot.asks.resolve', { id, n });
+        printResult(result, json(), () => result.resolved ? `Resolved ask ${n}.` : `Ask ${n} is not open.`);
+      });
+    },
 
     asks: (id: string, o: { clear?: boolean }) => withFleet(connect, async (c, state) => {
       const ch = state.robots[robotId(state, id)];

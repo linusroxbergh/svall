@@ -175,6 +175,8 @@ const handlers: Handlers = {
   'robot.read': async (p, { fleet, router }) => router?.forward(p.id, 'robot.read', p) ?? {
     text: p.source === 'screen' ? await fleet.readScreen(p.id, p.lines, p.term) : p.source === 'last' ? fleet.readLast(p.id, p.term) : fleet.readTranscript(p.id, p.lines, p.term),
   },
+  'robot.asks.add': (p, { fleet }) => ({ n: fleet.addAsk(p.id, p.label, p.text) }),
+  'robot.asks.resolve': (p, { fleet }) => ({ resolved: fleet.resolveAsk(p.id, p.n) }),
   'robot.asks.send': async (p, { fleet }) => ({ delivery: await fleet.sendAsks(p.id, p.text) }),
   'robot.asks.unsend': async (p, { fleet }) => ({ text: await fleet.unsendAsks(p.id) }),
   'robot.asks.dismiss': (p, { fleet }) => { fleet.dismissAsks(p.id, p.numbers); return {}; },

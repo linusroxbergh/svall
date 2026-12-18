@@ -257,6 +257,12 @@ export const methods = {
   // robot `from`'s message, typed as robot.run types it after a line naming the sender (robotMessage), which its cap leaves room for
   // report: `from` is owed a report on it
   'robot.send': { params: z.object({ id: z.string(), from: z.string(), text: z.string().max(RUN_TEXT_MAX - 1024), report: z.boolean().optional() }), result: z.object({ delivery: SendDelivery }) },
+  // A robot records one request for its user, or marks a specific request answered.
+  'robot.asks.add': {
+    params: Id.extend({ label: z.string().trim().min(1).max(80).regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u), text: z.string().trim().min(1).max(4000) }),
+    result: z.object({ n: z.number().int().positive() }),
+  },
+  'robot.asks.resolve': { params: Id.extend({ n: z.number().int().positive() }), result: z.object({ resolved: z.boolean() }) },
   // types the user's message on the robot's open asks into its prompt, after their numbers and labels (askMessage); refused while one is queued.
   // The state keeps it, so it is bound as a note is
   'robot.asks.send': { params: z.object({ id: z.string(), text: z.string().max(ROBOT_NOTE_MAX) }), result: z.object({ delivery: Delivery }) },

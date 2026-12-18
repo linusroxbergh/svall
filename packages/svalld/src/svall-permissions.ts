@@ -5,7 +5,7 @@ import { editUserFiles, readUserFile, requireWritableUserFile, type UserFileEdit
 
 // Exact command prefixes, shared by the user rules and OpenCode's robot environment.
 const SVALL_COMMANDS = [
-  'status', ...['robot', 'char'].flatMap((noun) => ['new', 'list', 'read', 'show', 'wait', 'move', 'update', 'send'].map((verb) => `${noun} ${verb}`)),
+  'status', ...['robot', 'char'].flatMap((noun) => ['new', 'list', 'read', 'show', 'wait', 'move', 'update', 'send', 'ask', 'resolve'].map((verb) => `${noun} ${verb}`)),
   ...['list', 'show', 'create', 'update', 'arrange'].map((verb) => `island ${verb}`), 'scribe sweep',
   ...['plan', 'run', 'wait', 'status', 'findings', 'show', 'mark'].map((verb) => `retro ${verb}`),
 ];

@@ -567,6 +567,41 @@ describe('robot move to a machine', () => {
   });
 });
 
+describe('robot ask and resolve', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+  const run = async (args: string[], json = false) => {
+    let out = '';
+    vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
+    const call = vi.fn(async (m: string, _p: unknown) => m === 'robot.asks.add' ? { n: 7 } : { resolved: true });
+    const client = { call, close() {} };
+    await robotCommands(async () => client as unknown as Client, () => json, THERE).parseAsync(args, { from: 'user' });
+    return { out, calls: call.mock.calls };
+  };
+  const question = ['ask', '--title', 'Deploy', '--question', 'Deploy early?\nThis needs your login.'];
+
+  it('writes to the calling robot without reading the fleet, and reminds the agent to also ask in chat', async () => {
+    vi.stubEnv('SVALL_ROBOT_ID', 'c_a');
+    vi.stubEnv('SVALL_TERM', '1');
+    expect(await run([...question, '--recommendation', 'Wait.'])).toEqual({
+      calls: [['robot.asks.add', { id: 'c_a', label: 'Deploy', text: 'Deploy early?\nThis needs your login.\nRecommendation: Wait.' }]],
+      out: 'Saved ask 7. Ask the user in chat too.\n',
+    });
+    expect(JSON.parse((await run(question, true)).out)).toEqual({ n: 7 });
+    expect(await run(['resolve', '7'])).toEqual({ calls: [['robot.asks.resolve', { id: 'c_a', n: 7 }]], out: 'Resolved ask 7.\n' });
+    await expect(run(['resolve', '0'])).rejects.toThrow('at least 1');
+    await expect(run(['ask', '--title', 'x', '--question', ' ', '--recommendation', 'Wait.'])).rejects.toThrow('empty');
+  });
+
+  it('needs the robot’s own main terminal', async () => {
+    vi.stubEnv('SVALL_ROBOT_ID', undefined);
+    vi.stubEnv('SVALL_CHAR_ID', undefined);
+    await expect(run(question)).rejects.toThrow('first terminal');
+    vi.stubEnv('SVALL_ROBOT_ID', 'c_a');
+    vi.stubEnv('SVALL_TERM', '2');
+    await expect(run(['resolve', '7'])).rejects.toThrow('first terminal');
+  });
+});
+
 describe('robot asks', () => {
   afterEach(() => { vi.restoreAllMocks(); });
   const asks = { next: 3, open: [{ n: 1, label: 'Install', text: 'User-level?', at: 1 }, { n: 2, label: 'Lists', text: 'Keep both,\nor merge?', at: 1 }] };

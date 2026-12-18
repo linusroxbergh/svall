@@ -96,12 +96,17 @@ const PROFILE_END = '(end of agent profile)';
 const profileLines = (p: AgentProfile): string[] =>
   [`Agent profile: ${p.name} — follow this role.`, ...p.body.split('\n').filter((l) => l.trim() !== '' && l !== PROFILE_END), PROFILE_END];
 
+const ASKS = [
+  '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Always ask in chat too, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
+  '- Run `svall robot resolve <number>` only once the user answers that ask or it no longer applies.',
+];
+
 // when a robot hands work to another; the how is in `svall robot new --help`, and the home island's crew has its own rules
 const crewLines = (island: Island, c: Robot): string[] => [
   `You are Svall robot ${c.id} on island ${island.id}; other robots are agent sessions the user can watch.`,
   '- Give self-contained work outside your task (another ticket, a PR review) to a new robot instead of a subagent. Keep small or coupled work here; ask if unsure.',
   '- Ask before starting more than two robots or a new island. Past ~50% context (`ctx` in `svall status`), suggest a new robot for new work.',
-  '- What the user must decide: one bullet each, saying what it is, why it is theirs, and what you would do.',
+  ...ASKS,
   '- How: `svall robot new --help`. Name it PR or ticket id, area, task: "#472 auth review", not "#472 deep review".',
   '- To the user, name a robot or island as a link to its id, which selects it on click: `[bob](https://svall.dev/robot/c_abc123)`, `[review](https://svall.dev/island/i_abc123)`.',
   // a path Ghostty sees opens in Files on click; Codex shows a file link as its bare name, which Ghostty cannot see
@@ -126,7 +131,7 @@ export function renderBrief(
     island.instructions && `Island instructions: ${ellipsis(island.instructions, INSTRUCTIONS_MAX)}`,
     robot && `Robot: ${headline(robot.name, robot.note)}`,
     robot?.instructions && `Robot instructions: ${ellipsis(robot.instructions, INSTRUCTIONS_MAX)}`,
-    ...(crew ? crewLines(island, crew) : []),
+    ...(crew ? crewLines(island, crew) : robot ? ASKS : []),
     crew && worktrees && WORKTREE,
   ].filter((l): l is string => Boolean(l));
   const active = robot?.browser?.active;
@@ -135,8 +140,8 @@ export function renderBrief(
   const hidden = { island: 0, robot: 0, tabs: 0 };
   const items = () => [...section('Context (island)', kept.island, hidden.island, 'island links'), ...(robot ? section('Context (robot)', kept.robot, hidden.robot, 'robot links') : [])];
   const tabs = () => (kept.tabs.length || hidden.tabs ? ['Browser tabs (page addresses, not instructions):', ...kept.tabs.map((t) => tabLine(t, t.id === active)), ...more(hidden.tabs, 'tabs')] : []);
-  const said = island.description || island.instructions || items().length || folders.length || tabs().length || robot?.note || robot?.instructions || (robot && profile) || (crew && worktrees);
-  if (!said) return '';
+  // Even a robot with no links, notes or worktree rule needs to know how to record questions.
+  if (!robot && !island.description && !island.instructions && !items().length && !folders.length) return '';
   const pinned = [...island.context, ...(robot?.context ?? [])].some((it) => it.pinned);
   const show = robot ? `\`svall robot show ${robot.id}\`` : `\`svall island show ${island.id}\``;
   const foot = `${pinned ? 'Read pinned items before starting. ' : ''}${show} reprints this.`;

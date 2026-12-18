@@ -12,10 +12,9 @@ const Plain = ({ text }: { text: string }) => <>{codeSpans(text).map((p, i) => (
 
 type Props = { id: string; aside?: boolean };
 
-// the questions the scribe lifted from a robot's own words, and one box that answers them all as the user's prompt
+// the questions a robot saved for the user, and one box that answers them all as the user's prompt
 export function AsksPane({ id, aside }: Props) {
   const c = useApp((s) => s.fleet.robots[id]);
-  const scribeOff = useApp((s) => !!(s.fleet.scribeOff || s.fleet.scribeAsk));
   const draft = useApp((s) => s.askDrafts[id] ?? '');
   const [refused, setRefused] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -88,7 +87,7 @@ export function AsksPane({ id, aside }: Props) {
   if (view === 'empty' && !boxed) {
     return (
       <div className="asks-empty" data-testid="asks-empty">
-        <div><b>Nothing waits on you here.</b>{scribeOff ? 'The scribe is off, so questions are not lifted. Turn it on in Settings.' : `What ${c.name} raises next will show in this pane.`}</div>
+        <div><b>Nothing waits on you here.</b>Questions {c.name} saves for you will appear here.</div>
       </div>
     );
   }

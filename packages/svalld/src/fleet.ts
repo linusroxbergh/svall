@@ -1152,6 +1152,32 @@ export class Fleet extends EventEmitter<Events> {
       ?? this.prompts.run(id, text, enter, term, sent, agentOnly);
   }
 
+  // The home allocates numbers even for a robot on a worker. Retrying a save while the
+  // question is open returns its number without changing its timestamp or the user's reply.
+  addAsk(id: string, label: string, text: string): number {
+    const asks = this.robot(id).asks;
+    const existing = asks?.open.find((q) => q.label === label && q.text === text);
+    if (existing) return existing.n;
+    const n = asks?.next ?? 1;
+    this.deps.store.update((d) => {
+      const a = d.robots[id].asks ??= { next: 1, open: [] };
+      a.open.push({ n, label, text, at: Date.now() });
+      a.next = n + 1;
+    });
+    return n;
+  }
+
+  resolveAsk(id: string, n: number): boolean {
+    const ask = this.robot(id).asks?.open.find((q) => q.n === n);
+    if (!ask) return false;
+    this.deps.store.update((d) => {
+      const a = d.robots[id].asks!;
+      a.open = a.open.filter((q) => q.n !== n);
+      (a.settled ??= []).push({ n, label: ask.label, at: ask.at });
+    });
+    return true;
+  }
+
   /** Types the user's message on robot `id`'s open asks into its prompt, under their numbers and labels; refused with none
    *  open, with one not yet gone in, or with no agent to take it. */
   async sendAsks(id: string, text: string): Promise<Delivery> {

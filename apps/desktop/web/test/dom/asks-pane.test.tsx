@@ -141,13 +141,13 @@ test('replied: settled asks dim to a line, the message says when it went in, and
   expect(box()).toBeTruthy();
 });
 
-test('empty: nothing to answer and no box, or that the scribe is off', () => {
+test('empty: asks work independently of the scribe', () => {
   render(<RobotPanes id="c0" />);
-  expect(screen.getByTestId('asks-empty').textContent).toBe('Nothing waits on you here.What c0 raises next will show in this pane.');
+  expect(screen.getByTestId('asks-empty').textContent).toBe('Nothing waits on you here.Questions c0 saves for you will appear here.');
   expect(screen.queryByTestId('asks-box')).toBeNull();
   expect(screen.queryByTestId('pane-left-asks-count')).toBeNull();
   act(() => store.getState().applyPatch([{ op: 'add', path: '/scribeOff', value: true }]));
-  expect(screen.getByTestId('asks-empty').textContent).toBe('Nothing waits on you here.The scribe is off, so questions are not lifted. Turn it on in Settings.');
+  expect(screen.getByTestId('asks-empty').textContent).toBe('Nothing waits on you here.Questions c0 saves for you will appear here.');
 });
 
 test('a message that could not go in says why and puts its text back in the box once', () => {

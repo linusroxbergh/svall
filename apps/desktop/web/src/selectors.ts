@@ -157,7 +157,7 @@ export function robotsByPriority(f: FleetState, via?: Via): Robot[] {
 
 /** What the phone, its Home Screen badge and keep-awake count as waiting on the user: an unread turn, or an agent blocked on a question. */
 export const waitsOnPhone = (c: Robot, f: Pick<FleetState, 'machines'>, via?: Via): boolean => isUnread(c) || statusOf(c, f, via) === 'blocked';
-/** What the desktop marks as needing the user: what the phone counts, or questions the scribe lifted that are still open. */
+/** What the desktop marks as needing the user: what the phone counts, or open questions saved by a robot. */
 export const wantsUser = (c: Robot, f: Pick<FleetState, 'machines'>, via?: Via): boolean => waitsOnPhone(c, f, via) || !!c.asks?.open.length;
 
 // the PR the work is on: the branch's own, the one svalld reads a state for, else the first among the links
