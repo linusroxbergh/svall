@@ -214,6 +214,11 @@ describe('the home template', () => {
     fs.writeFileSync(settings, JSON.stringify(old, null, 2) + '\n');
     installHomeTemplate(mc, { replaceSettings: false });
     expect(fs.readFileSync(settings, 'utf8')).toBe(shipped);
+    // an upgrade from before `svall robot` puts its rules between the char ones
+    const first = ['status', ...['list', 'read', 'show', 'wait', 'move', 'update'].map((v) => `char ${v}`), ...['list', 'show', 'create', 'update', 'arrange'].map((v) => `island ${v}`), 'scribe sweep'];
+    fs.writeFileSync(settings, JSON.stringify({ permissions: { allow: first.map((c) => `Bash(svall ${c}:*)`) } }, null, 2) + '\n');
+    installHomeTemplate(mc, { replaceSettings: false, addRetro: true });
+    expect(fs.readFileSync(settings, 'utf8')).toBe(shipped);
     old.permissions.allow.pop();
     fs.writeFileSync(settings, JSON.stringify(old, null, 2) + '\n');
     installHomeTemplate(mc, { replaceSettings: false });
@@ -226,7 +231,7 @@ describe('the home template', () => {
     const settings = path.join(mc, '.claude/settings.json');
     const shipped = fs.readFileSync(settings, 'utf8');
     const allow: string[] = JSON.parse(shipped).permissions.allow;
-    fs.writeFileSync(settings, `${JSON.stringify({ permissions: { allow: allow.filter((r) => !r.endsWith(' send:*)')) } }, null, 2)}\n`);
+    fs.writeFileSync(settings, `${JSON.stringify({ permissions: { allow: allow.filter((r) => !/ (send|ask|resolve):\*\)$/.test(r)) } }, null, 2)}\n`);
     installHomeTemplate(mc, { replaceSettings: false });
     expect(fs.readFileSync(settings, 'utf8')).toBe(shipped);
   });

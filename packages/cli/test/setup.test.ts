@@ -362,6 +362,24 @@ describe.runIf(process.platform === 'darwin')('a first run that chose a server',
     }
   });
 
+  it('--if-needed, as an updated app runs it, adds the rules of svall commands the last setup did not know', async () => {
+    const home = makeHome();
+    try {
+      const env = { HOME: home, PATH: tools(home) };
+      const rules = path.join(home, '.codex/rules/svall.rules');
+      const refresh = ['--json', 'setup', '--if-needed', '--no-launchctl'];
+      expect((await run(env, 'setup', '--no-launchctl', '--agents', 'codex', '--svall-permissions', 'on')).code).toBe(0);
+      const current = fs.readFileSync(rules, 'utf8');
+      expect(JSON.parse((await run(env, ...refresh)).stdout).done).toEqual([]);
+      fs.writeFileSync(rules, current.split('\n').filter((l) => !/"(ask|resolve)"/.test(l)).join('\n'));
+      expect((await run(env, '--json', 'setup', '--check')).stdout).toContain('svall permissions');
+      expect((await run(env, ...refresh)).code).toBe(0);
+      expect(fs.readFileSync(rules, 'utf8')).toBe(current);
+    } finally {
+      cleanHomes();
+    }
+  });
+
   it('leaves a fleet that never forked as it was: no mark, and a worker with none sets up', async () => {
     const home = makeHome();
     try {

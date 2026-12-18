@@ -3,7 +3,7 @@ import path from 'node:path';
 import { homeWord } from '@svall/svalld/machine';
 import { codexPaths } from '@svall/svalld/codex/install';
 import { expandHome } from '@svall/svalld/paths';
-import type { AgentStatus, Blocker, MoveSheet, SendDelivery } from '@svall/protocol';
+import type { AgentStatus, Blocker, MoveSheet, Robot, SendDelivery } from '@svall/protocol';
 import { Refusal, WORKTREE_ACTION, convertLine, moveSummary } from '@svall/protocol/placement';
 import { RELAY_LIMIT } from '@svall/protocol/robot-message';
 import { AgentKind, keptSession } from '@svall/protocol/state';
@@ -40,7 +40,7 @@ const callerRobot = (): string | undefined => process.env.SVALL_ROBOT_ID ?? proc
 
 function askingRobot(): string {
   const id = callerRobot();
-  if (!id || process.env.SVALL_TERM === '2') throw new Error("run this in a robot's first terminal");
+  if (!id || process.env.SVALL_TERM === '2') throw new Error("run this in a robot's first terminal; anywhere else, ask the user in chat alone");
   return id;
 }
 
@@ -78,6 +78,10 @@ function refuseMove(r: Refusal, json: boolean): void {
 }
 
 export function robotActions(connect: () => Promise<Client>, json: () => boolean, there: (machine: string) => There | Promise<There>) {
+  const printAsks = (c: Robot): void => {
+    const open = c.asks?.open ?? [];
+    printResult(open, json(), () => open.map((a) => `${a.n} ${a.label}: ${a.text}`).join('\n') || `${c.name} has no open asks`);
+  };
   // what run and send print: delivered, queued or held, or the refusal of an agent waiting on an answer, exiting 2
   const deliver = async (send: () => Promise<{ delivery: SendDelivery }>): Promise<void> => {
     try {
@@ -249,8 +253,9 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       });
     },
 
-    resolve: (number: string) => {
+    resolve: (number?: string) => {
       const id = askingRobot();
+      if (number === undefined) return withFleet(connect, async (_c, state) => printAsks(state.robots[robotId(state, id)]));
       const n = int(number, 'number', { min: 1 });
       return withClient(connect, async (c) => {
         const result = await c.call('robot.asks.resolve', { id, n });
@@ -267,8 +272,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
           : held ? `cleared; ${ch.name}'s machine may still hold your message on them, which goes in when its prompt line frees:\n${held}` : 'cleared'));
         return;
       }
-      const open = ch.asks?.open ?? [];
-      printResult(open, json(), () => open.map((a) => `${a.n} ${a.label}: ${a.text}`).join('\n') || `${ch.name} has no open asks`);
+      printAsks(ch);
     }),
 
     seen: (id: string) => withFleet(connect, async (c, state) => {

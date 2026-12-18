@@ -17,7 +17,7 @@ import { appendSessions, currentLines, readSessions, sessionLines, type SessionL
 import type { Store } from '../store.js';
 
 type Deps = {
-  store: Store; config: Config; log: Logger; render: (island: Island, c?: Robot) => string; refreshLinks: RefreshLinks;
+  store: Store; config: Config; log: Logger; render: (island: Island, c?: Robot, term?: 2) => string; refreshLinks: RefreshLinks;
   track: (work: Promise<unknown>, what: string) => void; processes: () => Promise<Proc[]>;
   // the retro's record of each session a robot takes; absent, none is kept
   sessions?: string;
@@ -96,7 +96,7 @@ export class AgentEvents {
         if ('hook' in e && next.agent && (e.hook.name === 'SessionStart' || e.hook.name === 'UserPromptSubmit')
           && (!e.hook.sessionId || e.hook.sessionId === next.agent.sessionId)) {
           const island = d.islands[c.islandId];
-          const r = briefReply(e.hook.name, island ? this.deps.render(island, c) : '', next.agent.brief, e.hook.backend === 'opencode');
+          const r = briefReply(e.hook.name, island ? this.deps.render(island, c, ev.term) : '', next.agent.brief, e.hook.backend === 'opencode');
           if (r.delivered !== undefined) next.agent.brief = r.delivered;
           reply = r.reply;
         }

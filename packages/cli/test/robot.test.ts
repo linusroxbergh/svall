@@ -569,10 +569,12 @@ describe('robot move to a machine', () => {
 
 describe('robot ask and resolve', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
-  const run = async (args: string[], json = false) => {
+  const run = async (args: string[], json = false, resolved = true) => {
     let out = '';
     vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
-    const call = vi.fn(async (m: string, _p: unknown) => m === 'robot.asks.add' ? { n: 7 } : { resolved: true });
+    const open = [{ n: 7, label: 'Deploy', text: 'Deploy early?', at: 1 }];
+    const call = vi.fn(async (m: string, _p: unknown) => m === 'state.get' ? { version: 12, islands: {}, robots: { c_a: { ...base, asks: { next: 8, open } } } }
+      : m === 'robot.asks.add' ? { n: 7 } : { resolved });
     const client = { call, close() {} };
     await robotCommands(async () => client as unknown as Client, () => json, THERE).parseAsync(args, { from: 'user' });
     return { out, calls: call.mock.calls };
@@ -588,8 +590,17 @@ describe('robot ask and resolve', () => {
     });
     expect(JSON.parse((await run(question, true)).out)).toEqual({ n: 7 });
     expect(await run(['resolve', '7'])).toEqual({ calls: [['robot.asks.resolve', { id: 'c_a', n: 7 }]], out: 'Resolved ask 7.\n' });
+    expect((await run(['resolve', '7'], false, false)).out).toBe('Ask 7 is not open.\n');
     await expect(run(['resolve', '0'])).rejects.toThrow('at least 1');
     await expect(run(['ask', '--title', 'x', '--question', ' ', '--recommendation', 'Wait.'])).rejects.toThrow('empty');
+  });
+
+  it('lists the calling robot’s open asks when resolve gets no number, and resolves none', async () => {
+    vi.stubEnv('SVALL_ROBOT_ID', 'c_a');
+    vi.stubEnv('SVALL_TERM', '1');
+    const { out, calls } = await run(['resolve']);
+    expect(out).toBe('7 Deploy: Deploy early?\n');
+    expect(calls.map(([m]) => m)).toEqual(['state.get']);
   });
 
   it('needs the robot’s own main terminal', async () => {
@@ -598,6 +609,7 @@ describe('robot ask and resolve', () => {
     await expect(run(question)).rejects.toThrow('first terminal');
     vi.stubEnv('SVALL_ROBOT_ID', 'c_a');
     vi.stubEnv('SVALL_TERM', '2');
+    await expect(run(question)).rejects.toThrow('ask the user in chat alone');
     await expect(run(['resolve', '7'])).rejects.toThrow('first terminal');
   });
 });

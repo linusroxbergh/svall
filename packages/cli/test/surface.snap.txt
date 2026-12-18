@@ -320,8 +320,9 @@ Commands:
   show <id>                      print the brief the agent gets
   ask [options]                  save one question in this robot's Asks pane and
                                  print its number
-  resolve <number>               mark one of this robot's asks answered or no
-                                 longer needed
+  resolve [number]               mark one of this robot's asks answered or no
+                                 longer needed; without a number, list its open
+                                 asks
   asks [options] <id>            print a robot's open questions for you
   seen <id>                      mark a robot's last turn seen: done turns idle
   revive [options] <id>          resume a dormant robot's session in a new
@@ -606,9 +607,10 @@ $ svall --json robot ask --title x --question x
 svall: robot.asks.add {"id":"x","label":"x","text":"x"}
 [exit 1]
 $ svall robot resolve --help
-Usage: svall robot resolve [options] <number>
+Usage: svall robot resolve [options] [number]
 
-mark one of this robot's asks answered or no longer needed
+mark one of this robot's asks answered or no longer needed; without a number,
+list its open asks
 
 Options:
   -h, --help  display help for command
@@ -616,12 +618,12 @@ Options:
 $ svall robot resolve --no-such-flag
 error: unknown option '--no-such-flag'
 [exit 1]
-$ svall robot resolve x
-svall: bad number "x", expected a whole number
-[exit 1]
-$ svall --json robot resolve x
-svall: bad number "x", expected a whole number
-[exit 1]
+$ svall robot resolve
+x has no open asks
+[exit 0]
+$ svall --json robot resolve
+[]
+[exit 0]
 $ svall robot asks --help
 Usage: svall robot asks [options] <id>
 

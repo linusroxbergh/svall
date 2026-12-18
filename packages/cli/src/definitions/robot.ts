@@ -76,7 +76,7 @@ Handing work to a new robot:
     .option('--recommendation <text>', 'what you would do and why')
     .action(run('ask'));
 
-  cmd.command('resolve <number>').description("mark one of this robot's asks answered or no longer needed")
+  cmd.command('resolve [number]').description("mark one of this robot's asks answered or no longer needed; without a number, list its open asks")
     .action(run('resolve'));
 
   cmd.command('asks <id>').description("print a robot's open questions for you")

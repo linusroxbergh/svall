@@ -121,6 +121,7 @@ async function checkAction(r: Run, state: SetupState): Promise<void> {
   if (state.hooksStale) notes.push({ name: 'hooks', status: 'warn', detail: `missing or out of date: run ${SHIM} setup` });
   if (state.shimsStale) notes.push({ name: 'shims', status: 'warn', detail: `missing or out of date: run ${SHIM} setup` });
   if (state.plistStale) notes.push({ name: 'launchd plist', status: 'warn', detail: `missing or out of date: run ${SHIM} setup` });
+  if (state.permissionsStale) notes.push({ name: 'svall permissions', status: 'warn', detail: `missing or out of date: run ${SHIM} setup` });
   // a failed check is listed too, as --json has no other way to say why it exits 1
   const warnings = [...checks.filter((c) => c.status === 'warn' || c.status === 'fail').map(checkLine), ...notes.map(checkLine)];
   printResult({ done: [], warnings }, r.json, () => renderGroups(grouped([...checks, ...notes]), useColor()));
@@ -372,7 +373,7 @@ export function setupActions(target: () => Target, json: () => boolean, probe: P
       if (o.ifNeeded) {
         const fleetsStale = d.ours.some((h) => profileOf(h) !== PRIVATE && !plistCurrent({ home: h, label: label(h), launchAgentsDir: launchAgents, runtime }));
         // stand-in folders must not replace what a setup with the real login environment wrote
-        if (!answered || !state || (!state.hooksStale && !state.shimsStale && !state.plistStale && !fleetsStale)) return refreshAction(r, d.stale, system, unwritable);
+        if (!answered || !state || (!state.hooksStale && !state.shimsStale && !state.plistStale && !state.permissionsStale && !fleetsStale)) return refreshAction(r, d.stale, system, unwritable);
       }
       return runAction(r, { ...d, choices, options, system, ifNeeded: o.ifNeeded, joining: o.joining });
     },

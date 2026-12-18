@@ -16,7 +16,7 @@ import { assetDir, hookHelperSource, hookHelperSources, variant, type Runtime } 
 import { readJsonSettings, readOrUndefined, writeJsonSettings, type JsonSettings } from './settings-file.js';
 import { shq } from './text.js';
 import { pathRecordFile, setupPath } from './setup-path.js';
-import { requireSvallPermissions, setSvallPermissions } from './svall-permissions.js';
+import { requireSvallPermissions, setSvallPermissions, svallPermissionsStale } from './svall-permissions.js';
 
 // the scripts speak the daemon's socket protocol, so every daemon start refreshes them and the helper that stands in
 // for them; without a built helper the scripts run
@@ -96,9 +96,10 @@ export function installHomeTemplate(cwd: string, o: { replaceSettings: boolean; 
   const shown = retro && !retro.includes('"Bash(svall retro show:') ? retro.replace(/^(\s*)"Bash\(svall retro findings:\*\)"/m, '$1"Bash(svall retro findings:*)",\n$1"Bash(svall retro show:*)"') : retro;
   // settings that allow `svall robot update` gain `svall robot send`, which messages a robot as this one, and so for `char`
   const sent = shown && !shown.includes('"Bash(svall robot send:') ? shown.replace(/^(\s*)"Bash\(svall (robot|char) update:\*\)"/gm, '$1"Bash(svall $2 update:*)",\n$1"Bash(svall $2 send:*)"') : shown;
-  // Upgrade unedited mission control settings. Leave custom permissions to their owner.
+  // Upgrade unedited mission control settings, whatever order the steps above left the rules in. Leave custom permissions to their owner.
   const previous = shipped.replace(/^ *"Bash\(svall (robot|char) (ask|resolve):\*\)",\n/gm, '');
-  const current = sent === previous ? shipped : sent;
+  const lines = (t?: string) => t?.split('\n').map((l) => l.replace(/,$/, '')).sort().join('\n');
+  const current = lines(sent) === lines(previous) ? shipped : sent;
   if (current !== read) {
     writeDurable(settings, Buffer.from(current!), { mode: 0o644 });
     done.push(`home settings -> ${settings}`);
@@ -243,10 +244,10 @@ export type SetupOptions = {
   pathFile?: string; pathFish?: boolean; svallPermissions?: boolean;
 };
 
-export type SetupState = { settings?: JsonSettings; codexHooks?: JsonSettings; opencodeWanted: boolean; removals: Removal[]; hooksStale: boolean; shimsStale: boolean; plistStale: boolean };
+export type SetupState = { settings?: JsonSettings; codexHooks?: JsonSettings; opencodeWanted: boolean; removals: Removal[]; hooksStale: boolean; shimsStale: boolean; plistStale: boolean; permissionsStale: boolean };
 
 /** What setup finds for the private fleet at `o.home`: the agent files it would write, read and checked before anything
- *  is written, and which of the hooks, the shims and the plist it would change. Throws on a file it could not write back. */
+ *  is written, and which of the hooks, the shims, the plist and the svall permissions it would change. Throws on a file it could not write back. */
 export function setupState(o: SetupOptions): SetupState {
   const wants = (k: AgentKind, fallback: boolean) => fallback && (!o.integrations || o.integrations.includes(k));
   const claudeWanted = wants('claude', !o.agents || o.agents.includes('claude') || fs.existsSync(path.dirname(o.settingsPath)));
@@ -257,14 +258,15 @@ export function setupState(o: SetupOptions): SetupState {
   const opencodeStale = opencodeWanted ? !opencodePluginCurrent(readOrUndefined(o.opencode.plugin)) : fs.existsSync(o.opencode.plugin);
   requireWritableHooks(o.home, settings, codexHooks);
   const removals = hookRemovals({ ...o, claudeWanted, codexWanted });
-  if (o.svallPermissions !== undefined) requireSvallPermissions(o.settingsPath, o.codex.dir, o.svallPermissions,
-    [...(settings ? ['claude'] : []), ...(codexHooks ? ['codex'] : [])]);
+  const agents = [...(settings ? ['claude'] : []), ...(codexHooks ? ['codex'] : [])];
+  if (o.svallPermissions !== undefined) requireSvallPermissions(o.settingsPath, o.codex.dir, o.svallPermissions, agents);
   return {
     settings, codexHooks, opencodeWanted, removals,
     hooksStale: !!settings && !claudeHooksCurrent(settings.settings, o.home)
       || !!codexHooks && !codexHooksCurrent(codexHooks.settings, resolvePaths(o.home).hookScript) || removals.length > 0 || opencodeStale,
     shimsStale: !shimsCurrent(o.shimDir, o.runtime),
     plistStale: !plistCurrent({ home: o.home, label: LAUNCHD_LABEL, launchAgentsDir: o.launchAgentsDir, runtime: o.runtime }),
+    permissionsStale: !!o.svallPermissions && svallPermissionsStale(o.settingsPath, o.codex.dir, agents),
   };
 }
 

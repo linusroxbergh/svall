@@ -193,7 +193,7 @@ export const Ask = z.object({ n: z.number().int().min(1), label: z.string(), tex
 export type Ask = z.infer<typeof Ask>;
 export const AskRef = z.object({ n: z.number().int().min(1), label: z.string() });
 export type AskRef = z.infer<typeof AskRef>;
-// next, the number the next ask takes; settled, shown until the next send; lifted, legacy hashes from the scribe;
+// next, the number the next ask takes; settled, the newest, shown until the next send; lifted, legacy hashes from the scribe;
 // sent, the user's last message on them and the robot's reply to it
 export const Asks = z.object({
   next: z.number().int().min(1),

@@ -35,6 +35,7 @@ describe('routing calls for placed robots', () => {
   it('a robot on a worker adds and resolves asks on the home', async () => {
     const w = world({ home: { robots: { c_1: onW1 } }, worker: { robots: { c_1: onW1 } } });
     await w.link();
+    await until(() => { if (!w.worker.connection.connected()) throw new Error('w1 is not linked yet'); });
     const params = { id: 'c_1', label: 'Deploy', text: 'Wait for CI?' };
     expect(await dispatch({ id: 1, method: 'robot.asks.add', params }, w.worker.ctx)).toEqual({ id: 1, result: { n: 1 } });
     expect(w.home.store.state.robots.c_1.asks?.open[0].text).toBe(params.text);

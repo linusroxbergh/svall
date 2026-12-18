@@ -107,7 +107,7 @@ it('keeps ten asks over five hours with the scribe off, including across restart
     for (let n = 1; n <= 10; n++) {
       now.mockReturnValue(at + n * 30 * 60_000);
       expect(await add(n)).toEqual({ id: 1, result: { n } });
-      ctx.store.update((d) => { d.robots.c_1.agent!.lastPrompt = { id: String(n), text: 'More work', at: Date.now() }; });
+      await ctx.fleet.onSocketEvent({ hook: { robotId: 'c_1', backend: 'codex', name: 'UserPromptSubmit', sessionId: 's', prompt: { id: String(n), text: 'More work' } } });
       if (n === 5) ctx = load();
     }
     expect(await add(1)).toMatchObject({ result: { n: 1 } });
@@ -120,6 +120,8 @@ it('keeps ten asks over five hours with the scribe off, including across restart
     expect(saved.open.map((q) => q.n)).toEqual([1, 3, 5, 6, 7, 8, 9, 10]);
     expect(saved.settled).toEqual([{ n: 4, label: 'Region', at: at + 4 * 30 * 60_000 }]);
     expect(saved.next).toBe(11);
+    await dispatch({ id: 1, method: 'robot.asks.dismiss', params: { id: 'c_1', numbers: [10] } }, ctx);
+    expect(await add(11)).toEqual({ id: 1, result: { n: 11 } });
   } finally { now.mockRestore(); }
 });
 
@@ -131,11 +133,44 @@ it('records questions without changing a queued reply or letting a label insert 
   const sent = { text: 'yes', labels: [first], at: 2, delivery: 'queued' as const };
   store.update((d) => { d.robots.c_1 = robot({ id: 'c_1', asks: { next: 2, open: [first], sent } }); });
   const save = (label: string, text: string) => dispatch({ id: 1, method: 'robot.asks.add', params: { id: 'c_1', label, text } }, ctx);
-  for (const [label, text] of [['a\nb', 'Name?'], [' ', 'Name?'], ['Deploy', ' '], ['a'.repeat(81), 'Name?'], ['Label', 'x'.repeat(4001)]]) {
+  for (const [label, text] of [['a\nb', 'Name?'], ['a\u2028b', 'Name?'], ['a\u2029b', 'Name?'], [' ', 'Name?'], ['Deploy', ' '], ['a'.repeat(81), 'Name?'], ['Label', 'x'.repeat(4001)]]) {
     expect(await save(label, text)).toMatchObject({ error: { code: 'invalid_params' } });
   }
   expect(await save('Name', 'Which name?')).toMatchObject({ result: { n: 2 } });
+  expect(await save('Host', 'Which name?')).toMatchObject({ result: { n: 3 } });
   expect(store.state.robots.c_1.asks?.sent).toEqual(sent);
+  for (const n of [1, 2]) await dispatch({ id: 1, method: 'robot.asks.resolve', params: { id: 'c_1', n } }, ctx);
+  expect(store.state.robots.c_1.asks).toMatchObject({ open: [{ n: 3 }], sent, settled: [{ n: 1, label: 'Port' }, { n: 2, label: 'Name' }] });
+});
+
+it('refuses an ask past the most a robot may have open, still answers a retry, and keeps only the newest settled ones', async () => {
+  const paths = resolvePaths(makeHome());
+  const store = Store.load(paths.state, () => {});
+  const ctx = { store, ...unstarted(store, paths) } as unknown as Ctx;
+  store.update((d) => { d.robots.c_1 = robot({ id: 'c_1', name: 'bob' }); });
+  const add = (n: number) => dispatch({ id: 1, method: 'robot.asks.add', params: { id: 'c_1', label: 'Port', text: `Use port ${n}?` } }, ctx);
+  const resolve = (n: number) => dispatch({ id: 1, method: 'robot.asks.resolve', params: { id: 'c_1', n } }, ctx);
+  for (let n = 1; n <= 50; n++) await add(n);
+  expect(await add(51)).toEqual({ id: 1, error: { code: 'blocked', message: 'bob already has 50 open asks, the most a robot may have; ask the user in chat' } });
+  expect(await add(50)).toEqual({ id: 1, result: { n: 50 } });
+  for (let n = 1; n <= 12; n++) await resolve(n);
+  expect(store.state.robots.c_1.asks?.settled?.map((q) => q.n)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  expect(await add(51)).toEqual({ id: 1, result: { n: 51 } });
+});
+
+it('tells only the first terminal’s agent to save asks, as replies go there', async () => {
+  const paths = resolvePaths(makeHome());
+  const store = Store.load(paths.state, () => {});
+  const { fleet } = { ...unstarted(store, paths) } as unknown as Ctx;
+  store.update((d) => {
+    d.islands.i_a = { id: 'i_a', name: 'a', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 7, h: 5 }, seed: 1 };
+    d.robots.c_1 = robot({ id: 'c_1', islandId: 'i_a', second: { cwd: '/', unread: false, tmux: { windowId: '@2', paneId: '%2' } } });
+  });
+  const start = (sessionId: string, term?: 2) => fleet.onSocketEvent({ hook: { robotId: 'c_1', backend: 'claude', name: 'SessionStart', sessionId, ...(term && { term }) } });
+  expect(await start('one')).toContain('svall robot ask');
+  const second = await start('two', 2);
+  expect(second).toContain('- What the user must decide:');
+  expect(second).not.toContain('svall robot ask');
 });
 
 it('dismisses only the named open asks, keeping newer ones, the message and the record of what was lifted', async () => {

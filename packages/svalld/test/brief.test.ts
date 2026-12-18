@@ -8,15 +8,15 @@ const island = (extra: Partial<Island> = {}): Island =>
 const robot = (extra: Partial<Robot> = {}): Robot =>
   ({ id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'Blog writer', portrait: 'fox', note: '', instructions: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false, ...extra });
 const ASKS = [
-  '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Always ask in chat too, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
-  '- Run `svall robot resolve <number>` only once the user answers that ask or it no longer applies.',
+  '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Use no $, backticks, backslashes or double quotes in the text: the shell changes them. Always ask in chat too, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
+  '- Run `svall robot resolve <number>` only once the user answers that ask or it no longer applies. Without a number it lists your open asks.',
 ];
 const CREW = [
   'You are Svall robot c on island i; other robots are agent sessions the user can watch.',
   '- Give self-contained work outside your task (another ticket, a PR review) to a new robot instead of a subagent. Keep small or coupled work here; ask if unsure.',
   '- Ask before starting more than two robots or a new island. Past ~50% context (`ctx` in `svall status`), suggest a new robot for new work.',
-  ...ASKS,
   '- How: `svall robot new --help`. Name it PR or ticket id, area, task: "#472 auth review", not "#472 deep review".',
+  ...ASKS,
   '- To the user, name a robot or island as a link to its id, which selects it on click: `[bob](https://svall.dev/robot/c_abc123)`, `[review](https://svall.dev/island/i_abc123)`.',
   '- To the user, name a file by its absolute path, not as a markdown link.',
   "- $TMUX is the fleet's tmux server, which runs every robot: use `tmux -L <a name of your own>` for your own tmux, and never kill-server or kill-session on the fleet's.",
@@ -141,6 +141,14 @@ describe('renderBrief', () => {
       expect(brief).toContain('Always ask in chat too');
       expect(brief).toContain('svall robot resolve <number>');
       expect(renderBrief(place)).not.toContain('svall robot ask');
+    }
+  });
+
+  it('asks an agent in the second terminal, which cannot save asks, to put decisions in chat alone', () => {
+    for (const place of [island(), island({ kind: 'home' })]) {
+      const brief = renderBrief(place, robot(), [], undefined, false, undefined, 2);
+      expect(brief).not.toMatch(/svall robot (ask|resolve)/);
+      expect(brief).toContain('- What the user must decide: one bullet each, saying what it is, why it is theirs, and what you would do.');
     }
   });
 
@@ -344,11 +352,11 @@ describe('renderBrief with docs', () => {
   });
 
   it('keeps the fleet docs while a lookup list has a note to give up, though the fleet list is longer', () => {
-    const fleet: DocFolder = { tier: 'fleet', dir: '/d/fleet', docs: Array.from({ length: 3 }, (_, n) => ({ name: `rule-${n}`, path: `/d/fleet/${n}.md`, body: String(n).repeat(2025), modifiedAt: 0 })) };
+    const fleet: DocFolder = { tier: 'fleet', dir: '/d/fleet', docs: Array.from({ length: 3 }, (_, n) => ({ name: `rule-${n}`, path: `/d/fleet/${n}.md`, body: String(n).repeat(1975), modifiedAt: 0 })) };
     const repo = Array.from({ length: 2 }, (_, n) => ({ name: `note-${n}`, path: `/d/repos/app-12345678/${n}.md`, description: 'x'.repeat(150), modifiedAt: 1 }));
     const text = renderBrief(island(), robot(), [fleet, ...folders({ repo })]);
     expect(text.length).toBeLessThanOrEqual(9_000);
-    for (const n of [0, 1, 2]) expect(text).toContain(`  ${String(n).repeat(2025)}`);
+    for (const n of [0, 1, 2]) expect(text).toContain(`  ${String(n).repeat(1975)}`);
     expect(text).toMatch(/- …and \d more in \/d\/repos\/app-12345678/);
   });
 
@@ -459,7 +467,7 @@ describe('renderBrief with docs', () => {
     );
     const lines = text.split('\n');
     expect(text.length).toBeLessThanOrEqual(9_000);
-    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', expect.stringMatching(/^- …and \d+ more island links$/), expect.stringMatching(/^- …and \d+ more robot links$/), '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
+    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 20 more island links', '- …and 20 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
     expect(lines.find((l) => l.startsWith('Island instructions: '))).toHaveLength('Island instructions: '.length + 2000);
     expect(text).toContain(`/${'p'.repeat(150)}/0 (pinned)`);
     expect(text).toContain(`/${'p'.repeat(150)}/1\n`);
