@@ -67,7 +67,7 @@ final class DropFiles {
     private static func part(of source: Source, at: Int, size: Int) -> Data? {
         switch source {
         case .data(let data):
-            return at < data.count ? data.subdata(in: at..<min(at + size, data.count)) : Data()
+            return at < data.count ? data.subdata(in: at..<(at + min(size, data.count - at))) : Data()
         case .file(let url):
             guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
             defer { try? file.close() }

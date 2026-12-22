@@ -238,7 +238,10 @@ final class ShellRouter {
                 let task = Process()
                 task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
                 task.arguments = ["-e", "tell application \"Terminal\"\nactivate\ndo script \"\(command)\"\nend tell"]
-                try? task.run()
+                task.terminationHandler = { t in
+                    if t.terminationStatus != 0 { NSLog("setup login: osascript exited %d", t.terminationStatus) }
+                }
+                do { try task.run() } catch { NSLog("setup login: %@", "\(error)") }
             }
         case .setupRun(let agents, let found, let projects, let mainAgent, let firstProject, let scribe, let svallPermissions, let newRobotStart):
             var args = ["setup", "--json", "--login-shell", "--agents", agents.joined(separator: ","), "--found", found.joined(separator: ","), "--projects", projects,
@@ -259,6 +262,7 @@ final class ShellRouter {
             }
             ExternalURL.openText(path)
         case .zoom(let factor, let fontDelta):
+            guard factor > 0 else { return }
             // the page lays itself out again at the new size and restates every terminal's rect from there
             webView.pageZoom = factor
             surfaces.setZoom(factor, fontDelta: fontDelta)
