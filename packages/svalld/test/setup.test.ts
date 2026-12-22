@@ -64,6 +64,14 @@ describe('writeJsonSettings', () => {
       .toEqual([...mine, written, 'settings.json.bak-9000000000002', 'settings.json.bak-9000000000003'].sort());
   });
 
+  it('refuses a link whose file is gone, keeping the link', () => {
+    const file = path.join(makeHome(), 'settings.json');
+    fs.symlinkSync('gone.json', file);
+    expect(() => writeJsonSettings(readJsonSettings(file), { model: 'x' }, 'settings')).toThrow(`${file} links to gone.json, which does not exist`);
+    expect(fs.readlinkSync(file)).toBe('gone.json');
+    expect(fs.readdirSync(path.dirname(file))).toEqual(['settings.json']);
+  });
+
   it('refuses a read-only file, writing nothing', () => {
     const file = path.join(makeHome(), 'settings.json');
     fs.writeFileSync(file, '{}', { mode: 0o444 });
@@ -280,6 +288,26 @@ describe('runSetup', () => {
     fs.writeFileSync(path.join(other, 'protocol.ts'), "throw new Error('the other checkout');\n");
     fs.writeFileSync(path.join(other, 'tsconfig.json'), JSON.stringify({ compilerOptions: { paths: { '@svall/protocol': ['./protocol.ts'] } } }));
     expect(execFileSync(path.join(shimDir, 'svall'), ['--help'], { cwd: other, encoding: 'utf8' })).toContain('Usage: svall');
+  });
+
+  it.each([
+    ['a script', (shim: string) => fs.writeFileSync(shim, '#!/bin/sh\necho mine\n')],
+    ['a link', (shim: string) => fs.symlinkSync('/opt/mine/svall', shim)],
+  ])('leaves %s of the user own at the shim, says so, and does not count it as out of date', async (_what, put) => {
+    const home = makeHome();
+    const shimDir = path.join(home, 'bin');
+    const shim = path.join(shimDir, 'svall');
+    fs.mkdirSync(shimDir);
+    put(shim);
+    const read = () => (fs.lstatSync(shim).isSymbolicLink() ? fs.readlinkSync(shim) : fs.readFileSync(shim, 'utf8'));
+    const before = read();
+    const o = { home, settingsPath: path.join(home, 'claude-settings.json'), launchAgentsDir: path.join(home, 'LaunchAgents'), shimDir, runtime, codex: codexPaths({ CODEX_HOME: path.join(home, 'codex') }), opencode: opencodeIn(home) };
+    const lines = await runSetup({ ...o, launchctl: false });
+    expect(read()).toBe(before);
+    expect(lines.some((l) => l.startsWith(`left ${shim}`))).toBe(true);
+    expect(fs.readdirSync(shimDir)).toEqual(['svall']);
+    expect(setupState(o).shimsStale).toBe(false);
+    expect(shimsCurrent(shimDir, runtime)).toBe(false);
   });
 
   it('calls the shims current while they are what setup writes now for this checkout', async () => {

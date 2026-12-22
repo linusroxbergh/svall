@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { AgentKind } from '@svall/protocol';
-import { CODEX_TRUST, claudeHooksCurrent, codexHooksCurrent, readCodexHooks, requireWritableHooks } from '@svall/svalld/agent-hooks';
+import { CODEX_TRUST, claudeHooksCurrent, codexHooksCurrent } from '@svall/svalld/agent-hooks';
 import { AGENTS, AGENT_KINDS, findAgents, mainAgent, onPath } from '@svall/svalld/agents';
 import { codexPaths } from '@svall/svalld/codex/install';
 import { opencodePaths, opencodePluginCurrent } from '@svall/svalld/opencode/install';
@@ -16,8 +16,8 @@ import { claudePaths, expandHome, resolvePaths, userPaths, type Paths } from '@s
 import { LOGIN_SHELL_TIMEOUT_MS, takeLoginEnv } from '@svall/svalld/login-env';
 import { LAUNCHD_LABEL, PRIVATE, SHIM, profileHome, profileLabel, profileOf } from '@svall/svalld/profile';
 import { ownRuntime, releaseRuntime, runtimeVersion, type Runtime } from '@svall/svalld/runtime';
-import { readJsonSettings, readOrUndefined } from '@svall/svalld/settings-file';
-import { cliCommand, refreshFleetPlists, runSetup, setupState, shimsCurrent, type SetupOptions, type SetupState } from '@svall/svalld/setup';
+import { readOrUndefined } from '@svall/svalld/settings-file';
+import { cliCommand, hookFiles, refreshFleetPlists, runSetup, setupState, shimsCurrent, type SetupOptions, type SetupState } from '@svall/svalld/setup';
 import { inheritingFleets, integrationsFor, projectsFolder, requireInstalledApp, setupPlan, staleFleets, suggestProjects } from '@svall/svalld/setup-plan';
 import { writableStartupFile } from '@svall/svalld/setup-path';
 import { fleetHomes } from '@svall/svalld/fleet-homes';
@@ -252,21 +252,18 @@ async function linuxSetup(t: Target, o: LinuxFlags, json: boolean): Promise<void
   // the agent CLIs the daemon's unit finds, which an ssh login's PATH may not reach
   const agents = findAgents(pre.agentPath ?? pre.pathEnv);
   const codex = codexPaths(env);
-  const claudeWanted = agents.includes('claude') || fs.existsSync(path.dirname(settingsPath));
-  const codexWanted = agents.includes('codex') || fs.existsSync(codex.dir);
-  // these throw on a file setup could not write back, so --check covers it too
-  const settings = claudeWanted ? readJsonSettings(settingsPath) : undefined;
-  const codexHooks = readCodexHooks(codex, codexWanted);
-  requireWritableHooks(t.home, settings, codexHooks);
+  const { integrations } = peekConfig(resolvePaths(t.home));
+  // throws on a file setup could not write back, so --check covers it too
+  const { settings, codexHooks, removals } = hookFiles({ home: t.home, settingsPath, codex, agents, integrations });
   if (o.check) {
     const notes: Check[] = [];
     // what a run of setup with the same flags would rewrite, as nothing else rewrites the Claude hooks or the shims
     const script = resolvePaths(t.home).hookScript;
-    if ((settings && !claudeHooksCurrent(settings.settings, t.home)) || (codexHooks && !codexHooksCurrent(codexHooks.settings, script))) {
+    if ((settings && !claudeHooksCurrent(settings.settings, t.home)) || (codexHooks && !codexHooksCurrent(codexHooks.settings, script)) || removals.length) {
       notes.push({ name: 'hooks', status: 'warn', detail: `missing or out of date: run ${SHIM} setup` });
     }
     const opencode = opencodePaths(env, os.homedir());
-    const opencodeWanted = (peekConfig(resolvePaths(t.home)).integrations?.includes('opencode') ?? true) && (agents.includes('opencode') || fs.existsSync(opencode.dir));
+    const opencodeWanted = (integrations?.includes('opencode') ?? true) && (agents.includes('opencode') || fs.existsSync(opencode.dir));
     if (opencodeWanted && !opencodePluginCurrent(readOrUndefined(opencode.plugin))) {
       notes.push({ name: 'opencode plugin', status: 'warn', detail: `missing or out of date: run ${SHIM} setup` });
     } else if (!opencodeWanted && fs.existsSync(opencode.plugin)) {

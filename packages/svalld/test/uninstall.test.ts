@@ -660,6 +660,44 @@ describe('runUninstall', () => {
     expect(fs.existsSync(path.join(f.launchAgentsDir, `${LAUNCHD_LABEL}.plist`))).toBe(false);
   });
 
+  it.each([
+    ['a permissions record that is not JSON', (f: ReturnType<typeof installed>) => fs.writeFileSync(path.join(path.dirname(f.settingsPath), 'svall-permissions.json'), '{ nope'), 'could not take back the svall permissions beside'],
+    ['a permissions.allow that is not a list', (f: ReturnType<typeof installed>) => fs.writeFileSync(f.settingsPath, JSON.stringify({ ...JSON.parse(fs.readFileSync(f.settingsPath, 'utf8')), permissions: { allow: 'all' } })), 'could not take back the svall permissions beside'],
+    ['a PATH record that is not JSON', (f: ReturnType<typeof installed>) => fs.writeFileSync(pathRecordFile(f.home), '{ nope'), 'could not take back the PATH lines'],
+    ['a trust record that is not JSON', (f: ReturnType<typeof installed>) => fs.writeFileSync(trustRecordFile(f.home), '{ nope'), 'could not take back the folder trust'],
+  ])('goes on past %s, and says what it left', async (_what, breakIt, said) => {
+    const f = installed();
+    await runSetup({ ...f.o, agents: ['claude'], svallPermissions: true });
+    breakIt(f);
+    const lines = await runUninstall(f.o);
+    expect(lines.some((l) => l.startsWith(said))).toBe(true);
+    expect(JSON.parse(fs.readFileSync(f.settingsPath, 'utf8')).hooks).toEqual(f.mine.hooks);
+    expect(fs.existsSync(path.join(f.launchAgentsDir, `${LAUNCHD_LABEL}.plist`))).toBe(false);
+    expect(fs.existsSync(path.join(f.shimDir, 'svall'))).toBe(false);
+  });
+
+  it.each([['on', 'yes', true], ['off', 'no', false]])('on Linux says how to turn lingering off while it is %s, and leaves it as it is', async (_state, linger, said) => {
+    const f = installed();
+    const unitDir = path.join(f.root, 'units');
+    fs.mkdirSync(unitDir);
+    fs.writeFileSync(path.join(unitDir, 'svall-svalld@private.service'), '[Service]\n');
+    const calls: string[][] = [];
+    const run: Run = async (cmd, args) => { calls.push([cmd, ...args]); return { stdout: cmd === 'loginctl' ? `Linger=${linger}\n` : '', stderr: '' }; };
+    const lines = await runUninstall({ ...f.o, platform: 'linux', unitDir, run, launchctl: true });
+    expect(lines.some((l) => l.includes(`loginctl disable-linger ${os.userInfo().username}`))).toBe(said);
+    expect(calls.filter(([cmd]) => cmd === 'loginctl').map((c) => c[1])).toEqual(['show-user']);
+  });
+
+  it('takes nothing from a Claude settings link whose file is gone, and removes the rest', async () => {
+    const f = installed();
+    await runSetup(f.o);
+    fs.rmSync(f.settingsPath);
+    fs.symlinkSync(path.join(f.root, 'gone.json'), f.settingsPath);
+    await runUninstall(f.o);
+    expect(fs.readlinkSync(f.settingsPath)).toBe(path.join(f.root, 'gone.json'));
+    expect(fs.existsSync(path.join(f.shimDir, 'svall'))).toBe(false);
+  });
+
   it('changes nothing when the Claude settings are not valid JSON', async () => {
     const f = installed();
     await runSetup(f.o);

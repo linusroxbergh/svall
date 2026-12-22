@@ -191,21 +191,39 @@ export const shimText = (r: Runtime): string => `#!/bin/sh\nexec ${cliCommand(r)
 // link from the folder a linked ~/.local/bin really is
 const releaseLink = (release: string): string => path.join(release, 'bin', 'svall');
 
+const linkOf = (file: string): string | undefined =>
+  (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() ? fs.readlinkSync(file) : undefined);
+
+const shimCurrent = (file: string, runtime: Runtime): boolean =>
+  (runtime.release ? linkOf(file) === releaseLink(runtime.release) : readOrUndefined(file) === shimText(runtime));
+
 /** Whether the shims hold what setup would write now to run `runtime`. */
-export const shimsCurrent = (shimDir: string, runtime: Runtime): boolean => shimNames(shimDir).every((name) => {
-  const file = path.join(shimDir, name);
-  if (runtime.release) return fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() === true && fs.readlinkSync(file) === releaseLink(runtime.release);
-  return fs.existsSync(file) && fs.readFileSync(file, 'utf8') === shimText(runtime);
-});
+export const shimsCurrent = (shimDir: string, runtime: Runtime): boolean => shimNames(shimDir).every((name) => shimCurrent(path.join(shimDir, name), runtime));
+
+const SHIM_MARKS = ['packages/cli/src/main.ts', 'Contents/Resources/runtime/svall.mjs'];
+const RELEASE_DIR = path.join('share', 'svall');
+
+/** Whether setup wrote `file`: a link into an installed release, or a script that runs a checkout's or the app's CLI. */
+export function ownShim(file: string): boolean {
+  if (linkOf(file)?.includes(RELEASE_DIR)) return true;
+  const text = readOrUndefined(file);
+  return text !== undefined && SHIM_MARKS.some((m) => text.includes(m));
+}
+
+const foreignShim = (file: string): boolean => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined && !ownShim(file);
 
 // a companion release is reached through `current`, so an upgrade that moves it needs no new shim
 function writeShims(shimDir: string, runtime: Runtime): string[] {
   fs.mkdirSync(shimDir, { recursive: true });
   return shimNames(shimDir).map((name) => {
     const shim = path.join(shimDir, name);
-    fs.rmSync(shim, { force: true });
-    if (runtime.release) fs.symlinkSync(releaseLink(runtime.release), shim);
-    else fs.writeFileSync(shim, shimText(runtime), { mode: 0o755 });
+    if (foreignShim(shim)) return `left ${shim}, which Svall did not write: move it away and run setup again to have ${name} run Svall`;
+    if (runtime.release) {
+      const tmp = `${shim}.${process.pid}.tmp`;
+      fs.rmSync(tmp, { force: true });
+      fs.symlinkSync(releaseLink(runtime.release), tmp);
+      fs.renameSync(tmp, shim);
+    } else writeDurable(shim, Buffer.from(shimText(runtime)), { mode: 0o755 });
     return `shim -> ${shim}`;
   });
 }
@@ -246,25 +264,32 @@ export type SetupOptions = {
 
 export type SetupState = { settings?: JsonSettings; codexHooks?: JsonSettings; opencodeWanted: boolean; removals: Removal[]; hooksStale: boolean; shimsStale: boolean; plistStale: boolean; permissionsStale: boolean };
 
+const wants = (o: { integrations?: AgentKind[] }, k: AgentKind): boolean => !o.integrations || o.integrations.includes(k);
+
+/** The Claude settings and Codex hooks setup writes, for the agents found here and left on, and what it takes out of the
+ *  others' files, each read and checked first; throws on one it could not write back. */
+export function hookFiles(o: Pick<SetupOptions, 'home' | 'settingsPath' | 'codex' | 'agents' | 'integrations'>): { settings?: JsonSettings; codexHooks?: JsonSettings; removals: Removal[] } {
+  const claudeWanted = wants(o, 'claude') && (!o.agents || o.agents.includes('claude') || fs.existsSync(path.dirname(o.settingsPath)));
+  const codexWanted = wants(o, 'codex') && (!!o.agents?.includes('codex') || fs.existsSync(o.codex.dir));
+  const settings = claudeWanted ? readJsonSettings(o.settingsPath) : undefined;
+  const codexHooks = readCodexHooks(o.codex, codexWanted);
+  requireWritableHooks(o.home, settings, codexHooks);
+  return { settings, codexHooks, removals: hookRemovals({ ...o, claudeWanted, codexWanted }) };
+}
+
 /** What setup finds for the private fleet at `o.home`: the agent files it would write, read and checked before anything
  *  is written, and which of the hooks, the shims, the plist and the svall permissions it would change. Throws on a file it could not write back. */
 export function setupState(o: SetupOptions): SetupState {
-  const wants = (k: AgentKind, fallback: boolean) => fallback && (!o.integrations || o.integrations.includes(k));
-  const claudeWanted = wants('claude', !o.agents || o.agents.includes('claude') || fs.existsSync(path.dirname(o.settingsPath)));
-  const codexWanted = wants('codex', !!o.agents?.includes('codex') || fs.existsSync(o.codex.dir));
-  const settings = claudeWanted ? readJsonSettings(o.settingsPath) : undefined;
-  const codexHooks = readCodexHooks(o.codex, codexWanted);
-  const opencodeWanted = wants('opencode', !!o.agents?.includes('opencode') || fs.existsSync(o.opencode.dir));
+  const { settings, codexHooks, removals } = hookFiles(o);
+  const opencodeWanted = wants(o, 'opencode') && (!!o.agents?.includes('opencode') || fs.existsSync(o.opencode.dir));
   const opencodeStale = opencodeWanted ? !opencodePluginCurrent(readOrUndefined(o.opencode.plugin)) : fs.existsSync(o.opencode.plugin);
-  requireWritableHooks(o.home, settings, codexHooks);
-  const removals = hookRemovals({ ...o, claudeWanted, codexWanted });
   const agents = [...(settings ? ['claude'] : []), ...(codexHooks ? ['codex'] : [])];
   if (o.svallPermissions !== undefined) requireSvallPermissions(o.settingsPath, o.codex.dir, o.svallPermissions, agents);
   return {
     settings, codexHooks, opencodeWanted, removals,
     hooksStale: !!settings && !claudeHooksCurrent(settings.settings, o.home)
       || !!codexHooks && !codexHooksCurrent(codexHooks.settings, resolvePaths(o.home).hookScript) || removals.length > 0 || opencodeStale,
-    shimsStale: !shimsCurrent(o.shimDir, o.runtime),
+    shimsStale: shimNames(o.shimDir).map((name) => path.join(o.shimDir, name)).some((shim) => !shimCurrent(shim, o.runtime) && !foreignShim(shim)),
     plistStale: !plistCurrent({ home: o.home, label: LAUNCHD_LABEL, launchAgentsDir: o.launchAgentsDir, runtime: o.runtime }),
     permissionsStale: !!o.svallPermissions && svallPermissionsStale(o.settingsPath, o.codex.dir, agents),
   };

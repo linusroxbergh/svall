@@ -3,25 +3,33 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { removeSetupPaths, startupFile, setupPath } from './setup-path.js';
+import { pathRecordFile, removeSetupPaths, startupFile, setupPath } from './setup-path.js';
 import { setSvallPermissions } from './svall-permissions.js';
 import { removeOwnedTrust, trustRecordFile } from './placement/trust.js';
 import { unmergeHooks, unmergeStatusLine } from './agent-hooks.js';
 import { codexPaths, type CodexPaths } from './codex/install.js';
 import { fleetHomes } from './fleet-homes.js';
-import { SystemdError, daemonReload, disableUnit, realRun, type Run } from './linux/service.js';
+import { SystemdError, daemonReload, disableUnit, lingerState, realRun, type Run } from './linux/service.js';
 import { agentHomesEnv, ourUnits } from './linux/setup.js';
 import { fleetOrigin, portsServing, resolveTailscale, unserve, type MobileDeps } from './mobile.js';
 import { opencodePaths, removeOpencodePlugin, type OpencodePaths } from './opencode/install.js';
 import { claudePaths, resolvePaths } from './paths.js';
 import { BUNDLE_ID, LAUNCHD_LABEL, SHIM } from './profile.js';
 import { readJsonSettings, readOrUndefined, requireWritable, writeJsonSettings, type JsonSettings } from './settings-file.js';
-import { shimNames } from './setup.js';
+import { ownShim, shimNames } from './setup.js';
 import { resolveTmux } from './tmux/tmux.js';
 
 const exec = promisify(execFile);
-const SHIM_MARKS = ['packages/cli/src/main.ts', 'Contents/Resources/runtime/svall.mjs'];
-const RELEASE_DIR = path.join('share', 'svall');
+
+// one step that fails must not cost the user the steps after it, or the report of the ones before
+async function attempt(done: string[], what: string, step: () => string[] | Promise<string[]>): Promise<void> {
+  try { done.push(...await step()); } catch (e) { done.push(`could not ${what}: ${(e as Error).message}`); }
+}
+
+const remove = (done: string[], file: string, note = ''): Promise<void> => attempt(done, `remove ${file}${note}`, () => {
+  fs.rmSync(file, { recursive: true, force: true });
+  return [`removed ${file}${note}`];
+});
 
 const isAgentPlist = (f: string): boolean => f.startsWith(`${LAUNCHD_LABEL}.`) && f.endsWith('.plist');
 
@@ -103,35 +111,34 @@ export async function removeUnits(o: { unitDir: string; systemctl: boolean; run:
   for (const unit of units) {
     // a daemon that would not stop keeps running without its unit, so say so rather than claim it went
     if (o.systemctl) await disableUnit(o.run, unit).catch((e: SystemdError) => { done.push(`could not stop ${unit}: ${e.message}`); });
-    fs.rmSync(path.join(o.unitDir, unit), { force: true });
-    done.push(`removed ${path.join(o.unitDir, unit)}`);
+    await remove(done, path.join(o.unitDir, unit));
   }
-  if (units.length && o.systemctl) await daemonReload(o.run).catch(() => {});
+  if (!units.length || !o.systemctl) return done;
+  await daemonReload(o.run).catch(() => {});
+  // setup turns lingering on, but the account may have had it on before
+  const { username } = os.userInfo();
+  if (await lingerState(o.run, username).then((l) => l.linger, () => false)) {
+    done.push(`${username}'s services still run while logged out, which setup turns on; if nothing else needs it: loginctl disable-linger ${username}`);
+  }
   return done;
 }
 
 // the releases setup installed, the companions a controller fetched and the units' logs; anything else under the prefix stays
-function removeReleases(prefix: string): string[] {
+async function removeReleases(prefix: string): Promise<string[]> {
   const done: string[] = [];
   for (const name of ['releases', 'current', 'companions', 'log']) {
     const p = path.join(prefix, name);
     if (!fs.lstatSync(p, { throwIfNoEntry: false })) continue;
-    fs.rmSync(p, { recursive: true, force: true });
-    done.push(`removed ${p}`);
+    await remove(done, p);
   }
   return done;
 }
 
-// only a shim of ours: one pointing into an installed release, or one that runs a checkout's or the app's CLI
-function removeShims(shimDir: string): string[] {
+async function removeShims(shimDir: string): Promise<string[]> {
   const done: string[] = [];
   for (const name of shimNames(shimDir)) {
     const shim = path.join(shimDir, name);
-    const link = fs.lstatSync(shim, { throwIfNoEntry: false })?.isSymbolicLink() ? fs.readlinkSync(shim) : undefined;
-    const text = readOrUndefined(shim);
-    if (!(link?.includes(RELEASE_DIR) || (text && SHIM_MARKS.some((m) => text.includes(m))))) continue;
-    fs.rmSync(shim, { force: true });
-    done.push(`removed ${shim}`);
+    if (ownShim(shim)) await remove(done, shim);
   }
   return done;
 }
@@ -174,29 +181,33 @@ export async function runUninstall(o: {
   for (const [current, take] of edits) requireWritable(current, take(current.settings), removing(current, take(current.settings)));
   const done = await quitApp(o.homes, o.app, `${SHIM} uninstall`, o.skipPid);
   for (const [{ file }, take, what] of edits) {
-    // read again, as an agent may write its file while the app takes its time to quit
-    const current = readJsonSettings(file);
-    const next = take(current.settings);
-    if (removing(current, next)) {
+    await attempt(done, `take Svall's hooks out of ${file}`, () => {
+      // read again, as an agent may write its file while the app takes its time to quit
+      const current = readJsonSettings(file);
+      const next = take(current.settings);
+      if (!removing(current, next)) return writeJsonSettings(current, next, what);
       fs.rmSync(file);
-      done.push(`removed ${file}`);
-    } else done.push(...writeJsonSettings(current, next, what));
+      return [`removed ${file}`];
+    });
   }
-  for (const file of settingsPaths) done.push(...setSvallPermissions(file, o.codex.dir, false, []));
-  done.push(...removeSetupPaths(o.home));
+  for (const file of settingsPaths) await attempt(done, `take back the svall permissions beside ${file}`, () => setSvallPermissions(file, o.codex.dir, false, []));
+  await attempt(done, `take back the PATH lines ${pathRecordFile(o.home)} lists`, () => removeSetupPaths(o.home));
   for (const shell of o.userHome ? ['zsh', 'bash', 'fish'] : []) {
-    const file = startupFile(o.userHome!, shell, shell === 'zsh' ? process.env.ZDOTDIR : undefined, process.env.XDG_CONFIG_HOME);
-    if (file && fs.existsSync(file)) done.push(...setupPath(file, o.shimDir, shell === 'fish', true));
+    await attempt(done, `take Svall's PATH line out of the ${shell} startup file`, () => {
+      const file = startupFile(o.userHome!, shell, shell === 'zsh' ? process.env.ZDOTDIR : undefined, process.env.XDG_CONFIG_HOME);
+      return file && fs.existsSync(file) ? setupPath(file, o.shimDir, shell === 'fish', true) : [];
+    });
   }
   // Older setup runs may have used another bash fallback or the default fish config home.
   for (const file of o.userHome ? ['.bash_profile', '.bash_login', '.profile', '.config/fish/conf.d/svall.fish'].map((f) => path.join(o.userHome!, f)) : []) {
-    if (fs.existsSync(file)) done.push(...setupPath(file, o.shimDir, false, true));
+    if (fs.existsSync(file)) await attempt(done, `take Svall's PATH line out of ${file}`, () => setupPath(file, o.shimDir, false, true));
   }
-  done.push(...removeOpencodePlugin(o.opencode));
-  if (agentHomes.XDG_CONFIG_HOME) done.push(...removeOpencodePlugin(opencodePaths(agentHomes)));
-  done.push(...await unserveFleets(o.homes, o.mobile));
+  for (const plugin of [o.opencode, ...(agentHomes.XDG_CONFIG_HOME ? [opencodePaths(agentHomes)] : [])]) {
+    await attempt(done, `remove ${plugin.plugin}`, () => removeOpencodePlugin(plugin));
+  }
+  await attempt(done, 'turn off the phone links', () => unserveFleets(o.homes, o.mobile));
 
-  if (linux) done.push(...await removeUnits({ unitDir: o.unitDir!, systemctl: o.launchctl, run: o.run ?? realRun }));
+  if (linux) await attempt(done, `remove the units in ${o.unitDir}`, () => removeUnits({ unitDir: o.unitDir!, systemctl: o.launchctl, run: o.run ?? realRun }));
   const agents = !linux && fs.existsSync(o.launchAgentsDir) ? fs.readdirSync(o.launchAgentsDir).filter(isAgentPlist).sort() : [];
   for (const name of agents) {
     const plist = path.join(o.launchAgentsDir, name);
@@ -204,8 +215,7 @@ export async function runUninstall(o: {
     if (o.launchctl && await exec('launchctl', ['bootout', `gui/${os.userInfo().uid}`, plist]).then(() => false, () => true)) {
       done.push(`could not stop ${name}; it may still be running`);
     }
-    fs.rmSync(plist, { force: true });
-    done.push(`removed ${plist}`);
+    await remove(done, plist);
   }
   // a robot's agent would run on in tmux, spending usage with no app left to show it; a companion's server is
   // stopped by the tmux its release carries, so before the release goes
@@ -217,27 +227,28 @@ export async function runUninstall(o: {
       () => { done.push(`could not stop tmux server ${sock}`); },
     );
   }
-  for (const home of new Set([o.home, ...o.homes])) done.push(...await removeOwnedTrust(trustRecordFile(home), o.userHome ?? os.homedir()));
+  for (const home of new Set([o.home, ...o.homes])) {
+    await attempt(done, `take back the folder trust ${trustRecordFile(home)} lists`, () => removeOwnedTrust(trustRecordFile(home), o.userHome ?? os.homedir()));
+  }
   // the keys a home's mirror copied into the agent files its daemons wrote, now that nothing runs to write them back; the
   // mirror is loaded here, as it leads through docs-sync to the fleet, which loads this one
   const { takeBackCopies } = await import('./placement/mirror-apply.js');
   const env = linux ? agentHomes : process.env;
   const agentFiles = { homedir: os.homedir(), claudeDir: claudePaths(env).dir, claudeJson: claudePaths(env).json, codexDir: codexPaths(env).dir, opencodeDir: opencodePaths(env).dir };
-  for (const home of o.homes) done.push(...await takeBackCopies({ ...agentFiles, stateFile: resolvePaths(home).mirrorState }));
+  for (const home of o.homes) {
+    const stateFile = resolvePaths(home).mirrorState;
+    await attempt(done, `take back the keys Svall copied, which ${stateFile} lists`, () => takeBackCopies({ ...agentFiles, stateFile }));
+  }
   // a worker's phone.json holds its home's push signing key and devices
   for (const home of o.homes) {
     const { phone } = resolvePaths(home);
-    if (!fs.existsSync(phone)) continue;
-    fs.rmSync(phone, { force: true });
-    done.push(`removed ${phone}, the phone keys its home copied`);
+    if (fs.existsSync(phone)) await remove(done, phone, ', the phone keys its home copied');
   }
-  if (o.prefix) done.push(...removeReleases(o.prefix));
+  if (o.prefix) await attempt(done, `remove the releases in ${o.prefix}`, () => removeReleases(o.prefix!));
   // where host add uploads and stages a release
-  if (linux && o.cache && fs.existsSync(o.cache)) {
-    fs.rmSync(o.cache, { recursive: true, force: true });
-    done.push(`removed ${o.cache}`);
-  }
-  return [...done, ...removeShims(o.shimDir)];
+  if (linux && o.cache && fs.existsSync(o.cache)) await remove(done, o.cache);
+  await attempt(done, `remove the shims in ${o.shimDir}`, () => removeShims(o.shimDir));
+  return done;
 }
 
 /** Each fleet home's folder of copies of a person's own agent files. */
