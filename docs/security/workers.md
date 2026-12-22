@@ -355,7 +355,7 @@ reset and kill a move, a worker or an install makes, with what authorises it:
   `Imported session: <id>` line that import prints, and `-s`. The destination's release of the robot's agent must be
   at least the source's, since an older one may not read what a newer one wrote.
 - **What a new release can break.** A release that moves a session's files, or changes `--resume` or `resume`, fails
-  to resume on the destination: the robot shows the error on its card with **Retry**, its transcript kept. An
+  to resume on the destination: the robot shows the error in its terminal with **Try again**, its transcript kept. An
   OpenCode release that changes its export or import fails the move before its commit, and the robot reopens where it
   was.
 - **For each new Claude Code, Codex or OpenCode release:** record a fixture from it under

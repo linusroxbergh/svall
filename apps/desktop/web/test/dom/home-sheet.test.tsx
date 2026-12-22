@@ -638,7 +638,7 @@ describe('a move nothing is driving', () => {
     fireEvent.click(screen.getByTestId('home-move-retry'));
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home-retry', args: { name: '' } });
     act(() => { store.getState().hostDone('home-retry', 1); });
-    expect(screen.getByTestId('home-move-abort').dataset.tip).toBe('Works once the machine that holds the move says it was not taken');
+    expect(screen.getByTestId('home-move-abort').dataset.tip).toBe('Can be called off only while studio answers and has not taken the fleet');
     fireEvent.click(screen.getByTestId('home-move-abort'));
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home-abort', args: { name: '' } });
   });
@@ -662,6 +662,7 @@ describe('a move nothing is driving', () => {
     const said = (await screen.findByTestId('home-move-banner')).textContent;
     expect(said).toContain('moving to this Mac');
     expect(said).not.toContain('linus-mbp');
+    expect(screen.getByTestId('home-move-abort').dataset.tip).toBe('Can be called off only while this Mac has not taken the fleet');
   });
 
   it('a poll that fails keeps the move it last heard of, its buttons and its words, until one answers', async () => {
