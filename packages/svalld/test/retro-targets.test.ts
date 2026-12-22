@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { realPath } from '../src/paths.js';
-import { fitTargets, inventory, type Target } from '../src/retro/targets.js';
+import { inventory, type Target } from '../src/retro/targets.js';
 import { cleanHomes, makeHome } from './helpers.js';
 
 afterEach(cleanHomes);
@@ -131,24 +131,5 @@ describe('inventory', () => {
     expect(ts['skill:prepush'].review).toBe(true);
     expect(ts['skill:ship-it'].review).toBe(false);
     expect(ts['rule:~/.claude/rules/review.md'].review).toBe(false);
-  });
-});
-
-describe('fitTargets', () => {
-  it('fitTargets stays under the cap', async () => {
-    const home = makeHome();
-    // 400, 4000 and 200 characters: 100, 1000 and 50 tokens at 4 characters a token
-    put(path.join(home, '.claude/skills/a/SKILL.md'), 'a'.repeat(400));
-    put(path.join(home, '.claude/skills/big/SKILL.md'), 'b'.repeat(4000));
-    put(path.join(home, '.claude/skills/c/SKILL.md'), 'c'.repeat(200));
-    const ts = byId(await inventory({ ...dirs(home), repos: [], homeCwd: path.join(home, '.svall/home'), isGitWithRemote: noRemote }));
-    const [a, big, c] = [ts['skill:a'], ts['skill:big'], ts['skill:c']];
-
-    // one entry per note naming it: c is named most, then big, then a
-    const kept = fitTargets([a, big, c, big, c, c], 160, 4);
-
-    expect(kept.map((t) => t.id)).toEqual(['skill:c', 'skill:a']);
-    expect(fitTargets([a, c], 1000, 4).map((t) => t.id)).toEqual(['skill:a', 'skill:c']);
-    expect(fitTargets([big], undefined, 4)).toEqual([big]);
   });
 });

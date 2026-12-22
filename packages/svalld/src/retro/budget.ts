@@ -86,15 +86,6 @@ function callCost(c: CallSize, agent: AgentKind, price: Price): Range {
 
 const sum = (ranges: Range[]): Range => ({ min: ranges.reduce((n, r) => n + r.min, 0), max: ranges.reduce((n, r) => n + r.max, 0) });
 
-/** What a run holds back before it reads: the synthesis and verify at their caps; and what reading every session may take. */
-export function capOf(work: Work, agent: AgentKind): { reserved: number; reading: number } {
-  if (!work.sessions) return { reserved: 0, reading: 0 };
-  return {
-    reserved: callTokens(work.synthesis, agent).max + work.verify.reduce((n, c) => n + callTokens(c, agent).max, 0),
-    reading: [...work.cards, ...work.labels].reduce((n, c) => n + callTokens(c, agent).max, 0),
-  };
-}
-
 /** What a preset would take on the plan's work: tokens, typical and cap, and cost when every role's model has a price. */
 export function estimate(work: Work, p: PresetPick, agent: AgentKind): Preset & { verify: Preset['read'] } {
   // with nothing to read there are no groups, and neither the synthesis nor the verify is called
