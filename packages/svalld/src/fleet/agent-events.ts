@@ -6,7 +6,7 @@ import { applyHook, applyStatus, type Slot } from '../agent/reducer.js';
 import { readTail } from '../agent/transcript.js';
 import { underCodexServer } from '../codex/server.js';
 import type { Config } from '../config.js';
-import { briefReply } from '../context/brief.js';
+import { asksReminder, briefReply } from '../context/brief.js';
 import { expandPointers } from '../context/launch.js';
 import type { Proc } from '../dormancy.js';
 import type { RefreshLinks } from '../fleet.js';
@@ -15,6 +15,7 @@ import { resolveRepo } from '../links/git.js';
 import type { Logger } from '../log.js';
 import { appendSessions, currentLines, readSessions, sessionLines, type SessionLine } from '../retro/sessions.js';
 import type { Store } from '../store.js';
+import { userSaid } from './relay.js';
 
 type Deps = {
   store: Store; config: Config; log: Logger; render: (island: Island, c?: Robot, term?: 2) => string; refreshLinks: RefreshLinks;
@@ -99,6 +100,13 @@ export class AgentEvents {
           const r = briefReply(e.hook.name, island ? this.deps.render(island, c, ev.term) : '', next.agent.brief, e.hook.backend === 'opencode');
           if (r.delivered !== undefined) next.agent.brief = r.delivered;
           reply = r.reply;
+          // the second terminal's agent saves no asks and cannot resolve them
+          const open = c.asks?.open ?? [];
+          const asks = e.hook.name === 'UserPromptSubmit' && ev.term !== 2 && e.hook.prompt && userSaid(e.hook.prompt.text) ? asksReminder(open, next.agent.asksTold) : '';
+          if (asks) {
+            reply = reply ? `${reply}\n\n${asks}` : asks;
+            next.agent.asksTold = Math.max(...open.map((a) => a.n));
+          }
         }
         return next;
       };

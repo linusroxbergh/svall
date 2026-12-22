@@ -408,6 +408,16 @@ runIf('Fleet agents', () => {
     expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'UserPromptSubmit' } })).toBeUndefined();
   });
 
+  it('names a robot its open asks on the prompt after one is saved, below any change to its context', async () => {
+    const { fleet } = await boot();
+    const c = await fleet.createRobot({ islandId: fleet.createIsland({ name: 'x' }).id, cwd: '/tmp' });
+    await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'SessionStart', sessionId: 's', transcriptPath: '/t.jsonl' } });
+    fleet.addAsk(c.id, 'Deploy target', 'Staging or production?');
+    fleet.updateRobot(c.id, { instructions: 'in Spanish' });
+    expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'UserPromptSubmit', prompt: { id: 'p1', text: 'staging' } } }))
+      .toBe('# Svall context changed\n+ Robot instructions: in Spanish\n\nYour open asks: 1 Deploy target. Run `svall robot resolve <number>` for each that this message answers or that no longer applies.');
+  });
+
   it('gives a robot its agent profile from its first SessionStart, and the whole new one when it changes', async () => {
     const { fleet, home } = await boot();
     const profiles = resolvePaths(home).agentProfiles;

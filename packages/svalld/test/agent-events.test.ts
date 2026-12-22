@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Robot } from '@svall/protocol';
+import { robotMessage, robotNotice, type Robot } from '@svall/protocol';
 import { Config } from '../src/config.js';
-import type { Proc } from '../src/dormancy.js';
+import { RESUME_NOTE, type Proc } from '../src/dormancy.js';
 import { AgentEvents } from '../src/fleet/agent-events.js';
 import type { HookEvent } from '../src/hooks/receiver.js';
 import { resolvePaths } from '../src/paths.js';
@@ -44,6 +44,40 @@ function events(procs: Proc[], delayMs = 20, failures = 0) {
   const sessions = () => (fs.existsSync(paths.retroSessions) ? fs.readFileSync(paths.retroSessions, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as object) : []);
   return { store, hook, said, reads: () => reads, ev, sessions, paths };
 }
+
+describe('AgentEvents and a robot\'s open asks', () => {
+  it('names them on the first prompt after one is saved, and on no later one until another is', async () => {
+    const { store, hook } = events([]);
+    const prompt = () => hook('UserPromptSubmit', 0, { backend: 'claude', prompt: { id: 'p', text: 'go on' } });
+    // a home whose clock is behind this machine's stamps an ask before the prompt it follows
+    const save = (n: number, label: string) => store.update((d) => { (d.robots.c_a.asks ??= { next: 1, open: [] }).open.push({ n, label, text: 't', at: 1 }); });
+    await hook('SessionStart', 0, { backend: 'claude' });
+    expect(await prompt()).toBeUndefined();
+    save(1, 'Deploy target');
+    expect(await prompt()).toMatch(/^Your open asks: 1 Deploy target\. Run `svall robot resolve <number>`/);
+    expect(await prompt()).toBeUndefined();
+    save(2, 'Merge');
+    expect(await prompt()).toMatch(/^Your open asks: 1 Deploy target; 2 Merge\. /);
+    expect(await prompt()).toBeUndefined();
+  });
+
+  it('waits for the user\'s prompt, past a robot\'s message, svalld\'s line, a resume\'s note and a prompt nobody typed', async () => {
+    const { store, hook } = events([]);
+    const prompt = (text?: string) => hook('UserPromptSubmit', 0, { backend: 'claude', ...(text && { prompt: { id: 'p', text } }) });
+    await hook('SessionStart', 0, { backend: 'claude' });
+    store.update((d) => { d.robots.c_a.asks = { next: 2, open: [{ n: 1, label: 'Merge', text: 't', at: 1 }] }; });
+    const bob = { name: 'bob', id: 'c_abc123' };
+    for (const text of [robotMessage(bob, 'hi'), robotNotice(bob, 'is done'), RESUME_NOTE, undefined]) expect(await prompt(text)).toBeUndefined();
+    expect(await prompt('staging')).toMatch(/^Your open asks: 1 Merge\. /);
+  });
+
+  it('names none to the second terminal\'s agent', async () => {
+    const { store, hook } = events([]);
+    store.update((d) => { d.robots.c_a.second = { cwd: '/tmp', unread: false }; d.robots.c_a.asks = { next: 2, open: [{ n: 1, label: 'Merge', text: 't', at: Date.now() }] }; });
+    await hook('SessionStart', 0, { backend: 'claude', term: 2 });
+    expect(await hook('UserPromptSubmit', 0, { backend: 'claude', term: 2, prompt: { id: 'p', text: 'go on' } })).toBeUndefined();
+  });
+});
 
 describe('AgentEvents and the shared codex server', () => {
   it('reads the process list once for the events that arrive together, and says once whose hooks it drops', async () => {

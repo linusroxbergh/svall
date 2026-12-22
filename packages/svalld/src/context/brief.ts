@@ -1,4 +1,4 @@
-import { ellipsis, INSTRUCTIONS_MAX, linkGlyph, type BrowserTab, type Robot, type ContextItem, type Island } from '@svall/protocol';
+import { ellipsis, INSTRUCTIONS_MAX, linkGlyph, type Ask, type BrowserTab, type Robot, type ContextItem, type Island } from '@svall/protocol';
 import type { AgentProfile } from '../agent-profiles.js';
 import type { DocEntry, DocFolder } from '../docs.js';
 import type { HookName } from '../hooks/receiver.js';
@@ -102,6 +102,17 @@ const ASKS = [
 ];
 // the second terminal's agent saves none, as the user's reply on an ask goes to the first
 const CHAT_ASKS = ['- What the user must decide: one bullet each, saying what it is, why it is theirs, and what you would do.'];
+
+// as many as keep the line, under a brief at its longest, within what Claude Code shows of a hook reply
+const ASKS_NAMED = 8;
+/** What the user's prompt tells a robot of its open asks once one is numbered past `told`, the highest it was reminded of: the
+ *  user most likely answers it now, and the rule to resolve reached the session once, long before. */
+export function asksReminder(open: Ask[], told = 0): string {
+  if (!open.some((a) => a.n > told)) return '';
+  const more = open.length - ASKS_NAMED;
+  const named = open.slice(-ASKS_NAMED).map((a) => `${a.n} ${a.label}`).join('; ');
+  return `Your open asks: ${named}${more > 0 ? `; and ${more} older` : ''}. Run \`svall robot resolve <number>\` for each that this message answers or that no longer applies.`;
+}
 
 // when a robot hands work to another; the how is in `svall robot new --help`, and the home island's crew has its own rules
 const crewLines = (island: Island, c: Robot, asks: string[]): string[] => [

@@ -93,6 +93,8 @@ export const Agent = z.object({
   // the newest prompt Claude Code accepted, from its UserPromptSubmit hook; the transcript lands after it, so the last
   // command reads this until then
   lastPrompt: z.object({ id: z.string(), text: z.string(), at: z.number() }).optional(),
+  // the highest number among the open asks the agent was last reminded of
+  asksTold: z.number().int().optional(),
   lastActivityAt: z.number(),
   // the agent process the session runs in; a `claude -p` nested inside it shares the robot, not the process
   pid: z.number().int().optional(),
