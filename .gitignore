@@ -2,6 +2,9 @@
 node_modules/
 *.tsbuildinfo
 .env
+.dev.vars
+.wrangler/
+*.pem
 .claude/worktrees/
 .claude/settings.local.json
 .claude/skills/

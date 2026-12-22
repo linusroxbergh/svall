@@ -6,6 +6,9 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -47,8 +50,6 @@ jobs:
         run: |
           scripts/ghostty-kit.sh fetch
           ln -sfn "$PWD/vendor/ghostty-kit/GhosttyKit.xcframework" apps/desktop/mac/GhosttyKit.xcframework
-        env:
-          GH_TOKEN: ${{ github.token }}
       - if: matrix.shard == 1
         run: swift test --package-path apps/desktop/mac
 

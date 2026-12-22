@@ -7,7 +7,6 @@
   },
   "ignore": ["vendor/**"],
   "ignoreFiles": ["**/*.d.mts"],
-  "ignoreDependencies": ["wrangler"],
-  "ignoreBinaries": ["ar", "ditto", "hdiutil", "iconutil", "infocmp", "magick", "screencapture", "script", "sips", "ssh-keygen", "svall", "swiftc"],
+  "ignoreBinaries": ["ar", "hdiutil", "iconutil", "infocmp", "magick", "screencapture", "script", "sips", "svall", "swiftc"],
   "ignoreExportsUsedInFile": { "type": true, "interface": true }
 }
