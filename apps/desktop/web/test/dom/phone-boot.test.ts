@@ -281,17 +281,31 @@ test('a pairing the Mac never answers holds the socket back no longer than 2.5 s
 test('a page opened with a pass posts it, then asks for the manifest with its cookie, then opens the socket', async () => {
   let paired = () => {};
   const posts: [string, RequestInit][] = [];
-  vi.stubGlobal('fetch', (url: string, init: RequestInit) => { posts.push([url, init]); return new Promise<Response>((r) => { paired = () => r(new Response(null, { status: 204 })); }); });
-  vi.stubGlobal('location', { protocol: 'https:', host: 'fleet.ts.net', pathname: '/', hash: '#p4ss', reload });
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => { posts.push([url, init]); return new Promise<Response>((r) => { paired = () => r(new Response(null, { status: 204, headers: { 'svall-pair-cookie': 'fleet' } })); }); });
+  vi.stubGlobal('location', { protocol: 'https:', host: 'fleet.ts.net', pathname: '/phone', search: '?a=1', hash: '#p4ss', reload });
+  const replace = vi.fn();
+  vi.stubGlobal('history', { state: { tab: 1 }, replaceState: replace });
   document.head.replaceChildren();
   await start();
   expect(posts).toEqual([['/pair', { method: 'POST', body: 'p4ss' }]]);
   expect(document.head.querySelector('link[rel=manifest]')).toBeNull();
   expect(Socket.all).toHaveLength(0);
+  expect(replace).not.toHaveBeenCalled();
   paired();
   await vi.waitFor(() => expect(Socket.all).toHaveLength(1));
+  expect(replace).toHaveBeenCalledExactlyOnceWith({ tab: 1 }, '', '/phone?a=1');
   const link = document.head.querySelector('link[rel=manifest]')!;
   expect([link.getAttribute('href'), link.getAttribute('crossorigin')]).toEqual(['/manifest.webmanifest', 'use-credentials']);
+});
+
+test.each([new Response(null, { status: 204 }), new Response(null, { status: 403, headers: { 'svall-pair-cookie': 'fleet' } })])('a legacy or refused pairing keeps the pass in the address', async (response) => {
+  vi.stubGlobal('fetch', async () => response);
+  vi.stubGlobal('location', { protocol: 'https:', host: 'fleet.ts.net', pathname: '/', search: '', hash: '#p4ss', reload });
+  const replace = vi.fn();
+  vi.stubGlobal('history', { state: null, replaceState: replace });
+  await start();
+  await vi.waitFor(() => expect(Socket.all).toHaveLength(1));
+  expect(replace).not.toHaveBeenCalled();
 });
 
 test('a patch that does not apply fetches the whole fleet again', async () => {
