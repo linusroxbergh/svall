@@ -18,12 +18,14 @@ import { svallExe } from '../release.js';
 import type { Store } from '../store.js';
 import { shq } from '../text.js';
 import { Inventory, RobotSync, Snapshot } from '../worker/snapshot.js';
-import { inFull, SshMaster } from './ssh.js';
+import { inFull, loginRefused, SshMaster } from './ssh.js';
 import { answerCall, LinkStream, MAX_LINE } from './stream.js';
 
-/** How often the home pings a worker; a ping still unanswered at the next beat closes the link. A worker closes a link
- *  silent for three beats, so a change here needs a new PROTOCOL_VERSION. */
+/** How often the home pings a worker. Either end closes a link silent for three beats, so a change here needs a new
+ *  PROTOCOL_VERSION. */
 export const HEARTBEAT_MS = 15_000;
+/** How long nothing may arrive on a link: room for a ping or its pong to pass the parts of a blob queued before it. */
+export const SILENT_MS = 3 * HEARTBEAT_MS;
 const FIRST_RETRY_MS = 1_000;
 const LAST_RETRY_MS = 60_000;
 const PUSH_AFTER_MS = 250;
@@ -140,7 +142,6 @@ export class WorkerLink {
   // the newest snapshot the worker has taken, and who waits for one
   private taken = 0;
   private takers: { version: number; done(): void }[] = [];
-  private answered = true;
   // who waits in `linked`
   private linkers: ((linked: boolean) => void)[] = [];
   private heartbeat?: NodeJS.Timeout;
@@ -354,14 +355,15 @@ export class WorkerLink {
     try {
       // read at each try: issuing a new token replaces the one the worker accepts
       token = tokenFor(this.o.paths, this.machine);
-      if (!token) return this.lost(`no token for ${this.name} in ${this.o.paths.workersFile}`, false);
+      if (!token) return this.lost(`no token for ${this.name} in ${this.o.paths.workersFile}`, 'stop');
       conn = await (this.dialsIn ? this.o.dialIn : this.o.connect)(this.entry);
     } catch (e) {
-      return this.lost(inFull(e));
+      return this.lost(inFull(e), loginRefused(e) ? 'wait' : 'retry');
     } finally {
       this.connecting = false;
     }
     const stream: LinkStream = new LinkStream(conn.stream, {
+      idleMs: SILENT_MS,
       onFrame: (f) => { if (stream === this.stream) this.take(stream, f); },
       onClose: (err) => { if (stream === this.stream) this.closed(err); },
     });
@@ -369,16 +371,7 @@ export class WorkerLink {
     this.stream = stream;
     this.route = conn.via;
     this.token = token;
-    this.answered = true;
-    this.heartbeat = setInterval(() => {
-      if (!this.answered) {
-        this.o.log.error(`${this.name}: a ping went unanswered for ${HEARTBEAT_MS / 1000} s, closing the link`);
-        stream.close();
-        return;
-      }
-      this.answered = false;
-      stream.send({ t: 'ping' });
-    }, HEARTBEAT_MS);
+    this.heartbeat = setInterval(() => stream.send({ t: 'ping' }), HEARTBEAT_MS);
     this.greet(stream);
   }
 
@@ -388,10 +381,7 @@ export class WorkerLink {
 
   private take(stream: LinkStream, f: LinkFrame): void {
     if (f.t === 'hello') return this.greeted(stream, f);
-    if (this.odd) {
-      if (f.t === 'pong') this.answered = true;
-      return;
-    }
+    if (this.odd) return;
     if (!this.peer) {
       this.o.log.error(`${this.name}: ${f.t} before hello, closing the link`);
       stream.close();
@@ -413,7 +403,6 @@ export class WorkerLink {
         this.lastWhy = undefined;
         return;
       case 'pong':
-        this.answered = true;
         return;
       case 'call':
         void answerCall(stream, f, this.o.onCall && ((params) => inCallerNames(this.peer?.names ?? {}, () => this.o.onCall!(f.method, params, this.machine))));
@@ -538,13 +527,15 @@ export class WorkerLink {
     this.hook('onLost failed', () => this.o.onLost?.(this.machine));
   }
 
-  private lost(why: string, again = true): void {
+  // `wait` leaves the next try to a refresh or the daemon's next start
+  private lost(why: string, next: 'retry' | 'wait' | 'stop' = 'retry'): void {
     if (this.stopped) return;
     const held = this.o.store.state.machines?.[this.machine];
     if (held?.reachable !== false || held.mismatch) this.mark({ name: this.name, reachable: false, since: Date.now(), mismatch: undefined });
-    if (!again) return;
-    if (why !== this.lastWhy) this.o.log.error(`${this.name} is not reachable: ${why}; trying again`);
+    if (next === 'stop') return;
+    if (why !== this.lastWhy) this.o.log.error(`${this.name} is not reachable: ${why}${next === 'wait' ? '' : '; trying again'}`);
     this.lastWhy = why;
+    if (next === 'wait') return;
     this.retry = setTimeout(() => void this.attempt(), this.retryMs);
     this.retryMs = Math.min(this.retryMs * 2, LAST_RETRY_MS);
   }

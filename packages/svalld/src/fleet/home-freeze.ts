@@ -11,7 +11,7 @@ import { expandHome, type Paths } from '../paths.js';
 import { classification } from '../api/classify.js';
 import { releaseVersion } from '../release.js';
 import { addEnrol, carriedKb, createMarker, endMove, keyFits, MAX_CARRIED_KB, moveInFlight, phoneOwed, readMarker, servedPhone, TOLD_UNMARKED } from './home-move.js';
-import { inFull } from '../link/ssh.js';
+import { inFull, loginRefused } from '../link/ssh.js';
 import { keyLine, listedWorkerIds, noLoginFix } from '../placement/workers.js';
 
 // what still answers on a frozen home: a person's terminals go on, as do the robots
@@ -64,6 +64,8 @@ export class HomeFreeze {
   private timer?: NodeJS.Timeout;
   private askMs = FIRST_ASK_MS;
   private asking = false;
+  // the last ask was a login refused, so the next waits for a wake, a network change, a call-off or the daemon's start
+  private refused = false;
   private stopped = false;
   private beat?: NodeJS.Timeout;
   private enrolling?: () => void;
@@ -239,9 +241,16 @@ export class HomeFreeze {
   async settle(op: 'status' | 'abort'): Promise<void> {
     const asked = this.marker;
     if (!asked?.ask) return;
-    const answer = await this.d.ask(asked, op).catch((e: Error): AdoptAnswer => ({ status: 'pending', phase: 'unreachable', detail: inFull(e) }));
+    let refused = false;
+    const answer = await this.d.ask(asked, op).catch((e: Error): AdoptAnswer => {
+      refused = loginRefused(e);
+      if (refused && !this.refused) this.d.log.error(`${asked.toName} was not asked how the move ended: ${inFull(e)}`);
+      return { status: 'pending', phase: 'unreachable', detail: inFull(e) };
+    });
     // an answer about an earlier move says nothing of the one standing now
-    if (this.marker?.id === asked.id) await this.act(this.marker, answer);
+    if (this.marker?.id !== asked.id) return;
+    this.refused = refused;
+    await this.act(this.marker, answer);
   }
 
   /** The outcome `adopted` from the move's driver, on the disk before this daemon ends. */
@@ -268,6 +277,7 @@ export class HomeFreeze {
     clearTimeout(this.timer);
     if (this.stopped || !this.marker?.ask || this.moving?.holder) return;
     this.watchNetwork();
+    if (this.refused) return;
     this.timer = setTimeout(() => {
       this.askMs = Math.min(this.askMs * 2, LAST_ASK_MS);
       this.ask();
@@ -297,7 +307,7 @@ export class HomeFreeze {
       const back = now - last > 2 * BEAT_MS || net !== seen;
       [last, seen] = [now, net];
       if (this.stopped || !this.marker?.ask || this.moving?.holder) { clearInterval(this.beat); this.beat = undefined; return; }
-      if (!back || this.askMs === FIRST_ASK_MS) return;
+      if (!back || (this.askMs === FIRST_ASK_MS && !this.refused)) return;
       clearTimeout(this.timer);
       this.askMs = FIRST_ASK_MS;
       this.ask();
@@ -326,6 +336,7 @@ export class HomeFreeze {
     this.enrolling = undefined;
     this.answer = undefined;
     this.phase = undefined;
+    this.refused = false;
     clearTimeout(this.timer);
     this.d.links.hold(false);
     await this.d.links.call(held.to, 'home.thaw', { id: held.id }).catch(() => undefined);

@@ -5,7 +5,7 @@ import { isDialSocket, type Paths } from '../paths.js';
 import { shq } from '../text.js';
 import { readWorkerFile } from '../worker/mode.js';
 import { HEARTBEAT_MS } from './home.js';
-import { inFull, SshError, SshMaster } from './ssh.js';
+import { inFull, loginRefused, SshError, SshMaster } from './ssh.js';
 
 const FIRST_RETRY_MS = 1_000;
 const LAST_RETRY_MS = 60_000;
@@ -179,9 +179,8 @@ export class HomeDial {
     this.o.log.info(`dialed ${worker.homeName} at ${homeSsh}`);
   }
 
-  // a key or a host key waits for a person, and a login refused every minute can get the account banned
   private waits(): boolean {
-    return this.failed?.kind === 'auth' || this.failed?.kind === 'host_key';
+    return loginRefused(this.failed);
   }
 
   private lost(why: string): void {

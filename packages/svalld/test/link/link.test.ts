@@ -6,9 +6,10 @@ import path from 'node:path';
 import { Duplex, PassThrough, Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FleetId, MachineId, PROTOCOL_VERSION, STATE_SCHEMA_VERSION, emptyState, type FleetState, type LinkFrame, type Robot } from '@svall/protocol';
-import { HEARTBEAT_MS, HomeLinks, UnknownEvent, type Transport } from '../../src/link/home.js';
+import { HEARTBEAT_MS, HomeLinks, SILENT_MS, UnknownEvent, type Transport } from '../../src/link/home.js';
+import { SshError } from '../../src/link/ssh.js';
 import { LinkStream, MAX_LINE, PART_REPLY } from '../../src/link/stream.js';
-import { HomeConnection, SILENT_MS } from '../../src/link/worker.js';
+import { HomeConnection } from '../../src/link/worker.js';
 import { silentLogger, type Logger } from '../../src/log.js';
 import type { MachineEntry } from '../../src/machine.js';
 import { resolvePaths } from '../../src/paths.js';
@@ -299,7 +300,7 @@ describe('the link', () => {
     second.stream.close();
   });
 
-  it('machines[id].reachable flips to false within a heartbeat when the stream dies and back on reconnect', async () => {
+  it('machines[id].reachable flips to false once a stream brings nothing for three heartbeats, and back on reconnect', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     const w = world();
     await w.worker.start();
@@ -319,10 +320,9 @@ describe('the link', () => {
     const linkedAt = machine()!.since;
 
     cut();
-    // a ping goes out and is not answered; the next beat finds it so
-    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+    await vi.advanceTimersByTimeAsync(SILENT_MS - 5000);
     expect(machine()?.reachable).toBe(true);
-    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(machine()).toMatchObject({ name: 'vault', reachable: false, release: '1.2.3' });
     expect(machine()!.since).toBeGreaterThan(linkedAt);
     expect(links.for(W)?.connected()).toBe(false);
@@ -330,6 +330,33 @@ describe('the link', () => {
     await vi.advanceTimersByTimeAsync(1000);
     await until(() => expect(machine()?.reachable).toBe(true), 1);
     await until(() => expect(w.worker.connected()).toBe(true), 1);
+  });
+
+  it('a link whose pongs wait behind a long transfer stays up while any bytes arrive, a line not yet whole among them', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const w = world();
+    await w.worker.start();
+    let connects = 0;
+    let slow = () => {};
+    const incoming = new PassThrough();
+    const links = w.links(async () => {
+      connects++;
+      const sock = net.connect(w.workerPaths.linkSock);
+      await once(sock, 'connect');
+      sock.pipe(incoming, { end: false });
+      slow = () => sock.unpipe(incoming);
+      return { stream: Duplex.from({ readable: incoming, writable: sock }), via };
+    });
+    links.start();
+    await until(() => expect(links.for(W)?.synced).toBe(true), 1);
+    slow();
+    incoming.write('{"t":"notify","kind":"slow","data":"');
+    for (let beat = 1; beat <= 6; beat++) {
+      incoming.write('x'.repeat(1000));
+      await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+    }
+    expect(links.for(W)?.connected()).toBe(true);
+    expect(connects).toBe(1);
   });
 
   it('the worker closes a linked stream that brings nothing for three heartbeats, as a Mac asleep leaves it, and forwards no call after', async () => {
@@ -1009,6 +1036,31 @@ describe('the link', () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(tries).toHaveLength(linkedTries);
     expect(links.for(W)?.connected()).toBe(true);
+  });
+
+  it.each(['auth', 'host_key'] as const)('a try ssh refused as %s waits for a person, said once in the log, until a refresh tries again', async (kind) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const logged: string[] = [];
+    const w = world({ log: { info() {}, error: (m) => logged.push(m) } });
+    await w.worker.start();
+    let tries = 0;
+    let refuse = true;
+    const links = w.links(async (e) => {
+      tries++;
+      if (refuse) throw new SshError(kind, 'ssh could not reach vault', 'what ssh said');
+      return socketTo(w.workerPaths.linkSock)(e);
+    });
+    links.start();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(tries).toBe(1);
+    expect(logged).toEqual(['vault is not reachable: ssh could not reach vault: what ssh said']);
+    expect(w.home.state.machines?.[W]?.reachable).toBe(false);
+    links.refresh();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(tries).toBe(2);
+    refuse = false;
+    links.refresh();
+    await until(() => expect(links.for(W)?.connected()).toBe(true), 1);
   });
 
   it('refresh restarts the backoff of a link whose stream is open but not linked yet', async () => {

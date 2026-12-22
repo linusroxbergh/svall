@@ -12,6 +12,7 @@ import { addEnrol, createMarker, journalLines, MAX_ARCHIVE, MAX_CARRIED_KB, phon
 import { realStages } from '../../src/durable.js';
 import { enrolLock } from '../../src/kernel-lock.js';
 import { silentLogger } from '../../src/log.js';
+import { SshError } from '../../src/link/ssh.js';
 import { putRecord, registryFile } from '../../src/machine.js';
 import { mobileControl } from '../../src/mobile.js';
 import { Phones } from '../../src/phones.js';
@@ -465,6 +466,36 @@ describe('a frozen home', () => {
       vi.setSystemTime(Date.now() + 600_000);
       await vi.advanceTimersByTimeAsync(5_000);
       expect(asks).toBe(slept + 1);
+      freeze.stop();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each(['auth', 'host_key'] as const)('a login refused as %s is not asked again by itself, says why, and a wake, a network change or a call-off asks once more', async (kind) => {
+    vi.useFakeTimers();
+    try {
+      let net = 'wifi off';
+      let asks = 0;
+      let refuse = true;
+      const { d, log } = setup();
+      const freeze = new HomeFreeze({ ...d, network: () => net, ask: () => { asks++; return refuse ? Promise.reject(new SshError(kind, 'ssh could not reach studio', 'what ssh said')) : Promise.resolve({ status: 'pending', phase: 'staged' }); } }, marker());
+      freeze.start();
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(asks).toBe(1);
+      expect(freeze.status().moving).toMatchObject({ phase: 'unreachable', answer: 'ssh could not reach studio: what ssh said' });
+      expect(log.filter((l) => l.includes('what ssh said'))).toHaveLength(1);
+      for (const [n, to] of ['wifi on', 'ethernet'].entries()) {
+        net = to;
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(asks).toBe(2 + n);
+      }
+      vi.setSystemTime(Date.now() + 600_000);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(asks).toBe(4);
+      refuse = false;
+      await freeze.settle('abort');
+      expect(asks).toBe(5);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(asks).toBeGreaterThan(5);
       freeze.stop();
     } finally { vi.useRealTimers(); }
   });

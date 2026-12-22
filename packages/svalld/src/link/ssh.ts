@@ -27,6 +27,9 @@ export class SshError extends Error {
   constructor(readonly kind: SshErrorKind, message: string, readonly raw?: string) { super(message); }
 }
 
+/** Whether ssh refused the login or the host key: that waits for a person, and a login refused every minute can get the account banned. */
+export const loginRefused = (e: unknown): boolean => e instanceof SshError && (e.kind === 'auth' || e.kind === 'host_key');
+
 /** An error as a log line: its sentence, then what a tool said of it. */
 export const inFull = (e: unknown): string => {
   const { message, raw } = e as Error & { raw?: string };
