@@ -5,10 +5,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Event } from '@svall/protocol';
 import { markKey } from '../src/fleet/home-move.js';
+import { hooklessGit } from '../src/links/git.js';
 import { silentLogger } from '../src/log.js';
 import { fleetRefused, resolvePaths } from '../src/paths.js';
 import type { Viewer } from '../src/terminals.js';
-import { changedFiles, git } from '../src/workspace/git.js';
+import { changedFiles, git, sizeAt } from '../src/workspace/git.js';
 import { Workspace } from '../src/workspace/workspace.js';
 import { cleanHomes, makeHome, waitFor } from './helpers.js';
 
@@ -351,6 +352,102 @@ describe('Workspace files', () => {
     fs.writeFileSync(path.join(dir, 'new.txt'), 'new\n');
     expect(await changedFiles(dir, 'HEAD')).toEqual([{ path: 'new.txt', status: '?' }]);
     expect(fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8') : '').toBe('');
+  });
+
+  describe('in a repository whose config names commands', () => {
+    // a filter name holding = would end a `-c` key early
+    const FILTER = 'x=y';
+    const setup = () => {
+      const ran = path.join(makeHome(), 'ran');
+      return { ran, command: (name: string) => `echo ${name} >> '${ran}'; cat`, log: () => (fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8') : '') };
+    };
+    const hostile = (dir: string, command: (name: string) => string) => {
+      fs.writeFileSync(path.join(dir, '.git/info/attributes'), `*.txt filter=${FILTER} diff=d\n`);
+      sh(dir, 'config', 'diff.external', command('external'));
+      for (const k of ['command', 'textconv']) sh(dir, 'config', `diff.d.${k}`, command(k));
+      for (const k of ['clean', 'smudge']) sh(dir, 'config', `filter.${FILTER}.${k}`, command(k));
+      sh(dir, 'config', `filter.${FILTER}.required`, 'true');
+      fs.utimesSync(path.join(dir, 'a.txt'), 1, 1);
+    };
+
+    it.each(['clean', 'process'])('lists the changes without running a %s filter', async (kind) => {
+      const dir = repo();
+      const { command, log } = setup();
+      hostile(dir, command);
+      if (kind === 'process') sh(dir, 'config', `filter.${FILTER}.process`, command('process'));
+      expect(await changedFiles(dir, 'HEAD')).toEqual([]);
+      fs.appendFileSync(path.join(dir, 'a.txt'), 'more\n');
+      expect(await changedFiles(dir, 'HEAD')).toEqual([{ path: 'a.txt', status: 'M' }]);
+      expect(log()).toBe('');
+    });
+
+    it.each([['a carriage return', Buffer.from('a\rb')], ['a byte that is not UTF-8', Buffer.from([0x61, 0xff])]])('runs no filter whose name holds %s', async (_, name) => {
+      const dir = repo();
+      const { command, log } = setup();
+      fs.writeFileSync(path.join(dir, '.git/info/attributes'), Buffer.concat([Buffer.from('*.txt filter='), name, Buffer.from('\n')]));
+      fs.appendFileSync(path.join(dir, '.git/config'), Buffer.concat([Buffer.from('[filter "'), name, Buffer.from(`"]\n\tclean = "${command('clean')}"\n`)]));
+      fs.utimesSync(path.join(dir, 'a.txt'), 1, 1);
+      await changedFiles(dir, 'HEAD').catch(() => {});
+      expect(log()).toBe('');
+    });
+
+    it('lists the changes without running a filter of a submodule', async () => {
+      const dir = repo();
+      const { command, log } = setup();
+      sh(dir, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', repo(), 'sub');
+      sh(dir, 'commit', '-qm', 'sub');
+      const sub = path.join(dir, 'sub');
+      sh(sub, 'config', `filter.${FILTER}.clean`, command('clean'));
+      fs.writeFileSync(path.join(sub, '.gitattributes'), `*.txt filter=${FILTER}\n`);
+      fs.utimesSync(path.join(sub, 'a.txt'), 1, 1);
+      expect(await changedFiles(dir, 'HEAD')).toEqual([]);
+      expect(log()).toBe('');
+    });
+
+    // git reads hooks from config since 2.54; an older one passes this whatever the daemon does
+    it.each([['changedFiles', (dir: string) => changedFiles(dir, 'HEAD')], ['hooklessGit', (dir: string) => hooklessGit(['update-index', '--refresh'], dir)]] as const)('%s runs no hook the config defines', async (_, run) => {
+      const dir = repo();
+      const { command, log } = setup();
+      sh(dir, 'config', 'hook.a=b.command', command('hook'));
+      sh(dir, 'config', 'hook.a=b.event', 'post-index-change');
+      fs.utimesSync(path.join(dir, 'a.txt'), 1, 1);
+      await run(dir);
+      expect(log()).toBe('');
+    });
+
+    it('fetches no object a partial clone lacks, and still lists its changes', async () => {
+      const from = repo();
+      const old = sh(from, 'rev-parse', 'HEAD').trim();
+      sh(from, 'config', 'uploadpack.allowFilter', 'true');
+      sh(from, 'mv', 'a.txt', 'b.txt');
+      fs.appendFileSync(path.join(from, 'b.txt'), 'three\n');
+      sh(from, 'commit', '-qam', 'rename');
+      const dir = path.join(makeHome(), 'part');
+      sh(from, 'clone', '-q', '--filter=blob:none', `file://${from}`, dir);
+      const { command, log } = setup();
+      sh(dir, 'config', 'core.sshCommand', command('ssh'));
+      sh(dir, 'config', 'remote.origin.url', 'ssh://host/repo');
+      expect(await sizeAt(dir, old, 'a.txt')).toBeUndefined();
+      expect(await changedFiles(dir, old)).toEqual([{ path: 'a.txt', status: 'D' }, { path: 'b.txt', status: 'A' }]);
+      expect(log()).toBe('');
+    });
+  });
+
+  it('runs the filter the user has set up for every repository, so an LFS file only touched is no change', async () => {
+    const dir = repo();
+    const global = path.join(makeHome(), 'gitconfig');
+    fs.writeFileSync(global, '[filter "up"]\n\tclean = tr a-z A-Z\n\trequired = true\n');
+    vi.stubEnv('GIT_CONFIG_GLOBAL', global);
+    try {
+      fs.writeFileSync(path.join(dir, '.gitattributes'), '*.big filter=up\n');
+      fs.writeFileSync(path.join(dir, 'x.big'), 'content\n');
+      sh(dir, 'add', '.');
+      sh(dir, 'commit', '-qm', 'big');
+      fs.utimesSync(path.join(dir, 'x.big'), 1, 1);
+      expect(await changedFiles(dir, 'HEAD')).toEqual([]);
+      fs.appendFileSync(path.join(dir, 'x.big'), 'more\n');
+      expect(await changedFiles(dir, 'HEAD')).toEqual([{ path: 'x.big', status: 'M' }]);
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it('refuses to write through a symlink that leads nowhere yet', async () => {
@@ -780,9 +877,9 @@ describe('Workspace git runs', () => {
     const during = [ws.status('c', 'head'), ws.status('d', 'head'), ws.status('c', 'head')];
     fs.writeFileSync(path.join(bin, 'git.gate'), '');
     for (const s of await Promise.all([...first, ...during])) expect(s).toEqual({ branch: 'main', files: [{ path: 'a.txt', status: 'M' }] });
-    // a run's four gits all start before the next run's first
-    const run = ['diff', 'ls-files', 'rev-parse', 'symbolic-ref'];
-    expect([log().slice(0, 4).sort(), log().slice(4).sort()]).toEqual([run, run]);
+    // a run's five gits all start before the next run's first
+    const run = ['config', 'diff', 'ls-files', 'rev-parse', 'symbolic-ref'];
+    expect([log().slice(0, 5).sort(), log().slice(5).sort()]).toEqual([run, run]);
   });
 });
 

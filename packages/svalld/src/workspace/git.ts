@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import type { ChangedFile, DiffBase } from '@svall/protocol';
+import { EMPTY_ENV, emptied, SETTINGS_ARGS } from '../links/git.js';
 
 type GitResult = { code: number; stdout: Buffer };
 
@@ -14,13 +15,15 @@ const HOOKLESS = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null'
 
 export function git(args: string[], cwd: string, input?: string): Promise<GitResult> {
   return new Promise((resolve, reject) => {
-    const p = spawn('git', [...HOOKLESS, ...args], { cwd, stdio: ['pipe', 'pipe', 'ignore'] });
+    // no transport is allowed: a partial clone fetches an object it lacks through the ssh command its config names
+    const env = { ...process.env, ...EMPTY_ENV, GIT_ALLOW_PROTOCOL: '' };
+    const p = spawn('git', [...HOOKLESS, ...args], { cwd, env, stdio: ['pipe', 'pipe', 'ignore'] });
     const chunks: Buffer[] = [];
     let kill: NodeJS.Timeout | undefined;
     const timer = setTimeout(() => {
       p.kill('SIGTERM');
       kill = setTimeout(() => p.kill('SIGKILL'), GRACE_MS);
-      reject(new Error(`git ${args[0]} timed out after ${TIMEOUT_MS}ms`));
+      reject(new Error(`git ${args.find((a) => !a.startsWith('-'))} timed out after ${TIMEOUT_MS}ms`));
     }, TIMEOUT_MS);
     p.stdout.on('data', (c: Buffer) => chunks.push(c));
     p.on('error', (e) => { clearTimeout(timer); clearTimeout(kill); reject(e); });
@@ -76,7 +79,13 @@ export async function baseRef(root: string, base: DiffBase): Promise<string> {
 /** The working tree against `ref`, renames detected, plus untracked files as `?`; sorted by path. */
 export async function changedFiles(root: string, ref: string): Promise<ChangedFile[]> {
   const files: ChangedFile[] = [];
-  const diff = await git(['diff', '--name-status', '-z', '-M', ref], root);
+  const settings = await git([...SETTINGS_ARGS], root);
+  if (settings.code !== 0) throw new Error(`git config failed in ${root}`);
+  // a submodule's dirty files would be read by a git that runs the submodule's own filters
+  const diffBy = (renames: string) => git([...emptied(settings.stdout.toString(), true), 'diff', '--name-status', '-z', '--ignore-submodules=dirty', renames, ref], root);
+  let diff = await diffBy('-M');
+  // rename detection reads old files, which a partial clone may lack
+  if (diff.code !== 0) diff = await diffBy('--no-renames');
   // an unborn HEAD has nothing to diff against: everything is untracked
   const parts = diff.code === 0 ? diff.stdout.toString().split('\0') : [];
   for (let i = 0; i < parts.length && parts[i]; ) {

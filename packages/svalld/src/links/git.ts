@@ -33,8 +33,35 @@ function gitRunner(timeoutMs = 300_000, killSignal: NodeJS.Signals = 'SIGTERM', 
   });
 }
 
-/** git that runs no fsmonitor or hook a repository's config names, as that config may be another machine's. */
-export const hooklessGit: GitRunner = gitRunner(300_000, 'SIGTERM', ['core.fsmonitor=false', 'core.hooksPath=/dev/null']);
+/** Lists every setting git reads in a folder, as emptied takes them. */
+export const SETTINGS_ARGS = ['config', '--list', '--show-scope', '--name-only', '-z'] as const;
+/** An empty variable for the --config-env that emptied answers. */
+export const EMPTY_ENV = { SVALL_EMPTY: '' };
+
+/** Flags that turn off the hooks the listed settings define and, with `filters`, the filters the repository's own config does. */
+export function emptied(settings: string, filters = false): string[] {
+  const keys = new Set<string>();
+  const fields = settings.split('\0');
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [, kind, name] = /^(hook|filter)\.(.+)\.[^.]+$/s.exec(fields[i + 1]) ?? [];
+    // an argument could not spell this name back, so the command would stay on
+    if (name?.includes('\ufffd')) throw new Error(`git config names a ${kind} that is not UTF-8`);
+    if (kind === 'hook') keys.add(`hook.${name}.enabled`);
+    if (kind === 'filter' && filters && ['local', 'worktree'].includes(fields[i])) for (const k of ['clean', 'process', 'required']) keys.add(`filter.${name}.${k}`);
+  }
+  // unlike -c, --config-env takes a name that holds a =
+  return [...keys].map((k) => `--config-env=${k}=SVALL_EMPTY`);
+}
+
+const bareGit = gitRunner(300_000, 'SIGTERM', ['core.fsmonitor=false', 'core.hooksPath=/dev/null'], EMPTY_ENV);
+
+/** git that runs no fsmonitor or hook a repository's config names, as that config may be another machine's. Its filters run, as a checkout needs them. */
+export const hooklessGit: GitRunner = async (args, cwd) => {
+  const { stdout } = await bareGit(SETTINGS_ARGS, cwd);
+  let flags: string[];
+  try { flags = emptied(stdout); } catch (e) { return { code: -1, stdout: '', stderr: (e as Error).message }; }
+  return bareGit([...flags, ...args], cwd);
+};
 
 /** git asking a remote with this machine's own credentials: it never prompts for one, and answers within 20 s. */
 export const remoteGit: GitRunner = gitRunner(20_000, 'SIGKILL', ['core.fsmonitor=false', 'core.hooksPath=/dev/null'], { GIT_TERMINAL_PROMPT: '0' });
