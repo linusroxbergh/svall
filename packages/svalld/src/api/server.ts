@@ -50,8 +50,11 @@ const APP_ORIGINS = new Set(['svall://app', ...(variant === 'dev' ? ['http://loc
 // tailscale serve sets this on every request it proxies, and strips any the client sent itself
 const IDENTITY_HEADER = 'tailscale-user-login';
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
-// the cookie a phone keeps the pass in; 400 days is the most a browser keeps one
+// the cookie a phone keeps the pass in. A browser shares cookies between the ports of a host, where each fleet has its own,
+// so the name carries a digest of the fleet's pass; the bare name is still read, for phones that hold it
 const PASS_COOKIE = 'svall-pass';
+const passCookie = (pass: string): string => `${PASS_COOKIE}-${crypto.createHash('sha256').update(pass).digest('hex').slice(0, 16)}`;
+// 400 days is the most a browser keeps one
 const PASS_MAX_AGE_S = 400 * 86_400;
 // a page from the home's origin holds no cookie on a worker's, so its socket offers the pass as a subprotocol beside this one
 const PROTOCOL = 'svall';
@@ -161,7 +164,7 @@ export function startApi(opts: Opts): Promise<{ port: number; close(): Promise<v
   const behindKey = (req: IncomingMessage) => { const key = opts.key?.(); return key ? stripKey(req.url ?? '/', key) : undefined; };
   // The key proves only that much: it is in the serve command's arguments, which other users on the Mac can read. A phone
   // also holds the pass, which left the Mac in the QR code alone, in the cookie /pair set from the link's fragment
-  const paired = (req: IncomingMessage) => [cookieOf(req, PASS_COOKIE), passProtocol(req)].some((given) => given !== undefined && tokenMatches(given, opts.pass));
+  const paired = (req: IncomingMessage) => [cookieOf(req, passCookie(opts.pass)), cookieOf(req, PASS_COOKIE), passProtocol(req)].some((given) => given !== undefined && tokenMatches(given, opts.pass));
   // a request through the key proves tailscale is up, so a refused one asks it again who owns this Mac: it may not have
   // answered when the daemon started, or the Mac may be signed in as someone else since
   let lookedAt = -Infinity;
@@ -205,7 +208,7 @@ export function startApi(opts: Opts): Promise<{ port: number; close(): Promise<v
     const given = await body(req, res);
     if (given === undefined) return;
     if (!tokenMatches(given, opts.pass)) { res.writeHead(403).end(); return; }
-    res.writeHead(204, { 'set-cookie': `${PASS_COOKIE}=${opts.pass}; Path=/; Max-Age=${PASS_MAX_AGE_S}; Secure; HttpOnly; SameSite=Strict` }).end();
+    res.writeHead(204, { 'set-cookie': `${passCookie(opts.pass)}=${opts.pass}; Path=/; Max-Age=${PASS_MAX_AGE_S}; Secure; HttpOnly; SameSite=Strict` }).end();
   }
 
   // a worker answering a notification has no socket; it posts one call, vouched for the way a phone socket is
