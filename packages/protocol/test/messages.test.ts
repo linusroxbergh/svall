@@ -15,8 +15,8 @@ describe('serverWait', () => {
     expect(serverWait('robot.create', { islandId: 'home', cwd: '/tmp' })).toBe(0);
     expect(serverWait('robot.create', { islandId: 'home', cwd: '/tmp', command: 'claude', run: 'hi' })).toBe(RUN_TIMEOUT_MS);
     // a move answers once it has run past its commit; an interrupt chosen for later extends its rest
-    expect(serverWait('robot.moveTo', { id: 'c', machine: UUID_A })).toBe(15 * 60_000);
-    expect(serverWait('robot.moveTo', { id: 'c', machine: UUID_A, interruptAfterMs: 60_000 })).toBe(16 * 60_000);
+    expect(serverWait('robot.moveTo', { id: 'c', machine: UUID_A })).toBe(30 * 60_000);
+    expect(serverWait('robot.moveTo', { id: 'c', machine: UUID_A, interruptAfterMs: 60_000 })).toBe(31 * 60_000);
     // a check asks the worker its agents and its clone, whose ls-remote alone may take 20 s
     expect(serverWait('robot.moveCheck', { id: 'c', machine: UUID_A })).toBe(3 * 60_000);
     // a retry waits out the worker's taking the snapshot, the robot's start there and the release

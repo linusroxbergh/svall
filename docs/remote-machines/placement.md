@@ -73,8 +73,9 @@ opens its card. The card's **On linus-vault** section, folded until you open it,
 **Copy key**, **Open terminal**, a field for a variable, or **Not needed** for a program.
 
 While it moves the card says "moving" and its terminal "moving to linus-vault…"; opening a terminal, a revive, `svall
-robot run` and closing the robot are refused with "moving to linus-vault". Then the card names the machine, and the
-terminal reopens on the other machine with the same conversation, in the robot's folder there.
+robot run` and closing the robot are refused with "moving to linus-vault". A move that stopped once the robot was the
+destination's lets you close it ([below](#when-something-goes-wrong)). Then the card names the machine, and the terminal
+reopens on the other machine with the same conversation, in the robot's folder there.
 
 ## The checks
 
@@ -333,7 +334,11 @@ Once the home answers, what the worker did lands here once each, in the order it
   move goes on once it is back and the agent setup the link sends then has gone or failed.
 - **After it is**, a crash on either machine resumes the move from its journal; the robot never reopens on the machine
   it left. An agent that does not start there shows its error on the card with **Retry**, or
-  `svall robot move <id> --retry`, which starts it without moving it again.
+  `svall robot move <id> --retry`, which starts it without moving it again. When the worker is gone for good, close the
+  robot instead: its move ends, and the worktree it left on the home stays, locked, as the move left it. A worker that
+  does come back closes its half and keeps its worktree, locked. While a Retry runs, closing is refused.
+- **A step the worker does not finish in time** says which: "linus-vault did not finish unpacking kanban in 15 min; try
+  again".
 - **A worker the home cannot reach**: its robots show the status unreachable, their cards "linus-vault is not reachable"
   (or "runs a different build; upgrade it under Machines") under the machine line with **Check linus-vault**, which opens
   the Machines panel on a check of it, and their terminals "linus-vault is not
