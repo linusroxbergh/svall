@@ -17,7 +17,7 @@ export type AgentProcess = { kind: AgentKind; pid: number; commands: Proc[]; ser
 export type PaneProcesses = { group: number; foreground: Proc[]; agent?: AgentProcess };
 
 // the same columns on macOS and procps; args goes last because it is the one with spaces in it
-const PS_ARGV = ['-A', '-ww', '-o', 'pid=,ppid=,pgid=,tpgid=,stat=,args='];
+export const PS_ARGV = ['-A', '-ww', '-o', 'pid=,ppid=,pgid=,tpgid=,stat=,args='];
 const ROW = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(\S+)(?:\s+(.*))?$/;
 
 export function parsePs(stdout: string): Proc[] {

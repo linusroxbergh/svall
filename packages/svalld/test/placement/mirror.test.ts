@@ -4,7 +4,7 @@ import path from 'node:path';
 import { parse as parseToml, stringify as stringifyToml } from 'smol-toml';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DurableBatch } from '../../src/durable.js';
-import { realPath } from '../../src/path-tools.js';
+import { realPathWithTail as realPath } from '../../src/path-tools.js';
 import { claudeAdapter } from '../../src/sessions/claude.js';
 import { clearConsent, mask, readConsent, setConsent, tickedFields } from '../../src/placement/mirror-consent.js';
 import { silentLogger } from '../../src/log.js';

@@ -6,7 +6,7 @@ import { DORMANT_AFTER_HOURS, isSessionId, lastActive, type Agent, type AgentKin
 import { running, settle } from './agent/reducer.js';
 import { claudeTranscript, hooksFor } from './hooks/receiver.js';
 import type { Logger } from './log.js';
-import { PRIVATE_SERVER } from './processes.js';
+import { PRIVATE_SERVER, PS_ARGV, parsePs, type Proc as PsProc } from './processes.js';
 import type { Store } from './store.js';
 import { shq } from './text.js';
 import type { Tmux } from './tmux/tmux.js';
@@ -197,15 +197,11 @@ export function sleepFlags(c: Robot, procs: Pick<Proc, 'pid' | 'args'>[]): strin
   return startFlags(proc.args, a.kind);
 }
 
-export type Proc = { pid: number; ppid: number; pgid: number; args: string };
+export type Proc = Pick<PsProc, 'pid' | 'ppid' | 'pgid' | 'args'>;
 
 /** Every process, as ps lists them; throws when ps fails or outstays 5 s. */
 export async function processes(): Promise<Proc[]> {
-  const { stdout } = await exec('ps', ['-axww', '-o', 'pid=,ppid=,pgid=,args='], { timeout: 5_000, maxBuffer: 64 * 1024 * 1024 });
-  return stdout.split('\n').flatMap((line) => {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(line);
-    return m ? [{ pid: Number(m[1]), ppid: Number(m[2]), pgid: Number(m[3]), args: m[4] }] : [];
-  });
+  return parsePs((await exec('ps', PS_ARGV, { timeout: 5_000, maxBuffer: 64 * 1024 * 1024 })).stdout);
 }
 
 /** Remembers on `t`'s agent the launch flags a resume repeats, read off its process among `procs`, for a dormancy
