@@ -206,15 +206,6 @@ function step(t: Track, c: Classified | undefined, x: Moment): Step {
   return c.class === 'agent-blocked' ? blocked : blocker('agent_working', c, x.state, 'is still working');
 }
 
-/** What would stop resting before any terminal is touched, for a check that must not change anything. */
-export function unapproved(state: FleetState, terminals: Classified[], choices: RestChoices): RestBlocker[] {
-  const x: Moment = { choices, start: 0, now: 0, waitMs: Infinity, settleMs: SETTLE_MS, pollMs: POLL_MS, state, alive: () => false };
-  return terminals.flatMap((c) => {
-    const s = step({ ...refOf(c), key: keyOf(c) }, c, x);
-    return typeof s === 'object' ? [s.blocker] : [];
-  });
-}
-
 function recordJournal(journal: RestDeps['journal'], change: (j: RestJournal) => Partial<RestJournal>): void {
   const j = journal.read();
   journal.write({ ...j, ...change(j) });
