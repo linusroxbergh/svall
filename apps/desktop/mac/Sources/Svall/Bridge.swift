@@ -258,7 +258,7 @@ final class Bridge: NSObject, WKScriptMessageHandler {
     var onMessage: (ToShell) -> Void = { _ in }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let text = message.body as? String, let data = text.data(using: .utf8) else { return }
+        guard message.frameInfo.isMainFrame, let text = message.body as? String, let data = text.data(using: .utf8) else { return }
         do { onMessage(try JSONDecoder().decode(ToShell.self, from: data)) } catch {
             // the type alone: a message can carry a url with a sign-in code, or a file's text
             let type = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["type"] as? String ?? "?"

@@ -37,10 +37,10 @@ struct StderrTail {
 }
 
 enum BundledSvall {
-    /// A dev build points `SVALL_HELPER` at a checkout; a shipped app carries the release in its bundle.
+    /// A shipped app carries the release in its bundle; a dev build has none, and `SVALL_HELPER` points it at a checkout.
     static func locate(environment: [String: String] = ProcessInfo.processInfo.environment,
                        resourcePath: String? = Bundle.main.resourcePath) -> String? {
-        [environment["SVALL_HELPER"], resourcePath.map { $0 + "/release/bin/svall" }]
+        [resourcePath.map { $0 + "/release/bin/svall" }, environment["SVALL_HELPER"]]
             .compactMap { $0 }
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }

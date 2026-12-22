@@ -45,6 +45,16 @@ final class HostProcessTests: XCTestCase {
         return (steps, code)
     }
 
+    func testAHelperThatCannotLaunchThrowsAndIsReleased() throws {
+        weak var released: LineChild?
+        try autoreleasepool {
+            let child = LineChild(executable: "/nonexistent/svall", arguments: [])
+            released = child
+            XCTAssertThrowsError(try child.start())
+        }
+        XCTAssertNil(released)
+    }
+
     func testAMachineIdNamesAMachineAsItsNameDoes() {
         let id = "4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a"
         XCTAssertEqual(HostCommand.arguments(op: .upgrade, args: HostArgs(name: id))?.prefix(3), ["host", "upgrade", id])

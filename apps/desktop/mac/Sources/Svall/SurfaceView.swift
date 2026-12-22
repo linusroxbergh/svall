@@ -179,10 +179,13 @@ final class SurfaceView: NSView, NSTextInputClient, OverlayView {
         syncSize()
     }
 
+    /// The widest and tallest a Metal texture can be, in pixels.
+    private static let maxPixels: CGFloat = 16384
+
     private func syncSize() {
         guard let surface, frame.width > 0, frame.height > 0 else { return }
         let backing = convertToBacking(frame.size)
-        ghostty_surface_set_size(surface, UInt32(backing.width), UInt32(backing.height))
+        ghostty_surface_set_size(surface, UInt32(min(backing.width, Self.maxPixels)), UInt32(min(backing.height, Self.maxPixels)))
         let size = ghostty_surface_size(surface)
         let scale = window?.backingScaleFactor ?? 1
         if size.cell_width_px > 0 {
