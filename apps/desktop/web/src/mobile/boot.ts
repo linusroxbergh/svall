@@ -61,7 +61,10 @@ function pair(then: () => void): void {
   };
   const pass = location.hash.slice(1);
   if (!pass) { manifest(); then(); return; }
-  const paired = fetch('/pair', { method: 'POST', body: pass }).catch(() => {});
+  // the pass is the fleet's for good, so once the cookie holds it, it leaves the address bar and the history
+  const paired = fetch('/pair', { method: 'POST', body: pass })
+    .then((r) => { if (r.ok) history.replaceState(history.state, '', location.pathname + location.search); })
+    .catch(() => {});
   void paired.then(manifest);
   void Promise.race([paired, new Promise((r) => setTimeout(r, PAIR_MS))]).then(then);
 }

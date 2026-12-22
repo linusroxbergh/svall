@@ -415,3 +415,22 @@ test('the page takes its height from the part of the screen the keyboard leaves'
   vv.dispatchEvent(new Event('resize'));
   expect(vvh()).toBe('800px');
 });
+
+test('the pass leaves the address once the Mac has taken it, and stays while it has not', async () => {
+  const replaceState = vi.spyOn(history, 'replaceState').mockImplementation(() => {});
+  const open = async (answer: () => Promise<unknown>) => {
+    replaceState.mockClear();
+    document.head.innerHTML = '';
+    vi.stubGlobal('fetch', answer);
+    vi.stubGlobal('location', { protocol: 'https:', host: 'fleet.ts.net', pathname: '/robot/c0', search: '?a=1', hash: '#p4ss', reload });
+    await start();
+    await vi.waitFor(() => expect(document.querySelector('link[rel=manifest]')).not.toBeNull());
+  };
+  await open(() => Promise.resolve({ ok: true }));
+  expect(replaceState.mock.calls).toEqual([[history.state, '', '/robot/c0?a=1']]);
+  await open(() => Promise.resolve({ ok: false }));
+  expect(replaceState).not.toHaveBeenCalled();
+  await open(() => Promise.reject(new Error('offline')));
+  expect(replaceState).not.toHaveBeenCalled();
+  replaceState.mockRestore();
+});
