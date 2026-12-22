@@ -369,6 +369,7 @@ describe('the sheet of a home move', () => {
     act(() => { store.getState().hostStarted('doctor', { name: 'vault' }); });
     await open();
     expect((screen.getByTestId('home-go') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('home-go').getAttribute('data-tip')).toBe('Checking vault; wait for it to end, or stop it');
   });
 
   it('a step that fails says why and what to do, and shows no steps past it', async () => {
@@ -479,7 +480,7 @@ describe('the sheet of a home move', () => {
     // said once, as the row itself, its way back at the foot, and no segment of the move's bar
     expect(screen.getByTestId('home-step-crew').textContent).toBe("Mission control's crew is still on studio");
     expect([...screen.getByTestId('home-bar').children].map((i) => i.getAttribute('data-state'))).toEqual(['done', 'todo', 'failed', 'todo', 'todo', 'todo', 'todo']);
-    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Bring them back', 'btn pri'], ['Close', 'btn']]);
+    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Bring mission control back', 'btn pri'], ['Close', 'btn']]);
     fireEvent.click(screen.getByTestId('home-crew-back'));
     expect(store.getState().homeSheet).toBeUndefined();
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home-crew', args: { name: '' } });
@@ -495,7 +496,7 @@ describe('the sheet of a home move', () => {
     step('pause', 'fail', { detail: 'The phone link cannot be read' });
     step('crew', 'warn', { detail: "Mission control's golden heron stayed where the move sent it", say: "Mission control's golden heron is still on studio" });
     act(() => { store.getState().hostDone('home', 1); });
-    expect((await screen.findByTestId('home-crew-back')).textContent).toBe('Bring it back');
+    expect((await screen.findByTestId('home-crew-back')).textContent).toBe('Bring mission control back');
   });
 
   it.each([['finish', 'home-retry'], ['call off', 'home-abort']] as const)('a stopped move that still stands offers to finish it or call it off, and no Close: the × closes; %s hands it on', async (_what, testid) => {
@@ -778,7 +779,7 @@ describe('a move nothing is driving', () => {
     fireEvent.click(await screen.findByTestId('home-move-retry'));
     expect(sent).toEqual([]);
     expect(store.getState().host).toMatchObject({ op: 'doctor', running: true });
-    expect(store.getState().toast?.text).toContain('Check');
+    expect(store.getState().toast?.text).toBe('Checking vault; wait for it to end, or stop it');
   });
 });
 
