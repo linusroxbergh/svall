@@ -8,7 +8,7 @@ import { markKey } from '../src/fleet/home-move.js';
 import { silentLogger } from '../src/log.js';
 import { fleetRefused, resolvePaths } from '../src/paths.js';
 import type { Viewer } from '../src/terminals.js';
-import { git } from '../src/workspace/git.js';
+import { changedFiles, git } from '../src/workspace/git.js';
 import { Workspace } from '../src/workspace/workspace.js';
 import { cleanHomes, makeHome, waitFor } from './helpers.js';
 
@@ -337,6 +337,20 @@ describe('Workspace files', () => {
     const ws = workspace({ c: repo() });
     expect((await ws.list('c', other)).find((e) => e.name === 'build')).toMatchObject({ ignored: true });
     expect(fs.existsSync(ran)).toBe(false);
+  });
+
+  it('reads the changes of a repository without running the fsmonitor or hooks its config names', async () => {
+    const dir = repo();
+    const ran = path.join(makeHome(), 'ran');
+    const hooks = makeHome();
+    for (const name of ['fsmonitor', 'post-index-change']) fs.writeFileSync(path.join(hooks, name), `#!/bin/sh\necho ${name} >> '${ran}'\nexit 1\n`, { mode: 0o755 });
+    sh(dir, 'config', 'core.fsmonitor', path.join(hooks, 'fsmonitor'));
+    sh(dir, 'config', 'core.hooksPath', hooks);
+    // a tracked file whose content stands under a new mtime makes diff write the index back
+    fs.utimesSync(path.join(dir, 'a.txt'), 1, 1);
+    fs.writeFileSync(path.join(dir, 'new.txt'), 'new\n');
+    expect(await changedFiles(dir, 'HEAD')).toEqual([{ path: 'new.txt', status: '?' }]);
+    expect(fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8') : '').toBe('');
   });
 
   it('refuses to write through a symlink that leads nowhere yet', async () => {
@@ -757,7 +771,7 @@ describe('Workspace git runs', () => {
     const dir = repo();
     const real = execFileSync('/bin/sh', ['-c', 'command -v git']).toString().trim();
     // every git is logged by its subcommand, and a diff is held until the gate opens
-    const bin = fakeGit(`echo "$1" >> "$0.log"\nif [ "$1" = diff ]; then while [ ! -e "$0.gate" ]; do sleep 0.05; done; fi\nexec "${real}" "$@"`);
+    const bin = fakeGit(`sub() { while [ "$1" = -c ]; do shift 2; done; echo "$1"; }\nsub=$(sub "$@")\necho "$sub" >> "$0.log"\nif [ "$sub" = diff ]; then while [ ! -e "$0.gate" ]; do sleep 0.05; done; fi\nexec "${real}" "$@"`);
     const log = (): string[] => (fs.existsSync(path.join(bin, 'git.log')) ? fs.readFileSync(path.join(bin, 'git.log'), 'utf8').trim().split('\n') : []);
     fs.writeFileSync(path.join(dir, 'a.txt'), 'changed\n');
     const ws = workspace({ c: dir, d: dir });
