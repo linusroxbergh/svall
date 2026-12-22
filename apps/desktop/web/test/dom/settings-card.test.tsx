@@ -1004,6 +1004,47 @@ describe('Machines', () => {
     await waitFor(() => expect(call).toHaveBeenCalledWith('machines.list', {}));
   });
 
+  test('Try again reads Trying… until the list it asked for answers, the same failure included', () => {
+    render(<SettingsCard />);
+    show('machines');
+    const fail = () => act(() => store.getState().setMachines([], 'svall host list exited 1'));
+    fail();
+    const again = () => screen.getByTestId('machines-reload') as HTMLButtonElement;
+    fireEvent.click(again());
+    expect([again().textContent, again().disabled]).toEqual(['Trying…', true]);
+    fail();
+    expect([again().textContent, again().disabled]).toEqual(['Try again', false]);
+  });
+
+  test("Try again reads Trying… until the fleet's list answers", async () => {
+    let refuse!: (e: Error) => void;
+    call.mockImplementation((m: string) => (m === 'machines.list' ? new Promise((_, no) => { refuse = no; }) : Promise.resolve({})));
+    act(() => { store.getState().setStatus('online'); store.getState().setMachines([]); });
+    render(<SettingsCard />);
+    show('machines');
+    await act(async () => refuse(new Error('the fleet did not answer')));
+    fireEvent.click(screen.getByTestId('machines-reload'));
+    expect(screen.getByTestId('machines-reload').textContent).toBe('Trying…');
+    await act(async () => refuse(new Error('the fleet did not answer')));
+    expect(screen.getByTestId('machines-reload').textContent).toBe('Try again');
+  });
+
+  test("a run's machine says what is done to it, which opens the panel on it; one being added says so under the list", async () => {
+    await open([
+      { id: HOME, name: 'mac', role: 'home', reachable: true, robots: 2 },
+      { id: W, name: 'box', role: 'worker', reachable: true, robots: 0 },
+    ], [{ name: 'box', id: W, ssh: 'ada@box', platform: 'linux-x64' }]);
+    act(() => store.getState().hostStarted('upgrade', { name: 'box' }));
+    expect(said('box')).toBe('Upgrading box…');
+    fireEvent.click(screen.getByTestId('machine-running'));
+    expect(store.getState()).toMatchObject({ hostOpen: true, hostMachine: 'box' });
+    act(() => { store.getState().toggleHost(false); store.getState().hostDone('upgrade', 0); store.getState().hostStarted('add', { name: 'spare', ssh: 'ada@spare' }); });
+    expect(said('box')).toBe('not checked yet');
+    expect(screen.getByTestId('machine-running').textContent).toBe('Adding spare…');
+    act(() => store.getState().hostDone('add', 1));
+    expect(screen.queryByTestId('machine-running')).toBeNull();
+  });
+
   test('a list that cannot be read is said, with Try again at the right', () => {
     render(<SettingsCard />);
     show('machines');

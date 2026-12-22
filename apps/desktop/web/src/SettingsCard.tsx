@@ -7,7 +7,7 @@ import { copyText, openConfig, openUrl, shim, type MachineRow } from './bridge.j
 import { holdCutout } from './cutout.js';
 import { AS_TYPED } from './Field.js';
 import { useApp, useMore } from './hooks.js';
-import { plural, splitRaw, splitSaid, withoutTokens } from './host.js';
+import { busyLine, plural, runningLine, splitRaw, splitSaid, withoutTokens, type HostRun } from './host.js';
 import { startHost } from './hostRun.js';
 import { MachineActions } from './HostSetup.js';
 import { Close, Copy, Minus, Plus } from './icons.js';
@@ -216,21 +216,28 @@ function Machines() {
   const links = useApp((s) => s.fleet.machines);
   const home = useApp((s) => (s.via ? homeName(s.fleet, s.via) : 'this Mac'));
   const online = useApp((s) => s.status === 'online');
-  const running = useApp((s) => !!s.host?.running);
+  const run = useApp((s) => (s.host?.running ? s.host : undefined));
+  const busy = useApp(busyLine);
   const ask = useApp((s) => s.settingsAsk);
   const [fleetRows, setFleetRows] = useState<FleetMachine[]>();
   const [asks, setAsks] = useState(0);
   const [listFailed, setListFailed] = useState<string>();
+  // Try again, until each list it asked for answers
+  const [listing, setListing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const trying = listing || asking;
   const list = () => { app.bridge.send({ type: 'host.list' }); };
   useEffect(list, []);
+  useEffect(() => setListing(false), [machines, error]);
   // the fleet's machines as its home knows them; what this machine's registry adds is how it reaches one
   useEffect(() => {
-    if (!online) return;
+    if (!online) { setAsking(false); return; }
     let left = false;
     let again: ReturnType<typeof setTimeout> | undefined;
-    deps().api.call('machines.list', {}).then((r) => { if (!left) { setFleetRows(r.machines); setListFailed(undefined); } }, (e: Error) => {
+    deps().api.call('machines.list', {}).then((r) => { if (!left) { setFleetRows(r.machines); setListFailed(undefined); setAsking(false); } }, (e: Error) => {
       if (left) return;
       setListFailed(e.message);
+      setAsking(false);
       again = setTimeout(() => setAsks((n) => n + 1), 5000);
     });
     return () => { left = true; clearTimeout(again); };
@@ -253,11 +260,14 @@ function Machines() {
   const unread = online && fleetRows === undefined ? listFailed : undefined;
   // a worker's daemon answers limits only for itself, so they are read through the home
   const limits = !via || (via.online && !via.served);
+  // the machine a run is on, whose row opens the panel that follows it
+  const runsOn = (m: { id: string; name: string }) => !!run && !run.op.startsWith('home') && (run.args.id ? run.args.id === m.id : run.args.name === m.name);
+  const under = (r: HostRun) => <button className="machine-found" data-testid="machine-running" onClick={() => app.store.getState().toggleHost(true, r.args.name)}>{runningLine(r)}</button>;
   const reading = (machines === undefined && !error && app.bridge.present) || (online && fleetRows === undefined && !unread);
   return (
     <Group name="Machines" info={<Info id="machines">The home holds the fleet and starts new robots. A worker runs robots moved to it.</Info>}
       end={(!via || via.online) && (
-        <button className="btn sm" data-testid="machine-add" disabled={!!error} data-tip={error ? UNREAD : undefined} onClick={() => app.store.getState().toggleHost(true)}>Add machine</button>
+        <button className="btn sm" data-testid="machine-add" disabled={!!error} data-tip={error ? UNREAD : undefined} onClick={() => app.store.getState().toggleHost(true, run?.args.name)}>Add machine</button>
       )}>
       <div data-testid="machines">
         {reading && <div className="set-note" data-testid="machines-reading"><span className="move-spin" />Reading the machines…</div>}
@@ -289,7 +299,7 @@ function Machines() {
               {limits && m.platform === 'linux' && m.role !== undefined && m.joining === undefined && m.reachable !== false && (
                 <MachineLimits id={m.id as MachineId} name={m.name} ask={ask?.limits === m.id ? ask : undefined} />
               )}
-              {m.joining !== undefined ? (
+              {run && runsOn(m) ? <div className="machine-said"><span>{under(run)}</span></div> : m.joining !== undefined ? (
                 <div className="machine-said" data-testid={`machine-joining-${m.name}`}>
                   <span>has not joined yet</span>
                   {joining && <Said {...joining} settings mark="warn" />}
@@ -303,7 +313,7 @@ function Machines() {
                 : m.check && (told || m.role !== 'home') ? (
                   <div className="machine-said" data-testid={`machine-checked-${m.name}`}>
                     <span>checked {when(m.check.at)} · {told && acts ? (
-                      <button className="machine-found" disabled={running} data-tip={running ? 'Another run on a machine is under way' : `Check ${m.name} again and list them`}
+                      <button className="machine-found" disabled={!!busy} data-tip={busy ?? `Check ${m.name} again and list them`}
                         onClick={recheck}>{told}</button>
                     ) : told ?? 'ready'}</span>
                   </div>
@@ -313,13 +323,16 @@ function Machines() {
             </div>
           );
         })}
+        {/* a machine being added has no row yet */}
+        {run?.op === 'add' && !shown.some(runsOn) && <div className="set-note">{under(run)}</div>}
         {(error || unread) && (
           <div className="row" data-testid="machines-error">
             <div className="set-said" data-error>
               <Said line={error && unread ? 'The machines could not be read' : error ? UNREAD : "The fleet's machines could not be read"}
                 raw={[error, unread].filter(Boolean).map((e) => withoutTokens(e!)).join('\n\n')} settings />
             </div>
-            <b><button className="btn sm" data-testid="machines-reload" onClick={() => { if (error) list(); if (unread) setAsks((n) => n + 1); }}>Try again</button></b>
+            <b><button className="btn sm" data-testid="machines-reload" disabled={trying}
+              onClick={() => { if (error) { setListing(true); list(); } if (unread) { setAsking(true); setAsks((n) => n + 1); } }}>{trying ? 'Trying…' : 'Try again'}</button></b>
           </div>
         )}
       </div>
