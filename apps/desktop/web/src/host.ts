@@ -249,16 +249,19 @@ export function outcomeOf(run: HostRun, fleet?: FleetAgents): RunOutcome {
   // an upgrade that stopped at a step, or put the release before back, did not finish, whatever it left
   const stopped = run.steps.some((s) => s.status === 'fail') || (run.op === 'upgrade' && run.steps.some((s) => s.step === 'rollback'));
   const upgraded = run.op === 'upgrade' && !stopped;
-  // a run that got its work done as Stop went out is told by what it did
-  if (run.stopped && run.code !== 0 && !(run.op === 'add' && addedBy(run)) && !removedBy(run)) return { text: `${OP_TITLE[run.op]} stopped`, failed: true, ...rollback };
+  // svall itself exits 0 or 1, so any other code is Stop's signal; a run that got its work done before it is told by what it did
+  const cut = run.stopped && run.code !== 0 && run.code !== 1;
+  if (cut && !(run.op === 'add' && addedBy(run)) && !removedBy(run)) return { text: `${OP_TITLE[run.op]} stopped`, failed: true, ...rollback };
   if ((run.op === 'add' && addedBy(run)) || run.op === 'doctor' || upgraded) {
     if (todo) return { text: `${name} has ${plural(todo, 'thing')} to fix` };
     if (run.code === 0) return { text: `${name} is ready`, done: true };
   }
   if (removedBy(run) && todo) return { text: `${name} has ${plural(todo, 'thing')} to fix` };
   if (stopped) return { text: `${OP_TITLE[run.op]} did not finish`, failed: true, ...rollback };
+  const removed = `${name} is ${run.args.forget ? 'forgotten' : 'removed'}`;
+  if (cut) return { text: run.op === 'add' ? `${name} is added` : removed };
   if (run.code !== 0) return { text: `${OP_TITLE[run.op]} ended without saying why`, raw: `exit ${run.code}`, failed: true };
-  const done: Partial<Record<HostOp, string>> = { rollback: `${name} is rolled back`, remove: `${name} is ${run.args.forget ? 'forgotten' : 'removed'}` };
+  const done: Partial<Record<HostOp, string>> = { rollback: `${name} is rolled back`, remove: removed };
   return { text: done[run.op] ?? `${OP_TITLE[run.op]}: done`, done: true };
 }
 

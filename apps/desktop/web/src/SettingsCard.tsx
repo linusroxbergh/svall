@@ -261,13 +261,13 @@ function Machines() {
   // a worker's daemon answers limits only for itself, so they are read through the home
   const limits = !via || (via.online && !via.served);
   // the machine a run is on, whose row opens the panel that follows it
-  const runsOn = (m: { id: string; name: string }) => !!run && !run.op.startsWith('home') && (run.args.id ? run.args.id === m.id : run.args.name === m.name);
-  const under = (r: HostRun) => <button className="machine-found" data-testid="machine-running" onClick={() => app.store.getState().toggleHost(true, r.args.name)}>{runningLine(r)}</button>;
+  const runsOn = (m: { id: string; name: string }) => !!run && !run.op.startsWith('home') && (run.args.id ? run.args.id === m.id : run.args.name === m.name || run.args.name === m.id);
+  const under = (r: HostRun, name: string) => <button className="machine-found" data-testid="machine-running" onClick={() => app.store.getState().toggleHost(true, name)}>{runningLine({ ...r, args: { ...r.args, name } })}</button>;
   const reading = (machines === undefined && !error && app.bridge.present) || (online && fleetRows === undefined && !unread);
   return (
     <Group name="Machines" info={<Info id="machines">The home holds the fleet and starts new robots. A worker runs robots moved to it.</Info>}
       end={(!via || via.online) && (
-        <button className="btn sm" data-testid="machine-add" disabled={!!error} data-tip={error ? UNREAD : undefined} onClick={() => app.store.getState().toggleHost(true, run?.args.name)}>Add machine</button>
+        <button className="btn sm" data-testid="machine-add" disabled={!!error} data-tip={error ? UNREAD : undefined} onClick={() => app.store.getState().toggleHost(true, run?.op === 'add' ? run.args.name : undefined)}>Add machine</button>
       )}>
       <div data-testid="machines">
         {reading && <div className="set-note" data-testid="machines-reading"><span className="move-spin" />Reading the machines…</div>}
@@ -299,7 +299,7 @@ function Machines() {
               {limits && m.platform === 'linux' && m.role !== undefined && m.joining === undefined && m.reachable !== false && (
                 <MachineLimits id={m.id as MachineId} name={m.name} ask={ask?.limits === m.id ? ask : undefined} />
               )}
-              {run && runsOn(m) ? <div className="machine-said"><span>{under(run)}</span></div> : m.joining !== undefined ? (
+              {run && runsOn(m) ? <div className="machine-said"><span>{under(run, m.name)}</span></div> : m.joining !== undefined ? (
                 <div className="machine-said" data-testid={`machine-joining-${m.name}`}>
                   <span>has not joined yet</span>
                   {joining && <Said {...joining} settings mark="warn" />}
@@ -324,7 +324,7 @@ function Machines() {
           );
         })}
         {/* a machine being added has no row yet */}
-        {run?.op === 'add' && !shown.some(runsOn) && <div className="set-note">{under(run)}</div>}
+        {run?.op === 'add' && !shown.some(runsOn) && <div className="set-note">{under(run, run.args.name)}</div>}
         {(error || unread) && (
           <div className="row" data-testid="machines-error">
             <div className="set-said" data-error>

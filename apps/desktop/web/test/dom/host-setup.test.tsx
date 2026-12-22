@@ -806,6 +806,22 @@ describe('a run that ends', () => {
     expect(store.getState().toast).toMatchObject({ text: 'trift is ready', tone: 'ok' });
   });
 
+  test('behind a terminal in the panel says how in a toast', () => {
+    act(() => store.getState().toggleHost(true, 'trift'));
+    run('upgrade', 1, () => store.getState().openHostTerminal('trift'));
+    expect(store.getState().toast).toMatchObject({ text: 'Upgrade ended without saying why' });
+  });
+
+  test("named by its machine's id is shown by the machine's name, to its end", () => {
+    act(() => store.getState().setMachines([{ name: 'trift', id: MACHINE, ssh: 'ada@trift', platform: 'linux-x64' }]));
+    render(<HostSetup />);
+    act(() => { store.getState().hostStarted('upgrade', { name: MACHINE }); store.getState().toggleHost(true, 'trift'); });
+    expect(screen.getByTestId('host-machine').textContent).toBe('Upgrade trift');
+    expect(screen.getByTestId('host-running').textContent).toContain('Upgrading trift…');
+    act(() => store.getState().hostDone('upgrade', 0));
+    expect(screen.getByTestId('host-outcome').textContent).toContain('trift is ready');
+  });
+
   test('with the panel on it, or started by a sheet or banner, says nothing more', () => {
     act(() => store.getState().toggleHost(true, 'trift'));
     run('doctor', 0, () => {});

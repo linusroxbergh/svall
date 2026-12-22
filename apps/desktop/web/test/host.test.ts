@@ -175,6 +175,14 @@ describe('the end of a run', () => {
     expect(outcomeOf({ ...ended('upgrade', 143, [step('rollback', 'fail')]), stopped: true })).toEqual({ text: 'Upgrade stopped', failed: true, next: 'rollback' });
     expect(outcomeOf({ ...ended('add', 1, [step('registry', 'ok'), step('linger', 'warn')]), stopped: true })).toEqual({ text: 'box has 1 thing to fix' });
   });
+
+  it('says what a run did that got its work done before Stop reached it: one that exited by itself, an add listed, a remove unlisted', () => {
+    const after = (run: HostRun) => outcomeOf({ ...run, stopped: true });
+    expect(after(ended('upgrade', 1, [step('tmux', 'warn')]))).toEqual({ text: 'box has 1 thing to fix' });
+    expect(after(ended('add', 15, [step('registry', 'ok')]))).toEqual({ text: 'box is added' });
+    expect(after(ended('remove', 15, [step('registry', 'ok')]))).toEqual({ text: 'box is removed' });
+    expect(after(ended('remove', 15, [step('registry', 'ok')], { forget: true }))).toEqual({ text: 'box is forgotten' });
+  });
 });
 
 describe('a step by name', () => {

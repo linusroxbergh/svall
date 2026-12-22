@@ -1,5 +1,5 @@
 import { AGENT_LABEL, AGENT_UPDATE, notNeeded, updatesHere, updatesIn, type AgentKind, type LimitsReport, type MachineId, type SetupRow } from '@svall/protocol';
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { app, deps } from './boot.js';
 import type { HostArgs, HostOp, HostStep } from './bridge.js';
 import { CloseX } from './CloseX.js';
@@ -549,7 +549,10 @@ function AddForm({ from }: { from?: HostArgs }) {
 /** One machine and what is done to it, or a new one being added: the steps `svall host …` reports, as they arrive. */
 export function HostSetup() {
   const open = useApp((s) => s.hostOpen);
-  const run = useApp((s) => s.host);
+  const host = useApp((s) => s.host);
+  // the home banner's upgrade names its machine by id, which the panel shows by name
+  const named = useApp((s) => s.machines?.find((m) => m.id === s.host?.args.name)?.name);
+  const run = useMemo(() => (host && named ? { ...host, args: { ...host.args, name: named, id: host.args.name } } : host), [host, named]);
   const confirm = useApp((s) => s.hostConfirm);
   const machine = useApp((s) => s.hostMachine);
   const known = useApp((s) => !!s.machines?.some((m) => m.name === s.hostMachine));

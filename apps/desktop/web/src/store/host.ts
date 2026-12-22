@@ -47,7 +47,7 @@ export type HostActions = {
   hostStarted(op: HostOp, args: HostArgs): void;
   hostStep(op: HostOp, event: HostStep): void;
   hostStopping(): void;
-  // a run of the panel's that ends with the panel shut, or on another machine, says so in a toast
+  // a run of the panel's that ends with the panel shut, on another machine or on a terminal, says so in a toast
   hostDone(op: HostOp, code: number): void;
   // the mirror's rows as a tick left them, in place of the run's own
   hostRows(rows: HostStep[]): void;
@@ -105,7 +105,7 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
     const host = endRun(s.host, code);
     set({ host });
     const { name } = host.args;
-    if (!host.panel || (s.hostOpen && s.hostMachine === name)) return;
+    if (!host.panel || (s.hostOpen && !s.hostTerminal && s.hostMachine === name)) return;
     const { text, raw, done, failed } = outcomeOf(host, s.fleet);
     s.showToast({ text, raw }, done ? 'ok' : failed && !host.stopped ? 'error' : 'info', { label: 'Show', run: () => get().toggleHost(true, name) });
   },

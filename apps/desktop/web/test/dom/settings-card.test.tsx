@@ -1041,8 +1041,23 @@ describe('Machines', () => {
     act(() => { store.getState().toggleHost(false); store.getState().hostDone('upgrade', 0); store.getState().hostStarted('add', { name: 'spare', ssh: 'ada@spare' }); });
     expect(said('box')).toBe('not checked yet');
     expect(screen.getByTestId('machine-running').textContent).toBe('Adding spare…');
+    fireEvent.click(screen.getByTestId('machine-add'));
+    expect(store.getState().hostMachine).toBe('spare');
     act(() => store.getState().hostDone('add', 1));
     expect(screen.queryByTestId('machine-running')).toBeNull();
+  });
+
+  test("a run that names its machine by id is on that machine's row; Add machine during a run that is no add waits for the form", async () => {
+    await open([
+      { id: HOME, name: 'mac', role: 'home', reachable: true, robots: 2 },
+      { id: W, name: 'box', role: 'worker', reachable: true, robots: 0 },
+    ], [{ name: 'box', id: W, ssh: 'ada@box', platform: 'linux-x64' }]);
+    act(() => store.getState().hostStarted('upgrade', { name: W }));
+    expect(said('box')).toBe('Upgrading box…');
+    fireEvent.click(screen.getByTestId('machine-running'));
+    expect(store.getState()).toMatchObject({ hostOpen: true, hostMachine: 'box' });
+    fireEvent.click(screen.getByTestId('machine-add'));
+    expect(store.getState()).toMatchObject({ hostOpen: true, hostMachine: undefined });
   });
 
   test('a list that cannot be read is said, with Try again at the right', () => {
