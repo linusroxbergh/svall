@@ -29,8 +29,8 @@ const report = (line: string, detail = line) => {
 };
 
 const journals = (): string[] => { try { return fs.readdirSync(paths.homeMoves).map((n) => path.join(paths.homeMoves, n)); } catch { return []; } };
-// changes whenever a config file, state.json or a home move's journal is written or has its mode changed, the files a start can be refused for
-const stamp = (): string => [paths.fleetConfig, paths.nodeConfig, paths.legacyConfig, `${paths.legacyConfig}.bak`, paths.state, paths.workerFile, paths.workersFile, paths.homeMoving, paths.homeMoves, ...journals(), path.join(configDir(), 'machine.json')].map((file) => {
+// changes whenever a config file, state.json, push.json or a home move's journal is written or has its mode changed, the files a start can be refused for
+const stamp = (): string => [paths.fleetConfig, paths.nodeConfig, paths.legacyConfig, `${paths.legacyConfig}.bak`, paths.state, paths.push, paths.workerFile, paths.workersFile, paths.homeMoving, paths.homeMoves, ...journals(), path.join(configDir(), 'machine.json')].map((file) => {
   try { const s = fs.statSync(file); return `${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`; } catch { return '-'; }
 }).join(' ');
 
