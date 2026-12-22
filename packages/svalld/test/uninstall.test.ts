@@ -709,7 +709,7 @@ describe('runUninstall', () => {
     }
     fs.chmodSync(bad, 0o444);
     const lines = await runUninstall(f.o);
-    expect(lines.some((l) => l.startsWith(`could not take Svall's PATH line out of ${bad}: `))).toBe(true);
+    expect(lines.some((l) => l.startsWith(`could not take Svall's PATH line out of ${fs.realpathSync.native(bad)}: `)), lines.join('\n')).toBe(true);
     expect(fs.readFileSync(good, 'utf8')).not.toContain('Svall PATH');
   });
 
