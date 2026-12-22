@@ -43,11 +43,14 @@ export function emptied(settings: string, filters = false): string[] {
   const keys = new Set<string>();
   const fields = settings.split('\0');
   for (let i = 0; i + 1 < fields.length; i += 2) {
-    const [, kind, name] = /^(hook|filter)\.(.+)\.[^.]+$/s.exec(fields[i + 1]) ?? [];
+    const [, kind, name] = /^(hook|filter|lfs\.extension)\.(.*)\.[^.]+$/s.exec(fields[i + 1]) ?? [];
     // an argument could not spell this name back, so the command would stay on
     if (name?.includes('\ufffd')) throw new Error(`git config names a ${kind} that is not UTF-8`);
     if (kind === 'hook') keys.add(`hook.${name}.enabled`);
-    if (kind === 'filter' && filters && ['local', 'worktree'].includes(fields[i])) for (const k of ['clean', 'process', 'required']) keys.add(`filter.${name}.${k}`);
+    if (!filters || !['local', 'worktree'].includes(fields[i])) continue;
+    if (kind === 'filter') for (const k of ['clean', 'process', 'required']) keys.add(`filter.${name}.${k}`);
+    // the user's own git-lfs filter runs the extensions a repository's config names
+    if (kind === 'lfs.extension') keys.add(`lfs.extension.${name}.clean`);
   }
   // unlike -c, --config-env takes a name that holds a =
   return [...keys].map((k) => `--config-env=${k}=SVALL_EMPTY`);
@@ -57,9 +60,10 @@ const bareGit = gitRunner(300_000, 'SIGTERM', ['core.fsmonitor=false', 'core.hoo
 
 /** git that runs no fsmonitor or hook a repository's config names, as that config may be another machine's. Its filters run, as a checkout needs them. */
 export const hooklessGit: GitRunner = async (args, cwd) => {
-  const { stdout } = await bareGit(SETTINGS_ARGS, cwd);
+  const settings = await bareGit(SETTINGS_ARGS, cwd);
+  if (settings.code !== 0) return settings;
   let flags: string[];
-  try { flags = emptied(stdout); } catch (e) { return { code: -1, stdout: '', stderr: (e as Error).message }; }
+  try { flags = emptied(settings.stdout); } catch (e) { return { code: -1, stdout: '', stderr: (e as Error).message }; }
   return bareGit([...flags, ...args], cwd);
 };
 
@@ -78,7 +82,7 @@ export async function must(git: GitRunner, args: readonly string[], cwd: string,
   return r.stdout;
 }
 
-export async function gitVersion(git: GitRunner = hooklessGit): Promise<string | undefined> {
+export async function gitVersion(git: GitRunner = bareGit): Promise<string | undefined> {
   const r = await git(['--version'], '/');
   return r.code === 0 ? /(\d+\.\d+(?:\.\d+)?)/.exec(r.stdout)?.[1] : undefined;
 }

@@ -381,7 +381,7 @@ describe('Workspace files', () => {
       expect(log()).toBe('');
     });
 
-    it.each([['a carriage return', Buffer.from('a\rb')], ['a byte that is not UTF-8', Buffer.from([0x61, 0xff])]])('runs no filter whose name holds %s', async (_, name) => {
+    it.each([['a byte that is not UTF-8', Buffer.from([0x61, 0xff])], ['nothing', Buffer.from('')]])('runs no filter whose name holds %s', async (_, name) => {
       const dir = repo();
       const { command, log } = setup();
       fs.writeFileSync(path.join(dir, '.git/info/attributes'), Buffer.concat([Buffer.from('*.txt filter='), name, Buffer.from('\n')]));
@@ -408,8 +408,9 @@ describe('Workspace files', () => {
     it.each([['changedFiles', (dir: string) => changedFiles(dir, 'HEAD')], ['hooklessGit', (dir: string) => hooklessGit(['update-index', '--refresh'], dir)]] as const)('%s runs no hook the config defines', async (_, run) => {
       const dir = repo();
       const { command, log } = setup();
-      sh(dir, 'config', 'hook.a=b.command', command('hook'));
-      sh(dir, 'config', 'hook.a=b.event', 'post-index-change');
+      sh(dir, 'config', 'hook.a=\rb.command', command('hook'));
+      sh(dir, 'config', 'hook.a=\rb.event', 'post-index-change');
+      fs.appendFileSync(path.join(dir, '.git/config'), `[hook ""]\n\tcommand = "${command('unnamed')}"\n\tevent = post-index-change\n`);
       fs.utimesSync(path.join(dir, 'a.txt'), 1, 1);
       await run(dir);
       expect(log()).toBe('');
@@ -430,6 +431,51 @@ describe('Workspace files', () => {
       expect(await sizeAt(dir, old, 'a.txt')).toBeUndefined();
       expect(await changedFiles(dir, old)).toEqual([{ path: 'a.txt', status: 'D' }, { path: 'b.txt', status: 'A' }]);
       expect(log()).toBe('');
+    });
+
+    it.each([['lists an edited file', 'blob:none'], ['refuses to list nothing', 'tree:0']])('%s when a %s clone lacks its old version', async (_, filter) => {
+      const from = repo();
+      const old = sh(from, 'rev-parse', 'HEAD').trim();
+      sh(from, 'config', 'uploadpack.allowFilter', 'true');
+      fs.appendFileSync(path.join(from, 'a.txt'), 'three\n');
+      sh(from, 'commit', '-qam', 'edit');
+      const dir = path.join(makeHome(), 'part');
+      sh(from, 'clone', '-q', `--filter=${filter}`, `file://${from}`, dir);
+      fs.appendFileSync(path.join(dir, 'a.txt'), 'four\n');
+      const listed = changedFiles(dir, old);
+      if (filter === 'tree:0') await expect(listed).rejects.toThrow('git diff failed');
+      else expect(await listed).toEqual([{ path: 'a.txt', status: 'M' }]);
+    });
+
+    it('runs no git-lfs extension the config names', async () => {
+      const dir = repo();
+      const { command, log } = setup();
+      const global = path.join(makeHome(), 'gitconfig');
+      // stands in for git-lfs, which runs the command it finds under this key
+      fs.writeFileSync(global, '[filter "lfs"]\n\tclean = "sh -c \\"$(git config lfs.extension.x.clean)\\""\n');
+      vi.stubEnv('GIT_CONFIG_GLOBAL', global);
+      try {
+        fs.writeFileSync(path.join(dir, '.git/info/attributes'), '*.txt filter=lfs\n');
+        sh(dir, 'config', 'lfs.extension.x.clean', command('extension'));
+        fs.utimesSync(path.join(dir, 'a.txt'), 1, 1);
+        await changedFiles(dir, 'HEAD');
+        expect(log()).toBe('');
+      } finally { vi.unstubAllEnvs(); }
+    });
+
+    it('hooklessGit runs nothing when it cannot read the settings', async () => {
+      const dir = repo();
+      const bin = makeHome();
+      const ran = path.join(bin, 'ran');
+      fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\ncase "$*" in *--show-scope*) exit 1;; esac\ntouch '${ran}'\n`, { mode: 0o755 });
+      vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+      try {
+        // the runner keeps the PATH it was loaded with
+        vi.resetModules();
+        const { hooklessGit: git } = await import('../src/links/git.js');
+        expect((await git(['status'], dir)).code).toBe(1);
+        expect(fs.existsSync(ran)).toBe(false);
+      } finally { vi.unstubAllEnvs(); vi.resetModules(); }
     });
   });
 

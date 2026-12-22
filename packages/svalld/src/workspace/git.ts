@@ -82,10 +82,12 @@ export async function changedFiles(root: string, ref: string): Promise<ChangedFi
   const settings = await git([...SETTINGS_ARGS], root);
   if (settings.code !== 0) throw new Error(`git config failed in ${root}`);
   // a submodule's dirty files would be read by a git that runs the submodule's own filters
-  const diffBy = (renames: string) => git([...emptied(settings.stdout.toString(), true), 'diff', '--name-status', '-z', '--ignore-submodules=dirty', renames, ref], root);
+  const flags = emptied(settings.stdout.toString(), true);
+  const diffBy = (renames: string, ...more: string[]) => git([...flags, ...more, 'diff', '--name-status', '-z', '--ignore-submodules=dirty', renames, ref], root);
   let diff = await diffBy('-M');
-  // rename detection reads old files, which a partial clone may lack
-  if (diff.code !== 0) diff = await diffBy('--no-renames');
+  // rename detection and the check of a touched file read old files, which a partial clone may lack
+  if (diff.code !== 0) diff = await diffBy('--no-renames', '-c', 'diff.autoRefreshIndex=false');
+  if (diff.code !== 0 && (await git(['rev-parse', '-q', '--verify', ref], root)).code === 0) throw new Error(`git diff failed in ${root}`);
   // an unborn HEAD has nothing to diff against: everything is untracked
   const parts = diff.code === 0 ? diff.stdout.toString().split('\0') : [];
   for (let i = 0; i < parts.length && parts[i]; ) {
