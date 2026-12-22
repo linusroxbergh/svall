@@ -12,6 +12,7 @@ import { TerminalCard } from './map/TerminalCard.js';
 import { boardRobotMenu, columnMenu, placingMenu } from './menus.js';
 import { frozenLine, machineOf } from './placement.js';
 import { boardColumns, islandsSorted, placesOf, robotsOf, scribePlaces, statusOf, wantsUser, type BoardColumn } from './selectors.js';
+import { COLUMN_SECTION } from './store/index.js';
 import { theme } from './theme.js';
 import { Toast, toastCorner } from './Toast.js';
 import { ViewSwitch } from './ViewSwitch.js';
@@ -24,7 +25,7 @@ type Lift = { id: string; from: string; x: number; y: number; dx: number; dy: nu
 type Shift = { id: string; over?: { id: string; after: boolean } };
 
 // a collapsed column is the page's to remember, not the fleet's
-const shutKey = (id: string) => `board.column.${id}`;
+const shutKey = (id: string) => COLUMN_SECTION + id;
 
 const columnAt = (x: number, y: number): Element | undefined => document.elementFromPoint(x, y)?.closest('[data-col]') ?? undefined;
 
