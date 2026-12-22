@@ -412,7 +412,8 @@ reset and kill a move, a worker or an install makes, with what authorises it:
 - **The hardware tie of `machine.json` fails open**: where the hardware id cannot be read (no `ioreg` answer, neither
   `/etc/machine-id` nor `/var/lib/dbus/machine-id`), the daemon takes the file's id unchecked, as the tie is there to
   catch a copy a backup restore or Migration Assistant made by mistake.
-- **`svall setup` replaces `~/.local/bin/svall`** whatever it was. It is setup's own name.
+- **`svall setup` leaves a `~/.local/bin/svall` it did not write**, and says so; `svall` in a shell there then runs that
+  file. A script that names Svall's CLI, or a link into `share/svall`, counts as setup's own and is replaced.
 - **An upgrade restarts a fleet daemon the user disabled but whose unit file remains.** A rollback must not leave a
   failed daemon down, so it restarts every fleet's unit.
 - **An install can remove a release a process still runs from.** Each install keeps only the new release and the one

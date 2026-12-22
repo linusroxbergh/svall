@@ -74,8 +74,8 @@ CLIs.
    finds none of the three CLIs, it shows how to install one and checks again
    when you return. Its hooks do nothing outside Svall;
    [What setup changes](#what-setup-changes) has the details. If
-   `~/.local/bin` isn't on your PATH, it shows the line to add to your shell
-   profile so the `svall` command works.
+   `~/.local/bin` isn't on your PATH, setup adds it to your shell's startup
+   file so the `svall` command works, or shows the line to add where it can't.
 
 4. A new fleet opens with Island 1 holding one robot, a shell in your
    projects folder, and a short tour of the map. The shell becomes an agent
@@ -149,9 +149,9 @@ left off when you open it.
 ### Uninstalling
 
 Svall → Uninstall Svall… stops every fleet and its tmux server, removes the
-hooks (your own statusline stays), the launchd agents, the `svall` command and
-each fleet's phone link, and moves the app to the Trash. The settings backups
-stay. With "Also delete fleet data" ticked, it deletes `~/.svall`, the other
+hooks (your own statusline stays), the launchd agents, the `svall` command, its
+PATH block in your shell's startup file and each fleet's phone link, and moves
+the app to the Trash. The settings and startup file backups stay. With "Also delete fleet data" ticked, it deletes `~/.svall`, the other
 fleets' homes and the app's preferences, sign-ins and caches in `~/Library` too.
 `~/.config/svall`, with this Mac's machine id, machines and keys, stays either way.
 
@@ -428,7 +428,14 @@ keep an agent's hooks out, leave it off on the setup screen or run
 
 - `~/Library/LaunchAgents/io.github.linusroxbergh.svall.svalld*.plist`, one per
   fleet, which the app uses to start each daemon.
-- `~/.local/bin/svall`: a shim into `Svall.app`.
+- `~/.local/bin/svall`: a shim into `Svall.app`. A file there that Svall did not
+  write is left alone, and setup says so.
+- On a Mac where `~/.local/bin` isn't on your PATH, a marked block that adds it
+  to `~/.zshrc`, bash's startup file (`~/.bash_profile`, or the `~/.bash_login`
+  or `~/.profile` you have instead) or `~/.config/fish/conf.d/svall.fish`,
+  whichever your shell reads. A file that was already there keeps up to three
+  `.bak-<time>` copies beside it. `svall uninstall` takes the block out and
+  leaves the copies.
 - `~/.svall` and `~/.svall-<name>`: each fleet's state, config, log, hook
   scripts and tmux server; mission control's folder is `~/.svall/home` unless
   `home.cwd` names another, and a new profile fleet's is `~/.svall-<name>/home`.
