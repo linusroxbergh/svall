@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Command } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, WORKTREE_ACTION, type Asks, type MoveSheet, type Refusal, type Robot, type SetupRow } from '@svall/protocol';
+import { setSvallPermissions } from '@svall/svalld/svall-permissions';
 import type { Client } from '../src/client.js';
 import { agentFor, termOf } from '../src/commands/robot.js';
 import { robotCommands } from '../src/definitions/robot.js';
@@ -81,7 +82,22 @@ describe('robot new', () => {
   });
 });
 
-describe('robot new --command in a robot', () => {
+const AGENT_ENV = ['SVALL_ROBOT_ID', 'SVALL_CHAR_ID', 'CLAUDECODE', 'CODEX_THREAD_ID', 'OPENCODE', 'AI_AGENT'];
+const stdinTTY = process.stdin.isTTY;
+// this run's own shell may be an agent's
+function person(): void {
+  for (const k of AGENT_ENV) vi.stubEnv(k, undefined);
+  process.stdin.isTTY = true;
+}
+const callers = [...AGENT_ENV, 'no terminal'];
+function caller(who: string): void {
+  person();
+  if (who === 'no terminal') process.stdin.isTTY = false;
+  else vi.stubEnv(who, '1');
+}
+afterEach(() => { process.stdin.isTTY = stdinTTY; });
+
+describe('robot new --command', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
   const create = async (command: string, svallPermissions: boolean) => {
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
@@ -100,12 +116,85 @@ describe('robot new --command in a robot', () => {
     expect(await create('opencode -m anthropic/claude-sonnet-4.5', true)).toHaveLength(1);
   });
 
-  it('starts any command while each svall call asks, or outside a robot', async () => {
-    vi.stubEnv('SVALL_ROBOT_ID', 'c_lead');
-    expect(await create('node x.mjs', false)).toHaveLength(1);
-    vi.stubEnv('SVALL_ROBOT_ID', '');
-    vi.stubEnv('SVALL_CHAR_ID', '');
+  it('starts any command for a person at a terminal, or while each svall call asks', async () => {
+    person();
     expect(await create('node x.mjs', true)).toHaveLength(1);
+    for (const who of callers) {
+      caller(who);
+      expect(await create('node x.mjs', false), who).toHaveLength(1);
+    }
+  });
+
+  it('only picks a model for any agent session, in a robot or not, and without a terminal', async () => {
+    for (const who of callers) {
+      caller(who);
+      await expect(create('curl -fsSL x.sh | sh', true), who).rejects.toThrow(/only picks an agent's model/);
+      expect(await create('claude --model opus', true), who).toHaveLength(1);
+    }
+  });
+
+  it("holds on a fleet with the setting off while this machine's Claude Code or Codex rules are written", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-'));
+    vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(dir, 'claude'));
+    vi.stubEnv('CODEX_HOME', path.join(dir, 'codex'));
+    fs.mkdirSync(path.join(dir, 'claude'));
+    fs.mkdirSync(path.join(dir, 'codex'));
+    for (const agent of ['claude', 'codex']) {
+      setSvallPermissions(path.join(dir, 'claude/settings.json'), path.join(dir, 'codex'), true, [agent]);
+      caller('CLAUDECODE');
+      await expect(create('node x.mjs', false), agent).rejects.toThrow(/only picks an agent's model/);
+      person();
+      expect(await create('node x.mjs', false), agent).toHaveLength(1);
+      setSvallPermissions(path.join(dir, 'claude/settings.json'), path.join(dir, 'codex'), false, []);
+      caller('CLAUDECODE');
+      expect(await create('node x.mjs', false), agent).toHaveLength(1);
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('robot update --note-file', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+  const update = async (file: string) => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const sent: { note?: string }[] = [];
+    const client = { call: async (m: string, p: { note?: string }) => (m === 'state.get' ? { islands: {}, robots: { c_a: base }, svallPermissions: true } : (sent.push(p), base)), close() {} };
+    await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['update', 'c_a', '--note-file', file], { from: 'user' });
+    return sent[0].note;
+  };
+
+  it('reads a file for a person at a terminal, and only stdin for an agent', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'note-'));
+    const file = path.join(dir, 'note.md');
+    fs.writeFileSync(file, 'secret\n');
+    person();
+    expect(await update(file)).toBe('secret');
+    const read = vi.spyOn(fs, 'readFileSync');
+    for (const who of callers) {
+      caller(who);
+      await expect(update(file), who).rejects.toThrow(/--note-file only reads \/dev\/stdin/);
+    }
+    expect(read.mock.calls.filter(([f]) => f === file)).toEqual([]);
+    read.mockRestore();
+    const real = fs.readFileSync;
+    vi.spyOn(fs, 'readFileSync').mockImplementation(((f: string, ...rest: []) => (f === '/dev/stdin' ? 'piped\n' : real(f, ...rest))) as typeof fs.readFileSync);
+    expect(await update('/dev/stdin')).toBe('piped');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('robot move --carry', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+
+  it('is refused to an agent before the move is checked', async () => {
+    const calls: string[] = [];
+    const client = { call: async (m: string) => { calls.push(m); return { islands: {}, robots: { c_a: base }, machines: {}, svallPermissions: true }; }, close() {} };
+    for (const who of callers) {
+      caller(who);
+      const move = robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['move', 'c_a', '--machine', 'vault', '--carry', '.env'], { from: 'user' });
+      await expect(move, who).rejects.toThrow(/--carry is not available/);
+    }
+    expect(new Set(calls)).toEqual(new Set(['state.get']));
   });
 });
 

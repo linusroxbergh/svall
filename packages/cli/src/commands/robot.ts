@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { homeWord } from '@svall/svalld/machine';
 import { codexPaths } from '@svall/svalld/codex/install';
-import { expandHome } from '@svall/svalld/paths';
+import { claudePaths, expandHome } from '@svall/svalld/paths';
+import { svallUnprompted } from '@svall/svalld/svall-permissions';
 import type { AgentStatus, Blocker, MoveSheet, Robot, SendDelivery } from '@svall/protocol';
 import { Refusal, WORKTREE_ACTION, convertLine, moveSummary } from '@svall/protocol/placement';
 import { RELAY_LIMIT } from '@svall/protocol/robot-message';
@@ -37,6 +38,17 @@ function robotStart(agent: string): string | undefined {
 
 // the robot this CLI runs in; a session an older svalld started carries SVALL_CHAR_ID
 const callerRobot = (): string | undefined => process.env.SVALL_ROBOT_ID ?? process.env.SVALL_CHAR_ID;
+
+// what Claude Code, Codex and OpenCode set in the shells their tools run
+const AGENT_ENV = ['CLAUDECODE', 'CODEX_THREAD_ID', 'OPENCODE', 'AI_AGENT'];
+
+/** Refuses `what` to any caller but a person at a terminal while the allow rules let agents run svall without asking. */
+function personOnly(what: string, svallPermissions: boolean | undefined): void {
+  const person = process.stdin.isTTY === true && !callerRobot() && !AGENT_ENV.some((k) => process.env[k]);
+  // the rules hold for every fleet on this machine, so one with the setting off does not lift them
+  if (person || !(svallPermissions || svallUnprompted(path.join(claudePaths().dir, 'settings.json'), codexPaths().dir))) return;
+  throw new Error(`${what} while agents run svall without asking; run it in a terminal of your own outside Svall, or turn that off in Settings`);
+}
 
 function askingRobot(): string {
   const id = callerRobot();
@@ -116,10 +128,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       if (o.report && process.env.SVALL_TERM === '2') throw new Error("start it from the robot's first terminal, where the report comes back");
       const cell = point(o.cell, '--cell');
       await withFleet(connect, async (c, state) => {
-        // with svallPermissions on, an agent's svall calls skip the permission prompt, so a command it starts may only pick a model
-        if (o.command && state.svallPermissions && by && !MODEL_ONLY.test(o.command.trim())) {
-          throw new Error('in a robot, --command only picks an agent\'s model ("claude --model sonnet") while robots run svall without asking; run it outside Svall, or turn that off in Settings');
-        }
+        if (o.command && !MODEL_ONLY.test(o.command.trim())) personOnly('--command only picks an agent\'s model ("claude --model sonnet")', state.svallPermissions);
         const agent = agentFor(o, state.mainAgent ?? 'claude');
         if (o.report && !Object.hasOwn(state.robots, by!)) throw new Error(`robot ${by} is no longer in the fleet, so --report has nobody to report to`);
         // the daemon would give a taken name a number, and the name would go on reaching the robot that has it
@@ -159,6 +168,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       }
       const interruptAfterMs = interruptAfter === undefined ? undefined : parseDuration(interruptAfter);
       await withFleet(connect, async (c, state) => {
+        if (carry) personOnly('--carry is not available', state.svallPermissions);
         const robot = state.robots[robotId(state, id)];
         // this machine is the home, whose id its own system.info answers; a worker's daemon answers its own, which the fleet lists
         const machine = to === LOCAL ? (await c.call('system.info', {})).machineId : machineId(state, to!);
@@ -226,6 +236,8 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     update: async (id: string, o: { name?: string; note?: string; noteFile?: string; island?: string; agentProfile?: string } & ContextFlags & { instructions?: string }) => {
       if (o.note !== undefined && o.noteFile) throw new Error('use --note or --note-file, not both');
       await withFleet(connect, async (c, state) => {
+        // the caller's own shell feeds stdin, so svall opens no file for it
+        if (o.noteFile && o.noteFile !== '/dev/stdin') personOnly('--note-file only reads /dev/stdin', state.svallPermissions);
         const current = state.robots[robotId(state, id)];
         const ch = await c.call('robot.update', {
           id: current.id, name: o.name,

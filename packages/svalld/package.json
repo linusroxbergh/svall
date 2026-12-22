@@ -33,6 +33,7 @@
     "./launchd": "./src/launchd.ts",
     "./settings-file": "./src/settings-file.ts",
     "./setup": "./src/setup.ts",
+    "./svall-permissions": "./src/svall-permissions.ts",
     "./login-env": "./src/login-env.ts",
     "./setup-path": "./src/setup-path.ts",
     "./setup-plan": "./src/setup-plan.ts",
