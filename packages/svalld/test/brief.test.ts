@@ -187,13 +187,13 @@ describe('briefDiff', () => {
 
 describe('asksReminder', () => {
   const open = Array.from({ length: 10 }, (_, i) => ({ n: i + 1, label: `q${i + 1}`, text: 't', at: 100 + i }));
-  it('names the open asks, the oldest eight of many, once one was saved since the prompt before', () => {
-    expect(asksReminder(open, 108)).toContain('Your open asks: 1 q1; 2 q2; ');
-    expect(asksReminder(open)).toContain('8 q8; and 2 more. Run');
+  it('names the open asks, the newest eight of many, once one is numbered past the last told', () => {
+    expect(asksReminder(open, 9)).toContain('Your open asks: 3 q3; 4 q4; ');
+    expect(asksReminder(open)).toContain('10 q10; and 2 older. Run');
   });
-  it('says nothing with no ask open, or none saved since the prompt before', () => {
+  it('says nothing with no ask open, or none numbered past the last told', () => {
     expect(asksReminder([])).toBe('');
-    expect(asksReminder(open, 109)).toBe('');
+    expect(asksReminder(open, 10)).toBe('');
   });
 });
 

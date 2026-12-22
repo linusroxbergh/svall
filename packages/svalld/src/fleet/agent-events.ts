@@ -15,6 +15,7 @@ import { resolveRepo } from '../links/git.js';
 import type { Logger } from '../log.js';
 import { appendSessions, currentLines, readSessions, sessionLines, type SessionLine } from '../retro/sessions.js';
 import type { Store } from '../store.js';
+import { userSaid } from './relay.js';
 
 type Deps = {
   store: Store; config: Config; log: Logger; render: (island: Island, c?: Robot, term?: 2) => string; refreshLinks: RefreshLinks;
@@ -100,8 +101,12 @@ export class AgentEvents {
           if (r.delivered !== undefined) next.agent.brief = r.delivered;
           reply = r.reply;
           // the second terminal's agent saves no asks and cannot resolve them
-          const asks = e.hook.name === 'UserPromptSubmit' && ev.term !== 2 ? asksReminder(c.asks?.open ?? [], c.agent?.lastPrompt?.at) : '';
-          if (asks) reply = reply ? `${reply}\n\n${asks}` : asks;
+          const open = c.asks?.open ?? [];
+          const asks = e.hook.name === 'UserPromptSubmit' && ev.term !== 2 && e.hook.prompt && userSaid(e.hook.prompt.text) ? asksReminder(open, next.agent.asksTold) : '';
+          if (asks) {
+            reply = reply ? `${reply}\n\n${asks}` : asks;
+            next.agent.asksTold = Math.max(...open.map((a) => a.n));
+          }
         }
         return next;
       };

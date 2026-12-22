@@ -105,13 +105,13 @@ const CHAT_ASKS = ['- What the user must decide: one bullet each, saying what it
 
 // as many as keep the line, under a brief at its longest, within what Claude Code shows of a hook reply
 const ASKS_NAMED = 8;
-/** What a prompt tells a robot of its open asks once one was saved after `since`, the prompt before: the user most likely
- *  answers it now, and the rule to resolve reached the session once, long before. */
-export function asksReminder(open: Ask[], since = 0): string {
-  if (!open.some((a) => a.at > since)) return '';
+/** What the user's prompt tells a robot of its open asks once one is numbered past `told`, the highest it was reminded of: the
+ *  user most likely answers it now, and the rule to resolve reached the session once, long before. */
+export function asksReminder(open: Ask[], told = 0): string {
+  if (!open.some((a) => a.n > told)) return '';
   const more = open.length - ASKS_NAMED;
-  const named = open.slice(0, ASKS_NAMED).map((a) => `${a.n} ${a.label}`).join('; ');
-  return `Your open asks: ${named}${more > 0 ? `; and ${more} more` : ''}. Run \`svall robot resolve <number>\` for each that this message answers or that no longer applies.`;
+  const named = open.slice(-ASKS_NAMED).map((a) => `${a.n} ${a.label}`).join('; ');
+  return `Your open asks: ${named}${more > 0 ? `; and ${more} older` : ''}. Run \`svall robot resolve <number>\` for each that this message answers or that no longer applies.`;
 }
 
 // when a robot hands work to another; the how is in `svall robot new --help`, and the home island's crew has its own rules

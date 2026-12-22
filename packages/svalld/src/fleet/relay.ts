@@ -24,7 +24,7 @@ const tell = (d: FleetState, to: string, c: Robot, rest: string, end?: true): vo
 };
 
 // a prompt neither a robot, svalld's line nor a resume's note typed
-const userSaid = (text: string): boolean => !isRobotSaid(text) && !text.startsWith(RESUME_NOTE);
+export const userSaid = (text: string): boolean => !isRobotSaid(text) && !text.startsWith(RESUME_NOTE);
 
 /** One more robot message typed into `c`, counted from the user's newest prompt. */
 export function countRelayed(c: Robot): void {
