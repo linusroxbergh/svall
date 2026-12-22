@@ -111,19 +111,6 @@ export function targetText(t: Target): { text: string; hash: string } {
   return { text: redact(bytes.toString('utf8')), hash: sha256Hex(bytes) };
 }
 
-/** The targets that fit in `maxTokens` at `ratio` characters a token, the most named first; `ts` holds a target once for each note naming it. */
-export function fitTargets(ts: Target[], maxTokens = 40_000, ratio: number): Target[] {
-  const named = new Map<string, { t: Target; n: number }>();
-  for (const t of ts) { const e = named.get(t.id); if (e) e.n++; else named.set(t.id, { t, n: 1 }); }
-  let left = maxTokens;
-  return [...named.values()].sort((a, b) => b.n - a.n).flatMap(({ t }) => {
-    const tokens = Math.ceil(targetText(t).text.length / ratio);
-    if (tokens > left) return [];
-    left -= tokens;
-    return [t];
-  });
-}
-
 const remotes = new Map<string, Promise<boolean>>();
 
 /** Whether `file` is in a git repository with a remote, asked of git once per repository. */

@@ -253,6 +253,9 @@ describe('interruptedAt', () => {
     expect(interruptedAt(user('[Request interrupted by user]'))).toBeUndefined();
     expect(interruptedAt('')).toBeUndefined();
   });
+  it.each([['an object', { type: 'text' }], ['an array holding a non-object', [null]], ['a text block whose text is no string', [{ type: 'text', text: 1 }]]])('finds none when the newest user entry\'s content is %s', (_, content) => {
+    expect(interruptedAt(at('2026-10-11T10:13:39Z', content))).toBeUndefined();
+  });
 });
 
 describe('lastMessageClaude', () => {
@@ -279,6 +282,11 @@ describe('lastMessageClaude', () => {
     expect(lastMessageClaude(typed('go') + said('Running.') + user('[Request interrupted by user]'))).toBeUndefined();
     expect(lastMessageClaude(typed('first') + said('done') + typed('second'))).toBeUndefined();
     expect(lastMessageClaude('')).toBeUndefined();
+  });
+
+  it.each([['an object', { type: 'text' }], ['an array holding a non-object', [null]]])('passes over an entry whose content is %s', (_, content) => {
+    const odd = ['user', 'assistant'].map((type) => line({ type, message: { role: type, content } })).join('');
+    expect(lastMessageClaude(typed('go') + said('Done.') + odd)).toBe('Done.');
   });
 
   it('keeps the answer past what Claude Code writes after it on its own: a compaction, a local command, a bash-mode line', () => {
