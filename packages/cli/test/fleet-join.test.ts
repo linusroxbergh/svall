@@ -136,6 +136,15 @@ describe('svall fleet join', () => {
     expect(readFleetConfig(resolvePaths(home)).id).toBe(own);
   });
 
+  it('names an unreadable state file before asking the home', async () => {
+    fs.mkdirSync(resolvePaths(home).state, { recursive: true });
+    const d = deps({});
+    expect((await joinHome({ ssh: 'ada@studio' }, d)).stopped).toBe('fleet');
+    expect(failure()?.detail).toContain(resolvePaths(home).state);
+    expect(failure()?.detail).not.toContain(resolvePaths(home).workersFile);
+    expect(d.far.asked).toEqual([]);
+  });
+
   it('refuses a fleet that holds a robot before anything is written or asked', async () => {
     fs.mkdirSync(home, { recursive: true });
     const held = emptyState();

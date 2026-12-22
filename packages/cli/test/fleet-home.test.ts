@@ -234,11 +234,18 @@ describe('fleet home set <machine>: its steps as NDJSON', () => {
     expect(called.some((c) => c.method === 'fleet.thaw')).toBe(false);
   });
 
+  it('names the fleet in the retry and abort hints for a named fleet', async () => {
+    const { deps } = outDeps((line) => answer(line.includes('--stage') ? { status: 'pending', phase: 'staged' } : { status: 'pending', phase: 'rolledback' }));
+    deps.target = { ...deps.target, name: 'work', managed: true };
+    await moveHomeOut('studio', deps);
+    expect(failed()?.action).toBe('svall -p work fleet home abort, or svall -p work fleet home retry');
+  });
+
   it('no machine by that name refuses before anything, as a failure and not a move that went well', async () => {
     const { deps, called } = outDeps(happy);
     const out = await moveHomeOut('nowhere', deps);
     expect(out.result).toBe('actions');
-    expect(failed()).toMatchObject({ step: 'check', detail: 'no machine nowhere with an ssh destination in the registry' });
+    expect(failed()).toMatchObject({ step: 'check', detail: 'no machine nowhere with an ssh destination in this list' });
     expect(called).toEqual([]);
   });
 

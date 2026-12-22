@@ -25,6 +25,13 @@ describe('host doctor', () => {
     return registry;
   };
 
+  it('points to doctor on this machine or a worker that dials in', async () => {
+    const registry = MachineRegistry.load(path.join(work, 'config'));
+    registry.add({ name: 'ada-mac', platform: 'darwin', arch: 'arm64', home: HOME, svallBase: BASE, dial: 'worker' }, REMOTE);
+    await expect(doctorHost('ada-mac', deps({ registry }))).rejects.toThrow('ada-mac dials in; run svall doctor on it');
+    await expect(doctorHost('local', deps({ registry }))).rejects.toThrow('is this machine; run svall doctor');
+  });
+
   it('consentHost asks the daemon with the registry\'s id and the row\'s fields, the rows asked without waiting, and the command prints the rows with [x]', async () => {
     const asked: unknown[] = [];
     const waits: number[] = [];
@@ -476,7 +483,7 @@ describe('host doctor', () => {
     expect(await home()).toEqual({ name: 'home', status: 'ok', detail: HOME });
     answer(ELSEWHERE);
     expect(await home()).toEqual({
-      name: 'home', status: 'fail', detail: `${ELSEWHERE} there, ${HOME} in the list of machines`, action: 'svall host remove trift, then svall host add again',
+      name: 'home', status: 'fail', detail: `${ELSEWHERE} there, ${HOME} in this list`, action: 'svall host remove trift, then svall host add again',
     });
   });
 

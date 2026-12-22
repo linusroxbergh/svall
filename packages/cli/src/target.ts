@@ -26,3 +26,6 @@ export function resolveTarget(o: { profile?: string; env?: string; homedir?: str
 
 /** The profile a far machine is asked for: the target's own name, unless it is the private fleet a far machine runs by default or no profile's home. */
 export const farProfile = (t: Target): string | undefined => (t.managed && t.name !== PRIVATE ? t.name : undefined);
+
+/** A command hint for the named fleet, or the private fleet when no profile is given. */
+export const svallOf = (profile: string | undefined, args = ''): string => ['svall', ...(profile ? ['-p', profile] : []), ...(args ? [args] : [])].join(' ');
