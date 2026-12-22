@@ -28,7 +28,11 @@ final class LineChild {
     var isRunning: Bool { process.isRunning }
 
     func start() throws {
-        ended.enter(); ended.enter(); ended.enter()
+        ended.enter()
+        process.terminationHandler = { [weak self] _ in self?.ended.leave() }
+        // a group released with an enter outstanding traps
+        do { try process.run() } catch { ended.leave(); throw error }
+        ended.enter(); ended.enter()
         output.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             guard let self else { return handle.readabilityHandler = nil }
@@ -49,12 +53,6 @@ final class LineChild {
                 return ended.leave()
             }
             lock.withLock { self.stderr.take(data) }
-        }
-        process.terminationHandler = { [weak self] _ in self?.ended.leave() }
-        do { try process.run() } catch {
-            output.fileHandleForReading.readabilityHandler = nil
-            errors.fileHandleForReading.readabilityHandler = nil
-            throw error
         }
         ended.notify(queue: .main) { [weak self] in
             guard let self else { return }
