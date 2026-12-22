@@ -344,7 +344,7 @@ Once the home answers, what the worker did lands here once each, in the order it
   running there, and are never marked dormant for being out of reach. Once the worker answers again, what they did
   meanwhile comes home in order and the terminals attach again. When ssh refuses the home's login or the worker's
   host key, the home stops trying, as a login refused every minute can get an account banned, and svalld's log says why.
-  It asks once more after a wake or a network change. To fix it, run `ssh <destination>` once in a terminal on the home,
+  It asks once more after a wake or a network change, at least ten minutes after the last refusal. To fix it, run `ssh <destination>` once in a terminal on the home,
   then **Check**, which tries the link again and says what ssh said; starting the home's daemon tries again too.
 - **A worker that reboots**: as on a Mac, its robots that were at rest inside the idle limit resume there on their own,
   and the rest stay dormant and revive from their cards. Restarting its Svall service alone leaves them running.

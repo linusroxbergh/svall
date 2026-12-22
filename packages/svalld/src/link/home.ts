@@ -18,7 +18,7 @@ import { svallExe } from '../release.js';
 import type { Store } from '../store.js';
 import { shq } from '../text.js';
 import { Inventory, RobotSync, Snapshot } from '../worker/snapshot.js';
-import { watchNetwork } from './network.js';
+import { refusedWait, watchNetwork } from './network.js';
 import { inFull, loginRefused, SshMaster } from './ssh.js';
 import { answerCall, LinkStream, MAX_LINE } from './stream.js';
 
@@ -154,6 +154,7 @@ export class WorkerLink {
   private connecting = false;
   // ssh refused the last try, so the next waits for `askAgain`, a refresh or the daemon's start
   private refused = false;
+  private refusedAt = 0;
   // `askAgain` came during the try under way, whose refusal may be the old network's
   private changed = false;
   private lastWhy?: string;
@@ -224,10 +225,14 @@ export class WorkerLink {
     void this.attempt();
   }
 
-  /** Tries a link ssh refused once more, as after a wake or a network change; one that waits out a backoff keeps it. */
+  /** Tries a link ssh refused once more, as after a wake or a network change, once `refusedWait` is over; one that waits out a backoff keeps it. */
   askAgain(): void {
-    if (this.connecting) this.changed = true;
-    else if (this.refused) this.retryNow();
+    if (this.connecting) { this.changed = true; return; }
+    if (!this.refused || this.stopped) return;
+    clearTimeout(this.retry);
+    const wait = refusedWait(this.refusedAt);
+    if (wait) this.retry = setTimeout(() => this.retryNow(), wait);
+    else this.retryNow();
   }
 
   /** The worker's socket appeared: a try that reached no worker, as on a stream only sshd's old listener took, goes again at
@@ -372,8 +377,12 @@ export class WorkerLink {
       if (!token) return this.lost(`no token for ${this.name} in ${this.o.paths.workersFile}`, 'stop');
       conn = await (this.dialsIn ? this.o.dialIn : this.o.connect)(this.entry);
     } catch (e) {
-      this.refused = loginRefused(e) && !this.changed;
-      return this.lost(inFull(e), this.refused ? 'wait' : 'retry');
+      this.connecting = false;
+      this.refused = loginRefused(e);
+      this.refusedAt = Date.now();
+      this.lost(inFull(e), this.refused ? 'wait' : 'retry');
+      if (this.changed) this.askAgain();
+      return;
     } finally {
       this.connecting = false;
     }

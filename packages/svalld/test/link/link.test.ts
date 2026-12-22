@@ -1096,6 +1096,22 @@ describe('the link', () => {
     await settled(6);
   });
 
+  it('a network that keeps changing tries a link ssh refused at most once in ten minutes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const w = world();
+    let net = 0;
+    let tries = 0;
+    const links = w.links(async () => { tries++; throw new SshError('auth', 'ssh could not reach vault', 'what ssh said'); }, { network: () => String(net++) });
+    links.start();
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(tries).toBe(1);
+    await vi.advanceTimersByTimeAsync(21 * 60_000 + 30_000);
+    expect(tries).toBe(4);
+    links.stop();
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(tries).toBe(4);
+  });
+
   it('refresh restarts the backoff of a link whose stream is open but not linked yet', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     const w = world();

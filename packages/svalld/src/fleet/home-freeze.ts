@@ -11,7 +11,7 @@ import { expandHome, type Paths } from '../paths.js';
 import { classification } from '../api/classify.js';
 import { releaseVersion } from '../release.js';
 import { addEnrol, carriedKb, createMarker, endMove, keyFits, MAX_CARRIED_KB, moveInFlight, phoneOwed, readMarker, servedPhone, TOLD_UNMARKED } from './home-move.js';
-import { watchNetwork } from '../link/network.js';
+import { refusedWait, watchNetwork } from '../link/network.js';
 import { inFull, loginRefused } from '../link/ssh.js';
 import { keyLine, listedWorkerIds, noLoginFix } from '../placement/workers.js';
 
@@ -63,7 +63,8 @@ export class HomeFreeze {
   private asking = false;
   // the last ask was a login refused, so the next waits for a wake, a network change, a call-off or the daemon's start
   private refused = false;
-  // a wake or a network change came during the ask in flight, whose refusal may be the old network's
+  private refusedAt = 0;
+  // a wake or a network change came since the last ask began, so one refused is asked once more
   private changed = false;
   private stopped = false;
   private beat?: NodeJS.Timeout;
@@ -248,7 +249,8 @@ export class HomeFreeze {
     });
     // an answer about an earlier move says nothing of the one standing now
     if (this.marker?.id !== asked.id) return;
-    this.refused = refused && !this.changed;
+    this.refused = refused;
+    this.refusedAt = Date.now();
     await this.act(this.marker, answer);
   }
 
@@ -276,11 +278,11 @@ export class HomeFreeze {
     clearTimeout(this.timer);
     if (this.stopped || !this.marker?.ask || this.moving?.holder) return;
     this.watchNetwork();
-    if (this.refused) return;
+    if (this.refused && !this.changed) return;
     this.timer = setTimeout(() => {
       this.askMs = Math.min(this.askMs * 2, LAST_ASK_MS);
       this.ask();
-    }, this.askMs);
+    }, this.refused ? refusedWait(this.refusedAt) : this.askMs);
     this.timer.unref?.();
   }
 
@@ -301,11 +303,12 @@ export class HomeFreeze {
   private watchNetwork(): void {
     this.beat ??= watchNetwork(() => {
       if (this.stopped || !this.marker?.ask || this.moving?.holder) { clearInterval(this.beat); this.beat = undefined; return; }
-      if (this.asking) this.changed = true;
+      this.changed = true;
       if (this.askMs === FIRST_ASK_MS && !this.refused) return;
       clearTimeout(this.timer);
       this.askMs = FIRST_ASK_MS;
-      this.ask();
+      if (this.refused) this.schedule();
+      else this.ask();
     }, this.d.network);
   }
 
@@ -332,6 +335,8 @@ export class HomeFreeze {
     this.phase = undefined;
     this.refused = false;
     clearTimeout(this.timer);
+    clearInterval(this.beat);
+    this.beat = undefined;
     this.d.links.hold(false);
     await this.d.links.call(held.to, 'home.thaw', { id: held.id }).catch(() => undefined);
     // a freeze begun during that call holds all of it

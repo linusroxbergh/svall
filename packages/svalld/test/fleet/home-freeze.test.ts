@@ -489,7 +489,7 @@ describe('a frozen home', () => {
         expect(asks).toBe(2 + n);
       }
       vi.setSystemTime(Date.now() + 600_000);
-      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(5_001);
       expect(asks).toBe(4);
       refuse = false;
       await freeze.settle('abort');
@@ -514,12 +514,32 @@ describe('a frozen home', () => {
       await vi.advanceTimersByTimeAsync(5_000);
       expect(pending).toHaveLength(1);
       pending[0](refused);
-      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(9 * 60_000);
+      expect(pending).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(61_000);
       expect(pending).toHaveLength(2);
       pending[1](refused);
-      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
       expect(pending).toHaveLength(2);
       freeze.stop();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('a network that keeps changing asks a login refused at most once in ten minutes, and a call-off that lands ends every timer', async () => {
+    vi.useFakeTimers();
+    try {
+      let net = 0;
+      let asks = 0;
+      const { d } = setup({ frozen: true });
+      const freeze = new HomeFreeze({ ...d, network: () => String(net++), ask: (_m, op) => { asks++; return op === 'abort' ? Promise.resolve({ status: 'not-adopted' }) : Promise.reject(new SshError('auth', 'ssh could not reach studio')); } }, marker());
+      freeze.start();
+      await vi.advanceTimersByTimeAsync(9 * 60_000);
+      expect(asks).toBe(1);
+      await vi.advanceTimersByTimeAsync(21 * 60_000 + 30_000);
+      expect(asks).toBe(4);
+      await freeze.settle('abort');
+      expect(freeze.active).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
     } finally { vi.useRealTimers(); }
   });
 
