@@ -71,6 +71,23 @@ describe('host add', () => {
     expect([saved.get('trift')?.id, saved.get('vault')?.id]).toEqual([REMOTE, OTHER_MAC]);
   });
 
+  it('lists the machine by its ssh route when another process listed it while the add ran', async () => {
+    healthy();
+    const d = await daemon();
+    ssh.answer({ fleetId: FLEET, machineId: REMOTE, release: '1.2.3', protocol: PROTOCOL_VERSION, host: '127.0.0.1', port: d.port, token: TOKEN, fleetHome: '/home/linus/.svall' });
+    const registry = MachineRegistry.load(path.join(work, 'config'));
+    const openMaster = (destination: string) => {
+      const other = MachineRegistry.load(path.join(work, 'config'));
+      other.put(REMOTE, { name: 'trift', dial: 'worker', platform: 'linux', arch: 'arm64', home: HOME, svallBase: BASE });
+      other.save();
+      return deps().openMaster(destination);
+    };
+    const out = await addHost({ name: 'trift', ssh: 'trift.test', release: archive() }, deps({ registry, openMaster }));
+    await d.close();
+    expect(out.result).toBe('ready');
+    expect(MachineRegistry.load(path.join(work, 'config')).get('trift')).toMatchObject({ id: REMOTE, record: { ssh: 'trift.test' } });
+  });
+
   it('host add enrols the machine as a worker: worker.json written there, the fleet unit restarted with --worker, no gateway unit', async () => {
     const input = path.join(work, 'enroll-stdin');
     ssh.reply(['worker', 'enroll'], { stdout: `systemd unit -> ${HOME}/.config/systemd/user/svall-svalld@private.service\nsystemctl --user restart svall-svalld@private.service\n`, input });

@@ -344,7 +344,7 @@ describe('host remove', () => {
     expect(saved.get('vault')?.id).toBe(OTHER_MAC);
   });
 
-  it('drops the route of a machine Svall is already gone from, and keeps it where an install is there but cannot run', async () => {
+  it('drops the route of a machine Svall is already gone from, and keeps it where an install, a unit or another machine is there', async () => {
     ssh.clearReplies();
     const far = path.join(work, 'far');
     const base = `${far}/.local/share/svall`;
@@ -360,9 +360,29 @@ describe('host remove', () => {
     expect(registry.get('trift')).toBeDefined();
 
     fs.rmSync(base, { recursive: true });
+    const unit = path.join(far, '.config/systemd/user/svall-svalld@private.service');
+    const id = path.join(far, '.config/svall/machine.json');
+    for (const file of [unit, id]) fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(id, JSON.stringify({ id: REMOTE }));
+    fs.writeFileSync(unit, '');
+    expect(await removeHost('trift', {}, deps({ registry }))).toMatchObject({ stopped: 'uninstall' });
+    fs.rmSync(unit);
+    fs.writeFileSync(id, JSON.stringify({ id: OTHER_MAC }));
+    expect(await removeHost('trift', {}, deps({ registry }))).toMatchObject({ stopped: 'uninstall' });
+    expect(registry.get('trift')).toBeDefined();
+
+    fs.writeFileSync(id, JSON.stringify({ id: REMOTE }));
     expect(await removeHost('trift', {}, deps({ registry }))).toEqual({ result: 'ready', actions: [] });
     expect(step('uninstall').at(-1)).toMatchObject({ status: 'ok', detail: 'Svall was already gone' });
     expect(registry.get('trift')).toBeUndefined();
+  });
+
+  it('keeps the route of a machine whose uninstall outlasts ssh, and says it may still finish there', async () => {
+    ssh.reply(['uninstall'], { code: 255 });
+    const registry = registered('trift.test');
+    expect(await removeHost('trift', {}, deps({ registry }))).toMatchObject({ result: 'actions', stopped: 'uninstall' });
+    expect(step('uninstall').at(-1)).toMatchObject({ status: 'fail', detail: 'did not finish', action: expect.stringContaining('it may still finish there') });
+    expect(registry.get('trift')).toBeDefined();
   });
 
   it('keeps the route for a machine it cannot reach', async () => {

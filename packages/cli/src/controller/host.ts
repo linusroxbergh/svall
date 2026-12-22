@@ -833,10 +833,7 @@ export function addHost(o: AddOptions, d: HostDeps): Promise<HostOutcome> {
       const record: MachineRecord = { name: o.name, ssh: o.ssh, platform: 'linux', arch, home, svallBase: remote.svallBase };
       await run.step('probe', () => addProbe(master, { id: machine, record }, { home, release: companion.version, ...(o.asHome && { asHome: true }) }, d));
       await run.step('registry', () => {
-        const entry = d.registry.update((r) => {
-          if (held && r.get(held.id)) r.remove(held.id);
-          return r.add(record, machine);
-        });
+        const entry = d.registry.update((r) => r.put(machine, record));
         return Promise.resolve({ value: entry, detail: 'listed' });
       });
       // a home's agent setup is its own, and this fleet joins it next
@@ -1307,6 +1304,9 @@ const dropHeld = (paths: ReturnType<typeof resolvePaths>, machine: MachineId): v
   try { dropToken(paths, machine); } catch { /* a fleet whose workers.json cannot be read links nothing by it */ }
 };
 
+// $1 the far svall, $2 the unit folder, $3 machine.json, which an uninstall leaves: printed only where no install or unit of Svall's is left
+const GONE = 'for f in "$1" "$2"/svall-*.service; do [ -e "$f" ] && exit 1; done; cat "$3"';
+
 /**
  * `svall host remove`: the remote uninstall first, and the route only after it, or only on --forget; then what the
  * uninstall did with the keys the mirror copied there.
@@ -1336,10 +1336,14 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
         await sharedWith(master, reached, d);
         const exe = svallExe(entry.record.svallBase);
         const r = await master.run([shq(exe), 'uninstall'], { timeoutMs: UNINSTALL_TIMEOUT });
+        // ssh ended by the timeout exits as one whose connection went away
+        if (r.code === 255 || r.code === null) {
+          throw new StepError('did not finish', `it may still finish there: try again in a few minutes; ${hostCmd(d)} remove ${name} --forget drops the route and leaves the machine as it is`,
+            undefined, undefined, `ssh ${ssh} svall uninstall exited ${r.code ?? `on ${r.signal}`}: ${r.stderr.trim().slice(0, 400) || 'no output'}`);
+        }
         if (r.code === 126 || r.code === 127) {
-          // an install that is there but cannot run exits the same, and its services may still be up
-          const there = await probe(master, sh('svall-there', 'if [ -e "$1" ]; then echo yes; else echo no; fi', exe), `test -e ${exe}`);
-          if (there.trim() === 'no') return { value: [], detail: 'Svall was already gone' };
+          const left = await master.run(sh('svall-gone', GONE, exe, unitDirOf(entry.record.home), path.posix.join(entry.record.home, '.config', 'svall', 'machine.json')), { timeoutMs: PROBE_TIMEOUT });
+          if (left.code === 0 && left.stdout.includes(`"${entry.id}"`)) return { value: [], detail: 'Svall was already gone' };
         }
         if (r.code !== 0) {
           throw new StepError('stopped with an error', `${onThere(ssh, 'svall uninstall')} and see what stops it; ${hostCmd(d)} remove ${name} --forget drops the route and leaves the machine as it is`,
