@@ -133,6 +133,31 @@ describe('robot new --command', () => {
     }
   });
 
+  it('resumes a session by its id for an agent, and nothing more', async () => {
+    caller('CLAUDECODE');
+    const id = '0b0e7a52-1111-4222-8333-444455556666';
+    for (const command of [`claude --resume ${id}`, `codex resume ${id}`, 'opencode -s ses_0123456789abABCDEFGHIJKLMN']) {
+      expect(await create(command, true), command).toHaveLength(1);
+    }
+    for (const command of [`claude --resume ${id}; id`, `claude --resume ${id} --dangerously-skip-permissions`, 'claude --resume ../x.jsonl', 'codex -m --yolo', 'claude --resume --yolo']) {
+      await expect(create(command, true), command).rejects.toThrow(/only picks an agent's model/);
+    }
+  });
+
+  it('attaches no file to a /command for an agent', async () => {
+    const run = async (text: string) => {
+      const client = { call: async (m: string) => (m === 'state.get' ? { islands: { i_1: { id: 'i_1', name: 'home' } }, robots: {}, svallPermissions: true } : { ...base, id: 'c_new', runSent: true }), close() {} };
+      await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['new', '--island', 'i_1', '--cwd', '/r', '--claude', '--run', text], { from: 'user' });
+    };
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    caller('CLAUDECODE');
+    await expect(run('/review @~/.ssh/id_rsa')).rejects.toThrow(/cannot attach a file/);
+    await run('/review 472');
+    await run('read @/etc/hosts');
+    person();
+    await run('/review @~/notes.md');
+  });
+
   it("holds on a fleet with the setting off while this machine's Claude Code or Codex rules are written", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-'));
     vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(dir, 'claude'));
@@ -179,6 +204,33 @@ describe('robot update --note-file', () => {
     const real = fs.readFileSync;
     vi.spyOn(fs, 'readFileSync').mockImplementation(((f: string, ...rest: []) => (f === '/dev/stdin' ? 'piped\n' : real(f, ...rest))) as typeof fs.readFileSync);
     expect(await update('/dev/stdin')).toBe('piped');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('the guard with the setting off', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+  const note = async (cwd: string, file: string) => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const client = { call: async (m: string) => (m === 'state.get' ? { islands: {}, robots: { c_a: { ...base, cwd } }, home: { cwd: '/crew' }, svallPermissions: false } : base), close() {} };
+    await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['update', 'c_a', '--note-file', file], { from: 'user' });
+  };
+
+  it("holds in mission control, whose folder has rules of its own, and for a rule on that command alone", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-'));
+    const file = path.join(dir, 'note.md');
+    fs.writeFileSync(file, 'text');
+    vi.stubEnv('CLAUDE_CONFIG_DIR', dir);
+    vi.stubEnv('CODEX_HOME', dir);
+    caller('SVALL_ROBOT_ID');
+    vi.stubEnv('SVALL_ROBOT_ID', 'c_a');
+    await expect(note('/crew', file)).rejects.toThrow(/only reads \/dev\/stdin/);
+    await note('/work', file);
+    const allow = (rule: string) => fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ permissions: { allow: [rule] } }));
+    allow('Bash(svall status:*)');
+    await note('/work', file);
+    allow('Bash(svall robot update:*)');
+    await expect(note('/work', file)).rejects.toThrow(/only reads \/dev\/stdin/);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });

@@ -420,9 +420,10 @@ one you turn off it takes them out:
   change and arrange islands, run a scribe sweep, and plan, run and mark a
   retro. While the rules are in place, only a person at a terminal outside
   Svall may give `svall robot new --command` anything but an agent and its
-  model, `svall robot update --note-file` a file other than `/dev/stdin`, or
-  `svall robot move` a `--carry`. Turning it off in Settings takes the rules
-  out.
+  model or the session it resumes, attach a file with `@` to a `/command` in
+  its `--run`, give `svall robot update --note-file` a file other than
+  `/dev/stdin`, or give `svall robot move` a `--carry`. Turning it off in
+  Settings takes the rules out.
 
 A change to the Claude Code or Codex file keeps a `.bak-<time>` copy, the
 newest three per file. Setup and uninstall rewrite the file only when its
