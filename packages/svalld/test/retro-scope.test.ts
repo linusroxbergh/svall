@@ -1,3 +1,4 @@
+import { constants } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,6 +7,7 @@ import { HOME_ISLAND, type Island, type Robot } from '@svall/protocol';
 import { BRIEF_CHANGED, renderBrief } from '../src/context/brief.js';
 import type { GitRunner } from '../src/links/git.js';
 import { PRIVATE, profileHome } from '../src/profile.js';
+import { SCAN_CHUNK } from '../src/retro/index.js';
 import { appendSessions, type SessionRecord } from '../src/retro/sessions.js';
 import { discover, opencodeSessions, otherFleets, repoFinder, repoWork, scope, type Candidate } from '../src/retro/scope.js';
 import type { CliRun } from '../src/sessions/types.js';
@@ -275,6 +277,21 @@ describe('discover', () => {
       [S1]: { home: '/h/work', island: 'i_one' }, [S2]: { home: '/h/work', island: 'i_two' }, [S3]: undefined, [X1]: { home: '/h/work', island: 'i_three' },
     });
     expect(found.find((c) => c.session === X1)?.cwd).toBe('/w/two');
+  });
+
+  it('finds a context given across a read of the file, and one past the longest string Node holds', async () => {
+    const claudeDir = path.join(makeHome(), 'claude');
+    const project = path.join(claudeDir, 'projects', '-w');
+    const given = (island: string) => `\n${JSON.stringify({ type: 'attachment', attachment: { content: [`# Svall context\n\n- island: /h/work/docs/islands/${island}`] } })}\n`;
+    const [cut, far] = [S1, S2].map((s) => path.join(project, `${s}.jsonl`));
+    touch(cut, 'x'.repeat(SCAN_CHUNK - 80) + given('i_cut'), IN);
+    touch(far, '', IN);
+    // sparse, so it takes no room on disk
+    fs.truncateSync(far, constants.MAX_STRING_LENGTH + 1);
+    fs.appendFileSync(far, given('i_far'));
+
+    const found = await discover({ span: { from: FROM, to: IN }, claudeDir, codexDir: '/nonexistent/codex' });
+    expect(Object.fromEntries(found.map((c) => [c.session, c.fleet?.island]))).toEqual({ [S1]: 'i_cut', [S2]: 'i_far' });
   });
 
   it("reads the island of a context Svall renders, mission control's too, from its folder list and never from a diff or a note", async () => {
