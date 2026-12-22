@@ -161,7 +161,7 @@ export function fleetRefused(p: Paths): string[] {
 export const inStagedMove = (p: string): boolean => /(^|\/)(adopt-hm_[0-9a-z]{10}(\/|$)|(workers|state)\.json\.home-hm_[0-9a-z]{10}$|docs-cut-hm_[0-9a-z]{10}\.json$|hm_[0-9a-z]{10}\.driver\.ndjson$)/i.test(p.normalize('NFKC'));
 
 /** `p` with its links resolved, or as it is when it cannot be. */
-export const realPath = (p: string): string => {
+export const realPathOrSelf = (p: string): string => {
   try { return fs.realpathSync(p); } catch { return p; }
 };
 

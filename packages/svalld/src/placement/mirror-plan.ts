@@ -6,7 +6,7 @@ import { isStarterProfile } from '../agent-profiles.js';
 import { VAR_NAME } from '../claude.js';
 import { sha256Hex } from '../hash.js';
 import { clean, holds } from '../path-tools.js';
-import { realPath } from '../paths.js';
+import { realPathOrSelf as realPath } from '../paths.js';
 import { OTHER_SHIM, SHIM } from '../profile.js';
 import { CREDENTIAL_PATTERNS, fileSha, packTar, ustarFits } from './bundle.js';
 import { agentKeys, agentLeaves } from './mirror-agents.js';
