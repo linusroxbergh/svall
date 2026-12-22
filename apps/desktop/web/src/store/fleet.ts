@@ -6,13 +6,14 @@ import type { Via } from '../placement.js';
 import { whereTier } from '../resources/model.js';
 import { pruneIde } from './ide.js';
 import type { App, AppStore } from './index.js';
+import { COLUMN_SECTION, type AppStorage } from './persist.js';
 
 /** How a window on a worker stands with the fleet's home, which it reaches over `master`. Never its token. */
 export type HomeLink = { name: string; state: HomeState; detail?: string; newer?: true; release?: string; master?: { ssh: string; controlSocket: string } };
 
 // the fleet as the daemon last showed it, the listing that hangs off it, and the state of the link itself; `via` is the
 // worker a page stands on while the home is elsewhere, and `home` how a window stands with that home
-export type FleetSliceState = { fleet: FleetState; loaded: boolean; status: Status; resources: ResourceSource[]; via?: Via; home?: HomeLink };
+export type FleetSliceState = { fleet: FleetState; loaded: boolean; status: Status; resources: ResourceSource[]; via?: Via; viaKnown?: true; home?: HomeLink };
 
 export type FleetActions = {
   setFleet(fleet: FleetState): void;
@@ -42,6 +43,21 @@ const pruned = (s: App, fleet: FleetState) => {
   };
 };
 
+const only = <T,>(r: Record<string, T>, ok: (key: string) => boolean): Record<string, T> => {
+  const kept = Object.entries(r).filter(([k]) => ok(k));
+  return kept.length === Object.keys(r).length ? r : Object.fromEntries(kept);
+};
+// drafts and column folds outlive the page, so they go only on the word of a source known to be
+// the home: a worker's copy can miss robots
+const forgotten = (s: App, fleet: FleetState, storage?: AppStorage) => {
+  if (!s.viaKnown || (s.via && (!s.via.online || s.via.served))) return {};
+  const askDrafts = only(s.askDrafts, (id) => id in fleet.robots);
+  const sections = only(s.sections, (k) => !k.startsWith(COLUMN_SECTION) || fleet.columns.some((c) => COLUMN_SECTION + c.id === k));
+  if (askDrafts !== s.askDrafts) storage?.setAskDrafts(askDrafts);
+  if (sections !== s.sections) storage?.setSections(sections);
+  return { askDrafts, sections };
+};
+
 // a patch copies only the objects on its paths, so an island or a robot it leaves alone keeps its identity
 function patched(fleet: FleetState, ops: Operation[]): FleetState {
   let doc: Record<string, unknown> = { ...fleet };
@@ -65,12 +81,13 @@ function patched(fleet: FleetState, ops: Operation[]): FleetState {
   return doc as FleetState;
 }
 
-export const createFleetSlice: StateCreator<App, [], [], FleetSliceState & FleetActions> = (set, get) => ({
+export const createFleetSlice = (storage?: AppStorage): StateCreator<App, [], [], FleetSliceState & FleetActions> => (set, get) => ({
   fleet: emptyState(),
   loaded: false,
   status: 'connecting',
   resources: [],
-  setFleet: (fleet) => set((s) => ({ fleet, loaded: true, ...pruned(s, fleet) })),
+  // after a switch of source, patches land on the old one's fleet until this snapshot, so only it forgets
+  setFleet: (fleet) => set((s) => ({ fleet, loaded: true, ...pruned(s, fleet), ...forgotten(s, fleet, storage) })),
   // patches sent before the snapshot arrives are already folded into it
   applyPatch: (ops) => {
     if (!get().loaded) return;
@@ -78,7 +95,7 @@ export const createFleetSlice: StateCreator<App, [], [], FleetSliceState & Fleet
     set((s) => ({ fleet, ...pruned(s, fleet) }));
   },
   setStatus: (status) => set({ status }),
-  setVia: (via) => set({ via }),
+  setVia: (via) => set({ via, viaKnown: true }),
   setHome: (home) => set({ home }),
   // a listing without the chosen source has nothing to show under it: the rail falls back to its first; a chosen tier is always there
   setResources: (resources) => set((s) => ({ resources, resourcesWhere: whereTier(s.resourcesWhere) || resources.some((r) => r.rootId === s.resourcesWhere) ? s.resourcesWhere : undefined })),

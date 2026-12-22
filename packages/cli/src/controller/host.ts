@@ -33,6 +33,8 @@ import { classifySsh, inFull, SshError, type SshMaster } from './ssh.js';
 const PROBE_TIMEOUT = 30_000;
 // the enrolment there waits on systemd to restart the fleet's daemon and on that daemon to answer
 const ENROL_TIMEOUT = 120_000;
+// the uninstall there gives each systemctl call 30 s, one for every unit it stops
+const UNINSTALL_TIMEOUT = 600_000;
 // how long a check waits for a re-enrol it set off to land, and how often it asks
 const JOIN_MS = 30_000;
 const JOIN_POLL_MS = 500;
@@ -665,7 +667,12 @@ const LEFTOVERS = `[ -d "$1" ] || exit 0; find "$1" -mindepth 1 -maxdepth 1 -mmi
 /** Uploads the companion for this run, past what earlier runs left there; a sweep that fails leaves them, and the upload goes on. */
 async function upload(master: SshMaster, archive: string, remote: { archive: string }): Promise<Outcome<void>> {
   await master.run(sh('svall-sweep', LEFTOVERS, path.posix.dirname(remote.archive)), { timeoutMs: PROBE_TIMEOUT }).catch(() => undefined);
-  await uploadArchive(master, { archive, remote: remote.archive });
+  try {
+    await uploadArchive(master, { archive, remote: remote.archive });
+  } catch (err) {
+    await master.run(['rm', '-f', '--', shq(remote.archive)], { timeoutMs: PROBE_TIMEOUT }).catch(() => undefined);
+    throw err;
+  }
   return { value: undefined, detail: 'done', raw: `${path.basename(archive)} -> ${remote.archive}` };
 }
 
@@ -826,9 +833,7 @@ export function addHost(o: AddOptions, d: HostDeps): Promise<HostOutcome> {
       const record: MachineRecord = { name: o.name, ssh: o.ssh, platform: 'linux', arch, home, svallBase: remote.svallBase };
       await run.step('probe', () => addProbe(master, { id: machine, record }, { home, release: companion.version, ...(o.asHome && { asHome: true }) }, d));
       await run.step('registry', () => {
-        if (held) d.registry.remove(held.id);
-        const entry = d.registry.add(record, machine);
-        d.registry.save();
+        const entry = d.registry.update((r) => r.put(machine, record));
         return Promise.resolve({ value: entry, detail: 'listed' });
       });
       // a home's agent setup is its own, and this fleet joins it next
@@ -1299,6 +1304,9 @@ const dropHeld = (paths: ReturnType<typeof resolvePaths>, machine: MachineId): v
   try { dropToken(paths, machine); } catch { /* a fleet whose workers.json cannot be read links nothing by it */ }
 };
 
+// $1 the far svall, $2 the unit folder, $3 machine.json, which an uninstall leaves: printed only where no install or unit of Svall's is left
+const GONE = 'for f in "$1" "$2"/svall-*.service; do [ -e "$f" ] && exit 1; done; cat "$3"';
+
 /**
  * `svall host remove`: the remote uninstall first, and the route only after it, or only on --forget; then what the
  * uninstall did with the keys the mirror copied there.
@@ -1326,7 +1334,17 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
         const reached = entry as Registered;
         await sameMachine(master, reached, d);
         await sharedWith(master, reached, d);
-        const r = await master.run([shq(svallExe(entry.record.svallBase)), 'uninstall'], { timeoutMs: PROBE_TIMEOUT });
+        const exe = svallExe(entry.record.svallBase);
+        const r = await master.run([shq(exe), 'uninstall'], { timeoutMs: UNINSTALL_TIMEOUT });
+        // ssh ended by the timeout exits as one whose connection went away
+        if (r.code === 255 || r.code === null) {
+          throw new StepError('did not finish', `it may still finish there: try again in a few minutes; ${hostCmd(d)} remove ${name} --forget drops the route and leaves the machine as it is`,
+            undefined, undefined, `ssh ${ssh} svall uninstall exited ${r.code ?? `on ${r.signal}`}: ${r.stderr.trim().slice(0, 400) || 'no output'}`);
+        }
+        if (r.code === 126 || r.code === 127) {
+          const left = await master.run(sh('svall-gone', GONE, exe, unitDirOf(entry.record.home), path.posix.join(entry.record.home, '.config', 'svall', 'machine.json')), { timeoutMs: PROBE_TIMEOUT });
+          if (left.code === 0 && left.stdout.includes(`"${entry.id}"`)) return { value: [], detail: 'Svall was already gone' };
+        }
         if (r.code !== 0) {
           throw new StepError('stopped with an error', `${onThere(ssh, 'svall uninstall')} and see what stops it; ${hostCmd(d)} remove ${name} --forget drops the route and leaves the machine as it is`,
             undefined, undefined, `svall uninstall exited ${r.code} on ${ssh}: ${r.stderr.trim().slice(0, 400) || 'no output'}`);
@@ -1354,8 +1372,7 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
         unread = homes.map((home) => resolvePaths(home).mirrorConsent).filter((file) => !clearConsent(file, entry.id));
         for (const home of dropped) dropHeld(resolvePaths(home), entry.id);
       } finally { for (const let_go of siblings) let_go(); }
-      d.registry.remove(entry.id);
-      d.registry.save();
+      d.registry.update((r) => { if (r.get(entry.id)) r.remove(entry.id); });
       if (!ssh) await d.refreshLinks();
       const ticks = unread.length ? `; ${unread.join(' and ')} cannot be read and may still hold its ticks under ${entry.id}` : '';
       return ({ value: undefined, detail: `${uninstalled ? 'no longer listed' : 'forgotten; left as it is'}${ticks}` });

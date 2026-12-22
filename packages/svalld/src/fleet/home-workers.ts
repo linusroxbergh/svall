@@ -63,9 +63,6 @@ export async function reachWorkers(workers: HomeWorker[], o: { fleetId: string; 
   return Object.fromEntries(answers);
 }
 
-/** The workers a move owes an enrolment, for its install to carry in. */
-export const writeOwed = (p: Pick<Paths, 'workersOwed'>, id: string, workers: string[]): void => writeDurable(p.workersOwed, { id, workers: Object.fromEntries(workers.map((w) => [w, {}])) }, { mode: 0o600 });
-
 function changeOwed(p: Pick<Paths, 'workersOwed'>, machine: string, entry?: Omit<WorkersOwed['workers'][string], 'tried'>): void {
   const owed = readWorkersOwed(p);
   if (!owed?.workers[machine]) return;

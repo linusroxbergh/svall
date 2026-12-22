@@ -9,7 +9,7 @@ import { call, freshStore, sent, shell, store } from './harness.js';
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
 const { HostSetup, MachineActions } = await import('../../src/HostSetup.js');
-const { terminalOn } = await import('../../src/MoveSheet.js');
+const { terminalOn } = await import('../../src/hostRun.js');
 
 beforeEach(() => {
   freshStore();
@@ -759,9 +759,77 @@ test("a machine's Check and Upgrade, off while another run is under way, say so 
   });
   render(<MachineActions id={MACHINE} name="trift" />);
   expect(screen.getByTestId('machine-doctor').hasAttribute('disabled')).toBe(true);
-  expect(screen.getByTestId('machine-doctor').getAttribute('data-tip')).toBe('Another run on a machine is under way');
+  expect(screen.getByTestId('machine-doctor').getAttribute('data-tip')).toBe('Checking box; wait for it to end, or stop it');
   fireEvent.click(screen.getByTestId('machine-more'));
-  expect(screen.getByTestId('machine-upgrade').getAttribute('data-tip')).toBe('Another run on a machine is under way');
+  expect(screen.getByTestId('machine-upgrade').getAttribute('data-tip')).toBe('Checking box; wait for it to end, or stop it');
+});
+
+test('Stop reads Stopping… until the run ends, whose verdict says it was stopped; one that did its work meanwhile is told by that', () => {
+  render(<HostSetup />);
+  act(() => {
+    store.getState().toggleHost(true, 'trift');
+    store.getState().hostStarted('doctor', { name: 'trift' });
+    store.getState().hostStep('doctor', { step: 'claude', status: 'warn', detail: 'not logged in' });
+  });
+  sent.length = 0;
+  fireEvent.click(screen.getByTestId('host-cancel'));
+  expect(sent).toEqual([{ type: 'host.cancel' }]);
+  const stop = screen.getByTestId('host-cancel') as HTMLButtonElement;
+  expect([stop.textContent, stop.disabled]).toEqual(['Stopping…', true]);
+  act(() => store.getState().hostDone('doctor', 143));
+  expect(screen.getByTestId('host-outcome').querySelector('.host-verdict')!.textContent).toBe('Check stopped');
+
+  act(() => {
+    store.getState().hostStarted('doctor', { name: 'trift' });
+    store.getState().hostStopping();
+    store.getState().hostDone('doctor', 0);
+  });
+  expect(screen.getByTestId('host-outcome').querySelector('.host-verdict')!.textContent).toBe('trift is ready');
+});
+
+describe('a run that ends', () => {
+  const run = (op: 'doctor' | 'upgrade', code: number, before: () => void) => act(() => {
+    store.getState().hostStarted(op, { name: 'trift' });
+    before();
+    store.getState().hostDone(op, code);
+  });
+  const shut = () => store.getState().toggleHost(false);
+
+  test('with the panel shut says how in a toast, whose Show opens the panel on it', () => {
+    render(<HostSetup />);
+    act(() => store.getState().toggleHost(true, 'trift'));
+    run('upgrade', 1, shut);
+    expect(store.getState().toast).toMatchObject({ text: 'Upgrade ended without saying why', raw: 'exit 1', tone: 'error', action: { label: 'Show' } });
+    act(() => store.getState().runToastAction());
+    expect(screen.getByTestId('host-outcome').textContent).toContain('Upgrade ended without saying why');
+    run('doctor', 0, shut);
+    expect(store.getState().toast).toMatchObject({ text: 'trift is ready', tone: 'ok' });
+  });
+
+  test('behind a terminal in the panel says how in a toast', () => {
+    act(() => store.getState().toggleHost(true, 'trift'));
+    run('upgrade', 1, () => store.getState().openHostTerminal('trift'));
+    expect(store.getState().toast).toMatchObject({ text: 'Upgrade ended without saying why' });
+  });
+
+  test("named by its machine's id is shown by the machine's name, to its end", () => {
+    act(() => store.getState().setMachines([{ name: 'trift', id: MACHINE, ssh: 'ada@trift', platform: 'linux-x64' }]));
+    render(<HostSetup />);
+    act(() => { store.getState().hostStarted('upgrade', { name: MACHINE }); store.getState().toggleHost(true, 'trift'); });
+    expect(screen.getByTestId('host-machine').textContent).toBe('Upgrade trift');
+    expect(screen.getByTestId('host-running').textContent).toContain('Upgrading trift…');
+    act(() => store.getState().hostDone('upgrade', 0));
+    expect(screen.getByTestId('host-outcome').textContent).toContain('trift is ready');
+  });
+
+  test('with the panel on it, or started by a sheet or banner, says nothing more', () => {
+    act(() => store.getState().toggleHost(true, 'trift'));
+    run('doctor', 0, () => {});
+    expect(store.getState().toast).toBeUndefined();
+    act(shut);
+    run('upgrade', 1, () => {});
+    expect(store.getState().toast).toBeUndefined();
+  });
 });
 
 test('a check row whose fix is to forget the machine offers Forget, which asks first', () => {

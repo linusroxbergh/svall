@@ -22,6 +22,7 @@ import { workerProfile } from './placement/workers.js';
 import { bootId } from './processes.js';
 import { agentProber, realProbeDeps } from './sessions/registry.js';
 import { startHookReceiver } from './hooks/receiver.js';
+import { readText } from './jsonfile.js';
 import { HomeApi } from './link/home-api.js';
 import { HomeDial } from './link/dialout.js';
 import { HomeLinks, socketTransport, sshTransport, UnknownEvent } from './link/home.js';
@@ -183,6 +184,8 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const off = new Set<Off>(worker?.off ?? []);
   // a state.json this svalld refuses stops it before the hooks, tmux.conf and Codex's trust are touched
   const store = Store.load(paths.state, log.error);
+  // nor is anything written while a file read further down would refuse the start
+  for (const file of [paths.push, worker ? paths.phone : paths.phoneFallbacks]) readText(file);
   const homeLabel = (): string => registeredName(worker!.worker.homeMachineId) ?? store.state.machines?.[worker!.worker.homeMachineId]?.name ?? worker!.worker.homeName;
   if (off.has('scribe')) store.update((d) => { d.scribeOff = true; });
   // a home holds its fleet as its own, so what said it was a worker's goes, and heldAsHome counts it again
@@ -418,7 +421,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const phones = new Phones();
   const phoneLink = (logins: () => string[]) => mobileControl(realDeps(), {
     home: paths.home, profile, logins, phones, httpsPort: config.mobile.httpsPort, rotateKey: key.rotate, pass,
-    kept: () => keptPorts(homes().filter((h) => h !== paths.home)), lock: () => lockPhonePorts(os.homedir()),
+    kept: () => keptPorts(homes().filter((h) => h !== paths.home)), lock: () => lockPhonePorts(os.homedir(), log),
     savePort: (httpsPort) => {
       try { saveConfig(paths, { mobile: { httpsPort } }, log.info); return true; } catch (e) { log.error(`phone port ${httpsPort} not saved: ${(e as Error).message}`); return false; }
     },
@@ -516,7 +519,12 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
     createRobot: (p) => fleet.createRobot(p),
   });
   if (retro) teardown.push(() => retro.stop());
-  const stop = () => (stopping ??= (async () => { for (const fn of teardown.splice(0).reverse()) await fn(); })());
+  // one that fails keeps none of the rest from stopping, the fleet's last write among them
+  const stop = () => (stopping ??= (async () => {
+    for (const fn of teardown.splice(0).reverse()) {
+      try { await fn(); } catch (e) { log.error(`stop: ${(e as Error).stack ?? String(e)}`); }
+    }
+  })());
   try {
     await fleet.start();
     background.on = true;

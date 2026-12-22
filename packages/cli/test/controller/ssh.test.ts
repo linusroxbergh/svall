@@ -227,6 +227,19 @@ describe('SshMaster', () => {
     await second.close();
   });
 
+  it('leaves the master opened since on its socket when one that died is let go', async () => {
+    const first = await open('trift');
+    ssh.dropMaster(first.socket);
+    const second = await open('trift');
+    expect(second.socket).toBe(first.socket);
+    await first.close();
+    expect(await second.check()).toBe(true);
+    expect(await open('trift')).toBe(second);
+    await second.close();
+    await second.close();
+    expect(await second.check()).toBe(false);
+  });
+
   it('refuses a socket directory another user could reach', async () => {
     fs.mkdirSync(ssh.socketDir, { recursive: true, mode: 0o755 });
     await expect(open('trift')).rejects.toThrow(/open to other users/);

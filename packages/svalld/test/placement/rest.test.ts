@@ -1,16 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { emptyState } from '@svall/protocol';
 import { hookCommand, statusWrapper } from '../../src/agent-hooks.js';
 import { Config } from '../../src/config.js';
 import { markDormant } from '../../src/dormancy.js';
 import { Fleet } from '../../src/fleet.js';
 import { ProcessTable } from '../../src/processes.js';
-import { classifyTerminals, restTerminals, unapproved } from '../../src/placement/rest.js';
+import { classifyTerminals, restTerminals } from '../../src/placement/rest.js';
 import { silentLogger } from '../../src/log.js';
 import { installedScripts } from '../../src/paths.js';
 import { Tmux } from '../../src/tmux/tmux.js';
 import { cleanHomes } from '../helpers.js';
-import { SID, SID2, World, agent, boot, fleetId, robot, win } from './rest-world.js';
+import { SID, SID2, agent, boot, fleetId, robot, win } from './rest-world.js';
 
 afterEach(cleanHomes);
 
@@ -676,34 +675,32 @@ describe('restTerminals', () => {
       cwd: '/s', unread: false, agent: agent('claude', 'idle', SID2), revive: { command: `claude --resume ${SID2}` },
     });
   });
-});
 
-describe('unapproved', () => {
   it('names what would stop resting without touching anything, and leaves a working agent to be waited on', async () => {
-    const world = new World();
-    const state = emptyState();
-    state.robots.c_ada = robot('c_ada', { tmux: win(1), agent: agent('claude', 'working'), second: { cwd: '/s', unread: false, tmux: win(2) } });
-    state.robots.c_bo = robot('c_bo', { tmux: win(3), agent: agent('claude', 'blocked', SID2) });
+    const { store: { state }, world, deps } = boot([
+      robot('c_ada', { tmux: win(1), agent: agent('claude', 'working'), second: { cwd: '/s', unread: false, tmux: win(2) } }),
+      robot('c_bo', { tmux: win(3), agent: agent('claude', 'blocked', SID2) }),
+      robot('c_cy', { tmux: win(4), agent: agent('claude', 'idle', SID2) }),
+    ]);
     world.pane(1, { job: ['claude'] });
     world.pane(2, { job: ['npm run dev'] });
     world.pane(3, { job: ['claude'] });
-    state.robots.c_cy = robot('c_cy', { tmux: win(4), agent: agent('claude', 'idle', SID2) });
     world.pane(4, { job: ['claude'], tools: ['/bin/zsh -c npm run dev'] });
 
     const terminals = classifyTerminals(state, await world.tmux.listWindows(), await world.processes());
 
     expect(terminals.map((t) => t.class)).toEqual(['agent-working', 'foreground', 'agent-blocked', 'agent-ready']);
-    expect(unapproved(state, terminals, {}).map((b) => b.code)).toEqual(['shell_busy', 'agent_blocked', 'agent_unsettled']);
-    expect(unapproved(state, terminals, { interruptAfterMs: 30_000, terminate: [{ robotId: 'c_ada', term: 2 }, { robotId: 'c_cy' }] })).toEqual([]);
+    expect(await restTerminals(deps, { choices: {} })).toMatchObject({ ok: false, blockers: [{ code: 'shell_busy' }, { code: 'agent_blocked' }, { code: 'agent_unsettled' }] });
     expect(world.log).toEqual([]);
   });
 
-  it('takes a job suspended with ctrl+z as holding its terminal, and an agent holding the terminal beside one as that agent first', () => {
-    const state = emptyState();
-    state.robots.c_ada = robot('c_ada', { tmux: win(1), agent: agent('claude', 'working') });
-    state.robots.c_bo = robot('c_bo', { tmux: win(2), agent: agent('claude', 'idle', SID2) });
-    state.robots.c_cy = robot('c_cy', { tmux: win(3), agent: agent('claude', 'working', SID2) });
-    state.robots.c_dee = robot('c_dee', { tmux: win(4), agent: agent('claude', 'blocked', SID2, 'Bash: rm -rf build') });
+  it('takes a job suspended with ctrl+z as holding its terminal, and an agent holding the terminal beside one as that agent first', async () => {
+    const { store: { state }, world, deps } = boot([
+      robot('c_ada', { tmux: win(1), agent: agent('claude', 'working') }),
+      robot('c_bo', { tmux: win(2), agent: agent('claude', 'idle', SID2) }),
+      robot('c_cy', { tmux: win(3), agent: agent('claude', 'working', SID2) }),
+      robot('c_dee', { tmux: win(4), agent: agent('claude', 'blocked', SID2, 'Bash: rm -rf build') }),
+    ]);
     const live = [1, 2, 3, 4].map((n) => ({ ...win(n), panePid: n * 1000, name: '', command: '', path: `/pane/${n}`, activity: 0, dead: false }));
     // a Claude started after vim was stopped
     const beside = (n: number) => [
@@ -723,11 +720,13 @@ describe('unapproved', () => {
 
     expect(terminals.map((t) => t.class)).toEqual(['foreground', 'agent-ready', 'agent-working', 'agent-blocked']);
     // the working agent is waited on, and the one waiting on an answer is answered or interrupted, before its stopped job counts
-    expect(unapproved(state, terminals, {})).toEqual([
+    const on = { ...deps, tmux: { ...world.tmux, listWindows: async () => live }, processes: async () => table };
+    expect(await restTerminals(on, { choices: {} })).toEqual({ ok: false, blockers: [
       { code: 'shell_busy', message: "ada's terminal has claude --dangerously-skip-permissions --effort high suspended", robotId: 'c_ada' },
       { code: 'shell_busy', message: "bo's terminal has vim notes.md suspended", robotId: 'c_bo' },
       { code: 'agent_blocked', message: "dee's terminal is waiting on an answer: Bash: rm -rf build", robotId: 'c_dee' },
-    ]);
-    expect(unapproved(state, terminals, { terminate: true }).map((b) => b.code)).toEqual(['agent_blocked']);
+    ] });
+    expect(await restTerminals(on, { choices: { terminate: true } })).toMatchObject({ ok: false, blockers: [{ code: 'agent_blocked' }] });
+    expect(world.log).toEqual([]);
   });
 });

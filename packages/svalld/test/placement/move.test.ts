@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { FleetState, HOME_ISLAND, INTERRUPT_ACTIONS, moveSummary } from '@svall/protocol';
+import { ApiError, FleetState, HOME_ISLAND, INTERRUPT_ACTIONS, moveSummary } from '@svall/protocol';
 import { AGENTS } from '../../src/agents.js';
+import { dispatch } from '../../src/api/methods.js';
 import { RESUME_NOTE } from '../../src/dormancy.js';
 import { armFailpoints, type Edge, type Failpoint } from '../../src/failpoints.js';
 import { inCallerNames } from '../../src/machine.js';
@@ -390,6 +391,116 @@ describe.skipIf(!hasGit)('the move transaction', () => {
     expect(home.store.state.robots.c_1.moving).toBeUndefined();
     expect(w.vault.opened).toEqual(['c_1']);
     expect(listed(w, w.main, w.wt)).toEqual({ locked: `moved to w1 ${id}` });
+  });
+
+  const closeC1 = (home: MoveWorld['home']) => dispatch({ id: 1, method: 'robot.close', params: { id: 'c_1' } }, { ...home.ctx, placement: home.placement });
+
+  it('a stalled move out closes while its worker is away: the Mac worktree is locked with its work, and the worker ends its half once it is back', async () => {
+    const w = open();
+    const home = await w.start();
+    const before = state(w, w.wt);
+    at('worker.activate.open', 'before', () => { throw new Error('tmux is gone'); });
+    const id = await home.placement.start('c_1', W);
+    await w.worker.connection.stop();
+    await until(() => { expect(home.links.for(W)?.connected()).toBeFalsy(); });
+
+    expect(await closeC1(home)).toMatchObject({ result: {} });
+
+    expect(home.store.state.robots.c_1).toBeUndefined();
+    expect(home.placement.status(id).phase).toBe('done');
+    expect(state(w, w.wt)).toEqual(before);
+    expect(listed(w, w.main, w.wt)).toEqual({ locked: `moved to w1 ${id}` });
+    expect(w.worker.store.state.robots.c_1).toMatchObject({ machine: W, moving: { id } });
+
+    const again = await w.bootWorker();
+    await until(() => { expect(again.store.state.robots.c_1).toBeUndefined(); });
+    expect(w.vault.opened).toEqual([]);
+    expect(home.store.state.robots.c_1).toBeUndefined();
+    // what landed there stays, locked
+    expect(state(w, w.farWt)).toEqual(before);
+    await until(() => { expect(listed(w, w.clone, w.farWt)).toEqual({ locked: 'closed robot c_1' }); });
+  });
+
+  it('a stalled move back closes here, and the worker locks the worktree the robot left there', async () => {
+    const w = open();
+    const home = await w.start();
+    await home.placement.start('c_1', W);
+    home.fleet.reviveRobot = () => Promise.reject(new Error('tmux is gone'));
+    const id = await home.placement.start('c_1', H);
+    expect(home.store.state.robots.c_1.moving).toMatchObject({ id, phase: 'activate', error: 'tmux is gone' });
+
+    expect(await closeC1(home)).toMatchObject({ result: {} });
+
+    expect(home.store.state.robots.c_1).toBeUndefined();
+    expect(home.placement.status(id).phase).toBe('done');
+    expect(listed(w, w.clone, w.farWt)?.locked).toBeDefined();
+  });
+
+  it('a stalled move is not closed while its Retry runs', async () => {
+    const w = open();
+    const home = await w.start();
+    at('worker.activate.open', 'before', () => { throw new Error('tmux is gone'); });
+    const id = await home.placement.start('c_1', W);
+    let closed: Promise<unknown> | undefined;
+    at('worker.activate.open', 'before', () => { closed = home.fleet.closeRobot('c_1').catch((e: unknown) => e); });
+
+    await home.placement.retry(id);
+
+    expect(await closed).toMatchObject({ code: 'moving' });
+    expect(home.placement.status(id).phase).toBe('done');
+    expect(w.vault.opened).toEqual(['c_1']);
+  });
+
+  it('an abort that cannot see the OpenCode server its rest left end leaves the robot dormant, no longer moving, with the first error kept', async () => {
+    const w = open({ opencode: true, busy: true });
+    const home = await w.start();
+    at('worker.prepare.journal', 'before', () => {
+      const { listWindows } = w.mac1.tmux;
+      w.mac1.tmux.listWindows = () => {
+        w.mac1.tmux.listWindows = listWindows;
+        return Promise.reject(new Error('tmux does not answer'));
+      };
+      throw new Error('the disk is full');
+    });
+
+    await expect(home.placement.start('c_1', W, { interruptAfterMs: 0 })).rejects.toThrow('the disk is full');
+
+    const here = home.store.state.robots.c_1;
+    expect(here.moving).toBeUndefined();
+    expect(here.machine).toBeUndefined();
+    expect(here.revive).toBeDefined();
+    // an open card wakes no robot that holds one, and shows it
+    const why = 'kanban stays dormant, as what it ran before the move may still run: tmux does not answer';
+    expect([here.resumeError, here.second?.resumeError]).toEqual([why, why]);
+    expect(w.mac1.opened).toEqual([]);
+    const [j] = fs.readdirSync(w.homePaths.moves).filter((f) => f.endsWith('.json'));
+    expect(home.placement.status(j.slice(0, -'.json'.length))).toMatchObject({ phase: 'aborted', error: 'the disk is full' });
+  });
+
+  it('a worker that does not finish a step in time is named with the step, not the call', async () => {
+    const w = open();
+    const home = await w.start();
+    const call = home.links.call.bind(home.links);
+    let slow = 'move.prepare';
+    home.links.call = ((m, method, params, o) => (method === slow
+      ? Promise.reject(new ApiError('timeout', `${method} got no reply in ${o?.timeoutMs} ms`)) : call(m, method, params, o))) as typeof home.links.call;
+
+    await expect(home.placement.start('c_1', W)).rejects.toMatchObject({ code: 'timeout', message: 'w1 did not finish unpacking kanban in 15 min; try again', data: { phase: 'prepare' } });
+
+    slow = 'move.activate';
+    const id = await home.placement.start('c_1', W);
+    expect(home.placement.status(id).error).toBe('w1 did not finish starting kanban in 65 s; try again');
+  });
+
+  it('a move back gives the worker the interrupt it waits for on top of the time its rest has', async () => {
+    const w = open();
+    const home = await w.start();
+    await home.placement.start('c_1', W);
+    const call = home.links.call.bind(home.links);
+    home.links.call = ((m, method, params, o) => (method === 'move.rest'
+      ? Promise.reject(new ApiError('timeout', `${method} got no reply in ${o?.timeoutMs} ms`)) : call(m, method, params, o))) as typeof home.links.call;
+
+    await expect(home.placement.start('c_1', H, { interruptAfterMs: 15 * 60_000 })).rejects.toThrow('w1 did not finish bringing kanban to rest in 25 min; try again');
   });
 
   it('a resume that exits back to its shell on the worker stalls the move with its error, the session kept, and Retry resumes it there', async () => {

@@ -9,9 +9,12 @@ const TIMEOUT_MS = 10_000;
 // SIGTERM lets git remove the index.lock a diff takes to refresh the index; SIGKILL would leave it behind for every later git
 const GRACE_MS = 5_000;
 
+// `cwd` may be any folder on the disk, and a repository's own config could name an fsmonitor or hooks to run
+const HOOKLESS = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null'];
+
 export function git(args: string[], cwd: string, input?: string): Promise<GitResult> {
   return new Promise((resolve, reject) => {
-    const p = spawn('git', args, { cwd, stdio: ['pipe', 'pipe', 'ignore'] });
+    const p = spawn('git', [...HOOKLESS, ...args], { cwd, stdio: ['pipe', 'pipe', 'ignore'] });
     const chunks: Buffer[] = [];
     let kill: NodeJS.Timeout | undefined;
     const timer = setTimeout(() => {
@@ -33,8 +36,7 @@ const lines = (out: Buffer): string[] => out.toString().split('\0').filter(Boole
 /** The names in `dir` git ignores; none outside a repository. */
 export async function ignoredNames(dir: string, names: string[]): Promise<Set<string>> {
   if (names.length === 0) return new Set();
-  // `dir` may be any folder on the disk, and a repository's own config could name a command for fsmonitor to run
-  const r = await git(['-c', 'core.fsmonitor=false', 'check-ignore', '--stdin', '-z'], dir, names.join('\0') + '\0');
+  const r = await git(['check-ignore', '--stdin', '-z'], dir, names.join('\0') + '\0');
   // 0 some matched, 1 none did, 128 no repository or other refusal
   return new Set(r.code === 0 ? lines(r.stdout) : []);
 }

@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TIMEOUT_MS, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
+import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RUN_TIMEOUT_MS, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
 import { AGENTS, mainAgent } from './agents.js';
 import { listAgentProfiles, readAgentProfile, seedAgentProfiles } from './agent-profiles.js';
 import { markSeen as markSeenPure, settle } from './agent/reducer.js';
@@ -88,9 +88,10 @@ const STALE_SNAPSHOT_MS = 3_600_000;
 const RESUME_GAP_MS = 2000;
 const isDir = (p: string) => !!fs.statSync(p, { throwIfNoEntry: false })?.isDirectory();
 const TRANSCRIPT_TAIL = 4 * 1024 * 1024;
-// the robot messages one robot holds for the user, which state.json keeps
+// the robot messages one robot holds for the user, which state.json keeps and each snapshot to a worker carries, on a
+// line of at most 2 MiB; enough for one message of the longest a robot may send
 const HELD_MAX = 20;
-const HELD_BYTES = 1024 * 1024;
+const HELD_BYTES = RUN_TEXT_MAX;
 const OPEN_ASKS_MAX = 50;
 // as many settled asks as the pane shows above the open ones
 const SETTLED_ASKS_MAX = 10;
@@ -298,7 +299,7 @@ export class Fleet extends EventEmitter<Events> {
     return this.deps.remote?.runsHere(c) ?? true;
   }
 
-  // a robot on its way to another machine opens no terminal, takes no prompt and is not closed; only `move`, the move carrying it, revives it
+  // a robot on its way to another machine opens no terminal, takes no prompt and is not closed unless its move stalled; only `move`, the move carrying it, revives it
   private still(id: string, move?: string): void {
     const { robots, machines } = this.deps.store.state;
     const m = Object.hasOwn(robots, id) ? robots[id].moving : undefined;
@@ -442,10 +443,13 @@ export class Fleet extends EventEmitter<Events> {
   /** Ends every terminal as the app quits: each robot goes dormant with the revive that resumes it, then the
    * tmux server goes, and nothing runs again until the next start resumes what it may, or a robot is opened. */
   async stopAll(): Promise<void> {
-    // the control client's exit would otherwise start a server again, and a poll under way write back what this ends
-    await this.stop();
-    await endAll(this.sleep, this.reviving, this.looked);
-    setImmediate(() => this.emit('stopped'));
+    try {
+      // the control client's exit would otherwise start a server again, and a poll under way write back what this ends
+      await this.stop();
+      await endAll(this.sleep, this.reviving, this.looked);
+    } finally {
+      setImmediate(() => this.emit('stopped'));
+    }
   }
 
   setWorktrees(enabled: boolean): void {
@@ -798,10 +802,12 @@ export class Fleet extends EventEmitter<Events> {
     return deleteColumn(this.deps, id, moveTo);
   }
 
-  async closeRobot(id: string): Promise<void> {
+  /** `told`: the home closed it, whose word stands over a move this machine still marks it with. */
+  async closeRobot(id: string, told = false): Promise<void> {
     // out of the state before any await, so a revive or second terminal opening meanwhile kills its own window
     const c = this.robot(id);
-    this.still(id);
+    // a move that stalled past its commit may never end, as when its worker is gone
+    if (!told && !c.moving?.error) this.still(id);
     const far = this.deps.remote?.forward(id, 'robot.close', { id });
     if (far) {
       this.deps.store.update((d) => { delete d.robots[id]; });
@@ -1288,7 +1294,9 @@ export class Fleet extends EventEmitter<Events> {
       if (report) c.report = { to: from, tagged: true, says: head, ...(after && { after }) };
       if (!holdRelayed(c)) return;
       const held = (c.inbox ?? []).filter((m) => robotSender(m.text));
-      if (held.length >= HELD_MAX || held.reduce((n, m) => n + Buffer.byteLength(m.text), Buffer.byteLength(message)) > HELD_BYTES) {
+      const bytes = Buffer.byteLength(message);
+      if (bytes > HELD_BYTES) throw new ApiError('too_large', `the message is too large to hold for the user: ${bytes} bytes, and ${c.name} holds at most ${HELD_BYTES}`);
+      if (held.length >= HELD_MAX || held.reduce((n, m) => n + Buffer.byteLength(m.text), bytes) > HELD_BYTES) {
         throw new Blocked(`${c.name} already holds ${held.length} robot messages for the user, the most it holds`);
       }
       waits = true;

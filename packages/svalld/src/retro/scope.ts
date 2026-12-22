@@ -10,6 +10,7 @@ import { realPath, resolvePaths } from '../paths.js';
 import { cliRunner } from '../sessions/registry.js';
 import type { CliRun } from '../sessions/types.js';
 import { fleetHomes } from '../fleet-homes.js';
+import { SCAN_CHUNK } from './index.js';
 import type { Work } from './outline.js';
 import { readSessions, type SessionRecord } from './sessions.js';
 
@@ -68,20 +69,36 @@ function briefIn(agent: 'claude' | 'codex', text: string): Briefed | undefined {
   return undefined;
 }
 
+// briefIn over a file of any size, a chunk's whole lines at a time; a line longer than a chunk is never a context, and what
+// is read of it does not parse
+async function scanBrief(agent: 'claude' | 'codex', fh: fs.promises.FileHandle): Promise<Briefed | undefined> {
+  const buf = Buffer.alloc(SCAN_CHUNK);
+  for (let at = 0, kept = 0; ;) {
+    const { bytesRead } = await fh.read(buf, kept, buf.length - kept, at);
+    at += bytesRead;
+    const end = kept + bytesRead;
+    const cut = bytesRead > 0 ? buf.subarray(0, end).lastIndexOf(0x0a) + 1 : end;
+    const lines = buf.subarray(0, cut);
+    const fleet = lines.includes(BRIEF_HEADING) ? briefIn(agent, lines.toString('utf8')) : undefined;
+    if (fleet || bytesRead === 0) return fleet;
+    kept = end - cut < buf.length ? end - cut : 0;
+    buf.copy(buf, 0, cut, cut + kept);
+  }
+}
+
 // the folder a session started in and the fleet that ran it. A robot gives its context at the start, or further on when it
-// takes up a session begun elsewhere, so a file whose head has none is read whole
+// takes up a session begun elsewhere, so a file whose head has none is scanned whole
 async function head(agent: 'claude' | 'codex', file: string): Promise<{ cwd?: string; parent?: string; fleet?: Briefed }> {
   let text = '';
-  let size = 0;
+  let fleet: Briefed | undefined;
   try {
     const fh = await fs.promises.open(file, 'r');
     try {
       const buf = Buffer.alloc(HEAD);
       text = buf.toString('utf8', 0, (await fh.read(buf, 0, HEAD, 0)).bytesRead);
-      size = (await fh.stat()).size;
+      fleet = briefIn(agent, text) ?? ((await fh.stat()).size > HEAD ? await scanBrief(agent, fh).catch(() => undefined) : undefined);
     } finally { await fh.close(); }
   } catch { return {}; }
-  const fleet = briefIn(agent, text) ?? (size > HEAD ? briefIn(agent, await fs.promises.readFile(file, 'utf8').catch(() => '')) : undefined);
   return { ...where(agent, text), ...(fleet && { fleet }) };
 }
 

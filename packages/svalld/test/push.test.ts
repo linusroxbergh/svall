@@ -38,6 +38,13 @@ describe('PushStore', () => {
     expect(said[0]).toMatch(/push\.json unreadable/);
   });
 
+  it('refuses a file it cannot read and leaves it in place', () => {
+    const file = path.join(makeHome(), 'push.json');
+    fs.mkdirSync(file);
+    expect(() => new PushStore(file, () => {})).toThrow(`${file} cannot be read: EISDIR`);
+    expect(fs.readdirSync(path.dirname(file))).toEqual(['push.json']);
+  });
+
   it('moves an unparseable file aside instead of clobbering it', () => {
     const file = path.join(makeHome(), 'push.json');
     fs.writeFileSync(file, '{not json');

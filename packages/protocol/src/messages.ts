@@ -16,7 +16,8 @@ export type Term = z.infer<typeof Term>;
 
 // what a request may ask for; the state keeps what it holds, so an island or a tab stored larger still loads
 export const MAX_SIDE = 200;
-export const MAX_URL = 1024 * 1024;
+// every tab's url goes in each snapshot to a worker, on a line of at most 2 MiB
+export const MAX_URL = 128 * 1024;
 const NewSize = z.object({ w: Size.shape.w.max(MAX_SIDE), h: Size.shape.h.max(MAX_SIDE) });
 const Url = z.string().max(MAX_URL);
 // the brief cuts instructions here, so a request may not store more

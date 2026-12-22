@@ -222,7 +222,7 @@ test('a robot on a worker linked on another build names the upgrade in place of 
   expect(screen.getByTestId('terminal-unreachable').textContent).toBe('linus-vault runs a different build; upgrade it under Machines');
 });
 
-test('a moving robot says where it goes, and Retry runs on a move whose activate failed', async () => {
+test('a moving robot says where it goes, and one whose activate failed says it stopped and is tried again', async () => {
   placed(true, { moving: { id: 'mv_0123456789', to: VAULT, phase: 'prepare' } });
   render(<TerminalArea id="c1" />);
   act(() => { vi.advanceTimersByTime(5000); });
@@ -231,9 +231,17 @@ test('a moving robot says where it goes, and Retry runs on a move whose activate
   expect(call).not.toHaveBeenCalled();
 
   placed(true, { moving: { id: 'mv_0123456789', to: VAULT, phase: 'activate', error: 'claude exited back to its shell' } });
+  expect(screen.getByTestId('terminal-moving').firstChild!.textContent).toBe('The move to linus-vault stopped');
   expect(screen.getByTestId('move-error').textContent).toBe('claude exited back to its shell');
+  expect(screen.getByTestId('move-retry').textContent).toBe('Try again');
+  let answer!: () => void;
+  call.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve({}); }));
   await act(async () => screen.getByTestId('move-retry').click());
   expect(call).toHaveBeenCalledWith('robot.moveRetry', { moveId: 'mv_0123456789' });
+  // the mark keeps its error while the retry runs
+  expect(screen.getByTestId('terminal-moving').textContent).toBe('moving to linus-vault…');
+  await act(async () => answer());
+  expect(screen.getByTestId('move-retry').textContent).toBe('Try again');
 });
 
 test('a resume or a move that failed says its sentence, and what the tool said waits behind details', () => {

@@ -439,7 +439,7 @@ export function moveWorld(o: {
     await fleet.reconcileNow();
     links.start();
     stops.push(() => placement.stop(), () => links.stop());
-    const daemon = { store, fleet, links, router, placement, life };
+    const daemon = { store, fleet, links, router, placement, life, ctx };
     home = daemon;
     // one that dies on the way waits no longer
     await until(() => { if (!life.dead && !links.for(W)?.synced) throw new Error('w1 is not synced yet'); });

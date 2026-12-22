@@ -73,11 +73,11 @@ export class FollowApi extends Api {
     });
   }
 
-  /** Asks again what nothing asks by itself: a refused login, a version or a mismatch that a person has dealt with. */
-  retryHome(): void {
+  /** Asks again what nothing asks by itself: a refused login, a version or a mismatch that a person has dealt with. Settles once answered or failed. */
+  retryHome(): Promise<void> {
     this.tries = 0;
     this.failedOpens = 0;
-    void this.ask(true);
+    return this.ask(true);
   }
 
   // the same daemon answers these whichever source the page follows, so a switch leaves their answers good

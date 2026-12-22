@@ -50,6 +50,17 @@ describe('machine registry', () => {
     expect(again.recovered).toBeUndefined();
   });
 
+  it('updates the registry as it is on disk, keeping what another process saved since the load', () => {
+    const dir = path.join(tmp(), 'svall');
+    const registry = MachineRegistry.load(dir, { hostname: 'kolvik' });
+    const other = MachineRegistry.load(dir);
+    const vault = other.add({ ...trift, name: 'vault', ssh: 'vault' });
+    other.save();
+    const added = registry.update((r) => r.add(trift));
+    expect(Object.keys(read(dir).machines).sort()).toEqual([registry.localId, vault.id, added.id].sort());
+    expect(registry.get('vault')).toEqual(vault);
+  });
+
   it('keeps a local machine whose home directory has a space in it', () => {
     const dir = path.join(tmp(), 'svall');
     const home = path.join(tmp(), "Linus's home");

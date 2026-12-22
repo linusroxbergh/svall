@@ -126,6 +126,25 @@ describe.skipIf(!hasGit)('convertMainCheckout', () => {
     expect([g(main, 'diff', '--cached'), g(main, 'diff'), g(main, 'status', '--porcelain')]).toEqual(before);
   });
 
+  it('one whose reset of main fails keeps the worktree with every change, and main as it was', async () => {
+    const { main, g } = mainCheckout();
+    put(main, 'a.txt', 'one\nstaged\n');
+    g(main, 'add', 'a.txt');
+    put(main, 'b.txt', 'two\nunstaged\n');
+    put(main, 'notes.md', 'untracked\n');
+    const before = [g(main, 'diff', '--cached'), g(main, 'diff')];
+    const locked: typeof hooklessGit = async (args, cwd) => (args[0] === 'reset' && args.includes('--hard')
+      ? { code: 128, stdout: '', stderr: "fatal: Unable to create 'index.lock': File exists." } : hooklessGit(args, cwd));
+
+    await expect(convertMainCheckout(main, { git: locked, slug: 'kanban' })).rejects.toThrow('index.lock');
+
+    const root = path.join(main, '.claude/worktrees/kanban');
+    for (const at of [main, root]) {
+      expect([g(at, 'diff', '--cached'), g(at, 'diff')]).toEqual(before);
+      expect(fs.readFileSync(path.join(at, 'notes.md'), 'utf8')).toBe('untracked\n');
+    }
+  });
+
   it('a submodule\'s own uncommitted edits stay in main even when the config says submodule.recurse', async () => {
     const { base, main, g } = mainCheckout();
     const lib = path.join(base, 'lib');

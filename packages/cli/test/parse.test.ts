@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { int, num, parseDuration, point, size } from '../src/commands/parse.js';
+import { int, interruptChoice, num, parseDuration, point, size } from '../src/commands/parse.js';
 
 describe('int', () => {
   it('names the flag a value that is not a whole number came from', () => {
@@ -40,5 +40,14 @@ describe('parseDuration', () => {
     expect(parseDuration('250ms')).toBe(250);
     expect(parseDuration('30')).toBe(30_000);
     expect(() => parseDuration('soon')).toThrow('bad duration "soon"');
+  });
+});
+
+describe('interruptChoice', () => {
+  it('takes up to 24h, and nothing for a flag left out', () => {
+    expect(interruptChoice(undefined)).toEqual({});
+    expect(interruptChoice('0')).toEqual({ interruptAfterMs: 0 });
+    expect(interruptChoice('24h')).toEqual({ interruptAfterMs: 86_400_000 });
+    expect(() => interruptChoice('25h')).toThrow('--interrupt-after takes at most 24h, not 25h');
   });
 });

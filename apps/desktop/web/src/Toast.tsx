@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { app } from './boot.js';
 import { copyText } from './bridge.js';
 import { holdCutout } from './cutout.js';
-import { useApp } from './hooks.js';
+import { useApp, useCopied } from './hooks.js';
 import { splitRaw, withoutTokens } from './host.js';
 import { refocusSurface } from './keyboard.js';
 import { Fix } from './Said.js';
@@ -28,7 +28,7 @@ export function Toast({ corner = 'bottom-left' }: { corner?: Corner }) {
   const live = useApp((s) => s.toast);
   // a cleared toast stays on the page while it sinks away, its hole in the surfaces given back at once
   const [last, setLast] = useState(live);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useCopied();
   if (live && live !== last) { setLast(live); setCopied(false); }
   useEffect(() => {
     if (live) return;
@@ -49,11 +49,6 @@ export function Toast({ corner = 'bottom-left' }: { corner?: Corner }) {
     const t = setTimeout(() => app.store.getState().clearToast(), live.tone === 'error' ? theme.toastErrorMs : live.action || live.tone === 'info' ? theme.toastActionMs : theme.toastMs);
     return () => clearTimeout(t);
   }, [live, waiting]);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
   // a press on an error takes the keys off any terminal under it; they go back as it leaves, unless they have moved on
   const pressed = useRef(false);
   useEffect(() => {

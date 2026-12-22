@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FleetConfig } from '@svall/protocol';
 import { NO_USAGE } from '../src/scribe/run.js';
-import { Budget, callTokens, capOf, cardCall, estimate, labelCall, presetsFor, synthesisCall, verifyCalls, type Work } from '../src/retro/budget.js';
+import { Budget, callTokens, cardCall, estimate, labelCall, presetsFor, synthesisCall, verifyCalls, type Work } from '../src/retro/budget.js';
 import { priceOf } from '../src/retro/prices.js';
 
 const retro = (o: object = {}) => FleetConfig.shape.retro.parse(o);
@@ -9,6 +9,8 @@ const work = (cards: number, chars = 120_000): Work => ({
   sessions: cards * 3, cards: Array.from({ length: cards }, () => cardCall(chars, 3, 3)), labels: [labelCall(30_000, 20, 3)],
   synthesis: synthesisCall(60_000, 200, 3), verify: verifyCalls(),
 });
+// what a run holds for the synthesis and verify at their caps
+const reserved = (w: Work) => [w.synthesis, ...w.verify].reduce((n, c) => n + callTokens(c, 'claude').max, 0);
 
 describe('Budget', () => {
   it("refuses a reservation the rest won't cover", () => {
@@ -74,21 +76,19 @@ describe('estimate', () => {
     const p = estimate(work(35), balanced, 'claude');
     expect(p).toMatchObject({ name: 'balanced', read: { agent: 'claude', model: 'haiku' }, judge: { agent: 'claude', model: 'opus' }, verify: { agent: 'claude', model: 'sonnet' } });
     expect(p.tokens.min).toBeLessThan(p.tokens.max);
-    const cap = capOf(work(35), 'claude');
-    expect(p.tokens.max).toBe(cap.reserved + cap.reading);
+    const w = work(35);
+    expect(p.tokens.max).toBe([...w.cards, ...w.labels].reduce((n, c) => n + callTokens(c, 'claude').max, reserved(w)));
     // 35 calls of 40k haiku tokens, one of opus and three of sonnet, near the spec's $1.20
     expect(p.cost!.min).toBeGreaterThan(0.6);
     expect(p.cost!.min).toBeLessThan(1.6);
     expect(p.cost!.max).toBeLessThan(4);
   });
 
-  it('has no cost when a role has no price, and reserves synthesis and verify at their caps', () => {
+  it('has no cost when a role has no price', () => {
     expect(priceOf('gpt-9')).toBeUndefined();
     const p = estimate(work(2), { name: 'x', label: 'x', read: 'gpt-6-luna', judge: 'gpt-9', verify: 'gpt-6-sol' }, 'codex');
     expect(p.tokens.min).toBeGreaterThan(0);
     expect(p.cost).toBeUndefined();
-    const { reserved } = capOf(work(2), 'codex');
-    expect(reserved).toBe(callTokens(synthesisCall(60_000, 200, 3), 'codex').max + 3 * callTokens(verifyCalls()[0], 'codex').max);
   });
 
   it('costs nothing with nothing to read, and still synthesizes and verifies sessions whose cards are all cached', () => {
@@ -96,6 +96,6 @@ describe('estimate', () => {
     const p = estimate(none(0), presetsFor('claude', retro())[0], 'claude');
     expect(p.tokens).toEqual({ min: 0, max: 0 });
     expect(p.cost).toEqual({ min: 0, max: 0 });
-    expect(estimate(none(4), presetsFor('claude', retro())[0], 'claude').tokens.max).toBe(capOf(none(4), 'claude').reserved);
+    expect(estimate(none(4), presetsFor('claude', retro())[0], 'claude').tokens.max).toBe(reserved(none(4)));
   });
 });

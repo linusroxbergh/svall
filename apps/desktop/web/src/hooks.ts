@@ -36,6 +36,17 @@ export function useTick(ms: number): void {
   }, [ms]);
 }
 
+/** Whether a Copy button says it copied, which it takes back after a moment. */
+export function useCopied(): [boolean, (copied: boolean) => void] {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
+  return [copied, setCopied];
+}
+
 // the field is as tall as its text, up to the cap the stylesheet sets; past that it scrolls
 export function useFitHeight(field: RefObject<HTMLTextAreaElement | null>, text: string): void {
   useLayoutEffect(() => {
