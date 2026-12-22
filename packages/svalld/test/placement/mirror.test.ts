@@ -250,9 +250,9 @@ describe('the agent configuration mirror', () => {
     const file = path.join(dir, 'mirror-consent.json');
     const broken = '{"w1": ["phone#off"';
     fs.writeFileSync(file, broken);
-    expect(() => setConsent(file, W, 'claude:mcp:linear', ['env.K'], true)).toThrow('cannot be read');
+    expect(() => setConsent(file, W, 'claude:mcp:linear', ['env.K'], true)).toThrow(`${file} cannot be read, so nothing was changed; repair it, or remove it`);
     expect(() => replaceConsent(file, W, 'phone', [])).toThrow('cannot be read');
-    clearConsent(file, W);
+    expect(clearConsent(file, W)).toBe(false);
     carriedConsent(file, path.join(dir, 'held.json'), W, H);
     expect(read(file)).toBe(broken);
   });

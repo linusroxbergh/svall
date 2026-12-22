@@ -164,7 +164,7 @@ export class Mirror {
       const { backup, replaced, left } = await link.call<Omit<Pushed, 'sent'>>('config.apply', { id, seq }, { timeoutMs: APPLY_MS });
       return { sent, ...(backup && { backup }), ...(replaced && { replaced }), ...(left && { left }) };
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      await fsp.rm(dir, { recursive: true, force: true });
     }
   }
 }

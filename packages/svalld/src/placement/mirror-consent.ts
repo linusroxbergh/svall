@@ -45,7 +45,7 @@ export const readKnownConsent = (file: string, machine: MachineId): Set<string> 
 // what a tick is written over: a file that cannot be read may hold unticks a write would lose
 function readToWrite(file: string): Record<string, string[]> {
   const all = readKnown(file);
-  if (!all) throw new ApiError('invalid', `${file} cannot be read, so nothing was changed`, { fix: 'Repair it, or remove it to start with no ticks or unticks' });
+  if (!all) throw new ApiError('invalid', `${file} cannot be read, so nothing was changed; repair it, or remove it to start with no ticks or unticks`);
   return all;
 }
 
@@ -85,12 +85,13 @@ export function carriedConsent(file: string, held: string, me: MachineId, from: 
   if (fs.existsSync(file) || mine) writeAll(file, all);
 }
 
-/** Drops `machine`'s ticks; a file that cannot be read stays as it is, ticking nothing. */
-export function clearConsent(file: string, machine: MachineId): void {
+/** Drops `machine`'s ticks; false for a file that cannot be read, which stays as it is, ticking nothing. */
+export function clearConsent(file: string, machine: MachineId): boolean {
   const all = readKnown(file);
-  if (!all) return;
+  if (!all) return false;
   delete all[machine];
   writeAll(file, all);
+  return true;
 }
 
 /** The ones of `fields` ticked for `item`; the item is on when they are all of them. */

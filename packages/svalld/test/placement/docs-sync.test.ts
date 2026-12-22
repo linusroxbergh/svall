@@ -793,7 +793,7 @@ describe('a path that is a file on one machine and a folder on the other', () =>
     });
   });
 
-  it('this Mac drops, logged, a change through a linked folder that leads outside the docs', () => {
+  it('this Mac keeps a write through a linked folder that leads outside the docs beside the link, one copy a doc, and changes nothing outside', () => {
     const home = path.join(makeHome(), 'docs');
     const outside = makeHome();
     put(path.join(outside, 'f.md'), 'v1\n');
@@ -801,18 +801,29 @@ describe('a path that is a file on one machine and a folder on the other', () =>
     fs.mkdirSync(path.join(home, 'fleet'), { recursive: true });
     fs.symlinkSync(outside, path.join(home, 'fleet/ext'));
     fs.symlinkSync(path.join(outside, 'gone'), path.join(home, 'fleet/dangling'));
-    const errors: string[] = [];
-    const docs = new HomeDocs(home, { ...silentLogger, error: (m) => errors.push(m) }, () => 'w1', () => true);
+    const said: string[] = [];
+    const docs = new HomeDocs(home, { ...silentLogger, info: (m) => said.push(m) }, () => 'w1', () => true);
     const base = { base: sha256Hex(Buffer.from('v1\n')) };
+    const id = newMutationId();
+    // a copy's name outside, which no later change is written into
+    put(path.join(outside, `f.w1.${id}.conflict.md`), 'one\n');
     const before = tree(outside);
-    for (const rel of ['ext/new.md', 'ext/sub/new.md', 'ext/empty', 'dangling/new.md']) expect(docs.apply('docs.write', write(`fleet/${rel}`, 'w1\n'), W)).toBeUndefined();
-    expect(docs.apply('docs.write', write('fleet/ext/f.md', 'w1\n', base), W)).toBeUndefined();
-    expect(docs.apply('docs.write', write('fleet/ext/f.md', 'w1\n'), W)).toBeUndefined();
+    const kept = (rel: string) => {
+      const c = docs.apply('docs.write', write(`fleet/${rel}`, `${rel} from w1\n`), W);
+      expect(c).toMatchObject({ file: `fleet/${rel}`, under: `fleet/${rel.split('/')[0]}`, out: true });
+      expect(path.dirname(c!.kept!)).toBe('fleet');
+      expect(read(path.join(home, c!.kept!))).toBe(`${rel} from w1\n`);
+    };
+    for (const rel of ['ext/new.md', 'ext/sub/new.md', 'ext/empty', 'dangling/new.md']) kept(rel);
+    const first = docs.apply('docs.write', write('fleet/ext/f.md', 'one\n', { id, ...base }), W);
+    const second = docs.apply('docs.write', write('fleet/ext/f.md', 'two\n', { ...base, prev: sha256Hex(Buffer.from('one\n')) }), W);
+    expect(second?.kept).toBe(first?.kept);
+    expect(read(path.join(home, second!.kept!))).toBe('two\n');
+    expect(said.at(-1)).toContain('w1 wrote fleet/ext/f.md, but fleet/ext is a link out of the docs on');
     expect(docs.apply('docs.delete', { path: 'fleet/ext/f.md', id: newMutationId(), ...base }, W)).toBeUndefined();
+    expect(conflicts(path.join(home, 'fleet'))).toHaveLength(5);
     expect(tree(outside)).toEqual(before);
     expect(fs.existsSync(path.join(outside, 'gone'))).toBe(false);
-    expect(errors).toHaveLength(7);
-    for (const e of errors) expect(e).toContain('is not inside');
   });
 
   it('changes w1 made under a file here keep one copy, and no other doc\'s copy, a cut name\'s or a path\'s, is taken for theirs', () => {
