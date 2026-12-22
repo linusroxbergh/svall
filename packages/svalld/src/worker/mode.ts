@@ -4,6 +4,7 @@ import { ApiError, migrateState, WorkerFile, type FleetState } from '@svall/prot
 import { InvalidConfig, parseConfig } from '../config.js';
 import { docsDir, fleetDir, listDocs } from '../docs.js';
 import type { Fleets } from '../fleets.js';
+import { readText } from '../jsonfile.js';
 import type { mobileControl } from '../mobile.js';
 import type { Paths } from '../paths.js';
 import { listedWorkerIds } from '../placement/workers.js';
@@ -39,8 +40,9 @@ const repoNotes = (paths: Paths): number => {
  *  worker's copy. An island counts for what is on it, as a new fleet opens on an empty one. */
 export function heldAsHome(paths: Paths, me: string): string | undefined {
   let state: FleetState | undefined;
-  // one that cannot be read is set aside whatever happens to it, so nothing is erased
-  try { state = migrateState(JSON.parse(fs.readFileSync(paths.state, 'utf8'))).state; } catch { /* none to lose */ }
+  const text = readText(paths.state);
+  // one that does not parse is set aside whatever happens to it, so nothing is erased
+  try { if (text !== undefined) state = migrateState(JSON.parse(text)).state; } catch { /* none to lose */ }
   if (Object.values(state?.machines ?? {}).some((m) => m.snapshot)) return undefined;
   const islands = Object.values(state?.islands ?? {}).filter((i) => i.description || i.instructions || i.context.length || listDocs(docsDir(paths.docs, 'island', i.id)).length);
   const count = (n: number, what: string): string[] => (n ? [`${n} ${what}${n === 1 ? '' : 's'}`] : []);
@@ -61,7 +63,7 @@ export function startsAsWorker(paths: Paths, me: () => string): true | undefined
   if (fs.existsSync(paths.epoch)) return true;
   let held: string | undefined;
   const id = me();
-  try { held = heldAsHome(paths, id); } catch (e) { throw new InvalidConfig((e as Error).message, { cause: e }); }
+  try { held = heldAsHome(paths, id); } catch (e) { throw e instanceof InvalidConfig ? e : new InvalidConfig((e as Error).message, { cause: e }); }
   if (held) throw new InvalidConfig(`${paths.workerFile} makes this fleet home a worker, but it holds ${held} as a fleet's home, which the first snapshot would erase; remove the file, or enrol an empty fleet`);
   return true;
 }

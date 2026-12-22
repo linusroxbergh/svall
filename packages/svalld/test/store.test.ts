@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CWD, type MachineId } from '@svall/protocol';
+import { InvalidConfig } from '../src/config.js';
 import { createLogger } from '../src/log.js';
 import { FlushInsideHold, Store } from '../src/store.js';
 import { cleanHomes, makeHome } from './helpers.js';
@@ -200,6 +201,16 @@ describe('Store', () => {
     expect(s.state.robots).toEqual({});
     expect(fs.readdirSync(home).some((f) => f.startsWith('state.json.broken-'))).toBe(true);
     expect(logs[0]).toMatch(/unreadable/);
+  });
+
+  it('refuses a file it cannot read and leaves it in place', () => {
+    const home = makeHome();
+    const file = path.join(home, 'state.json');
+    // a folder is refused to root too, which a mode would not be
+    fs.mkdirSync(file);
+    expect(() => Store.load(file, () => {})).toThrow(InvalidConfig);
+    expect(() => Store.load(file, () => {})).toThrow(`${file} cannot be read: EISDIR`);
+    expect(fs.readdirSync(home)).toEqual(['state.json']);
   });
 
   it('refuses a file from a newer svalld and leaves it in place', () => {
