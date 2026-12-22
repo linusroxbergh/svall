@@ -102,8 +102,8 @@ export class TerminalHub {
       this.opening.delete(mine);
       return screen;
     } catch (e) {
-      this.opening.delete(mine);
-      this.dropIfUnheld(id);
+      if (this.opening.delete(mine)) this.letGo(id, viewer);
+      else this.dropIfUnheld(id);
       throw e;
     }
   }
@@ -177,7 +177,11 @@ export class TerminalHub {
     let held = this.viewers.get(id)?.delete(viewer) ?? false;
     for (const o of this.opening) if (o.id === id && o.viewer === viewer) held = this.opening.delete(o);
     // every socket that closes comes through here, for terminals it never opened too
-    if (!held) return;
+    if (held) this.letGo(id, viewer);
+  }
+
+  // `viewer` no longer watches or opens the terminal; the last phone to go hands its width back
+  private letGo(id: string, viewer: Viewer): void {
     if (viewer.kind === 'phone' && !this.holders(id).some((v) => v.kind === 'phone')) this.unpin(id);
     this.dropIfUnheld(id);
   }
