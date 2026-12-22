@@ -292,6 +292,8 @@ runIf('Fleet prompts', () => {
       // one message of the longest robot.send takes is held, and no second beside it
       store.update((d) => { delete d.robots[c.id].inbox; });
       const longest = 'x'.repeat(RUN_TEXT_MAX - 1024);
+      // characters of three bytes each pass robot.send's own limit and not this one
+      await expect(fleet.send(c.id, other.id, '語'.repeat(100_000))).rejects.toMatchObject({ code: 'too_large', message: expect.stringContaining('the message is too large') });
       expect(await fleet.send(c.id, other.id, longest)).toBe('held');
       await expect(fleet.send(c.id, other.id, longest)).rejects.toMatchObject({ code: 'blocked' });
     });

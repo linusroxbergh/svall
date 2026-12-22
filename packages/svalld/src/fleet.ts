@@ -1292,7 +1292,9 @@ export class Fleet extends EventEmitter<Events> {
       if (report) c.report = { to: from, tagged: true, says: head, ...(after && { after }) };
       if (!holdRelayed(c)) return;
       const held = (c.inbox ?? []).filter((m) => robotSender(m.text));
-      if (held.length >= HELD_MAX || held.reduce((n, m) => n + Buffer.byteLength(m.text), Buffer.byteLength(message)) > HELD_BYTES) {
+      const bytes = Buffer.byteLength(message);
+      if (bytes > HELD_BYTES) throw new ApiError('too_large', `the message is too large to hold for the user: ${bytes} bytes, and ${c.name} holds at most ${HELD_BYTES}`);
+      if (held.length >= HELD_MAX || held.reduce((n, m) => n + Buffer.byteLength(m.text), bytes) > HELD_BYTES) {
         throw new Blocked(`${c.name} already holds ${held.length} robot messages for the user, the most it holds`);
       }
       waits = true;
