@@ -9,7 +9,7 @@ import { call, freshStore, sent, shell, store } from './harness.js';
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
 const { HostSetup, MachineActions } = await import('../../src/HostSetup.js');
-const { terminalOn } = await import('../../src/MoveSheet.js');
+const { terminalOn } = await import('../../src/hostRun.js');
 
 beforeEach(() => {
   freshStore();

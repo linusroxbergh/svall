@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CONFIG_WORD, type Blocker, type MachineId, type Result } from '@svall/protocol';
 import { loadMobileStatus } from './actions.js';
+import { blockersOf, INTERRUPT_AFTER_MS, interruptOf, KEPT, type Interrupt } from './blockers.js';
 import { app, deps } from './boot.js';
 import { openFolder, type HostStep } from './bridge.js';
 import { CloseX } from './CloseX.js';
@@ -9,7 +10,6 @@ import { busyLine, onThisMac, OP_TITLE, plural, splitRaw, stepLabel, withoutToke
 import { startHost } from './hostRun.js';
 import { Caret, Mark } from './icons.js';
 import { Info } from './Info.js';
-import { blockersOf, INTERRUPT_AFTER_MS, interruptOf, KEPT, type Interrupt } from './MoveSheet.js';
 import { MobilePanel, PhoneProblem } from './PhonePanel.js';
 import { phoneProblem } from './phoneText.js';
 import { Said } from './Said.js';

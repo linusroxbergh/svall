@@ -21,3 +21,9 @@ export function stopHost(): void {
   app.store.getState().hostStopping();
   app.bridge.send({ type: 'host.cancel' });
 }
+
+/** A terminal on a worker in the Machines panel, `run` typed at its prompt, `forward` its login's port; the registry it reads names the way there. */
+export function terminalOn(machine: string, run?: string, forward?: number): void {
+  app.bridge.send({ type: 'host.list' });
+  app.store.getState().openHostTerminal(machine, run, forward);
+}

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
   applyStep, beginRun, busyLine, endRun, groupSteps, loginForward, machineName, outcomeOf, overHome,
-  plainStep, replaceRows, rowToStep, runActions, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, withoutTokens, type HostRun,
+  plainStep, replaceRows, rowControl, rowToStep, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, withoutTokens, type HostRun,
 } from '../src/host.js';
 import { fleet } from './fixtures.js';
 import type { HostStep } from '../src/bridge.js';
@@ -19,6 +19,41 @@ describe('what a terminal on a far home types', () => {
     ['a dollar', 'echo $HOME "$(id)"'],
   ])('a run with %s reaches the far shell whole, and this one reads none of it', (_what, run) => {
     expect(farCommand(overHome('ada@box', run))).toBe(run);
+  });
+});
+
+describe('the control a row offers', () => {
+  const can = { id: 'm1', terminal: true, update: false };
+  const run = (op: HostRun['op'], ...steps: HostStep[]): HostRun => ({ ...beginRun(op, { name: 'box' }), steps, running: false });
+  const tick = { item: 'env:KEY', fields: ['KEY'], on: false, preview: [] };
+  const [released, newer] = [step('release', 'ok'), step('release', 'fail', { action: 'update this Mac first' })];
+
+  it.each<[string, HostStep, HostRun, Partial<typeof can>, string | undefined]>([
+    ['a key to copy', step('mirror:var:KEY', 'warn', { tick }), run('doctor'), {}, 'tick'],
+    ['a key the machine has its own of', step('mirror:var:KEY', 'ok', { tick }), run('doctor'), {}, undefined],
+    ['agents to update', step('versions', 'warn', { run: 'claude update' }), run('doctor'), { update: true }, 'update'],
+    ['an older release', step('release', 'fail', { action: 'svall host upgrade box' }), run('doctor'), {}, 'upgrade'],
+    ['a newer release', newer, run('doctor', newer), {}, undefined],
+    ['no worker', step('worker', 'fail'), run('doctor', released), {}, 'worker'],
+    ['no worker on a newer release', step('worker', 'fail'), run('doctor', newer), {}, undefined],
+    ['what setup puts right', step('hooks', 'warn', { run: 'svall setup' }), run('doctor', released), {}, 'repair'],
+    ['what setup puts right on a newer release', step('hooks', 'warn', { run: 'svall setup' }), run('doctor', newer), {}, 'terminal'],
+    ['a variable not set', step('mirror:var:KEY', 'warn', { action: 'set KEY' }), run('doctor'), {}, 'var'],
+    ['a variable on a machine not known yet', step('mirror:var:KEY', 'warn', { action: 'set KEY' }), run('doctor'), { id: undefined }, undefined],
+    ['a machine to forget', step('ssh', 'fail', { action: 'svall host remove box --forget' }), run('doctor'), {}, 'forget'],
+    ['a machine to forget as its remove fails', step('ssh', 'fail', { action: 'svall host remove box --forget' }), run('remove'), {}, undefined],
+    ['a command to run', step('codex', 'warn', { run: 'codex login' }), run('add'), {}, 'terminal'],
+    ['a command with no terminal for it', step('codex', 'warn', { run: 'codex login' }), run('add'), { terminal: false }, undefined],
+    ['a failed upgrade', step('upload', 'fail'), run('upgrade'), {}, 'again'],
+    ['a failed add', step('upload', 'fail'), run('add'), {}, undefined],
+  ])('%s', (_what, row, of, less, control) => {
+    expect(rowControl(row, of, { ...can, ...less })).toBe(control);
+  });
+
+  it('is only a box while the run is under way', () => {
+    const under = { ...run('upgrade'), running: true };
+    expect(rowControl(step('upload', 'fail'), under, can)).toBeUndefined();
+    expect(rowControl(step('mirror:var:KEY', 'warn', { tick }), under, can)).toBe('tick');
   });
 });
 
@@ -40,7 +75,7 @@ describe('host run', () => {
     let run = beginRun('add', { name: 'box', ssh: 'u@h' });
     run = applyStep(run, step('claude', 'warn', { detail: '1.2.3, not logged in', action: 'ssh u@h, then claude auth status and log in' }));
     run = applyStep(run, step('probe', 'fail', { detail: 'the daemon did not answer', action: 'ssh u@h and see what svall doctor says' }));
-    expect(runActions(run)).toEqual(['ssh u@h, then claude auth status and log in', 'ssh u@h and see what svall doctor says']);
+    expect(run.steps.map((s) => s.action)).toEqual(['ssh u@h, then claude auth status and log in', 'ssh u@h and see what svall doctor says']);
     run = applyStep(run, step('codex', 'warn', { detail: 'not logged in', action: 'ssh u@h, then codex login', run: 'codex login' }));
     expect(run.steps.at(-1)?.run).toBe('codex login');
     const tick = { item: 'claude:mcp:linear', fields: ['env.LINEAR_API_KEY'], on: false, preview: ['env.LINEAR_API_KEY lin…90'] };
