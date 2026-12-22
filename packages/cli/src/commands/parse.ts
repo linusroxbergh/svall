@@ -35,3 +35,14 @@ export function parseDuration(s: string): number {
   const unit = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[(m[2] ?? 's') as 'ms' | 's' | 'm' | 'h'];
   return Math.round(Number(m[1]) * unit);
 }
+
+// a timer holds at most 2^31 - 1 ms
+const MAX_INTERRUPT_MS = 24 * 3_600_000;
+
+/** What `--interrupt-after` asks for: nothing when it is left out. */
+export function interruptChoice(v: string | undefined): { interruptAfterMs?: number } {
+  if (v === undefined) return {};
+  const ms = parseDuration(v);
+  if (ms > MAX_INTERRUPT_MS) throw new Error(`--interrupt-after takes at most 24h, not ${v}`);
+  return { interruptAfterMs: ms };
+}
