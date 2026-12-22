@@ -151,13 +151,16 @@ left off when you open it.
 Svall → Uninstall Svall… stops every fleet and its tmux server, removes the
 hooks (your own statusline stays), the launchd agents, the `svall` command, its
 PATH block in your shell's startup file and each fleet's phone link, and moves
-the app to the Trash. The settings and startup file backups stay. With "Also delete fleet data" ticked, it deletes `~/.svall`, the other
-fleets' homes and the app's preferences, sign-ins and caches in `~/Library` too.
+the app to the Trash. The settings and startup file backups stay. With "Also delete fleet data"
+ticked, it deletes `~/.svall`, the other fleets' homes and the app's preferences, sign-ins and caches in `~/Library` too.
 `~/.config/svall`, with this Mac's machine id, machines and keys, stays either way.
 
 `svall uninstall` does the same from a terminal, but deletes the app instead of
 moving it to the Trash, and asks before deleting it or the fleets. `--purge`
 deletes them without asking.
+
+A step that fails doesn't stop the rest: Svall says what it could not do, keeps
+the app and the fleet data, and `svall uninstall` exits 1.
 
 With [remote machines](docs/remote-machines/README.md), move each robot back
 to this Mac and remove each machine with `svall host remove <name>` first:

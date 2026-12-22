@@ -73,6 +73,14 @@ describe('uninstall', () => {
     expect(script.purged).toEqual([]);
   });
 
+  it.each([true, false])('keeps the fleets without asking when a step failed, as they hold the records of what it left, with purge %s', async (purge) => {
+    const f = fake({ answer: 'y' });
+    const failed = 'could not take back the PATH lines /u/.svall/setup-path.json lists: EACCES';
+    expect(await uninstall({ purge }, { ...f.deps, uninstall: async () => [failed] })).toEqual({ done: [failed], kept: ['/u/.svall', '/Applications/Svall.app'] });
+    expect(f.prompts).toEqual([]);
+    expect(f.purged).toEqual([]);
+  });
+
   it('does not ask when there is nothing left to delete', async () => {
     const f = fake({ data: [] });
     expect(await uninstall({ purge: false }, f.deps)).toEqual({ done: ['removed /u/.local/bin/svall'], kept: [] });
@@ -105,6 +113,27 @@ describe('svall uninstall', () => {
     await linux.parseAsync(['--no-launchctl'], { from: 'user' });
     expect(process.exitCode ?? 0).toBe(0);
     expect(fs.existsSync(path.join(unitDir, 'svall-gateway.service'))).toBe(false);
+  });
+
+  it.each([[false, 'finish these by hand'], [true, 'quit Svall and drag it to the Trash']])('exits 1 and names on stderr what it could not do or left, from the app: %s', async (fromApp, next) => {
+    const [out, err]: string[][] = [[], []];
+    vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out.push(String(s)); return true; });
+    vi.spyOn(process.stderr, 'write').mockImplementation((s) => { err.push(String(s)); return true; });
+    const done = ['removed /u/a', 'could not remove /u/b: EACCES', 'left /u/c, which Svall did not write'];
+    await uninstallCommand(() => fromApp, async () => done).parseAsync(['--no-launchctl', ...(fromApp ? ['--from-app'] : [])], { from: 'user' });
+    expect(process.exitCode).toBe(1);
+    expect(err.join('')).toContain(next);
+    expect(err.join('')).toContain('\ncould not remove /u/b: EACCES\nleft /u/c, which Svall did not write\n');
+    if (fromApp) expect(JSON.parse(out.join('')).done).toEqual(expect.arrayContaining(done));
+    else expect(out.join('')).toMatch(/^removed \/u\/a\n(kept .*\n)?$/);
+  });
+
+  it('exits 0 and prints what it left on stdout when no step failed', async () => {
+    const out: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out.push(String(s)); return true; });
+    await uninstallCommand(() => false, async () => ['left /u/c, which Svall did not write']).parseAsync(['--no-launchctl'], { from: 'user' });
+    expect(process.exitCode ?? 0).toBe(0);
+    expect(out.join('')).toContain('left /u/c');
   });
 
   it('fails as the uninstall it runs does', async () => {

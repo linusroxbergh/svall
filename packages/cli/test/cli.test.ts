@@ -341,6 +341,17 @@ describe.runIf(process.platform === 'darwin')('svall setup --agents', () => {
     expect(fs.existsSync(path.join(home, '.svall/setup-path.json'))).toBe(false);
   });
 
+  it('warns of an svall on PATH that it did not write and left, as the setup screen shows only warnings', async () => {
+    const home = makeHome();
+    const shim = path.join(home, '.local/bin/svall');
+    fs.mkdirSync(path.dirname(shim), { recursive: true });
+    fs.writeFileSync(shim, '#!/bin/sh\necho mine\n');
+    const r = await run({ HOME: home, PATH: tools(home) }, '--json', 'setup', '--no-launchctl', '--agents', 'codex');
+    const { done, warnings } = JSON.parse(r.stdout) as { done: string[]; warnings: string[] };
+    expect(warnings).toContainEqual(expect.stringContaining(`left ${shim}, which Svall did not write: move it away`));
+    expect(done.filter((l) => l.startsWith('left '))).toEqual([]);
+  });
+
   it('keeps off an agent the setup screen showed and the user left out, and makes the one left on the main agent', async () => {
     const home = makeHome();
     try {

@@ -17,7 +17,7 @@ import { LOGIN_SHELL_TIMEOUT_MS, takeLoginEnv } from '@svall/svalld/login-env';
 import { LAUNCHD_LABEL, PRIVATE, SHIM, profileHome, profileLabel, profileOf } from '@svall/svalld/profile';
 import { ownRuntime, releaseRuntime, runtimeVersion, type Runtime } from '@svall/svalld/runtime';
 import { readOrUndefined } from '@svall/svalld/settings-file';
-import { cliCommand, hookFiles, refreshFleetPlists, runSetup, setupState, shimsCurrent, type SetupOptions, type SetupState } from '@svall/svalld/setup';
+import { cliCommand, hookFiles, leftShim, refreshFleetPlists, runSetup, setupState, shimsCurrent, type SetupOptions, type SetupState } from '@svall/svalld/setup';
 import { inheritingFleets, integrationsFor, projectsFolder, requireInstalledApp, setupPlan, staleFleets, suggestProjects } from '@svall/svalld/setup-plan';
 import { writableStartupFile } from '@svall/svalld/setup-path';
 import { fleetHomes } from '@svall/svalld/fleet-homes';
@@ -173,9 +173,10 @@ async function runAction(r: Run, o: Daemons & { choices?: Choices; options: Setu
   const inheriting = o.choices?.mainAgent ? inheritingFleets(o.ours, (l) => o.running.has(l)) : [];
   const restart = [...new Set([...o.stale, ...inheriting])].filter((l) => l !== LAUNCHD_LABEL && !fleets.restarted.includes(l));
   if (o.system) lines.push(...await kickstart(restart));
-  // Codex's trust ask is the user's next step, so it goes with the warnings the setup screen shows
-  const done = lines.filter((l) => l !== CODEX_TRUST);
-  if (done.length < lines.length) warnings.push(CODEX_TRUST);
+  // Codex's trust ask and a shim left alone are the user's next steps, so they go with the warnings the setup screen shows
+  const next = (l: string): boolean => l === CODEX_TRUST || leftShim(l);
+  const done = lines.filter((l) => !next(l));
+  warnings.push(...lines.filter(next));
   if (here) fs.rmSync(r.paths.joining, { force: true });
   printResult({ done, warnings }, r.json, () => [...done, ...warnings].join('\n'));
 }

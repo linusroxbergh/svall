@@ -9,6 +9,7 @@ import { removeOwnedTrust, trustRecordFile } from './placement/trust.js';
 import { unmergeHooks, unmergeStatusLine } from './agent-hooks.js';
 import { codexPaths, type CodexPaths } from './codex/install.js';
 import { fleetHomes } from './fleet-homes.js';
+import { isLoaded } from './launchd.js';
 import { SystemdError, daemonReload, disableUnit, lingerState, realRun, type Run } from './linux/service.js';
 import { agentHomesEnv, ourUnits } from './linux/setup.js';
 import { fleetOrigin, portsServing, resolveTailscale, unserve, type MobileDeps } from './mobile.js';
@@ -16,8 +17,8 @@ import { opencodePaths, removeOpencodePlugin, type OpencodePaths } from './openc
 import { claudePaths, resolvePaths } from './paths.js';
 import { BUNDLE_ID, LAUNCHD_LABEL, SHIM } from './profile.js';
 import { readJsonSettings, readOrUndefined, requireWritable, writeJsonSettings, type JsonSettings } from './settings-file.js';
-import { ownShim, shimNames } from './setup.js';
-import { resolveTmux } from './tmux/tmux.js';
+import { foreignShim, ownShim, shimNames } from './setup.js';
+import { noServer, resolveTmux } from './tmux/tmux.js';
 
 const exec = promisify(execFile);
 
@@ -139,6 +140,7 @@ async function removeShims(shimDir: string): Promise<string[]> {
   for (const name of shimNames(shimDir)) {
     const shim = path.join(shimDir, name);
     if (ownShim(shim)) await remove(done, shim);
+    else if (foreignShim(shim)) done.push(`left ${shim}, which Svall did not write; delete it yourself if you do not want it`);
   }
   return done;
 }
@@ -190,7 +192,7 @@ export async function runUninstall(o: {
       return [`removed ${file}`];
     });
   }
-  for (const file of settingsPaths) await attempt(done, `take back the svall permissions beside ${file}`, () => setSvallPermissions(file, o.codex.dir, false, []));
+  for (const file of settingsPaths) await attempt(done, `take back the svall permissions beside ${file} and in ${path.join(o.codex.dir, 'rules/svall.rules')}`, () => setSvallPermissions(file, o.codex.dir, false, []));
   await attempt(done, `take back the PATH lines ${pathRecordFile(o.home)} lists`, () => removeSetupPaths(o.home));
   for (const shell of o.userHome ? ['zsh', 'bash', 'fish'] : []) {
     await attempt(done, `take Svall's PATH line out of the ${shell} startup file`, () => {
@@ -212,7 +214,7 @@ export async function runUninstall(o: {
   for (const name of agents) {
     const plist = path.join(o.launchAgentsDir, name);
     // a daemon that would not stop keeps running without its plist, so say so rather than claim it went
-    if (o.launchctl && await exec('launchctl', ['bootout', `gui/${os.userInfo().uid}`, plist]).then(() => false, () => true)) {
+    if (o.launchctl && await exec('launchctl', ['bootout', `gui/${os.userInfo().uid}`, plist]).then(() => false, () => isLoaded(path.basename(name, '.plist')))) {
       done.push(`could not stop ${name}; it may still be running`);
     }
     await remove(done, plist);
@@ -224,7 +226,8 @@ export async function runUninstall(o: {
     if (!fs.existsSync(sock)) continue;
     await exec(resolveTmux(), ['-S', sock, 'kill-server']).then(
       () => { done.push(`stopped tmux server ${sock}`); },
-      () => { done.push(`could not stop tmux server ${sock}`); },
+      // a server that died, as in a reboot, leaves its socket
+      (e) => { if (!noServer(e)) done.push(`could not stop tmux server ${sock}`); },
     );
   }
   for (const home of new Set([o.home, ...o.homes])) {

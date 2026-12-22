@@ -210,7 +210,11 @@ export function ownShim(file: string): boolean {
   return text !== undefined && SHIM_MARKS.some((m) => text.includes(m));
 }
 
-const foreignShim = (file: string): boolean => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined && !ownShim(file);
+/** Whether a file or link that setup did not write is at `file`. */
+export const foreignShim = (file: string): boolean => fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined && !ownShim(file);
+
+/** Whether a line of setup's report names a shim it left, which only the user can move. */
+export const leftShim = (line: string): boolean => /^left .*, which Svall did not write: /.test(line);
 
 // a companion release is reached through `current`, so an upgrade that moves it needs no new shim
 function writeShims(shimDir: string, runtime: Runtime): string[] {

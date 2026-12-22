@@ -563,8 +563,32 @@ describe('runUninstall', () => {
     const f = installed();
     fs.mkdirSync(f.shimDir);
     fs.writeFileSync(path.join(f.shimDir, 'svall'), '#!/bin/sh\necho someone else\n');
-    await runUninstall(f.o);
+    expect(await runUninstall(f.o)).toEqual([`left ${path.join(f.shimDir, 'svall')}, which Svall did not write; delete it yourself if you do not want it`]);
     expect(fs.readFileSync(path.join(f.shimDir, 'svall'), 'utf8')).toContain('someone else');
+  });
+
+  it.each([['is not loaded', 1, false], ['would not stop', 0, true]])('says a launchd agent could not be stopped only while launchd still has it: one that %s', async (_what, print, said) => {
+    const f = installed();
+    const bin = path.join(f.root, 'fake');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'launchctl'), `#!/bin/sh\n[ "$1" = print ] && exit ${print}\nexit 5\n`, { mode: 0o755 });
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+    fs.mkdirSync(f.launchAgentsDir);
+    const plist = path.join(f.launchAgentsDir, `${LAUNCHD_LABEL}.plist`);
+    fs.writeFileSync(plist, '');
+    expect(await runUninstall({ ...f.o, launchctl: true, platform: 'darwin' }))
+      .toEqual([...(said ? [`could not stop ${LAUNCHD_LABEL}.plist; it may still be running`] : []), `removed ${plist}`]);
+  });
+
+  it.runIf(hasTmux())('reports no failure for the socket of a tmux server that died', async () => {
+    const f = installed();
+    const sock = path.join(f.home, 'tmux.sock');
+    execFileSync('tmux', ['-S', sock, '-f', '/dev/null', 'new-session', '-d', 'cat', '-']);
+    const pid = Number(execFileSync('tmux', ['-S', sock, 'display-message', '-p', '#{pid}'], { encoding: 'utf8' }));
+    process.kill(pid, 'SIGKILL');
+    await waitFor(() => { try { process.kill(pid, 0); return false; } catch { return true; } });
+    expect(fs.existsSync(sock)).toBe(true);
+    expect(await runUninstall(f.o)).toEqual([]);
   });
 
   it.runIf(hasTmux())('stops every fleet\'s tmux server and keeps its home', async () => {
@@ -674,6 +698,19 @@ describe('runUninstall', () => {
     expect(JSON.parse(fs.readFileSync(f.settingsPath, 'utf8')).hooks).toEqual(f.mine.hooks);
     expect(fs.existsSync(path.join(f.launchAgentsDir, `${LAUNCHD_LABEL}.plist`))).toBe(false);
     expect(fs.existsSync(path.join(f.shimDir, 'svall'))).toBe(false);
+  });
+
+  it('takes the PATH block out of every startup file on record past one it cannot edit, and names that one', async () => {
+    const f = installed();
+    const [bad, good] = ['bad.rc', 'good.rc'].map((n) => path.join(f.root, n)) as [string, string];
+    for (const rc of [bad, good]) {
+      fs.writeFileSync(rc, 'mine\n');
+      setupPath(rc, f.shimDir, false, false, pathRecordFile(f.home));
+    }
+    fs.chmodSync(bad, 0o444);
+    const lines = await runUninstall(f.o);
+    expect(lines.some((l) => l.startsWith(`could not take Svall's PATH line out of ${bad}: `))).toBe(true);
+    expect(fs.readFileSync(good, 'utf8')).not.toContain('Svall PATH');
   });
 
   it.each([['on', 'yes', true], ['off', 'no', false]])('on Linux says how to turn lingering off while it is %s, and leaves it as it is', async (_state, linger, said) => {
