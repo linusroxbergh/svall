@@ -16,4 +16,11 @@ describe('ask', () => {
     input.end();
     await expect(answer).resolves.toBe('');
   });
+
+  it('answers what it is told to when input ends first', async () => {
+    const input = new PassThrough();
+    const answer = ask('go? ', input, new PassThrough(), 'n');
+    input.end();
+    await expect(answer).resolves.toBe('n');
+  });
 });

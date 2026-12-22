@@ -1,5 +1,4 @@
 import os from 'node:os';
-import readline from 'node:readline';
 import { z } from 'zod';
 import { Enrolment, FleetId, HomeManifest, HomeMoveId, MachineId, MachineRecord, type AdoptAnswer } from '@svall/protocol';
 import { readFleetConfig } from '@svall/svalld/config';
@@ -14,29 +13,28 @@ import { realDeps as realMobileDeps, resolveTailscale, tailnetSelf } from '@sval
 import { isWorker, readWorkerFile } from '@svall/svalld/worker/mode';
 import { Client, withClient } from '../client.js';
 import { connectForwarded } from '../controller/connection.js';
-import { abortHome, bringCrewBack, enrolmentFor, joinHome, moveHomeBack, moveHomeOut, realHomeDaemon, resumeHome, thisMachine, type CrewChoice, type MoveDeps, type SeedAsk } from '../controller/home.js';
+import { abortHome, bringCrewBack, enrolmentFor, joinHome, moveHomeBack, moveHomeOut, realHomeDaemon, resumeHome, thisMachine, type MoveDeps, type SeedAsk } from '../controller/home.js';
 import type { HostOutcome, StepEvent } from '../controller/host.js';
 import { MachineRegistry } from '../controller/registry.js';
-import { SshMaster } from '../controller/ssh.js';
+import { closeMastersOnSignal, SshMaster } from '../controller/ssh.js';
 import { printResult } from '../format.js';
+import { ask } from '../prompt.js';
 import { farProfile, type Target } from '../target.js';
 import { ended, interactiveSsh, stepLine, tiered } from './host.js';
 import { connectChoice } from './limits.js';
-import { parseDuration } from './parse.js';
+import { interruptChoice } from './parse.js';
 import { enrollHere, realEnrol } from './worker.js';
 
 type Facts = { name: string; platform: string; arch: string; home: string; svallBase: string };
 
 export const seedQuestion = (name: string, platform: NodeJS.Platform = process.platform): string => `${name} has no agent setup yet. Copy ${thisMachine(platform)}'s there first? [Y/n] `;
 
-const askSeed = (): SeedAsk => {
-  const ask = async (q: string): Promise<string> => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    try { return await new Promise((resolve) => { rl.question(q, resolve); }); } finally { rl.close(); }
-  };
+export const askSeed = (input: NodeJS.ReadableStream = process.stdin, output: NodeJS.WritableStream = process.stdout): SeedAsk => {
+  // Return takes the [Y/n] default, so input that ends has to say no
+  const question = (q: string) => ask(q, input, output, 'n');
   return {
-    go: async (name) => /^(y|yes)?$/i.test((await ask(seedQuestion(name))).trim()),
-    key: async (said, preview) => /^y(es)?$/i.test((await ask(`${said}? ${[...preview, '[y/N] '].join(' ')}`)).trim()),
+    go: async (name) => /^(y|yes)?$/i.test((await question(seedQuestion(name))).trim()),
+    key: async (said, preview) => /^y(es)?$/i.test((await question(`${said}? ${[...preview, '[y/N] '].join(' ')}`)).trim()),
   };
 };
 
@@ -85,15 +83,6 @@ const Settle = z.object({ key: z.string().optional(), enrol: Enrolment.optional(
 
 const adoptDeps = (t: Target): AdoptDeps => ({ paths: resolvePaths(t.home), me: machineId(), daemon: realHomeDaemon(t) });
 
-// a timer holds at most 2^31 - 1 ms
-const MAX_INTERRUPT_MS = 24 * 3_600_000;
-const crewChoice = (o: { interruptAfter?: string }): CrewChoice => {
-  if (o.interruptAfter === undefined) return {};
-  const ms = parseDuration(o.interruptAfter);
-  if (ms > MAX_INTERRUPT_MS) throw new Error(`--interrupt-after takes at most 24h, not ${o.interruptAfter}`);
-  return { interruptAfterMs: ms };
-};
-
 // each step as it comes, kept for the lines the run ends on
 const flowReporter = (json: boolean, steps: StepEvent[]) => (e: StepEvent): void => {
   steps.push(e);
@@ -102,6 +91,7 @@ const flowReporter = (json: boolean, steps: StepEvent[]) => (e: StepEvent): void
 };
 
 function moveDeps(t: Target, json: boolean, steps: StepEvent[]): MoveDeps {
+  closeMastersOnSignal();
   return {
     emit: flowReporter(json, steps), openMaster: (destination) => SshMaster.open({ destination }), registry: MachineRegistry.load(), target: t, me: machineId(), daemon: realHomeDaemon(t),
     client: () => Client.connect(t.home),
@@ -137,6 +127,7 @@ export function fleetActions(target: () => Target, json: () => boolean) {
     },
     join: async (ssh: string, { limits, ...o }: { name?: string; homeProfile?: string; limits?: string | false }) => {
       const t = target();
+      closeMastersOnSignal();
       const steps: StepEvent[] = [];
       const emit = flowReporter(json(), steps);
       const out = await joinHome({ ssh, ...o, ...connectChoice({ limits }, !json() && process.stdin.isTTY === true && process.stdout.isTTY === true) }, {
@@ -216,7 +207,7 @@ export function fleetActions(target: () => Target, json: () => boolean) {
       const t = target();
       const steps: StepEvent[] = [];
       const d = moveDeps(t, json(), steps);
-      const out = await (machine === 'local' ? moveHomeBack(d, crewChoice(o)) : moveHomeOut(machine, d, crewChoice(o)));
+      const out = await (machine === 'local' ? moveHomeBack(d, interruptChoice(o.interruptAfter)) : moveHomeOut(machine, d, interruptChoice(o.interruptAfter)));
       finishFlow(out, json(), steps, { done: `The fleet runs on ${machine === 'local' ? thisMachine() : machine}. Open the phone from its new QR code once.`, stopped: 'The move did not finish.' });
     },
     homeRetry: async () => {
@@ -232,7 +223,7 @@ export function fleetActions(target: () => Target, json: () => boolean) {
     },
     crewBack: async (o: { interruptAfter?: string }) => {
       const steps: StepEvent[] = [];
-      finishFlow(await bringCrewBack(moveDeps(target(), json(), steps), crewChoice(o)), json(), steps, { done: 'Mission control\'s robots are on the home.', stopped: 'Mission control\'s robots did not all come back.' });
+      finishFlow(await bringCrewBack(moveDeps(target(), json(), steps), interruptChoice(o.interruptAfter)), json(), steps, { done: 'Mission control\'s robots are on the home.', stopped: 'Mission control\'s robots did not all come back.' });
     },
   };
 }

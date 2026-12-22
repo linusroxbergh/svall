@@ -41,6 +41,26 @@ describe('a host command told to stop', () => {
     await exited;
     await waitFor(() => !alive(master), 5000);
   });
+
+  it('ends the master svall fleet join opened on a Ctrl-C', async () => {
+    fs.writeFileSync(path.join(ssh.dir, 'bin', 'tailscale'), `#!/bin/sh\necho '{"BackendState":"Running","Self":{"DNSName":"mac.tail1234.ts.net."}}'\n`, { mode: 0o755 });
+    ssh.reply(['svall-home'], { delayMs: 15_000 });
+    ssh.reply(['true'], {});
+    const root = path.resolve(import.meta.dirname, '../../..');
+    const child = spawn(process.execPath, ['--import', 'tsx', path.join(root, 'packages/cli/src/main.ts'), '--json', 'fleet', 'join', 'trift.test'], {
+      cwd: root, env: { ...process.env, SVALL_CONFIG_DIR: path.join(work, 'config'), SVALL_HOME: fleet }, stdio: 'ignore',
+    });
+    const exited = new Promise((resolve) => { child.on('close', resolve); });
+    await waitFor(() => ssh.remoteCalls().some((w) => w.some((x) => x.includes('svall-home'))), 30_000);
+    const state = path.join(ssh.dir, 'state');
+    const [marker] = fs.readdirSync(state).filter((f) => f.endsWith('.master'));
+    const master = Number(fs.readFileSync(path.join(state, marker), 'utf8'));
+    expect(alive(master)).toBe(true);
+
+    child.kill('SIGINT');
+    expect(await exited).toBe(130);
+    await waitFor(() => !alive(master), 5000);
+  });
 });
 
 describe('a relayed run', () => {
