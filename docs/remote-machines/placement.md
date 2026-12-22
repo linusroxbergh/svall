@@ -40,8 +40,8 @@ robot that runs elsewhere. The sheet says in one line what travels, such as
 
 and **Move** runs it. Moving back, the line counts what comes back from the worker the same way. While the move runs,
 the sheet shows a line for each step as it happens: check, rest, pack, carry, land and start. A step that fails says so
-in one sentence, with **Try again** before the robot lands, when it is back where it was, **Check again** when the move
-was refused, or **Retry** after. A move that went through ends with **Done**. From a terminal:
+in one sentence, with **Check again** when the move was refused, else **Try again**: before the robot lands it is back
+where it was, and after, the move goes on from the step that stopped. A move that went through ends with **Done**. From a terminal:
 
 ```sh
 svall robot move <id> --machine linus-vault    # to the worker
@@ -72,10 +72,11 @@ move from elsewhere, a toast says "kanban is on linus-vault. 2 parts of its agen
 opens its card. The card's **On linus-vault** section, folded until you open it, lists them while it runs there, each with
 **Copy key**, **Open terminal**, a field for a variable, or **Not needed** for a program.
 
-While it moves the card says "moving" and its terminal "moving to linus-vault…"; opening a terminal, a revive, `svall
-robot run` and closing the robot are refused with "moving to linus-vault". A move that stopped once the robot was the
-destination's lets you close it ([below](#when-something-goes-wrong)). Then the card names the machine, and the terminal
-reopens on the other machine with the same conversation, in the robot's folder there.
+While it moves the card says "moving" and its terminal "moving to linus-vault…", or "The move to linus-vault stopped"
+with **Try again**; opening a terminal, a revive, `svall robot run` and closing the robot are refused with "moving to
+linus-vault". A move that stopped once the robot was the destination's lets you close it
+([below](#when-something-goes-wrong)). Then the card names the machine, and the terminal reopens on the other machine
+with the same conversation, in the robot's folder there.
 
 ## The checks
 
@@ -335,11 +336,11 @@ Once the home answers, what the worker did lands here once each, in the order it
   that drops before the carry is waited for up to a minute, and the move goes on once it is back and the agent setup the
   link sends then has gone or failed.
 - **After it is**, a crash on either machine resumes the move from its journal; the robot never reopens on the machine
-  it left. An agent that does not start there shows its error on the card with **Retry**, or
+  it left. An agent that does not start there shows its error in its terminal with **Try again**, or
   `svall robot move <id> --retry`, which starts it without moving it again. When the worker is gone for good, close the
   robot instead: its move ends, and the worktree it left on the home stays, locked, as the move left it. A worker that
-  does come back closes its half and keeps its worktree, locked. `git worktree unlock <path>` frees either. While a
-  Retry runs, closing is refused.
+  does come back closes its half and keeps its worktree, locked. `git worktree unlock <path>` frees either. While
+  **Try again** runs, closing is refused.
 - **A step the worker does not finish in time** says which: "linus-vault did not finish unpacking kanban in 15 min; try
   again".
 - **A worker the home cannot reach**: its robots show the status unreachable, their cards "linus-vault is not reachable"

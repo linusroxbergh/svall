@@ -102,7 +102,7 @@ final class DropFilesTests: XCTestCase {
         let drops = DropFiles()
         let held = drops.hold(png: Data([1, 2, 3]))
         XCTAssertNotNil(held.name.range(of: #"^pasted-image-\d{8}-\d{6}\.png$"#, options: .regularExpression))
-        XCTAssertEqual(drops.read(held.token, at: 0, size: 4), Data([1, 2, 3]))
+        XCTAssertEqual(drops.read(held.token, at: 1, size: .max), Data([2, 3]))
     }
 
     func testOnlyAPasteboardWithAnImageAndNoTextPastesAnImage() throws {
@@ -164,9 +164,9 @@ private final class FakeSchemeTask: NSObject, WKURLSchemeTask {
 }
 
 final class WebAssetsDropTests: XCTestCase {
-    private func start(_ url: String) -> FakeSchemeTask {
+    private func start(_ url: String, root: URL = FileManager.default.temporaryDirectory) -> FakeSchemeTask {
         let task = FakeSchemeTask(url)
-        WebAssets(root: FileManager.default.temporaryDirectory).webView(WKWebView(), start: task)
+        WebAssets(root: root).webView(WKWebView(), start: task)
         return task
     }
 
@@ -178,6 +178,18 @@ final class WebAssetsDropTests: XCTestCase {
         XCTAssertTrue(first.finished)
         XCTAssertEqual(start("svall://app/__drop/\(token)?at=2&size=2").body, Data([3]))
         XCTAssertTrue(start("svall://app/__drop/\(token)?at=0&size=2").failed)
+    }
+
+    func testAPathOutOfTheBundleIsRefused() throws {
+        let dir = try temporaryDirectory("svall-assets")
+        let web = dir.appendingPathComponent("web")
+        try FileManager.default.createDirectory(at: web, withIntermediateDirectories: true)
+        try Data("page".utf8).write(to: web.appendingPathComponent("index.html"))
+        try Data("secret".utf8).write(to: dir.appendingPathComponent("secret.txt"))
+        XCTAssertEqual(start("svall://app/index.html", root: web).body, Data("page".utf8))
+        for path in ["..%2fsecret.txt", "%2e%2e/secret.txt", "../secret.txt"] {
+            XCTAssertTrue(start("svall://app/\(path)", root: web).failed, path)
+        }
     }
 
     func testTheDropRouteFailsWithoutARange() {

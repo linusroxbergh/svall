@@ -3,6 +3,7 @@ import {
   AGENT_LABEL, ApiError, convertLine, INTERRUPT_ACTIONS, MovePhase, moveRows, UPGRADE_ACTION, updatesIn, WORKTREE_ACTION,
   type AgentKind, type Blocker, type MachineId, type MoveSheet as What, type Moving, type Refusal,
 } from '@svall/protocol';
+import { NOT_CONNECTED } from './api.js';
 import { app } from './boot.js';
 import { CloseX } from './CloseX.js';
 import { machineNames, plainStep, plural, splitRaw, stepLabel } from './host.js';
@@ -63,7 +64,7 @@ type Run = { at: 'going' } | { at: 'moved' } | { at: 'failed'; step: Step; error
 type Retry = { at: 'running' } | { at: 'failed'; error: string; over: string };
 // where a run stands, the robot's moving mark first, since a move stalled after its commit is retried from its step;
 // `reached` is the last step a mark showed, which stands until the move's answer comes
-type Stand = { step: Step; done?: true; failed?: { error: string; moveId?: string; landed: boolean; refused?: boolean } };
+type Stand = { step: Step; done?: true; lost?: true; failed?: { error: string; moveId?: string; landed: boolean; refused?: boolean } };
 
 function stand(run: Run, moving: Moving | undefined, retry: Retry | undefined, reached: Step | undefined, steps: Steps, arrived: boolean): Stand {
   if (moving?.error && retry?.at !== 'running') {
@@ -73,7 +74,7 @@ function stand(run: Run, moving: Moving | undefined, retry: Retry | undefined, r
   if (moving) return { step: steps[moving.phase] };
   if (run.at === 'failed') return { step: run.step, failed: { error: run.error, landed: false, refused: run.refused } };
   // a lost answer with no mark yet goes on until one comes, or the robot arrives
-  if (run.at === 'lost' && !arrived) return reached ? { step: reached, failed: { error: run.error, landed: false } } : { step: 'check' };
+  if (run.at === 'lost' && !arrived) return reached ? { step: reached, failed: { error: run.error, landed: false } } : { step: 'check', lost: true };
   return run.at === 'going' ? { step: reached ?? 'check' } : { step: 'start', done: true };
 }
 
@@ -160,7 +161,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
     }, (e: Error) => { if (live) setAnswer({ error: e.message }); });
     return () => { live = false; };
   }, [machine, carry.join('\n'), interrupt, own, asked]);
-  // a fix's end checks again from scratch
+  // a fix's end or a press checks again from scratch
   const recheck = () => { setFix(undefined); setAnswer(undefined); setAsked((n) => n + 1); };
   // the sheet checks again once the terminal over it closes
   useEffect(() => {
@@ -190,7 +191,6 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
   const sheet = answer && 'ok' in answer && answer.ok ? answer.sheet : undefined;
   const refusal = answer && 'ok' in answer && !answer.ok ? answer.refusal : undefined;
   const failed = answer && 'error' in answer ? answer.error : undefined;
-  const again = () => setAsked((n) => n + 1);
   // a refusal that comes after the sheet closed offers to open it again, where the refusal shows with its button
   const go = () => {
     if (!params) return;
@@ -201,7 +201,8 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
       const data = e instanceof ApiError ? e.data : undefined;
       const phase = MovePhase.safeParse(data?.phase).data;
       if (!shown.current) store().showToast(e, 'error', refused ? { label: 'Check again', run: () => store().setMoveSheet({ id, to }) } : undefined);
-      else if (e instanceof ApiError) setRun({ at: 'failed', step: phase ? steps[phase] : 'check', error: e.message, refused });
+      // a call that never left the page moved nothing
+      else if (e instanceof ApiError || e.message === NOT_CONNECTED) setRun({ at: 'failed', step: phase ? steps[phase] : 'check', error: e.message, refused });
       else setRun({ at: 'lost', error: e.message });
     });
   };
@@ -246,7 +247,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
               if (s.failed?.landed && s.failed.moveId) return retry(s.failed.moveId);
               if (!s.failed?.refused) return go();
               setRun(undefined);
-              again();
+              recheck();
             }} />
         )}
         {!run && !answer && (
@@ -315,14 +316,14 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
               );
             })}
             {blockers.some((b) => !hasButton(b, atMe)) && (
-              <div className="acts"><button className="btn pri" data-testid="move-again" onClick={again}>Check again</button></div>
+              <div className="acts"><button className="btn pri" data-testid="move-again" onClick={recheck}>Check again</button></div>
             )}
           </>
         )}
         {!run && failed && (
           <>
             <div data-testid="move-failed"><Said {...splitRaw(failed)} /></div>
-            <div className="acts"><button className="btn pri" data-testid="move-action" onClick={again}>Check again</button></div>
+            <div className="acts"><button className="btn pri" data-testid="move-action" onClick={recheck}>Check again</button></div>
           </>
         )}
       </div>
@@ -385,10 +386,10 @@ function Progress({ stand: st, words, robot, where, here, setup, close, show, ag
           {unfolded && list}
         </>
       ) : list}
-      {act && (
+      {(act || st.lost) && (
         <div className="acts">
-          <button className="btn pri" data-testid={act.testid} autoFocus onClick={act.run}>{act.label}</button>
-          {f && <button className="btn" data-testid="move-close-failed" onClick={close}>Close</button>}
+          {act && <button className="btn pri" data-testid={act.testid} autoFocus onClick={act.run}>{act.label}</button>}
+          {(f || st.lost) && <button className="btn" data-testid="move-close-failed" onClick={close}>Close</button>}
         </div>
       )}
     </>

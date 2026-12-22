@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { CONFIG_WORD, crewAway, type Blocker, type MachineId, type Result } from '@svall/protocol';
+import { CONFIG_WORD, type Blocker, type MachineId, type Result } from '@svall/protocol';
 import { loadMobileStatus } from './actions.js';
 import { app, deps } from './boot.js';
 import { openFolder, type HostStep } from './bridge.js';
 import { CloseX } from './CloseX.js';
 import { dialogKeys, useApp } from './hooks.js';
-import { onThisMac, plural, splitRaw, stepLabel, withoutTokens } from './host.js';
+import { busyLine, onThisMac, OP_TITLE, plural, splitRaw, stepLabel, withoutTokens } from './host.js';
 import { startHost } from './hostRun.js';
 import { Caret, Mark } from './icons.js';
 import { Info } from './Info.js';
@@ -36,7 +36,6 @@ const STEPS = (name: string, back: boolean): [string, Words][] => {
 const CHECK_MOVE = 'hm_crewcheck0';
 // the refusal of a fleet too big to carry, whose files a person trims on this Mac
 const TOO_BIG = /^the fleet's files /i;
-const BUSY = 'Another run on a machine is under way';
 type Row = { step: string; words: Words; row?: HostStep; now: 'todo' | 'doing' | 'failed' | 'warned' | 'done' };
 
 /** A sentence that carries what a tool said apart, or, with none, cut where a tool's words begin. */
@@ -54,12 +53,10 @@ async function crewChecks(mission: { id: string; name: string }[], machine: Mach
 export function HomeSheet() {
   const ask = useApp((s) => s.homeSheet);
   const host = useApp((s) => (s.host?.op === 'home' ? s.host : undefined));
-  const busy = useApp((s) => !!s.host?.running);
+  const busy = useApp(busyLine);
   // where the fleet's home goes, and whether the window follows it there, whose phone the sheet ends on
   const target = useApp((s) => (s.homeSheet?.back ? s.via?.machine : s.homeSheet?.to));
   const reached = useApp((s) => (s.homeSheet?.back ? !s.via : s.via?.home === s.homeSheet?.to && !!s.via?.online));
-  // mission control's robots a stopped move left away, one of them said as it
-  const one = useApp((s) => crewAway(s.fleet).length === 1);
   const [check, setCheck] = useState<Check>();
   // what mission control's robots answer the move, undefined while they are asked; a robot at work is interrupted only on the
   // choice its box keeps, as in the move sheet, `working` saying why
@@ -228,7 +225,7 @@ export function HomeSheet() {
         {!run && (
           <div className="acts">
             {ready || checking ? (
-              <button className="btn pri" data-testid={checking ? 'home-go-checking' : 'home-go'} disabled={checking || busy} data-tip={checking ? 'Waits for the check' : busy ? BUSY : undefined} onClick={go}>
+              <button className="btn pri" data-testid={checking ? 'home-go-checking' : 'home-go'} disabled={checking || !!busy} data-tip={checking ? 'Waits for the check' : busy} onClick={go}>
                 {back ? 'Bring it back' : 'Make it the home'}
               </button>
             ) : <button className="btn pri" data-testid="home-again" onClick={look}>Check again</button>}
@@ -274,8 +271,8 @@ export function HomeSheet() {
               </>
             ) : (
               <>
-                {crewLeft ? <button className="btn pri" data-testid="home-crew-back" onClick={then('home-crew')}>{one ? 'Bring it back' : 'Bring them back'}</button>
-                  : <button className="btn pri" data-testid="home-try-again" disabled={busy} data-tip={busy ? BUSY : undefined} onClick={go}>Try again</button>}
+                {crewLeft ? <button className="btn pri" data-testid="home-crew-back" onClick={then('home-crew')}>{OP_TITLE['home-crew']}</button>
+                  : <button className="btn pri" data-testid="home-try-again" disabled={!!busy} data-tip={busy} onClick={go}>Try again</button>}
                 <button className="btn" data-testid="home-close-failed" onClick={close}>Close</button>
               </>
             )}

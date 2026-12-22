@@ -64,7 +64,7 @@ export function HomeMoveBanner() {
         )}
       </span>
       {!moving.unmarked && <button className="btn sm" data-testid="home-move-retry" disabled={running || !online} data-tip={online ? undefined : OFFLINE} onClick={() => startHost('home-retry', { name: '' })}>{run?.op === 'home-retry' && running ? 'Finishing…' : 'Finish the move'}</button>}
-      <button className="btn sm" data-testid="home-move-abort" disabled={running || !online} data-tip={!online ? OFFLINE : moving.unmarked ? undefined : 'Works once the machine that holds the move says it was not taken'} onClick={() => startHost('home-abort', { name: '' })}>
+      <button className="btn sm" data-testid="home-move-abort" disabled={running || !online} data-tip={!online ? OFFLINE : moving.unmarked ? undefined : `Can be called off only while ${here ? 'this Mac has' : `${name} answers and has`} not taken the fleet`} onClick={() => startHost('home-abort', { name: '' })}>
         {run?.op === 'home-abort' && running ? (moving.unmarked ? 'Clearing it…' : 'Calling it off…') : moving.unmarked ? 'Clear it' : 'Call it off'}
       </button>
     </div>
@@ -133,9 +133,11 @@ export function HomeBanner() {
   const machines = useApp((s) => s.machines);
   const running = run?.running === true;
   const was = useRef(running);
+  const [asking, setAsking] = useState(false);
+  const retry = () => { setAsking(true); void app.api().retryHome().finally(() => setAsking(false)); };
   // an upgrade that ran through or not says so by what the home answers next
   useEffect(() => {
-    if (was.current && !running) app.api().retryHome();
+    if (was.current && !running) void app.api().retryHome();
     was.current = running;
   }, [running]);
   // the release this Mac runs, beside the home's, while the two differ
@@ -171,7 +173,7 @@ export function HomeBanner() {
       </span>
       {ssh && <CopyCommand run={ssh} />}
       {upgrades && <button className="btn sm" data-testid="home-upgrade" disabled={running} onClick={() => startHost('upgrade', { name: machine! })}>{running ? `Upgrading ${name}…` : `Upgrade ${name}`}</button>}
-      <button className="btn sm" data-testid="home-retry" disabled={running} onClick={() => app.api().retryHome()}>Try again</button>
+      <button className="btn sm" data-testid="home-retry" disabled={running || asking} onClick={retry}>{asking ? 'Trying…' : 'Try again'}</button>
     </div>
   );
 }

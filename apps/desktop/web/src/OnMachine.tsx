@@ -9,7 +9,7 @@ import { copiedAt, machineOf } from './placement.js';
 import { Section } from './Section.js';
 import { VarField } from './VarField.js';
 
-export { cdLine, hasRoute };
+export { cdLine };
 
 /** Whether a terminal on `name` can be offered from this Mac; none for no machine. */
 export function useRoute(name: string | undefined): boolean {

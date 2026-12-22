@@ -192,6 +192,14 @@ runIf('Fleet revive', () => {
     await expect(fleet.reviveRobot(c.id)).rejects.toThrow('the fleet is stopping');
   });
 
+  it('says the fleet stopped when the quit fails partway, so the daemon still exits', async () => {
+    const { fleet, tmux } = await boot();
+    const stopped = new Promise<void>((r) => fleet.once('stopped', r));
+    vi.spyOn(tmux, 'killServer').mockRejectedValueOnce(new Error('tmux boom'));
+    await expect(fleet.stopAll()).rejects.toThrow('tmux boom');
+    await stopped;
+  });
+
   it('resumes an agent with the flags remembered at its start when ps fails the quit', async () => {
     let failing = false;
     const errors: string[] = [];

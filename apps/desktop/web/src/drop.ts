@@ -1,7 +1,7 @@
 import { DROP_MAX, DROP_PART, robotOfKey, type ContextItem, type FleetState } from '@svall/protocol';
 import type { Api } from './api.js';
+import { encode } from './base64.js';
 import { DROP_URL, type Bridge, type DropFile } from './bridge.js';
-import { encode } from './mobile/term.js';
 import { awayLine, destinationName, frozenLine, type Via } from './placement.js';
 import type { AppStore } from './store/index.js';
 

@@ -115,8 +115,11 @@ export function groupSteps(steps: HostStep[], machine: string): PhaseRows[] {
   });
 }
 
-/** One `svall host <op>` the page is watching: its steps so far, and the code it ended with. */
-export type HostRun = { op: HostOp; args: HostArgs; steps: HostStep[]; running: boolean; code?: number };
+/**
+ * One `svall host <op>` the page is watching: its steps so far, and the code it ended with. `panel`: the machines panel started
+ * it, so no sheet or banner says how it ends; `stopped`: Stop was pressed while it ran.
+ */
+export type HostRun = { op: HostOp; args: HostArgs; steps: HostStep[]; running: boolean; code?: number; panel?: true; stopped?: true };
 
 export const beginRun = (op: HostOp, args: HostArgs): HostRun => ({ op, args, steps: [], running: true });
 
@@ -204,8 +207,23 @@ export const OP_TITLE: Record<HostOp, string> = {
 
 /** A run under way, as the sheet's foot says it: `Checking studio…`. */
 export const runningLine = ({ op, args }: Pick<HostRun, 'op' | 'args'>): string => {
-  const doing: Partial<Record<HostOp, string>> = { add: 'Adding', doctor: 'Checking', upgrade: 'Upgrading', rollback: 'Rolling back', remove: args.forget ? 'Forgetting' : 'Removing' };
-  return doing[op] ? `${doing[op]} ${args.name}…` : `${OP_TITLE[op]}: running…`;
+  const doing: Record<HostOp, string> = {
+    add: `Adding ${args.name}`, doctor: `Checking ${args.name}`, upgrade: `Upgrading ${args.name}`, rollback: `Rolling back ${args.name}`,
+    remove: `${args.forget ? 'Forgetting' : 'Removing'} ${args.name}`, home: 'Moving the home', 'home-retry': 'Finishing the move',
+    'home-abort': 'Calling off the move', 'home-crew': 'Bringing mission control back', join: 'Joining',
+  };
+  return `${doing[op]}…`;
+};
+
+const STOPPABLE = new Set<HostOp>(['add', 'doctor', 'upgrade', 'rollback', 'remove']);
+
+/** Why no other run on a machine starts now, as one runs at a time; nothing while none runs. */
+export const busyLine = ({ host, machines }: Pick<AppState, 'host' | 'machines'>): string | undefined => {
+  if (!host?.running) return undefined;
+  // a home's upgrade names it by its id
+  const name = machineNames(machines)[host.args.name] ?? host.args.name;
+  const doing = runningLine({ op: host.op, args: { ...host.args, name } }).slice(0, -1);
+  return `${doing}; wait for it to end${STOPPABLE.has(host.op) ? ', or stop it' : ''}`;
 };
 
 /** `done`: the run did what it was for and left nothing to fix; `failed`: it did not finish; `next`: the one step the sheet offers; `raw`: what the line rests on, behind details. */
@@ -231,14 +249,19 @@ export function outcomeOf(run: HostRun, fleet?: FleetAgents): RunOutcome {
   // an upgrade that stopped at a step, or put the release before back, did not finish, whatever it left
   const stopped = run.steps.some((s) => s.status === 'fail') || (run.op === 'upgrade' && run.steps.some((s) => s.step === 'rollback'));
   const upgraded = run.op === 'upgrade' && !stopped;
+  // svall itself exits 0 or 1, so any other code is Stop's signal; a run that got its work done before it is told by what it did
+  const cut = run.stopped && run.code !== 0 && run.code !== 1;
+  if (cut && !(run.op === 'add' && addedBy(run)) && !removedBy(run)) return { text: `${OP_TITLE[run.op]} stopped`, failed: true, ...rollback };
   if ((run.op === 'add' && addedBy(run)) || run.op === 'doctor' || upgraded) {
     if (todo) return { text: `${name} has ${plural(todo, 'thing')} to fix` };
     if (run.code === 0) return { text: `${name} is ready`, done: true };
   }
   if (removedBy(run) && todo) return { text: `${name} has ${plural(todo, 'thing')} to fix` };
   if (stopped) return { text: `${OP_TITLE[run.op]} did not finish`, failed: true, ...rollback };
+  const removed = `${name} is ${run.args.forget ? 'forgotten' : 'removed'}`;
+  if (cut) return { text: run.op === 'add' ? `${name} is added` : removed };
   if (run.code !== 0) return { text: `${OP_TITLE[run.op]} ended without saying why`, raw: `exit ${run.code}`, failed: true };
-  const done: Partial<Record<HostOp, string>> = { rollback: `${name} is rolled back`, remove: `${name} is ${run.args.forget ? 'forgotten' : 'removed'}` };
+  const done: Partial<Record<HostOp, string>> = { rollback: `${name} is rolled back`, remove: removed };
   return { text: done[run.op] ?? `${OP_TITLE[run.op]}: done`, done: true };
 }
 

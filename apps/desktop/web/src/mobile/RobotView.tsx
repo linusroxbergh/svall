@@ -258,7 +258,12 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
     setPrompt('');
     setSendError(undefined);
     phone.api().call('robot.run', { id, text, enter: true })
-      .catch((e: Error) => { setPrompt((p) => p || text); setSendError(e.message); });
+      .catch((e: Error) => {
+        // a view left meanwhile has no field to put it back in, so the draft takes it
+        if (!readDraft(id)) writeDraft(id, text);
+        setPrompt((p) => p || text);
+        setSendError(e.message);
+      });
   };
 
   return (

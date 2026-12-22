@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { emptyState, MachineId, migrateState, relabelHome, WorkerFile, type Enrolment, type FleetState, type HomeManifest, type HomeMoveId, type HomeMoving, type Island, type MobileStatus, type Robot } from '@svall/protocol';
+import { emptyState, MachineId, migrateState, WorkerFile, type Enrolment, type FleetState, type HomeManifest, type HomeMoveId, type HomeMoving, type Island, type MobileStatus, type Robot } from '@svall/protocol';
 import { armHomeFailpoints, HOME_FAILPOINTS, HomeCrash, type HomeFailpoint } from '../../src/failpoints.js';
 import { homeGate, installAdopt, packFleet, stageAdopt, type AdoptDeps, type HomeDaemon } from '../../src/fleet/home-move.js';
 import { daemonLock } from '../../src/kernel-lock.js';
@@ -187,7 +187,7 @@ export const POINTS_OF = {
   driver: ['move.paused', 'move.copied', 'move.marked', 'move.joined'],
   rejoin: ['rejoin.enrolling', 'rejoin.enrolled', 'rejoin.done'],
 } as const satisfies Record<string, readonly HomeFailpoint[]>;
-export const pointsOf = Object.values(POINTS_OF).flat() as HomeFailpoint[];
+const pointsOf = Object.values(POINTS_OF).flat() as HomeFailpoint[];
 if (pointsOf.length !== HOME_FAILPOINTS.length || HOME_FAILPOINTS.some((p) => !pointsOf.includes(p))) throw new Error('POINTS_OF does not name every failpoint once');
 
 let disarm: (() => void) | undefined;
@@ -208,4 +208,3 @@ export function crashAt(point: HomeFailpoint, n = 1): () => boolean {
 
 export const stateOf = (s: Side): FleetState => migrateState(JSON.parse(fs.readFileSync(s.paths.state, 'utf8'))).state;
 export const sha = (file: string): string => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-export { relabelHome };

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { NewerStateVersion, OlderStateVersion } from '@svall/protocol';
 import { InvalidConfig } from './config.js';
+import { readText, Unreadable } from './jsonfile.js';
 import { createLogger } from './log.js';
 import { configDir, machineId, machineIdFailure } from './machine.js';
 import { AlreadyRunning, OtherBuildHome, startDaemon, type Daemon } from './main.js';
@@ -34,8 +35,10 @@ const stamp = (): string => [paths.fleetConfig, paths.nodeConfig, paths.legacyCo
   try { const s = fs.statSync(file); return `${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`; } catch { return '-'; }
 }).join(' ');
 
+const readable = (file: string): boolean => { try { readText(file); return true; } catch { return false; } };
+
 // the app would start an exiting daemon again every ten seconds while its window is open, so one refused for its config
-// or state.json waits for one of them to change. The stamp is taken before the start, so a fix written while it fails is not missed
+// or state.json waits for one of them to change, or for the one the disk refused to be read. The stamp is taken before the start, so a fix written while it fails is not missed
 async function start(): Promise<Daemon> {
   for (;;) {
     const before = stamp();
@@ -49,7 +52,7 @@ async function start(): Promise<Daemon> {
       }
       if (!(e instanceof InvalidConfig || e instanceof NewerStateVersion || e instanceof OlderStateVersion)) throw e;
       report(`${e.message}; svalld starts once it is fixed`);
-      while (stamp() === before) await new Promise((r) => setTimeout(r, 1000));
+      do await new Promise((r) => setTimeout(r, 1000)); while (stamp() === before && !(e instanceof Unreadable && readable(e.file)));
     }
   }
 }
@@ -60,7 +63,10 @@ const daemon = await start().catch((e: Error) => {
   else report(`svalld failed to start: ${e.message}`, `svalld failed to start: ${e.stack ?? String(e)}`);
   process.exit(1);
 });
-const shutdown = async (sig: string) => { log.info(`received ${sig}`); await daemon.stop(); process.exit(0); };
+const shutdown = async (sig: string) => {
+  log.info(`received ${sig}`);
+  try { await daemon.stop(); } catch (e) { log.error(`stop: ${(e as Error).stack ?? String(e)}`); } finally { process.exit(0); }
+};
 // the app quit and the fleet has stopped; launchd starts the daemon again only when the app asks
 daemon.whenStopped(() => void shutdown('fleet.stop'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));

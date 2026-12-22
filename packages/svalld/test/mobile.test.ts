@@ -158,7 +158,7 @@ runIf('phone sockets', () => {
   const cleanup: (() => Promise<void>)[] = [];
   afterEach(async () => { for (const f of cleanup.splice(0)) await f(); cleanHomes(); });
 
-  async function boot(fleetName?: () => string | undefined, mobileControl: Mobile = stubMobile, log: Logger = silentLogger) {
+  async function boot(fleetName?: () => string | undefined, mobileControl: Mobile = stubMobile, log: Logger = silentLogger, fleetPass = pass) {
     const home = makeHome();
     const paths = resolvePaths(home);
     const config = Config.parse({ shell: '/bin/sh' });
@@ -180,7 +180,7 @@ runIf('phone sockets', () => {
     const current = { key, logins: ['me@example.com'], origins: [] as string[] };
     const api = await startApi({
       host: '127.0.0.1', port: 0, token: 'secret', store, fleet, fleets: stubFleets, terminals, workspace, usage: stubUsage, load: stubLoad, mobileControl, log,
-      origins: () => current.origins, logins: () => current.logins, dist, key: () => current.key, pass, fleetName,
+      origins: () => current.origins, logins: () => current.logins, dist, key: () => current.key, pass: fleetPass, fleetName,
       push: new PushStore(path.join(home, 'push.json'), () => {}), vapidPublicKey: 'k', phones: new Phones(), systemInfo: stubSystemInfo,
       claude: { dir: path.join(home, '.claude'), json: path.join(home, '.claude.json') },
     });
@@ -289,7 +289,7 @@ runIf('phone sockets', () => {
     const post = (path: string, body: string, headers: Record<string, string> = me) => fetch(`http://127.0.0.1:${api.port}${path}`, { method: 'POST', body, headers });
     const paired = await post(`/${key}/pair`, pass);
     expect(paired.status).toBe(204);
-    expect(paired.headers.get('set-cookie')).toBe(`svall-pass=${pass}; Path=/; Max-Age=34560000; Secure; HttpOnly; SameSite=Strict`);
+    expect(paired.headers.get('set-cookie')).toMatch(new RegExp(`^svall-pass-[0-9a-f]{16}=${pass}; Path=/; Max-Age=34560000; Secure; HttpOnly; SameSite=Strict$`));
     for (const wrong of ['not-the-pass', pass.slice(1), '']) {
       const res = await post(`/${key}/pair`, wrong);
       expect([res.status, res.headers.get('set-cookie')]).toEqual([403, null]);
@@ -298,6 +298,31 @@ runIf('phone sockets', () => {
     expect((await post(`/${key}/pair`, pass, {})).status).toBe(401);
     expect((await post(`/${key}/pair`, pass, { 'Tailscale-User-Login': 'them@example.com' })).status).toBe(401);
     expect((await post(`/${key}/pair`, pass, { ...me, origin: 'https://evil.example' })).status).toBe(403);
+  });
+
+  // a browser keeps one cookie jar for a host, whatever the port
+  it('keeps a phone paired with every fleet on a host, and takes the pass under the shared name too', async () => {
+    const passes = [pass, 'beef'.repeat(12)];
+    const fleets = [await boot(), await boot(undefined, stubMobile, silentLogger, passes[1])];
+    const me = { 'Tailscale-User-Login': 'me@example.com' };
+    const jar = new Map<string, string>();
+    for (const [i, f] of fleets.entries()) {
+      const res = await fetch(`http://127.0.0.1:${f.port}/${key}/pair`, { method: 'POST', body: passes[i], headers: me });
+      const [name, value] = res.headers.get('set-cookie')!.split(';')[0].split('=');
+      jar.set(name, value);
+    }
+    const answer = (port: number, cookie: string) => fetch(`http://127.0.0.1:${port}/${key}/rpc`, {
+      method: 'POST', body: JSON.stringify({ id: 1, method: 'robot.answer', params: { id: 'c_none', answer: 'approve' } }), headers: { ...me, cookie },
+    });
+    const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+    for (const f of fleets) {
+      const ws = new WebSocket(`ws://127.0.0.1:${f.port}/${key}/`, { headers: { ...me, cookie } });
+      cleanup.push(async () => ws.close());
+      expect((await hello(ws)).protocol).toBe(PROTOCOL_VERSION);
+      expect((await answer(f.port, cookie)).status).toBe(200);
+    }
+    expect((await answer(fleets[0].port, `svall-pass=${passes[0]}`)).status).toBe(200);
+    expect((await answer(fleets[0].port, `svall-pass=${passes[1]}`)).status).toBe(401);
   });
 
   // a Home Screen app opens at the manifest's start_url, with none of the page's storage

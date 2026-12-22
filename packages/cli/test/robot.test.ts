@@ -504,6 +504,12 @@ describe('robot move to a machine', () => {
     expect(process.exitCode).toBe(2);
   });
 
+  it('refuses an --interrupt-after past 24h before it asks the daemon', async () => {
+    const d = daemon();
+    await expect(run(d, ['c_1', '--machine', 'linus-vault', '--interrupt-after', '600h'])).rejects.toThrow('--interrupt-after takes at most 24h, not 600h');
+    expect(d.calls).toEqual([]);
+  });
+
   it('sends the interrupt and the credential files chosen, and phrases what else the sheet says', async () => {
     const d = daemon({
       check: { ok: true, sheet: { ...sheet, sessionBytes: 0, branch: 'kanban', commits: 1, changedFiles: 0, untrackedFiles: 0, clone: 'warm', stays: [], interrupts: true, question: true, converts: { main: '/Users/ada/code/svall', branch: 'kanban', changed: 1 } } },

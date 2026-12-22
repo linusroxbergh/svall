@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LoadSampler } from '../src/load/sampler.js';
 import { silentLogger } from '../src/log.js';
 import { startDaemon } from '../src/main.js';
 import { resolvePaths } from '../src/paths.js';
 import { Tmux } from '../src/tmux/tmux.js';
+import { Workspace } from '../src/workspace/workspace.js';
 import { cleanHomes, daemonStarts, hasTmux, makeHome, waitFor } from './helpers.js';
 
 const exec = promisify(execFile);
@@ -57,6 +59,21 @@ runIf('one daemon per home', () => {
       await first.stop();
     }
     // the lock goes with the daemon that held it
+    await (await start({ home, port: 0, log: silentLogger })).stop();
+  });
+
+  it('stops the rest, logs why and lets the home go when one part fails to stop', async () => {
+    const home = fleetHome();
+    const paths = resolvePaths(home);
+    const errors: string[] = [];
+    const d = await start({ home, port: 0, log: { info() {}, error: (m) => { errors.push(m); } } });
+    const stopped = vi.spyOn(d.fleet, 'stop');
+    vi.spyOn(LoadSampler.prototype, 'stop').mockImplementationOnce(() => { throw new Error('load boom'); });
+    vi.spyOn(Workspace.prototype, 'close').mockImplementationOnce(() => { throw new Error('watch boom'); });
+    await d.stop();
+    expect(stopped).toHaveBeenCalled();
+    expect(errors.filter((m) => m.startsWith('stop: ')).map((m) => m.split('\n')[0])).toEqual(['stop: Error: watch boom', 'stop: Error: load boom']);
+    expect(fs.existsSync(paths.port)).toBe(false);
     await (await start({ home, port: 0, log: silentLogger })).stop();
   });
 

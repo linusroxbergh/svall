@@ -95,6 +95,23 @@ describe('svall argument parsing', () => {
     }
   });
 
+  it('refuses --host on a command that works on this machine only, naming the host command that does it there', async () => {
+    const said = (...args: string[]) => buildProgram().parseAsync(args, { from: 'user' });
+    await expect(said('--host', 'studio', 'doctor')).rejects.toThrow('svall doctor works on this machine only, not on --host studio; run svall host doctor studio');
+    await expect(said('version', '--host', 'studio')).rejects.toThrow('run svall host doctor studio');
+    await expect(said('--host', 'studio', 'uninstall')).rejects.toThrow('run svall host remove studio');
+    await expect(said('--host', 'studio', 'fleet', 'home', 'retry')).rejects.toThrow(/^svall fleet works on this machine only, not on --host studio$/);
+    await expect(said('--host', 'studio')).rejects.toThrow(/^svall works on this machine only, not on --host studio$/);
+    expect(await run({}, '--host', 'local', 'version')).toMatchObject({ code: 0 });
+  });
+
+  it('opens the app on a Mac only, and makes no fleet elsewhere', async () => {
+    for (const args of [[], ['svall-probe']]) {
+      await expect(buildProgram('linux').parseAsync(args, { from: 'user' })).rejects.toThrow('the Svall app opens on a Mac only; here, run svall status or svall doctor');
+    }
+    expect(fs.existsSync(path.join(os.homedir(), '.svall-svall-probe'))).toBe(false);
+  });
+
   it('takes a mistyped command for a typo, not a fleet to create', async () => {
     const r = await run({}, 'stauts');
     expect(r.code).toBe(1);

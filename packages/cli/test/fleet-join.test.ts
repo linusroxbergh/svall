@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyState, PROTOCOL_VERSION, STATE_SCHEMA_VERSION, type FleetState } from '@svall/protocol';
 import { readFleetConfig } from '@svall/svalld/config';
@@ -8,7 +9,7 @@ import { resolvePaths } from '@svall/svalld/paths';
 import { issueToken } from '@svall/svalld/placement/workers';
 import { cleanHomes, makeHome } from '@svall/svalld/test-helpers';
 import type { Client } from '../src/client.js';
-import { joinedLine, seedQuestion } from '../src/commands/fleet.js';
+import { askSeed, joinedLine, seedQuestion } from '../src/commands/fleet.js';
 import { lastChecks } from '../src/controller/checks.js';
 import { joinHome, seedHome, thisMachine, type JoinDeps, type SeedAsk } from '../src/controller/home.js';
 import type { StepEvent } from '../src/controller/host.js';
@@ -402,6 +403,12 @@ describe('svall fleet join', () => {
   it('asks to copy the agent setup of this machine by its word', () => {
     expect(seedQuestion('studio', 'darwin')).toBe("studio has no agent setup yet. Copy this Mac's there first? [Y/n] ");
     expect(seedQuestion('studio', 'linux')).toBe("studio has no agent setup yet. Copy this machine's there first? [Y/n] ");
+  });
+
+  it('copies the agent setup on Return, and not when input ends at the question', async () => {
+    const go = (typed: string) => { const input = new PassThrough(); input.end(typed); return askSeed(input, new PassThrough()).go('studio'); };
+    expect(await go('\n')).toBe(true);
+    expect(await go('')).toBe(false);
   });
 
   it('refuses a far machine that is this one', async () => {

@@ -54,6 +54,9 @@ describe('browser manager', () => {
     expect(calls.filter((c) => c.method === 'browser.update')).toEqual([]);
     bridge.emit({ type: 'browser.state', tab: 't_1', url: 'https://a.test/x', title: 'A', loading: false, canGoBack: true, canGoForward: false });
     expect(calls.at(-1)).toEqual({ method: 'browser.update', params: { id: 'c0', tab: 't_1', url: 'https://a.test/x', title: 'A' } });
+    // the fleet here still holds the first url
+    bridge.emit({ type: 'browser.state', tab: 't_1', url: 'https://a.test/', title: 'B', loading: false, canGoBack: true, canGoForward: false });
+    expect(calls.at(-1)).toEqual({ method: 'browser.update', params: { id: 'c0', tab: 't_1', title: 'B' } });
     bridge.emit({ type: 'browser.state', tab: 't_1', url: 'https://a.test/x', title: 'A', loading: false, canGoBack: true, canGoForward: false, error: 'The server cannot be found.' });
     expect(store.getState().webviews.t_1.error).toBe('The server cannot be found.');
   });

@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
-  applyStep, beginRun, endRun, groupSteps, loginForward, machineName, outcomeOf, overHome,
-  plainStep, replaceRows, rowToStep, runActions, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, withoutTokens,
+  applyStep, beginRun, busyLine, endRun, groupSteps, loginForward, machineName, outcomeOf, overHome,
+  plainStep, replaceRows, rowToStep, runActions, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, withoutTokens, type HostRun,
 } from '../src/host.js';
 import { fleet } from './fixtures.js';
 import type { HostStep } from '../src/bridge.js';
@@ -161,6 +161,27 @@ describe('the end of a run', () => {
     expect(['add', 'doctor', 'upgrade', 'rollback', 'remove'].map((op) => runningLine({ op: op as 'add', args: { name: 'box' } })))
       .toEqual(['Adding box…', 'Checking box…', 'Upgrading box…', 'Rolling back box…', 'Removing box…']);
     expect(runningLine({ op: 'remove', args: { name: 'box', forget: true } })).toBe('Forgetting box…');
+  });
+
+  it('says why no other run starts, by the machine\'s name, and offers a stop only where the panel has one', () => {
+    const id = '5d4d0b1c-2d3e-4f50-8617-9a0b1c2d3e4f';
+    const busy = (op: HostRun['op'], name: string) => busyLine({ host: beginRun(op, { name }), machines: [{ id, name: 'studio', platform: 'linux-x64' }] });
+    expect(busy('upgrade', id)).toBe('Upgrading studio; wait for it to end, or stop it');
+    expect(busy('home-retry', '')).toBe('Finishing the move; wait for it to end');
+    expect(busyLine({ host: undefined, machines: undefined })).toBeUndefined();
+  });
+
+  it('says a stopped upgrade whose rollback failed was stopped, and still offers Roll back; a stopped add that listed the machine is the machine\'s', () => {
+    expect(outcomeOf({ ...ended('upgrade', 143, [step('rollback', 'fail')]), stopped: true })).toEqual({ text: 'Upgrade stopped', failed: true, next: 'rollback' });
+    expect(outcomeOf({ ...ended('add', 1, [step('registry', 'ok'), step('linger', 'warn')]), stopped: true })).toEqual({ text: 'box has 1 thing to fix' });
+  });
+
+  it('says what a run did that got its work done before Stop reached it: one that exited by itself, an add listed, a remove unlisted', () => {
+    const after = (run: HostRun) => outcomeOf({ ...run, stopped: true });
+    expect(after(ended('upgrade', 1, [step('tmux', 'warn')]))).toEqual({ text: 'box has 1 thing to fix' });
+    expect(after(ended('add', 15, [step('registry', 'ok')]))).toEqual({ text: 'box is added' });
+    expect(after(ended('remove', 15, [step('registry', 'ok')]))).toEqual({ text: 'box is removed' });
+    expect(after(ended('remove', 15, [step('registry', 'ok')], { forget: true }))).toEqual({ text: 'box is forgotten' });
   });
 });
 

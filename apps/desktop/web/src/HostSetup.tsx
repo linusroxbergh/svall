@@ -1,15 +1,15 @@
 import { AGENT_LABEL, AGENT_UPDATE, notNeeded, updatesHere, updatesIn, type AgentKind, type LimitsReport, type MachineId, type SetupRow } from '@svall/protocol';
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { app, deps } from './boot.js';
 import type { HostArgs, HostOp, HostStep } from './bridge.js';
 import { CloseX } from './CloseX.js';
 import { AS_TYPED } from './Field.js';
 import {
-  addedBy, asideStep, cdDir, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, plainStep, plural, rowToStep,
+  addedBy, asideStep, busyLine, cdDir, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, plainStep, plural, rowToStep,
   removedBy, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, stepTier, type HostRun,
 } from './host.js';
 import { useApp, useMeasure } from './hooks.js';
-import { startHost } from './hostRun.js';
+import { startHost, stopHost } from './hostRun.js';
 import { Info } from './Info.js';
 import { LimitsAskRow, limitsValue } from './Limits.js';
 import { MachineTerminal } from './MachineTerminal.js';
@@ -30,8 +30,6 @@ const useLoginTerminal = (step: string, terminal?: Terminal): Terminal | undefin
   useApp((s) => (step === 'ssh' || step === 'master') && !homeSshOf(s)) ? undefined : terminal;
 const FORGET = /\bhost remove \S+ --forget\b/;
 const UPGRADE = /\bhost upgrade\b/;
-// why a machine's Check and Upgrade are off: one run on the machines at a time
-const BUSY = 'Another run on a machine is under way';
 // what a failed row runs again as it ran; an add goes back to its form, a remove to its foot, a home move through its sheet
 const RUN_AGAIN = new Set<HostOp>(['upgrade', 'rollback']);
 // the runs the sheet's title names with their machine, as `Check studio`
@@ -47,7 +45,8 @@ const homeOf = (s: App): string | undefined => (s.via ? homeName(s.fleet, s.via)
 /** What can be done to a machine in the registry, each on that machine and in the panel that follows it. `id`: the machine's,
  * where the row knows it, as a far home names itself otherwise than the registry; the registry's name is what svall takes. */
 export function MachineActions({ id: rowId, name: shown, home = false, worker = false, menuOnly = false }: { id?: string; name: string; home?: boolean; worker?: boolean; menuOnly?: boolean }) {
-  const running = useApp((s) => !!s.host?.running);
+  const busy = useApp(busyLine);
+  const running = !!busy;
   const row = useApp((s) => s.machines?.find((m) => (rowId ? m.id === rowId : m.name === shown)));
   const release = useApp((s) => (row?.far && s.via ? `${s.via.name ?? 'the home'}'s` : "this Mac's"));
   const name = row?.name ?? shown;
@@ -113,12 +112,12 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
   const item = (fn: () => void) => () => { close(); fn(); };
   return (
     <span className="machine-acts" ref={box}>
-      {!menuOnly && <button className="btn sm" data-testid="machine-doctor" disabled={running} data-tip={running ? BUSY : 'What to fix on the machine and what will not work there yet, checked now'} onClick={() => run('doctor')}>Check</button>}
+      {!menuOnly && <button className="btn sm" data-testid="machine-doctor" disabled={running} data-tip={busy ?? 'What to fix on the machine and what will not work there yet, checked now'} onClick={() => run('doctor')}>Check</button>}
       <button ref={more} className={menuOnly ? 'ib' : 'btn sm'} data-testid="machine-more" aria-haspopup="menu" aria-expanded={open} aria-label={menuOnly ? `More for ${name}` : 'More for this machine'}
         onClick={() => setOpen(!open)}><More /></button>
       {open && (
         <div ref={menu} className="machine-menu menu popover" role="menu" style={place}>
-          {!current && !unremoved && <button role="menuitem" className="menu-item" data-testid="machine-upgrade" disabled={running} data-tip={running ? BUSY : `Install ${release} release there`} onClick={item(() => run('upgrade'))}>Upgrade to {release} release</button>}
+          {!current && !unremoved && <button role="menuitem" className="menu-item" data-testid="machine-upgrade" disabled={running} data-tip={busy ?? `Install ${release} release there`} onClick={item(() => run('upgrade'))}>Upgrade to {release} release</button>}
           <button role="menuitem" className="menu-item" data-testid="machine-terminal" disabled={running || !reachable}
             data-tip={reachable ? 'A terminal on this machine, for what Svall leaves to you there' : `This Mac has no ssh route to ${name}`}
             onClick={item(() => store().openHostTerminal(name))}>Open terminal</button>
@@ -132,11 +131,11 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
           )}
           {!home && <div className="menu-sep" role="separator" />}
           {!home && !unremoved && <button role="menuitem" className="menu-item dan" data-testid="machine-remove" disabled={running || placed > 0 || !!stays}
-            data-tip={stays || (placed ? `${placed === 1 ? '1 robot is' : `${placed} robots are`} placed there; move ${placed === 1 ? 'it' : 'them'} back first` : 'Uninstall Svall on this machine and drop its route')}
+            data-tip={stays || (placed ? `${placed === 1 ? '1 robot is' : `${placed} robots are`} placed there; move ${placed === 1 ? 'it' : 'them'} back first` : `Uninstall Svall on ${name} and take it off this list`)}
             onClick={item(() => ask(false))}>Remove</button>}
           {!home && (!up || unremoved) && (
             <button role="menuitem" className="menu-item dan" data-testid="machine-forget" disabled={running || !!stays}
-              data-tip={stays || 'Drop the route for a machine that cannot be reached, leaving it untouched'} onClick={item(() => ask(true))}>Forget</button>
+              data-tip={stays || 'Take a machine that cannot be reached off this list; nothing on it changes'} onClick={item(() => ask(true))}>Forget</button>
           )}
         </div>
       )}
@@ -152,7 +151,7 @@ function Outcome({ run, edit, asking }: { run: HostRun; edit(): void; asking?: b
       <div className="host-foot" data-testid="host-running">
         <span className="host-verdict">{runningLine(run)}</span>
         <div className="acts">
-          <button className="btn" data-testid="host-cancel" onClick={() => app.bridge.send({ type: 'host.cancel' })}>Stop</button>
+          <button className="btn" data-testid="host-cancel" disabled={run.stopped} onClick={stopHost}>{run.stopped ? 'Stopping…' : 'Stop'}</button>
         </div>
       </div>
     );
@@ -218,6 +217,7 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
   // a state and what it leads to, which goes to the next line whole when the two do not fit on one
   const [state, leads] = said?.includes(': ') ? [said.slice(0, said.indexOf(': ')), said.slice(said.indexOf(': ') + 2)] : [said, undefined];
   const idle = !run.running;
+  const busy = useApp(busyLine);
   // no upgrade from a row while the machine runs a newer release or serves another Mac: a fix that is not an upgrade
   const noUpgrade = run.steps.some((s) => (s.step === 'release' || s.step === 'worker') && s.action && !UPGRADE.test(s.action));
   const release = useApp((s) => (s.via?.name && s.via.home !== id ? `${s.via.name}'s` : "this Mac's"));
@@ -289,7 +289,7 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
       onClick={() => terminal!(row.run!, row.forward, row.step, purpose)}>Open terminal</button>
   );
   const box = row.tick && (
-    <label className="host-tick" data-tip={id && !idle ? BUSY : undefined}>
+    <label className="host-tick" data-tip={id ? busy : undefined}>
       {/* a tick under way keeps the box, and focus on it, and takes no second change */}
       <input type="checkbox" data-testid={`host-tick-${row.step}`} aria-describedby={sentence}
         aria-label={notNeeded(row) ? `${label} is not needed on ${name}` : key ? `Copy ${label} to ${name}` : label}
@@ -321,7 +321,7 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
         take={() => { setFailed(undefined); return take(); }} failed={(m) => fail(new Error(m))} />
     ),
     forget: () => (
-      <button className="btn sm" data-testid={`host-forget-${row.step}`} data-tip={`Drop the route to ${name}, leaving the machine untouched`}
+      <button className="btn sm" data-testid={`host-forget-${row.step}`} data-tip={`Take ${name} off this list; nothing on it changes`}
         onClick={() => app.store.getState().confirmHost({ name, forget: true, ...farId(run.args) })}>Forget</button>
     ),
     terminal: () => open,
@@ -549,7 +549,10 @@ function AddForm({ from }: { from?: HostArgs }) {
 /** One machine and what is done to it, or a new one being added: the steps `svall host …` reports, as they arrive. */
 export function HostSetup() {
   const open = useApp((s) => s.hostOpen);
-  const run = useApp((s) => s.host);
+  const host = useApp((s) => s.host);
+  // the home banner's upgrade names its machine by id, which the panel shows by name
+  const named = useApp((s) => s.machines?.find((m) => m.id === s.host?.args.name)?.name);
+  const run = useMemo(() => (host && named ? { ...host, args: { ...host.args, name: named, id: host.args.name } } : host), [host, named]);
   const confirm = useApp((s) => s.hostConfirm);
   const machine = useApp((s) => s.hostMachine);
   const known = useApp((s) => !!s.machines?.some((m) => m.name === s.hostMachine));
