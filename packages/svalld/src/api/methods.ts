@@ -161,7 +161,13 @@ const handlers: Handlers = {
   'robot.unstar': (p, { fleet }) => fleet.unstarRobot(p.id),
   'robot.place': (p, { fleet }) => fleet.placeRobot(p.id, p.columnId),
   'robot.release': (p, { fleet }) => fleet.releaseRobot(p.id),
-  'robot.close': async (p, { fleet }) => { await fleet.closeRobot(p.id); return {}; },
+  'robot.close': async (p, { fleet, store, placement }) => {
+    const move = store.state.robots[p.id]?.moving?.id;
+    await fleet.closeRobot(p.id);
+    // a stalled move ends with its robot; what fails here is journaled, and taken up when the worker links or svalld starts
+    if (move) await placement?.retry(move).catch(() => {});
+    return {};
+  },
   'robot.sleep': async (p, { fleet }) => { await fleet.sleepRobot(p.id); return {}; },
   'robot.revive': (p, { fleet }) => fleet.reviveRobot(p.id),
   'robot.fresh': (p, { fleet }) => fleet.startFresh(p.id, p.term),

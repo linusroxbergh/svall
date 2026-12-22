@@ -192,7 +192,7 @@ type Handlers = Record<string, (params: unknown) => Promise<unknown>>;
 export async function forgetRobot(o: { fleet: Fleet; store: Store; me: MachineId; log: Logger }, id: string): Promise<void> {
   const c = o.store.state.robots[id];
   if (!Object.hasOwn(o.store.state.robots, id) || c.machine !== o.me) return;
-  await o.fleet.closeRobot(id);
+  await o.fleet.closeRobot(id, true);
   if (c.repo?.isWorktree) {
     const r = await hooklessGit(['worktree', 'lock', '--reason', `closed robot ${id}`, c.repo.root], c.repo.mainRoot);
     if (r.code !== 0) o.log.error(`${id}: ${c.repo.root} was not locked: ${r.stderr.trim()}`);

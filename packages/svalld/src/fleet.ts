@@ -299,7 +299,7 @@ export class Fleet extends EventEmitter<Events> {
     return this.deps.remote?.runsHere(c) ?? true;
   }
 
-  // a robot on its way to another machine opens no terminal, takes no prompt and is not closed; only `move`, the move carrying it, revives it
+  // a robot on its way to another machine opens no terminal, takes no prompt and is not closed unless its move stalled; only `move`, the move carrying it, revives it
   private still(id: string, move?: string): void {
     const { robots, machines } = this.deps.store.state;
     const m = Object.hasOwn(robots, id) ? robots[id].moving : undefined;
@@ -802,10 +802,12 @@ export class Fleet extends EventEmitter<Events> {
     return deleteColumn(this.deps, id, moveTo);
   }
 
-  async closeRobot(id: string): Promise<void> {
+  /** `told`: the home closed it, whose word stands over a move this machine still marks it with. */
+  async closeRobot(id: string, told = false): Promise<void> {
     // out of the state before any await, so a revive or second terminal opening meanwhile kills its own window
     const c = this.robot(id);
-    this.still(id);
+    // a move that stalled past its commit may never end, as when its worker is gone
+    if (!told && !c.moving?.error) this.still(id);
     const far = this.deps.remote?.forward(id, 'robot.close', { id });
     if (far) {
       this.deps.store.update((d) => { delete d.robots[id]; });
