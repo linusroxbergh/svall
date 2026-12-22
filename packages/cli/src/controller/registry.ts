@@ -44,7 +44,7 @@ export class MachineRegistry {
   private constructor(
     private readonly file: string,
     readonly localId: MachineId,
-    private readonly machines: Map<MachineId, MachineRecord>,
+    private machines: Map<MachineId, MachineRecord>,
     /** the latest copy a registry that could not be read was kept as, now or at an earlier load, for the CLI to name */
     readonly recovered?: string,
   ) {}
@@ -75,6 +75,14 @@ export class MachineRegistry {
 
   save(): void {
     writeDurable(this.file, { machines: Object.fromEntries(this.machines) });
+  }
+
+  /** Makes one change to the registry as it is on disk now, and saves it: a run lasts minutes, and other processes write the file too. */
+  update<T>(change: (registry: this) => T): T {
+    this.machines = MachineRegistry.load(this.dir).machines;
+    const out = change(this);
+    this.save();
+    return out;
   }
 
   /** The folder the registry is in, the account's, as every fleet and build reads it. */

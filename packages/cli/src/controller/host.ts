@@ -33,6 +33,8 @@ import { classifySsh, inFull, SshError, type SshMaster } from './ssh.js';
 const PROBE_TIMEOUT = 30_000;
 // the enrolment there waits on systemd to restart the fleet's daemon and on that daemon to answer
 const ENROL_TIMEOUT = 120_000;
+// the uninstall there gives each systemctl call 30 s, one for every unit it stops
+const UNINSTALL_TIMEOUT = 600_000;
 // how long a check waits for a re-enrol it set off to land, and how often it asks
 const JOIN_MS = 30_000;
 const JOIN_POLL_MS = 500;
@@ -665,7 +667,12 @@ const LEFTOVERS = `[ -d "$1" ] || exit 0; find "$1" -mindepth 1 -maxdepth 1 -mmi
 /** Uploads the companion for this run, past what earlier runs left there; a sweep that fails leaves them, and the upload goes on. */
 async function upload(master: SshMaster, archive: string, remote: { archive: string }): Promise<Outcome<void>> {
   await master.run(sh('svall-sweep', LEFTOVERS, path.posix.dirname(remote.archive)), { timeoutMs: PROBE_TIMEOUT }).catch(() => undefined);
-  await uploadArchive(master, { archive, remote: remote.archive });
+  try {
+    await uploadArchive(master, { archive, remote: remote.archive });
+  } catch (err) {
+    await master.run(['rm', '-f', '--', shq(remote.archive)], { timeoutMs: PROBE_TIMEOUT }).catch(() => undefined);
+    throw err;
+  }
   return { value: undefined, detail: 'done', raw: `${path.basename(archive)} -> ${remote.archive}` };
 }
 
@@ -826,9 +833,10 @@ export function addHost(o: AddOptions, d: HostDeps): Promise<HostOutcome> {
       const record: MachineRecord = { name: o.name, ssh: o.ssh, platform: 'linux', arch, home, svallBase: remote.svallBase };
       await run.step('probe', () => addProbe(master, { id: machine, record }, { home, release: companion.version, ...(o.asHome && { asHome: true }) }, d));
       await run.step('registry', () => {
-        if (held) d.registry.remove(held.id);
-        const entry = d.registry.add(record, machine);
-        d.registry.save();
+        const entry = d.registry.update((r) => {
+          if (held && r.get(held.id)) r.remove(held.id);
+          return r.add(record, machine);
+        });
         return Promise.resolve({ value: entry, detail: 'listed' });
       });
       // a home's agent setup is its own, and this fleet joins it next
@@ -1326,7 +1334,13 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
         const reached = entry as Registered;
         await sameMachine(master, reached, d);
         await sharedWith(master, reached, d);
-        const r = await master.run([shq(svallExe(entry.record.svallBase)), 'uninstall'], { timeoutMs: PROBE_TIMEOUT });
+        const exe = svallExe(entry.record.svallBase);
+        const r = await master.run([shq(exe), 'uninstall'], { timeoutMs: UNINSTALL_TIMEOUT });
+        if (r.code === 126 || r.code === 127) {
+          // an install that is there but cannot run exits the same, and its services may still be up
+          const there = await probe(master, sh('svall-there', 'if [ -e "$1" ]; then echo yes; else echo no; fi', exe), `test -e ${exe}`);
+          if (there.trim() === 'no') return { value: [], detail: 'Svall was already gone' };
+        }
         if (r.code !== 0) {
           throw new StepError('stopped with an error', `${onThere(ssh, 'svall uninstall')} and see what stops it; ${hostCmd(d)} remove ${name} --forget drops the route and leaves the machine as it is`,
             undefined, undefined, `svall uninstall exited ${r.code} on ${ssh}: ${r.stderr.trim().slice(0, 400) || 'no output'}`);
@@ -1353,8 +1367,7 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
         for (const home of homes) clearConsent(resolvePaths(home).mirrorConsent, entry.id);
         for (const home of dropped) dropHeld(resolvePaths(home), entry.id);
       } finally { for (const let_go of siblings) let_go(); }
-      d.registry.remove(entry.id);
-      d.registry.save();
+      d.registry.update((r) => { if (r.get(entry.id)) r.remove(entry.id); });
       if (!ssh) await d.refreshLinks();
       return ({ value: undefined, detail: uninstalled ? 'no longer listed' : 'forgotten; left as it is' });
     });
