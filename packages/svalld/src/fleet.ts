@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TIMEOUT_MS, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
+import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RUN_TIMEOUT_MS, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
 import { AGENTS, mainAgent } from './agents.js';
 import { listAgentProfiles, readAgentProfile, seedAgentProfiles } from './agent-profiles.js';
 import { markSeen as markSeenPure, settle } from './agent/reducer.js';
@@ -88,9 +88,10 @@ const STALE_SNAPSHOT_MS = 3_600_000;
 const RESUME_GAP_MS = 2000;
 const isDir = (p: string) => !!fs.statSync(p, { throwIfNoEntry: false })?.isDirectory();
 const TRANSCRIPT_TAIL = 4 * 1024 * 1024;
-// the robot messages one robot holds for the user, which state.json keeps
+// the robot messages one robot holds for the user, which state.json keeps and each snapshot to a worker carries, on a
+// line of at most 2 MiB; enough for one message of the longest a robot may send
 const HELD_MAX = 20;
-const HELD_BYTES = 1024 * 1024;
+const HELD_BYTES = RUN_TEXT_MAX;
 const OPEN_ASKS_MAX = 50;
 // as many settled asks as the pane shows above the open ones
 const SETTLED_ASKS_MAX = 10;

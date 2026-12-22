@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RELAY_LIMIT, robotMessage, shownAgent, type AgentKind, type Asks, type Robot } from '@svall/protocol';
+import { RELAY_LIMIT, RUN_TEXT_MAX, robotMessage, shownAgent, type AgentKind, type Asks, type Robot } from '@svall/protocol';
 import { readComposer } from '../src/agent/composer.js';
 import { markDormant, RESUME_NOTE } from '../src/dormancy.js';
 import { Dormant, Invalid } from '../src/errors.js';
@@ -289,6 +289,11 @@ runIf('Fleet prompts', () => {
       await expect(fleet.send(c.id, lead.id, 'and this', true)).rejects.toThrow(`${c.name} owes you a report; send without --report, or once it is done`);
       store.update((d) => { d.robots[c.id].inbox = Array.from({ length: 20 }, () => ({ from: other.id, text: robotMessage(other, 'x') })); });
       await expect(fleet.send(c.id, other.id, 'more')).rejects.toMatchObject({ code: 'blocked' });
+      // one message of the longest robot.send takes is held, and no second beside it
+      store.update((d) => { delete d.robots[c.id].inbox; });
+      const longest = 'x'.repeat(RUN_TEXT_MAX - 1024);
+      expect(await fleet.send(c.id, other.id, longest)).toBe('held');
+      await expect(fleet.send(c.id, other.id, longest)).rejects.toMatchObject({ code: 'blocked' });
     });
 
     it('drops a report whose message is dropped before it goes in', async () => {
