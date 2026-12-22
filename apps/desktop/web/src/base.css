@@ -137,6 +137,8 @@ button.setup-row > svg { color: var(--ink-3); }
 /* a count of robots that want you */
 .count { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; height: var(--sp-2xl); min-width: calc(var(--sp-2xl) + var(--sp-xs)); padding: 0 var(--sp-sm);
   border-radius: var(--r-pill); background: var(--blocked); color: var(--ink-on-blocked); font-size: var(--text-2xs); font-weight: var(--w-bold); line-height: normal; }
+/* a count that can wait, like open asks */
+.count.quiet { background: var(--fill-2); color: var(--ink-2); }
 /* grips: a handle lying over the edge it moves, a hairline under the pointer and through the drag */
 .width-grip { position: relative; flex: none; width: var(--sp-md); margin: 0 calc(-1 * var(--sp-xs)); z-index: var(--z-furniture); cursor: col-resize; touch-action: none; }
 .sec-grip { position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--sp-xs)); height: var(--sp-md); z-index: 1; cursor: row-resize; touch-action: none; }

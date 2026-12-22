@@ -28,6 +28,7 @@ test('drafting: the asks by number in the robot\'s words under the time they wer
   withAsks({ next: 3, open });
   render(<RobotPanes id="c0" />);
   expect(screen.getByTestId('pane-left-asks-count').textContent).toBe('2');
+  expect(screen.getByTestId('pane-left-asks-count').classList.contains('quiet')).toBe(true);
   expect(screen.getByText(/^Raised /).textContent).toBe(`Raised ${clock(AT)}, 24 minutes ago`);
   expect(lines('ask-open')).toEqual(['1User-level install: Run npx impeccable update --user?', '2Agent tool lists: Keep both lists?']);
   expect(screen.getByText('npx impeccable update --user').tagName).toBe('CODE');

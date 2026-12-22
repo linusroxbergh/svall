@@ -106,3 +106,12 @@ test('the sidebar holds its animation still while the app is in the background',
   act(() => store.getState().setActive(false));
   expect(paused()).toBe('true');
 });
+
+test('a folded island counts its unread and blocked robots, not their open asks', () => {
+  const patch = (path: string, value: unknown) => act(() => store.getState().applyPatch([{ op: 'add', path, value }]));
+  patch('/islands/i_b/collapsed', true);
+  patch('/robots/c0/asks', { next: 2, open: [{ n: 1, label: 'a', text: 'A?', at: 0 }] });
+  expect(screen.queryByTestId('sb-island-attention-i_b')).toBeNull();
+  patch('/robots/c1/unread', true);
+  expect(screen.getByTestId('sb-island-attention-i_b').textContent).toBe('1');
+});
