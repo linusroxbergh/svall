@@ -186,7 +186,7 @@ describe('staging', () => {
     const killedTar = async () => {
       const w = await world();
       const bin = makeHome();
-      fs.writeFileSync(path.join(bin, 'tar'), '#!/bin/sh\ncase "$1" in\n  -x) /usr/bin/tar "$@" fleet.json; kill -9 $$ ;;\n  *) exec /usr/bin/tar "$@" ;;\nesac\n', { mode: 0o755 });
+      fs.writeFileSync(path.join(bin, 'tar'), '#!/bin/sh\ncase "$1" in\n  -x) /usr/bin/tar "$@" ./fleet.json; kill -9 $$ ;;\n  *) exec /usr/bin/tar "$@" ;;\nesac\n', { mode: 0o755 });
       process.env.PATH = `${bin}:${realPath}`;
       await expect(stageAdopt(w.studio.deps, ID, w.archive.sha256, w.archive.bytes)).rejects.toThrow();
       process.env.PATH = realPath;

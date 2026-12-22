@@ -1,11 +1,13 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { loginEnv } from '../src/login-env.js';
+import { cleanHomes, makeHome } from './helpers.js';
+
+afterEach(cleanHomes);
 
 const shellScript = (body: string) => {
-  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lp-')), 'sh');
+  const f = path.join(makeHome(), 'sh');
   fs.writeFileSync(f, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
   return f;
 };

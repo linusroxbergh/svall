@@ -198,7 +198,7 @@ describe('the fleets beside this one', () => {
     }
   });
 
-  it('are listed, created, started and named for the app', async () => {
+  it.skipIf(process.platform !== 'darwin')('are listed, created, started and named for the app on macOS (requires launchd)', async () => {
     expect(await dispatch({ id: 1, method: 'fleets.list' }, ctx('app'))).toEqual({ id: 1, result: { fleets: [] } });
     expect(await dispatch({ id: 2, method: 'fleets.create', params: { name: 'work' } }, ctx('app'))).toEqual({ id: 2, result: { home: '/u/.svall-work' } });
     expect(await dispatch({ id: 3, method: 'fleets.start', params: { home: '/u/.svall-side' } }, ctx('app'))).toEqual({ id: 3, result: { home: '/u/.svall-side' } });

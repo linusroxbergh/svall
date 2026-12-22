@@ -48,7 +48,7 @@ export const robot = (o: Partial<Robot> & { id: string }): Robot => ({
 export const placed = (o: Partial<Robot> & { id: string }): Robot => robot({ machine: W, placement: { generation: 1 }, ...o });
 
 // real sockets under a loaded run
-export const until = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval: 50 });
+export const until = (check: () => void, timeout = 5000, interval = 50) => vi.waitFor(check, { timeout, interval });
 
 // a tmux any call to which fails the test: the home never touches one for a robot placed elsewhere
 const untouchable = new Proxy({}, { get: (_t, k) => () => { throw new Error(`tmux.${String(k)} was called`); } }) as Tmux;

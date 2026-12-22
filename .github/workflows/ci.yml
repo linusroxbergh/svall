@@ -41,15 +41,15 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm --filter @svall/desktop-web build
       - run: pnpm --filter @svall/desktop-web build:site
-      - run: pnpm test --shard=${{ matrix.shard }}/4
-        # the runner holds only this run
-        env:
-          SVALL_NO_TEST_LOCK: "1"
-      # the app's Swift tests link GhosttyKit, prebuilt for the Ghostty commit HEAD records
+      # shard 1 checks GhosttyKit's NOTICE before the app's Swift tests link the prebuilt kit
       - if: matrix.shard == 1
         run: |
           scripts/ghostty-kit.sh fetch
           ln -sfn "$PWD/vendor/ghostty-kit/GhosttyKit.xcframework" apps/desktop/mac/GhosttyKit.xcframework
+      - run: pnpm test --shard=${{ matrix.shard }}/4
+        # the runner holds only this run
+        env:
+          SVALL_NO_TEST_LOCK: "1"
       - if: matrix.shard == 1
         run: swift test --package-path apps/desktop/mac
 

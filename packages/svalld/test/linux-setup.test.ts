@@ -30,14 +30,15 @@ function fakeRun(answers: Record<string, string | Error> = {}) {
 const enoent = (cmd: string): Error => Object.assign(new Error(`spawn ${cmd} ENOENT`), { code: 'ENOENT' });
 
 describe('unit files', () => {
+  const homedir = process.env.HOME!;
   const release = {
-    runtime: releaseRuntime('/home/linus/.local/share/svall/current'),
-    homedir: '/home/linus',
-    prefix: '/home/linus/.local/share/svall',
+    runtime: releaseRuntime(`${homedir}/.local/share/svall/current`),
+    homedir,
+    prefix: `${homedir}/.local/share/svall`,
   };
 
   it('renders the private fleet daemon through current, with absolute paths and append-only logs', () => {
-    const unit = svalldUnit({ ...release, fleet: 'private', home: '/home/linus/.svall' });
+    const unit = svalldUnit({ ...release, fleet: 'private', home: `${homedir}/.svall` });
     expect(unit.name).toBe('svall-svalld@private.service');
     expect(unit.text).toBe(`# One per fleet, rendered by \`svall setup\` as svall-svalld@<fleet>.service: the daemon
 # reads its fleet home from the environment, which an instance specifier cannot give it.
@@ -47,10 +48,10 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart="/home/linus/.local/share/svall/current/bin/svalld"
-Environment="SVALL_HOME=/home/linus/.svall"
-Environment="HOME=/home/linus"
-Environment="PATH=/home/linus/.local/share/svall/current/node/bin:/home/linus/.local/share/svall/current/bin:/home/linus/.local/bin:/home/linus/.opencode/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart="${homedir}/.local/share/svall/current/bin/svalld"
+Environment="SVALL_HOME=${homedir}/.svall"
+Environment="HOME=${homedir}"
+Environment="PATH=${homedir}/.local/share/svall/current/node/bin:${homedir}/.local/share/svall/current/bin:${homedir}/.local/bin:${homedir}/.opencode/bin:/usr/local/bin:/usr/bin:/bin"
 Environment=LANG=C.UTF-8
 Restart=always
 RestartSec=2
@@ -58,8 +59,8 @@ RestartSec=2
 KillMode=process
 # an agent the kernel kills for memory is in this unit's cgroup, which systemd would otherwise stop
 OOMPolicy=continue
-StandardOutput=append:/home/linus/.local/share/svall/log/svall-svalld@private.log
-StandardError=append:/home/linus/.local/share/svall/log/svall-svalld@private.log
+StandardOutput=append:${homedir}/.local/share/svall/log/svall-svalld@private.log
+StandardError=append:${homedir}/.local/share/svall/log/svall-svalld@private.log
 
 [Install]
 WantedBy=default.target
@@ -69,42 +70,42 @@ WantedBy=default.target
   // every rendered value takes a path with a space, a percent systemd would read as a specifier and
   // a dollar it would read as a variable
   const odd = {
-    runtime: releaseRuntime('/tmp/x y%z/$home/.local/share/svall/current'),
-    homedir: '/tmp/x y%z/$home',
-    prefix: '/tmp/x y%z/$home/.local/share/svall',
+    runtime: releaseRuntime(`${homedir}/x y%z/$home/.local/share/svall/current`),
+    homedir: `${homedir}/x y%z/$home`,
+    prefix: `${homedir}/x y%z/$home/.local/share/svall`,
     fleet: 'work',
-    home: '/tmp/x y%z/$home/.svall-work',
+    home: `${homedir}/x y%z/$home/.svall-work`,
   };
 
   it('quotes a space and escapes a percent and a dollar in every value it renders', () => {
     const unit = svalldUnit(odd);
     expect(unit.name).toBe('svall-svalld@work.service');
     // systemd takes the command name literally, so only the specifier is doubled there
-    expect(unit.text).toContain('ExecStart="/tmp/x y%%z/$home/.local/share/svall/current/bin/svalld"\n');
+    expect(unit.text).toContain(`ExecStart="${homedir}/x y%%z/$home/.local/share/svall/current/bin/svalld"\n`);
     // Environment expands a specifier but never a variable
-    expect(unit.text).toContain('Environment="SVALL_HOME=/tmp/x y%%z/$home/.svall-work"\n');
-    expect(unit.text).toContain('Environment="HOME=/tmp/x y%%z/$home"\n');
-    expect(unit.text).toContain('Environment="PATH=/tmp/x y%%z/$home/.local/share/svall/current/node/bin:/tmp/x y%%z/$home/.local/share/svall/current/bin:/tmp/x y%%z/$home/.local/bin:/tmp/x y%%z/$home/.opencode/bin:/usr/local/bin:/usr/bin:/bin"\n');
-    expect(unit.text).toContain('StandardOutput=append:/tmp/x y%%z/$home/.local/share/svall/log/svall-svalld@work.log\n');
-    expect(unit.text).toContain('StandardError=append:/tmp/x y%%z/$home/.local/share/svall/log/svall-svalld@work.log\n');
+    expect(unit.text).toContain(`Environment="SVALL_HOME=${homedir}/x y%%z/$home/.svall-work"\n`);
+    expect(unit.text).toContain(`Environment="HOME=${homedir}/x y%%z/$home"\n`);
+    expect(unit.text).toContain(`Environment="PATH=${homedir}/x y%%z/$home/.local/share/svall/current/node/bin:${homedir}/x y%%z/$home/.local/share/svall/current/bin:${homedir}/x y%%z/$home/.local/bin:${homedir}/x y%%z/$home/.opencode/bin:/usr/local/bin:/usr/bin:/bin"\n`);
+    expect(unit.text).toContain(`StandardOutput=append:${homedir}/x y%%z/$home/.local/share/svall/log/svall-svalld@work.log\n`);
+    expect(unit.text).toContain(`StandardError=append:${homedir}/x y%%z/$home/.local/share/svall/log/svall-svalld@work.log\n`);
     expect(unit.text).toContain('Description=Svall daemon for the work fleet\n');
   });
 
   it('starts a development checkout through tsx, still with absolute paths', () => {
-    const unit = svalldUnit({ runtime: checkoutRuntime('/src/svall'), homedir: '/home/linus', prefix: '/p', fleet: 'private', home: '/home/linus/.svall' });
+    const unit = svalldUnit({ runtime: checkoutRuntime('/src/svall'), homedir, prefix: '/p', fleet: 'private', home: `${homedir}/.svall` });
     expect(unit.text).toContain('ExecStart="/src/svall/node_modules/.bin/tsx" "/src/svall/packages/svalld/src/bin.ts"\n');
   });
 
   it('doubles a dollar in an argument, which systemd reads, and not in the command name', () => {
-    const unit = svalldUnit({ runtime: checkoutRuntime('/src/a$b%c'), homedir: '/home/linus', prefix: '/p', fleet: 'private', home: '/home/linus/.svall' });
+    const unit = svalldUnit({ runtime: checkoutRuntime('/src/a$b%c'), homedir, prefix: '/p', fleet: 'private', home: `${homedir}/.svall` });
     expect(unit.text).toContain('ExecStart="/src/a$b%%c/node_modules/.bin/tsx" "/src/a$$b%%c/packages/svalld/src/bin.ts"\n');
   });
 
   it('runs the fleet daemon with --worker once its home holds worker.json', () => {
     const home = makeHome();
-    expect(svalldUnit({ ...release, fleet: 'private', home }).text).toContain('ExecStart="/home/linus/.local/share/svall/current/bin/svalld"\n');
+    expect(svalldUnit({ ...release, fleet: 'private', home }).text).toContain(`ExecStart="${homedir}/.local/share/svall/current/bin/svalld"\n`);
     fs.writeFileSync(resolvePaths(home).workerFile, '{}');
-    expect(svalldUnit({ ...release, fleet: 'private', home }).text).toContain('ExecStart="/home/linus/.local/share/svall/current/bin/svalld" "--worker"\n');
+    expect(svalldUnit({ ...release, fleet: 'private', home }).text).toContain(`ExecStart="${homedir}/.local/share/svall/current/bin/svalld" "--worker"\n`);
   });
 
   it('writes the fleet\'s unit alone', () => {
@@ -194,7 +195,7 @@ describe('the agent homes a daemon is given', () => {
 
   it("puts them in the fleet daemon's unit, as the Mac's plist carries them", async () => {
     const unit = svalldUnit({
-      runtime: releaseRuntime('/r'), homedir: '/home/linus', prefix: '/p', fleet: 'private', home: '/home/linus/.svall',
+      runtime: releaseRuntime('/r'), homedir: process.env.HOME!, prefix: '/p', fleet: 'private', home: path.join(process.env.HOME!, '.svall'),
       env: { CLAUDE_CONFIG_DIR: '/home/linus/.config/claude', CODEX_HOME: '/home/linus/codex %home' },
     });
     expect(unit.text).toContain('Environment=LANG=C.UTF-8\nEnvironment="CLAUDE_CONFIG_DIR=/home/linus/.config/claude"\nEnvironment="CODEX_HOME=/home/linus/codex %%home"\nRestart=always\n');
