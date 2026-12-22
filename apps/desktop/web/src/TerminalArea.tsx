@@ -98,9 +98,9 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   if (movingTo) {
     return (
       <div className="revive" data-testid="terminal-moving">
-        <span>moving to {movingTo}…</span>
+        <span>{c.moving?.error ? `The move to ${movingTo} stopped` : `moving to ${movingTo}…`}</span>
         {c.moving?.error && <div data-testid="move-error"><Said {...splitRaw(c.moving.error)} /></div>}
-        {c.moving?.error && <button data-testid="move-retry" onClick={() => void retryMove(deps(), c.moving!.id)}>Retry</button>}
+        {c.moving?.error && <button data-testid="move-retry" onClick={() => void retryMove(deps(), c.moving!.id)}>Try again</button>}
       </div>
     );
   }

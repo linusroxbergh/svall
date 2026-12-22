@@ -31,7 +31,7 @@ export function freshStore(make: () => AppStore = () => createAppStore()): AppSt
   return store;
 }
 
-export const retryHome = vi.fn();
+export const retryHome = vi.fn(() => Promise.resolve());
 export const bootModule = () => ({
   app: { get store() { return store; }, bridge, api: () => ({ call, retryHome }), manager: () => manager, browser: () => ({ move() {} }) },
   deps: () => ({ api: { call }, store, bridge }),

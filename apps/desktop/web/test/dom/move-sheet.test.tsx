@@ -7,6 +7,7 @@ import { call, freshStore, sent, store } from './harness.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
+const { NOT_CONNECTED } = await import('../../src/api.js');
 const { MoveSheet } = await import('../../src/MoveSheet.js');
 
 const VAULT = '4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a' as MachineId;
@@ -267,10 +268,25 @@ test('a move whose answer is lost before any mark of it came goes on at its chec
   await move.settle(new Error('svalld connection closed'));
   expect(lines()[0]).toBe('doing Checking…');
   expect(screen.queryByTestId('move-action')).toBeNull();
+  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => b.textContent)).toEqual(['Close']);
 
   await act(async () => store.getState().applyPatch([{ op: 'add', path: '/robots/c0/machine', value: VAULT }]));
   expect(screen.getByTestId('move-through-setup').textContent).toBe('1 part of its agent setup is not there yet.');
   expect(call.mock.calls.filter(([m]) => m === 'robot.moveTo')).toHaveLength(1);
+});
+
+test('a move pressed with no link to svalld fails at Check with the robot where it was, and Try again moves', async () => {
+  const move = heldMove();
+  await open(VAULT);
+  await act(async () => fireEvent.click(screen.getByTestId('move-go')));
+  await move.settle(new Error(NOT_CONNECTED));
+  expect(lines()).toEqual([`failed Check: ${NOT_CONNECTED}`]);
+  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => b.textContent)).toEqual(['Try again', 'Close']);
+
+  heldMove();
+  await act(async () => fireEvent.click(screen.getByTestId('move-action')));
+  expect(call.mock.calls.filter(([m]) => m === 'robot.moveTo')).toHaveLength(2);
+  expect(lines()[0]).toBe('doing Checking…');
 });
 
 test('a move whose answer is lost with the link to svalld goes on by the robot\'s mark, and is through once the mark goes with the robot there', async () => {
@@ -411,9 +427,15 @@ test('a move the daemon refuses at its own check fails at Check, and Check again
   expect(lines()).toEqual(['failed Check: ada is working; interrupt it now']);
   expect(raw(screen.getByTestId('move-step-check'))).toBeUndefined();
   answers = [{ ok: false, refusal: { reason: 'ada is working', action: INTERRUPT_ACTIONS.agent, details: [] } }];
-  call.mockImplementation((method: string) => Promise.resolve(method === 'robot.moveCheck' ? answers[0] : {}));
+  let check!: () => void;
+  const first = new Promise<void>((resolve) => { check = resolve; });
+  call.mockImplementation((method: string) => (method === 'robot.moveCheck' ? first.then(() => answers[0]) : Promise.resolve({})));
   await act(async () => fireEvent.click(screen.getByTestId('move-action')));
   expect(screen.queryByTestId('move-steps')).toBeNull();
+  // the answer from before the move stands for nothing while the check runs
+  expect(screen.queryByTestId('move-ready')).toBeNull();
+  expect(screen.getByTestId('move-checking')).toBeTruthy();
+  await act(async () => check());
   expect(said(screen.getByTestId('move-refusal'))).toEqual(['ada is working']);
 });
 
@@ -638,7 +660,9 @@ test('a refusal with nothing to run checks again', async () => {
   answers = [{ ok: false, refusal: { reason: 'linus-vault is not reachable', action: 'try again when it is awake', details: [] } }, { ok: true, sheet: sheet() }];
   await open(VAULT);
   expect(screen.getByTestId('move-again').textContent).toBe('Check again');
-  await act(async () => fireEvent.click(screen.getByTestId('move-again')));
+  fireEvent.click(screen.getByTestId('move-again'));
+  expect(screen.getByTestId('move-checking')).toBeTruthy();
+  await act(async () => {});
   expect(checks()).toHaveLength(2);
   expect(screen.getByTestId('move-summary')).toBeTruthy();
 });

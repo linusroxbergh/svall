@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MachineId } from '@svall/protocol';
 import type { HomeLink } from '../../src/store/fleet.js';
@@ -48,6 +48,18 @@ describe('the banner of a home this window cannot follow', () => {
     expect(screen.getByTestId('home-banner').querySelector('small')).toBeNull();
     fireEvent.click(screen.getByTestId('home-retry'));
     expect(retryHome).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes no second press while it asks, and says it is trying', async () => {
+    let answer!: () => void;
+    retryHome.mockImplementationOnce(() => new Promise<void>((resolve) => { answer = resolve; }));
+    standingIn({ state: 'unreachable' });
+    render(<HomeBanner />);
+    const button = screen.getByTestId('home-retry') as HTMLButtonElement;
+    fireEvent.click(button);
+    expect([button.textContent, button.disabled]).toEqual(['Trying…', true]);
+    await act(async () => answer());
+    expect([button.textContent, button.disabled]).toEqual(['Try again', false]);
   });
 
   it.each([
