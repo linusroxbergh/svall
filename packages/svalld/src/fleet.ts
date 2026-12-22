@@ -443,10 +443,13 @@ export class Fleet extends EventEmitter<Events> {
   /** Ends every terminal as the app quits: each robot goes dormant with the revive that resumes it, then the
    * tmux server goes, and nothing runs again until the next start resumes what it may, or a robot is opened. */
   async stopAll(): Promise<void> {
-    // the control client's exit would otherwise start a server again, and a poll under way write back what this ends
-    await this.stop();
-    await endAll(this.sleep, this.reviving, this.looked);
-    setImmediate(() => this.emit('stopped'));
+    try {
+      // the control client's exit would otherwise start a server again, and a poll under way write back what this ends
+      await this.stop();
+      await endAll(this.sleep, this.reviving, this.looked);
+    } finally {
+      setImmediate(() => this.emit('stopped'));
+    }
   }
 
   setWorktrees(enabled: boolean): void {

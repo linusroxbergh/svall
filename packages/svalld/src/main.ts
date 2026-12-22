@@ -516,7 +516,12 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
     createRobot: (p) => fleet.createRobot(p),
   });
   if (retro) teardown.push(() => retro.stop());
-  const stop = () => (stopping ??= (async () => { for (const fn of teardown.splice(0).reverse()) await fn(); })());
+  // one that fails keeps none of the rest from stopping, the fleet's last write among them
+  const stop = () => (stopping ??= (async () => {
+    for (const fn of teardown.splice(0).reverse()) {
+      try { await fn(); } catch (e) { log.error(`stop: ${(e as Error).stack ?? String(e)}`); }
+    }
+  })());
   try {
     await fleet.start();
     background.on = true;

@@ -60,7 +60,10 @@ const daemon = await start().catch((e: Error) => {
   else report(`svalld failed to start: ${e.message}`, `svalld failed to start: ${e.stack ?? String(e)}`);
   process.exit(1);
 });
-const shutdown = async (sig: string) => { log.info(`received ${sig}`); await daemon.stop(); process.exit(0); };
+const shutdown = async (sig: string) => {
+  log.info(`received ${sig}`);
+  try { await daemon.stop(); } catch (e) { log.error(`stop: ${(e as Error).stack ?? String(e)}`); } finally { process.exit(0); }
+};
 // the app quit and the fleet has stopped; launchd starts the daemon again only when the app asks
 daemon.whenStopped(() => void shutdown('fleet.stop'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
