@@ -97,7 +97,7 @@ function world(o: {
   let version = 100;
   let snapshots = 0;
   // `hooks` in place of the ones that record
-  type Hooks = Pick<ConstructorParameters<typeof HomeLinks>[0], 'onNotify' | 'onSynced' | 'onLost'>;
+  type Hooks = Pick<ConstructorParameters<typeof HomeLinks>[0], 'onNotify' | 'onSynced' | 'onLost' | 'network'>;
   const links = (connect: Transport = socketTo(workerPaths.linkSock), hooks: Hooks = {}) => {
     const l = new HomeLinks({
       paths: homePaths, store: home, log: o.log ?? silentLogger, release: '1.2.3', machines: () => [entry, spare], connect, dialIn: () => Promise.reject(new Error('no worker here dials in')),
@@ -1049,7 +1049,7 @@ describe('the link', () => {
       tries++;
       if (refuse) throw new SshError(kind, 'ssh could not reach vault', 'what ssh said');
       return socketTo(w.workerPaths.linkSock)(e);
-    });
+    }, { network: () => 'wifi' });
     links.start();
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(tries).toBe(1);
@@ -1061,6 +1061,39 @@ describe('the link', () => {
     refuse = false;
     links.refresh();
     await until(() => expect(links.for(W)?.connected()).toBe(true), 1);
+  });
+
+  it('a link ssh refused is tried once more at a wake, a network change and the end of a move, and after a refusal the network changed under', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const w = world();
+    let net = 'wifi off';
+    let tries = 0;
+    let answer: Promise<void> = Promise.resolve();
+    const links = w.links(async () => {
+      tries++;
+      await answer;
+      throw new SshError('auth', 'ssh could not reach vault', 'what ssh said');
+    }, { network: () => net });
+    const settled = async (n: number) => { await vi.advanceTimersByTimeAsync(10 * 60_000); expect(tries).toBe(n); };
+    links.start();
+    await settled(1);
+    net = 'wifi on';
+    await settled(2);
+    vi.setSystemTime(Date.now() + 600_000);
+    await settled(3);
+    links.released();
+    await settled(4);
+    // the network changes again while ssh still tries over the one before
+    let refuse = () => {};
+    answer = new Promise((r) => { refuse = r; });
+    net = 'ethernet';
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(tries).toBe(5);
+    net = 'wifi on';
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(tries).toBe(5);
+    refuse();
+    await settled(6);
   });
 
   it('refresh restarts the backoff of a link whose stream is open but not linked yet', async () => {

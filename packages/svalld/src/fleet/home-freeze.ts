@@ -11,6 +11,7 @@ import { expandHome, type Paths } from '../paths.js';
 import { classification } from '../api/classify.js';
 import { releaseVersion } from '../release.js';
 import { addEnrol, carriedKb, createMarker, endMove, keyFits, MAX_CARRIED_KB, moveInFlight, phoneOwed, readMarker, servedPhone, TOLD_UNMARKED } from './home-move.js';
+import { watchNetwork } from '../link/network.js';
 import { inFull, loginRefused } from '../link/ssh.js';
 import { keyLine, listedWorkerIds, noLoginFix } from '../placement/workers.js';
 
@@ -47,10 +48,6 @@ export type FreezeDeps = {
   network?: () => string;
 };
 
-// a beat that finds the network changed, or that ran late as after a sleep, asks at once
-const BEAT_MS = 5_000;
-const addresses = (): string => JSON.stringify(Object.values(os.networkInterfaces()).flat().filter((i) => i && !i.internal).map((i) => i!.address).sort());
-
 /** A home that takes no writes while the fleet moves. Until its marker is written a thaw is free, and a driver that goes away is one; from then on only the machine holding the fleet can end it. */
 export class HomeFreeze {
   // `ready` once the freeze has ended, as only then is there a cut for a marker to stand on
@@ -66,6 +63,8 @@ export class HomeFreeze {
   private asking = false;
   // the last ask was a login refused, so the next waits for a wake, a network change, a call-off or the daemon's start
   private refused = false;
+  // a wake or a network change came during the ask in flight, whose refusal may be the old network's
+  private changed = false;
   private stopped = false;
   private beat?: NodeJS.Timeout;
   private enrolling?: () => void;
@@ -249,7 +248,7 @@ export class HomeFreeze {
     });
     // an answer about an earlier move says nothing of the one standing now
     if (this.marker?.id !== asked.id) return;
-    this.refused = refused;
+    this.refused = refused && !this.changed;
     await this.act(this.marker, answer);
   }
 
@@ -289,6 +288,7 @@ export class HomeFreeze {
   private ask(): void {
     if (this.asking) return;
     this.asking = true;
+    this.changed = false;
     // an outcome that could not be written, or that was refused, leaves the marker as it stands, so the asking goes on
     void this.settle('status').catch((e: Error) => {
       this.d.log.error(`how the move ended did not land here: ${e.message}`);
@@ -299,20 +299,14 @@ export class HomeFreeze {
 
   // a network that comes back, or a wake, is asked at once rather than at the end of the wait its absence built up
   private watchNetwork(): void {
-    if (this.beat) return;
-    const network = this.d.network ?? addresses;
-    let [last, seen] = [Date.now(), network()];
-    this.beat = setInterval(() => {
-      const [now, net] = [Date.now(), network()];
-      const back = now - last > 2 * BEAT_MS || net !== seen;
-      [last, seen] = [now, net];
+    this.beat ??= watchNetwork(() => {
       if (this.stopped || !this.marker?.ask || this.moving?.holder) { clearInterval(this.beat); this.beat = undefined; return; }
-      if (!back || (this.askMs === FIRST_ASK_MS && !this.refused)) return;
+      if (this.asking) this.changed = true;
+      if (this.askMs === FIRST_ASK_MS && !this.refused) return;
       clearTimeout(this.timer);
       this.askMs = FIRST_ASK_MS;
       this.ask();
-    }, BEAT_MS);
-    this.beat.unref?.();
+    }, this.d.network);
   }
 
   private async servedAgain(): Promise<void> {

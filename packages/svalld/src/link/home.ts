@@ -18,6 +18,7 @@ import { svallExe } from '../release.js';
 import type { Store } from '../store.js';
 import { shq } from '../text.js';
 import { Inventory, RobotSync, Snapshot } from '../worker/snapshot.js';
+import { watchNetwork } from './network.js';
 import { inFull, loginRefused, SshMaster } from './ssh.js';
 import { answerCall, LinkStream, MAX_LINE } from './stream.js';
 
@@ -82,6 +83,8 @@ type Options = {
   docs?: Pick<HomeDocs, 'push' | 'watch'>;
   /** While the fleet moves to another home: anything from a worker but its running fields stays in its outbox, unacknowledged. */
   held?: () => boolean;
+  /** What this machine's network addresses come to, which changes as a network comes back. */
+  network?: () => string;
 };
 
 /** The far `svall worker link` over this machine's ssh master to the worker. */
@@ -149,6 +152,10 @@ export class WorkerLink {
   private retryMs = FIRST_RETRY_MS;
   // an attempt waits on the transport
   private connecting = false;
+  // ssh refused the last try, so the next waits for `askAgain`, a refresh or the daemon's start
+  private refused = false;
+  // `askAgain` came during the try under way, whose refusal may be the old network's
+  private changed = false;
   private lastWhy?: string;
   private stopped = false;
   // the worker greeted this stream, or the last one if none has opened since
@@ -215,6 +222,12 @@ export class WorkerLink {
     if (this.stream || this.connecting) return;
     clearTimeout(this.retry);
     void this.attempt();
+  }
+
+  /** Tries a link ssh refused once more, as after a wake or a network change; one that waits out a backoff keeps it. */
+  askAgain(): void {
+    if (this.connecting) this.changed = true;
+    else if (this.refused) this.retryNow();
   }
 
   /** The worker's socket appeared: a try that reached no worker, as on a stream only sshd's old listener took, goes again at
@@ -351,6 +364,7 @@ export class WorkerLink {
     let token: string | undefined;
     let conn: Awaited<ReturnType<Transport>>;
     this.connecting = true;
+    this.refused = this.changed = false;
     this.heard = false;
     try {
       // read at each try: issuing a new token replaces the one the worker accepts
@@ -358,7 +372,8 @@ export class WorkerLink {
       if (!token) return this.lost(`no token for ${this.name} in ${this.o.paths.workersFile}`, 'stop');
       conn = await (this.dialsIn ? this.o.dialIn : this.o.connect)(this.entry);
     } catch (e) {
-      return this.lost(inFull(e), loginRefused(e) ? 'wait' : 'retry');
+      this.refused = loginRefused(e) && !this.changed;
+      return this.lost(inFull(e), this.refused ? 'wait' : 'retry');
     } finally {
       this.connecting = false;
     }
@@ -527,7 +542,7 @@ export class WorkerLink {
     this.hook('onLost failed', () => this.o.onLost?.(this.machine));
   }
 
-  // `wait` leaves the next try to a refresh or the daemon's next start
+  // `wait` leaves the next try to `askAgain`, a refresh or the daemon's next start
   private lost(why: string, next: 'retry' | 'wait' | 'stop' = 'retry'): void {
     if (this.stopped) return;
     const held = this.o.store.state.machines?.[this.machine];
@@ -557,6 +572,7 @@ export class HomeLinks {
   private unsubscribe?: () => void;
   private unwatchDocs?: () => void;
   private sockets?: fs.FSWatcher;
+  private network?: NodeJS.Timeout;
   private oversize = false;
   // set while the links run
   private pushSoon?: () => void;
@@ -571,6 +587,7 @@ export class HomeLinks {
     this.pushSoon = pushSoon;
     this.watchSockets();
     this.refresh();
+    this.network = watchNetwork(() => { for (const link of this.links.values()) link.askAgain(); }, this.o.network);
     // every change while a worker is synced reaches it
     this.unsubscribe = this.o.store.subscribe(() => { if ([...this.links.values()].some((l) => l.synced)) pushSoon(); });
     // and every change to the docs, but to the worker whose note it was
@@ -607,6 +624,7 @@ export class HomeLinks {
     this.unsubscribe?.();
     this.unwatchDocs?.();
     this.sockets?.close();
+    clearInterval(this.network);
     for (const link of this.links.values()) link.stop();
     this.queued?.fire();
   }
@@ -643,9 +661,9 @@ export class HomeLinks {
     await Promise.all([...this.links.values()].map((l) => l.settled()));
   }
 
-  /** Every held event comes again, once the move is off. */
+  /** Every held event comes again, once the move is off, and a link ssh refused, which no refresh reached meanwhile, is tried. */
   released(): void {
-    for (const link of this.links.values()) link.released();
+    for (const link of this.links.values()) { link.released(); link.askAgain(); }
   }
 
   /** The workers a call reaches now. */

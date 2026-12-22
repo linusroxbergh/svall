@@ -500,6 +500,29 @@ describe('a frozen home', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('a login refused over a network that changed during the ask is asked once more', async () => {
+    vi.useFakeTimers();
+    try {
+      let net = 'wifi';
+      const pending: ((e: Error) => void)[] = [];
+      const { d } = setup();
+      const freeze = new HomeFreeze({ ...d, network: () => net, ask: () => new Promise<AdoptAnswer>((_, reject) => { pending.push(reject); }) }, marker());
+      const refused = new SshError('host_key', 'ssh could not reach studio');
+      freeze.start();
+      await vi.advanceTimersByTimeAsync(5_000);
+      net = 'ethernet';
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(pending).toHaveLength(1);
+      pending[0](refused);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(pending).toHaveLength(2);
+      pending[1](refused);
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(pending).toHaveLength(2);
+      freeze.stop();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('a beat while an ask hangs starts no second ask, and the next follows that one\'s answer at the first wait', async () => {
     vi.useFakeTimers();
     try {
