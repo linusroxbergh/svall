@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { PassThrough } from 'node:stream';
+import { describe, expect, it, vi } from 'vitest';
 import { PROTOCOL_VERSION } from '@svall/protocol';
 import { askLimits, connectArgs, connectChoice, flagLimits } from '../src/commands/limits.js';
 import { addHost } from '../src/controller/host.js';
@@ -91,6 +92,14 @@ describe('the words of a limit', () => {
     expect(a.asked).toEqual(['trift has 12 cores and 93.8 GB. This fleet may use [11 cores, 92.8 GB], or none: ']);
     expect(await askLimits(said(['none']).q)({ name: 'trift', report })).toEqual({});
     expect(await askLimits(said(['lots', '4,8G']).q)({ name: 'trift', report })).toEqual({ cpus: 4, memoryMb: 8192 });
+  });
+
+  it('leaves no limit when input ends at the question', async () => {
+    const input = new PassThrough();
+    const stdin = vi.spyOn(process, 'stdin', 'get').mockReturnValue(input as never);
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    input.end();
+    try { expect(await askLimits()({ name: 'trift', report: LIMITS as never })).toEqual({}); } finally { stdin.mockRestore(); stderr.mockRestore(); }
   });
 
   it('says why a limit does not hold, and how often the fleet reached it', () => {
