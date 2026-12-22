@@ -1,6 +1,6 @@
 import { PUSH_STATUSES, type PushStatus } from '@svall/protocol';
 import type { Api } from '../api.js';
-import { decode } from './term.js';
+import { decode } from '../base64.js';
 
 export type PushState =
   | { kind: 'unsupported' }
