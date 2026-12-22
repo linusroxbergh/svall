@@ -33,13 +33,18 @@ describe('a file a robot names after an @', () => {
     expect(robotMessage(from, text).split('\n')[1]).toBe('見。/etc/a、~/k！../d？"/b c" a。/../../e "x y/../../z" ".." "~"');
   });
 
+  it('is named by path alone after a space or another @ inside the quotes, and before a line number', () => {
+    const text = '@" /etc/a" @" ~/k" @"\t../d" @".. " @"~ " @..#L1 @a/../..#L1 @~#L1 @" @/etc/b"';
+    expect(robotMessage(from, text).split('\n')[1]).toBe('" /etc/a" " ~/k" "\t../d" ".. " "~ " ..#L1 a/../..#L1 ~#L1 " /etc/b"');
+  });
+
   it('leaves dots, decorators, git revisions and string literals alone', () => {
     const text = '@bob... @Input(...args) @types/node.. @{u}..HEAD @..main @~2 @"hi" $s = @"\nx\n"@ @@ -1,2 +1,2 @@';
     expect(robotMessage(from, text).endsWith(`\n${text}`)).toBe(true);
   });
 
   it('is looked for in linear time', () => {
-    for (const text of ['@'.repeat(250_000), '。@'.repeat(125_000), ' @"'.repeat(80_000), ' @a/..'.repeat(40_000)]) {
+    for (const text of ['@'.repeat(250_000), '。@'.repeat(125_000), ' @"'.repeat(80_000), `@"${' '.repeat(250_000)}`, ' @a/..'.repeat(40_000)]) {
       const began = performance.now();
       robotMessage(from, text);
       expect(performance.now() - began).toBeLessThan(1000);

@@ -7,11 +7,11 @@ const NAME_MAX = 200;
 const oneLine = (s: string, max = Infinity) => s.replace(/\s+/g, ' ').replace(CONTROL, '').slice(0, max);
 
 // Claude Code attaches a file outside its project unasked when a prompt names it after an @; without the @ it asks to read it
-const MENTION = /(^|[\s。、？！])@+(?="?(?:\/|~[/"])|"(?:[^"]*\/)?\.\.[/"])/g;
+const MENTION = /(^|[\s。、？！])@+(?=\/|~[/#]|"[\s@]*(?:\/|~[/"#\s])|"(?:[\s@]*|[^"]*\/)\.\.[/"#\s])/g;
 /** `text` naming the files it would attach by path alone. */
 export const unattached = (text: string): string => text.replace(MENTION, '$1')
   // a path that climbs out, looked for once a word, as a look from each @ is quadratic
-  .replace(/\S+/g, (w) => (/[/@]\.\.\//.test(w) ? w.replace(/(^|[。、？！])@+/g, '$1') : w));
+  .replace(/\S+/g, (w) => (/[/@]\.\.[/#]/.test(w) ? w.replace(/(^|[。、？！])@+/g, '$1') : w));
 
 /** `text` as robot `from`'s message, after a line naming the sender and how to answer it. */
 export const robotMessage = (from: { name: string; id: string }, text: string): string =>
