@@ -124,6 +124,8 @@ export class SshMaster {
   private refs = 0;
   private child?: ChildProcess;
   private atExit?: () => void;
+  // what `masters` holds for this one, until another is opened on its socket
+  private entry?: Promise<SshMaster>;
 
   private constructor(readonly destination: string, readonly socket: string) {}
 
@@ -144,6 +146,7 @@ export class SshMaster {
     const opening = SshMaster.start(o.destination, socket, o.signal).catch((err: unknown) => { masters.delete(socket); throw err; });
     masters.set(socket, opening);
     const master = await opening;
+    master.entry = opening;
     master.refs++;
     return master;
   }
@@ -267,8 +270,10 @@ export class SshMaster {
   /** Lets go of this master; the last holder shuts it down. */
   async close(): Promise<void> {
     if (this.refs > 0 && --this.refs > 0) return;
-    masters.delete(this.socket);
-    await runProcess('ssh', this.argv(['-O', 'exit'], []), { timeoutMs: CONTROL_TIMEOUT });
+    if (masters.get(this.socket) === this.entry) {
+      masters.delete(this.socket);
+      await runProcess('ssh', this.argv(['-O', 'exit'], []), { timeoutMs: CONTROL_TIMEOUT });
+    }
     this.release();
   }
 }
