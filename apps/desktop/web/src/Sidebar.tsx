@@ -9,10 +9,10 @@ import { Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
 import { MachineLine, reviewText } from './indicators.js';
 import { buttonTry, useRefusal } from './frozen.js';
 import { machineOf, type Via } from './placement.js';
-import { robotsOf, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, mainPr, resumeErrorOf, STARRED, statusOf, wantsUser } from './selectors.js';
+import { robotsOf, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, mainPr, resumeErrorOf, STARRED, statusOf, waitsOnPhone, wantsUser } from './selectors.js';
 
-// what a folded island would hide: the robots that want the user
-const attentionIn = (robots: Robot[], f: Pick<FleetState, 'machines'>, via?: Via): number => robots.filter((c) => wantsUser(c, f, via)).length;
+// what a folded island would hide: its unread and blocked robots
+const attentionIn = (robots: Robot[], f: Pick<FleetState, 'machines'>, via?: Via): number => robots.filter((c) => waitsOnPhone(c, f, via)).length;
 
 // a robot dragged out of the list; the type alone is readable while the drag is in flight, the id only on the drop
 const ROBOT_DRAG = 'application/x-svall-robot';
