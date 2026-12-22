@@ -23,8 +23,8 @@ export function flagLimits(o: SetFlags): Limits | undefined {
 
 const suggestion = (r: LimitsReport): string => [r.suggested.cpus && `${r.suggested.cpus} cores`, r.suggested.memoryMb && gb(r.suggested.memoryMb)].filter(Boolean).join(', ');
 
-/** Asks in a terminal with the default filled in: Return takes it, `none` leaves no limit, `11,93G` names another. */
-export const askLimits = (question: (q: string) => Promise<string> = ask): LimitsAsk => async ({ name, report }) => {
+/** Asks in a terminal with the default filled in: Return takes it, `none` or input that ends leaves no limit, `11,93G` names another. */
+export const askLimits = (question: (q: string) => Promise<string> = (q) => ask(q, process.stdin, process.stderr, 'none')): LimitsAsk => async ({ name, report }) => {
   const offered = suggestion(report);
   if (!offered) return undefined;
   for (;;) {

@@ -1,5 +1,6 @@
 import type { Event } from '@svall/protocol';
 import type { Api } from '../api.js';
+import { decode, encode } from '../base64.js';
 
 export type TermEvent = Extract<Event, { event: `term.${string}` }>;
 
@@ -22,13 +23,6 @@ export type TerminalLink = {
 export type LinkDeps = { api(): Api; subscribe(h: (e: TermEvent) => void): () => void };
 
 const encoder = new TextEncoder();
-export const decode = (b64: string): Uint8Array => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-// a paste arrives as one chunk, and spreading it whole overflows the argument limit
-export const encode = (bytes: Uint8Array): string => {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(s);
-};
 
 /** open() paints the pane as it stands and starts the stream; calling it again after a reconnect repaints,
  *  which Safari needs every time it drops the socket on lock. */
@@ -41,11 +35,12 @@ export function linkTerminal(deps: LinkDeps, id: string, screen: Screen): Termin
   return {
     async open() {
       unsubscribe?.();
-      unsubscribe = deps.subscribe((e) => {
+      const own = deps.subscribe((e) => {
         if (e.data.id !== id) return;
         if (e.event === 'term.output') screen.write(decode(e.data.data));
         else paint(e.data.screen);
       });
+      unsubscribe = own;
       try {
         const { cols, rows } = screen;
         const { screen: seed } = await deps.api().call('term.open', { id, cols, rows, lines: 2000 });
@@ -54,8 +49,9 @@ export function linkTerminal(deps: LinkDeps, id: string, screen: Screen): Termin
         // the daemon takes no size from a viewer still opening, so one the screen settled on meanwhile goes now
         if (screen.cols !== cols || screen.rows !== rows) deps.api().fire('term.resize', { id, cols: screen.cols, rows: screen.rows });
       } catch (e) {
-        unsubscribe?.();
-        unsubscribe = undefined;
+        // a newer open may have subscribed meanwhile
+        own();
+        if (unsubscribe === own) unsubscribe = undefined;
         throw e;
       }
     },

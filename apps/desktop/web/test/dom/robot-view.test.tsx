@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { MachineId } from '@svall/protocol';
 import { setAppStore } from '../../src/hooks.js';
+import { readDraft, writeDraft } from '../../src/mobile/draft.js';
 import { figureUrl } from '../../src/portraits.js';
 import { createAppStore, type AppStore } from '../../src/store/index.js';
 import { chr, fleet } from '../fixtures.js';
@@ -684,4 +685,25 @@ test('next opens the robot after this one that waits on the user in its place, a
   expect(history.state).toEqual({ pushed: true });
   expect(screen.getByRole('status').textContent).toContain('Run rm -rf?');
   expect(screen.queryByRole('button', { name: /^Next waiting/ })).toBeNull();
+});
+
+test('a prompt that fails once its view is gone waits in the draft, unless a newer one does', async () => {
+  store.getState().setFleet(fleet());
+  let refuse!: (e: Error) => void;
+  const sendAndLeave = () => {
+    const { unmount } = render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
+    fireEvent.change(screen.getByPlaceholderText('prompt…'), { target: { value: 'run the tests' } });
+    call.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
+    fireEvent.click(screen.getByRole('button', { name: 'send' }));
+    unmount();
+    expect(readDraft('c2')).toBe('');
+  };
+  sendAndLeave();
+  await act(async () => { refuse(new Error('gone')); });
+  expect(readDraft('c2')).toBe('run the tests');
+
+  sendAndLeave();
+  writeDraft('c2', 'newer');
+  await act(async () => { refuse(new Error('gone')); });
+  expect(readDraft('c2')).toBe('newer');
 });

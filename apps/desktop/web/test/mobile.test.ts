@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { needingUser, type Event, type MachineId, type PushStatus, type Robot } from '@svall/protocol';
 import type { Api } from '../src/api.js';
+import { encode } from '../src/base64.js';
 import { answersInline, blockedAsk, nextWaiting, sections, subtitle, waiting, waitingOn } from '../src/mobile/list.js';
 import { linkText } from '../src/mobile/urls.js';
-import { encode, linkTerminal, type Screen } from '../src/mobile/term.js';
+import { linkTerminal, type Screen } from '../src/mobile/term.js';
 import { parseRoute, routePath } from '../src/mobile/route.js';
 import { NO_PAGE, phonesHere } from '../src/phoneText.js';
 import { chr, fleet, isl } from './fixtures.js';
@@ -87,6 +88,29 @@ describe('phone terminal', () => {
     await h.link.open();
     expect(h.screen()).toBe('seed');
     expect(h.viewers()).toBe(1);
+  });
+
+  it('an open that fails after a newer one leaves the newer one streaming', async () => {
+    const handlers = new Set<(e: TermEvent) => void>();
+    const answers: { resolve(v: unknown): void; reject(e: Error): void }[] = [];
+    let painted = '';
+    const link = linkTerminal({
+      api: () => ({ call: () => new Promise((resolve, reject) => { answers.push({ resolve, reject }); }), fire: () => {} }) as unknown as Api,
+      subscribe: (h) => { handlers.add(h); return () => { handlers.delete(h); }; },
+    }, 'c1', { cols: 41, rows: 24, write: (b) => { painted += new TextDecoder().decode(b); }, reset: () => { painted = ''; } });
+    const first = link.open();
+    const second = link.open();
+    answers[0].reject(new Error('gone'));
+    await expect(first).rejects.toThrow('gone');
+    answers[1].resolve({ screen: b64('seed') });
+    await second;
+    for (const h of handlers) h({ event: 'term.output', data: { id: 'c1', data: b64('+more') } });
+    expect(painted).toBe('seed+more');
+
+    const third = link.open();
+    answers[2].reject(new Error('gone'));
+    await expect(third).rejects.toThrow('gone');
+    expect(handlers.size).toBe(0);
   });
 
   it('opens again, and types, on the source the page has turned to', async () => {

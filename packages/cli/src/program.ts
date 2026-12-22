@@ -38,7 +38,10 @@ export function typo(word: string, name: string): boolean {
   return a.slice(1) === b.slice(1) || a.slice(1) === b || a === b.slice(1) || (a[0] === b[1] && a[1] === b[0] && a.slice(2) === b.slice(2));
 }
 
-export function buildProgram(): Command {
+/** The `svall host` command that does for a named machine what this one does here. */
+const FOR_HOST: Record<string, string> = { doctor: 'doctor', version: 'doctor', uninstall: 'remove' };
+
+export function buildProgram(platform: NodeJS.Platform = process.platform): Command {
   const program = new Command('svall')
     .description('Svall fleet control; with no command it opens the app')
     .option('--json', 'machine-readable output')
@@ -65,6 +68,14 @@ export function buildProgram(): Command {
     return connectFor({ home: home(), host: program.opts().host, profile: profile() });
   };
 
+  const onlyHere = (cmd: Command) => {
+    const { host } = program.opts<{ host?: string }>();
+    if (host === undefined || host === 'local') return;
+    const name = cmd === program ? SHIM : `${SHIM} ${cmd.name()}`;
+    const there = FOR_HOST[cmd.name()];
+    throw new Error(`${name} works on this machine only, not on --host ${host}${there ? `; run ${SHIM} host ${there} ${host}` : ''}`);
+  };
+
   program.action(async (profile?: string) => {
     if (profile !== undefined && Object.hasOwn(RETIRED, profile)) throw new Error(RETIRED[profile as keyof typeof RETIRED]);
     const t = profile === undefined ? target() : targetFor(profile);
@@ -72,6 +83,8 @@ export function buildProgram(): Command {
     const meant = profile !== undefined && !fs.existsSync(t.home)
       ? [...program.commands.map((c) => c.name()), 'help'].find((c) => typo(profile, c)) : undefined;
     if (meant) throw new Error(`unknown command ${profile}; did you mean ${meant}? (${SHIM} -p ${profile} makes a fleet by that name)`);
+    onlyHere(program);
+    if (platform !== 'darwin') throw new Error(`the Svall app opens on a Mac only; here, run ${SHIM} status or ${SHIM} doctor`);
     const { launch, realDeps } = await import('./launch.js');
     await launch(t, realDeps());
   });
@@ -86,15 +99,18 @@ export function buildProgram(): Command {
   program.addCommand(browserCommands(connect, json));
   program.addCommand(appCommands(connect, json));
   program.addCommand(mobileCommand(connect, json));
-  program.addCommand(setupCommand(target, json));
-  program.addCommand(agentCommand(target, json));
-  program.addCommand(doctorCommand(target, json));
-  program.addCommand(hostCommands(json, target));
-  program.addCommand(workerCommands(target));
-  program.addCommand(fleetCommands(target, json));
-  program.addCommand(uninstallCommand(json));
-  program.addCommand(connectionInfoCommand(home, json));
-  program.addCommand(versionCommand(json, home));
+  // these reach no daemon through `connect`, so --host cannot route them
+  for (const c of [
+    setupCommand(target, json),
+    agentCommand(target, json),
+    doctorCommand(target, json),
+    hostCommands(json, target),
+    workerCommands(target),
+    fleetCommands(target, json),
+    uninstallCommand(json),
+    connectionInfoCommand(home, json),
+    versionCommand(json, home),
+  ]) program.addCommand(c.hook('preAction', onlyHere));
 
   return program;
 }

@@ -14,7 +14,7 @@ import { editContext, type ContextFlags } from '../context.js';
 import { printResult, table } from '../format.js';
 import { contextOf, resumeFailures, stateOf } from '../render.js';
 import type { There } from './host.js';
-import { int, parseDuration, point } from './parse.js';
+import { int, interruptChoice, point } from './parse.js';
 import { robotId, islandId, machineId, NoMatch } from './resolve.js';
 import { withClient, withFleet } from '../client.js';
 
@@ -157,14 +157,14 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
         });
         return;
       }
-      const interruptAfterMs = interruptAfter === undefined ? undefined : parseDuration(interruptAfter);
+      const interrupt = interruptChoice(interruptAfter);
       await withFleet(connect, async (c, state) => {
         const robot = state.robots[robotId(state, id)];
         // this machine is the home, whose id its own system.info answers; a worker's daemon answers its own, which the fleet lists
         const machine = to === LOCAL ? (await c.call('system.info', {})).machineId : machineId(state, to!);
         const worker = to === LOCAL && state.machines?.[machine];
         if (worker) { refuseMove({ reason: `this terminal is on ${worker.name}`, action: `run this on ${(await c.call('fleet.home', {})).name}`, details: [] }, json()); return; }
-        const params = { id: robot.id, machine, ...(carry && { carry }), ...(interruptAfterMs !== undefined && { interruptAfterMs }), ...(ownWorktree && { ownWorktree }) };
+        const params = { id: robot.id, machine, ...(carry && { carry }), ...interrupt, ...(ownWorktree && { ownWorktree }) };
         const checked = await c.call('robot.moveCheck', params);
         if (!checked.ok) { refuseMove(checked.refusal, json()); return; }
         if (!json()) process.stdout.write(`${sheetLine(checked.sheet, robot.repo && path.basename(robot.repo.mainRoot), to === LOCAL ? homeWord() : state.machines![machine].name)}\n`);

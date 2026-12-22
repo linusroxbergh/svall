@@ -239,6 +239,58 @@ runIf('TerminalHub', () => {
     await waitFor(async () => (await tmux.run('show-options', '-w', '-t', c.tmux!.windowId, 'window-size')).trim() === '');
   });
 
+  it('lets an open go on, and a window stay pinned, when a viewer that holds neither leaves', async () => {
+    const { hub, tmux, c } = await boot();
+    const mode = async () => (await tmux.run('show-options', '-w', '-t', c.tmux!.windowId, '-v', 'window-size')).trim();
+    const v = viewer();
+    let release!: () => void;
+    const seed = vi.spyOn(tmux, 'viewerScreen').mockImplementationOnce(async () => { await new Promise<void>((r) => { release = r; }); return Buffer.from('seed'); });
+    const opening = hub.open(c.id, 41, 24, 10, v);
+    await waitFor(() => seed.mock.calls.length === 1);
+    hub.closeAll(viewer(0, 'phone'));
+    release();
+    expect(Buffer.from(await opening, 'base64').toString()).toBe('seed');
+    const back = vi.spyOn(tmux, 'autoSize');
+    hub.closeAll(viewer(0, 'phone'));
+    expect(back).not.toHaveBeenCalled();
+    expect([hub.viewerCount(c.id), await mode()]).toEqual([1, 'manual']);
+  });
+
+  it('cancels only the open of the viewer that leaves when two are under way, and lets the terminal go with the last', async () => {
+    const { hub, fleet, tmux, c } = await boot();
+    const [a, b] = [viewer(), viewer()];
+    const releases: (() => void)[] = [];
+    vi.spyOn(tmux, 'viewerScreen').mockImplementation(async () => { await new Promise<void>((r) => { releases.push(r); }); return Buffer.from(''); });
+    const output = vi.spyOn(fleet, 'setPaneOutput');
+    const opening = [hub.open(c.id, 41, 24, 10, a), hub.open(c.id, 41, 24, 10, b)];
+    const settled = Promise.allSettled(opening);
+    await waitFor(() => releases.length === 2);
+    hub.closeAll(a);
+    expect(output).not.toHaveBeenCalledWith(c.id, false);
+    for (const r of releases) r();
+    expect((await settled).map((s) => s.status)).toEqual(['rejected', 'fulfilled']);
+    expect(hub.viewerCount(c.id)).toBe(1);
+    hub.closeAll(b);
+    expect(output).toHaveBeenLastCalledWith(c.id, false);
+    await waitFor(async () => (await tmux.run('show-options', '-w', '-t', c.tmux!.windowId, 'window-size')).trim() === '');
+  });
+
+  it('hands the phone width back when the last phone leaves and another phone\'s open fails, an app still watching', async () => {
+    const { hub, tmux, c } = await boot();
+    const [app, a, b] = [viewer(), viewer(0, 'phone'), viewer(0, 'phone')];
+    await hub.open(c.id, 100, 30, 10, app);
+    await hub.open(c.id, 41, 24, 10, a);
+    let fail!: () => void;
+    const seed = vi.spyOn(tmux, 'viewerScreen').mockImplementationOnce(() => new Promise((_, r) => { fail = () => r(new Error('tmux boom')); }));
+    const opening = hub.open(c.id, 41, 24, 10, b);
+    await waitFor(() => seed.mock.calls.length === 1);
+    hub.closeAll(a);
+    fail();
+    await expect(opening).rejects.toThrow('tmux boom');
+    expect(hub.viewerCount(c.id)).toBe(1);
+    await waitFor(async () => (await tmux.run('show-options', '-w', '-t', c.tmux!.windowId, 'window-size')).trim() === '');
+  });
+
   it('rejects opening a dormant robot', async () => {
     const { hub, tmux, store, c } = await boot();
     await tmux.killWindow(c.tmux!.windowId);

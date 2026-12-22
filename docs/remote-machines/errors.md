@@ -1,9 +1,9 @@
 # Blockers, warnings and errors
 
-Every code `svall host`, `svall doctor` and a command run with `--host` can report: what it means and the safe way
-on. The test `packages/cli/test/error-catalogue.test.ts` reads each list below from the code, and fails when the code
-has one this page lacks or this page names one the code does not have. What stops a move is in [the
-checks](placement.md#the-checks).
+Every code `svall host`, `svall fleet join`, `svall fleet home`, `svall doctor` and a command run with `--host` can
+report: what it means and the safe way on. The test `packages/cli/test/error-catalogue.test.ts` reads each list below
+from the code, and fails when the code has one this page lacks or this page names one the code does not have. What stops
+a robot's move is in [the checks](placement.md#the-checks).
 
 `svall host …` prints one line per step, and `--json` one object per step with `step`, `status`, `detail`, `action`
 and, when a command typed on the machine starts the fix, `run`.
@@ -136,6 +136,38 @@ and adds what only this Mac can check. A check that fails makes the command exit
 same `mirror:<key>` rows as `host add` lists ([above](#steps)), counted on one line. They are never things to fix:
 each row that names a `gap` is a part of your agent setup that will not work there yet. `--all` prints every check,
 and lists each of those rows with its name, what it lacks and the one thing to do.
+
+## Fleet home steps
+
+`svall fleet join` and `svall fleet home set`, `retry`, `abort` and `crew-back` run their steps in order and stop at the
+first that fails, with the [statuses](#step-statuses) above. In the table `out` is `set <machine>` and `back` is `set local`.
+What a stopped move leaves standing is in [When a move stops](home.md#when-a-move-stops).
+
+| Step | Command | What it checks or does | When it fails |
+| --- | --- | --- | --- |
+| `fleet` | join | This fleet holds nothing the home's first snapshot would erase. | Join from an empty fleet, as the action names. |
+| `tailscale` | join | This machine's Tailscale runs and is signed in. | Start it or sign in, then join again. |
+| `ssh` | join | An interactive ssh to the home, to accept its host key and log in. | `ssh <destination>` once in a terminal, then join again. |
+| `master` | join | One ssh connection for the rest, which asks nothing. | Install a key there with `ssh-copy-id`, then join again. |
+| `home` | join | The machine there is a fleet's home, on this protocol and on the tailnet, and its daemon answers. | Do what the action says there. |
+| `limits` | join | What the fleet may use of the home, as in `host add`. | It never stops the join. |
+| `enrol` | join | The home issues this machine a token. | Read the `raw`; for a name already taken, join with `--name`. |
+| `worker` | join | `worker.json` is written and this fleet's daemon restarts as the home's worker. | `svall doctor`. |
+| `snapshot` | join | The home's first snapshot arrives within 90 s. | `svall doctor`, and `svall host doctor <home>`. |
+| `checks` | join | Listed only as a warning: what the join found of the home's release was not saved. | Check `~/.config/svall` is writable. |
+| `seed` | join | A home with no agent setup is offered this machine's. | A warning: copy it from Settings → Agent setup. |
+| `check` | out, back, retry, crew-back | What a move needs before anything changes: the daemon's own checks, a login to the other machine, going out that the folder there serves this fleet, and mission control's robots. For retry and crew-back, that there is something to do and the other machine answers. | Do what the action says, then run the command again. |
+| `mission` | out, back | Mission control's robots move ahead. | Fix what the `raw` says and run the command again; `svall fleet home crew-back` brings back those that moved. |
+| `pause` | out, back | The home takes no more writes. | The home thaws; run the command again. |
+| `phone` | out, back | Listed when the old home served the phone: the new one turns the link on. | It does not fail; Settings → Phone says why a link stayed off. |
+| `copy` | out, back | The fleet's files are packed, checked and staged on the machine taking the fleet, which refuses in a folder that does not serve the home as this fleet's worker. | The home thaws; read the `raw`. |
+| `mark` | out, back | The old home writes the marker that keeps it from starting as a home until the move ends. | The move is called off and the home thaws. |
+| `adopt` | out, back, retry | The other machine installs the files and its daemon answers as the home. | `svall fleet home retry` or `svall fleet home abort`; the old home stays frozen until one ends the move. |
+| `join` | out, back, retry | The old home hears the outcome and becomes a worker. | Going out, `svall fleet home retry`. Coming back, this machine keeps telling the old home. |
+| `probe` | out, back, retry | Going out, the new home's first snapshot arrives; coming back, the old home links. | The fleet has moved: `svall doctor`, or `svall host doctor <name>`. |
+| `workers` | out, back, retry | The other workers the move carried link to the new home within 60 s. | A warning: the worker's row under Machines says why. |
+| `crew` | out, back, crew-back | crew-back: mission control's robots come back to the home. In a move that stopped, a warning that they stayed where it sent them. | Fix what it names and run `svall fleet home crew-back` again. |
+| `abort` | abort | The move is called off where that can still be done. | Do what the action says: again in a moment, on the other machine, or `svall fleet home retry` once the fleet has gone. |
 
 ## Limits refused
 

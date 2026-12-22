@@ -7,6 +7,7 @@ const read = (rel: string): string => fs.readFileSync(new URL(rel, import.meta.u
 const CATALOGUE = read('../../../docs/remote-machines/errors.md');
 const SSH = read('../../svalld/src/link/ssh.ts');
 const HOST = read('../src/controller/host.ts');
+const FLEET_HOME = read('../src/controller/home.ts');
 const ON_HOME = read('../src/controller/on-home.ts');
 const DOCTOR = read('../src/commands/doctor.ts');
 const PREFLIGHT = read('../src/commands/preflight.ts');
@@ -30,7 +31,8 @@ function union(text: string, start: string): string[] {
 
 // the codes the code names only in its text, not in a list it exports
 const named = {
-  steps: (text: string) => all(text, /run\.step\('([^']+)'/g),
+  steps: (text: string) => all(text, /run\.step(?:<never>)?\('([^']+)'/g),
+  emitted: (text: string) => all(text, /step: '(\w+)'/g),
   // a setup row's gap names what will not work there, not a check
   checks: (text: string) => [...all(text, /(?<!gap: \{ )name(?::| =) '([^']+)'/g), ...all(text, /(?:failed|unitCheck)\('([^']+)'/g)],
 };
@@ -58,7 +60,8 @@ const CODES: Record<string, () => string[]> = {
   '## Connection errors': () => union(SSH, 'export type SshErrorKind ='),
   '### Step statuses': () => union(HOST, 'export type StepStatus ='),
   // an agent's step and check are named by its kind; Add Machine checks only the agents a move carries
-  '### Steps': () => [...named.steps(HOST), ...[...ON_HOME.matchAll(/step: '(\w+)'/g)].map((m) => m[1]), ...HANDOVER_KINDS],
+  '### Steps': () => [...named.steps(HOST), ...named.emitted(ON_HOME), ...HANDOVER_KINDS],
+  '## Fleet home steps': () => [...named.steps(FLEET_HOME), ...named.emitted(FLEET_HOME)],
   '### Doctor checks': () => [...named.checks(DOCTOR), ...named.checks(PREFLIGHT), ...named.checks(HOST), ...AGENT_KINDS],
 };
 

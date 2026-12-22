@@ -55,6 +55,8 @@ const sheetRefusal = (e: Error, name: string): Failure => {
 
 // a move undone before its commit rejects with the phase it failed at, which the move sheet names
 const failedAt = (e: Error & { data?: Record<string, unknown> }, j: MoveJournal): Error => Object.assign(e, { data: { ...e.data, moveId: j.id, phase: j.phase } });
+// how long a step had, as a sentence says it
+const span = (ms: number): string => (ms % 60_000 ? `${Math.round(ms / 1000)} s` : `${ms / 60_000} min`);
 const keptLine = (root: string, where: string): string =>
   `${root} on ${where} changed during a move that was undone, so it stays as it is, unlocked; save what you need from it and git worktree remove --force it, and the next move there makes a new one`;
 
@@ -258,6 +260,14 @@ export class Placement {
     this.d.log.error(`move ${j.id}: ${error}`);
   }
 
+  // one step of a move on `machine`; `doing` names it when it runs out of time
+  private step<T>(machine: MachineId, method: string, params: unknown, doing: string, timeoutMs: number): Promise<T> {
+    return this.d.links.call<T>(machine, method, params, { timeoutMs }).catch((e: unknown) => {
+      if (e instanceof ApiError && e.code === 'timeout') throw new ApiError('timeout', `${this.name(machine)} did not finish ${doing} in ${span(timeoutMs)}; try again`);
+      throw e;
+    });
+  }
+
   private checkDeps(): CheckDeps {
     const { store, me, links, git, agents, release, homedir, cli } = this.d;
     return { store, me, links, git, agents, release, homedir, fleetHome: this.d.paths.home, terminals: () => this.terminals(), ...(cli && { cli }) };
@@ -341,7 +351,7 @@ export class Placement {
     await this.d.links.call(j.to, 'move.offer', { journal: j });
     if (bundle) await link.sendBlob(ids.bundle, bundle);
     await link.sendBlob(ids.session, session);
-    await this.d.links.call(j.to, 'move.prepare', { id: j.id, blobs }, { timeoutMs: PREPARE_MS });
+    await this.step(j.to, 'move.prepare', { id: j.id, blobs }, `unpacking ${this.robot(j.robotId).name}`, PREPARE_MS);
     fs.rmSync(stage, { recursive: true, force: true });
   }
 
@@ -371,15 +381,25 @@ export class Placement {
     else this.save({ ...j, error: error.message });
   }
 
-  // the terminals the rest closed open again where they were
+  // the terminals the rest closed open again where they were; while an OpenCode server of theirs may still run they stay
+  // dormant and say so, as one resumed beside it would share its database
   private async reopen(j: MoveJournal): Promise<void> {
     const id = j.robotId;
-    await serversLeft(this.restDeps(), j, (x) => this.save(x));
+    const unsure = await serversLeft(this.restDeps(), j, (x) => this.save(x)).then(() => undefined, (e: Error) => {
+      this.d.log.error(`move ${j.id}: ${id} stays dormant: ${e.message}`);
+      return e.message;
+    });
     this.d.store.update((d) => {
       const c = d.robots[id];
       if (!c) return;
       if (c.moving?.id === j.id) delete c.moving;
+      if (unsure === undefined) return;
+      for (const t of j.rest?.stoppedTerminals ?? []) {
+        const slot = t.term === 2 ? c.second : c;
+        if (slot && !slot.tmux) slot.resumeError = `${c.name} stays dormant, as what it ran before the move may still run: ${unsure}`;
+      }
     });
+    if (unsure !== undefined) return;
     for (const t of j.rest?.stoppedTerminals ?? []) {
       await (t.term === 2 ? this.d.fleet.openSecond(id) : this.d.fleet.reviveRobot(id))
         .catch((e: Error) => this.d.log.error(`move ${j.id}: ${id} did not reopen: ${e.message}`));
@@ -391,7 +411,7 @@ export class Placement {
   private async back(j: MoveJournal): Promise<void> {
     try {
       if (j.phase === 'rest') {
-        const r = await this.d.links.call<{ ok: boolean; error?: string }>(j.from, 'move.rest', { journal: j }, { timeoutMs: REST_MS });
+        const r = await this.step<{ ok: boolean; error?: string }>(j.from, 'move.rest', { journal: j }, `bringing ${this.robot(j.robotId).name} to rest`, REST_MS + (j.plan.interruptAfterMs ?? 0));
         if (!r.ok) throw new Error(r.error ?? 'the rest failed');
         j = this.enter(j, 'bundle');
       }
@@ -419,7 +439,7 @@ export class Placement {
     ]);
     receipts.catch(() => {});
     type Bundled = Pick<MoveJournal, 'manifest' | 'branchSha' | 'sessions' | 'rest'> & { robot: Robot; blobs: { bundle?: string; session: string } };
-    const r = await this.d.links.call<Bundled>(j.from, 'move.bundle', { id: j.id }, { timeoutMs: REST_MS });
+    const r = await this.step<Bundled>(j.from, 'move.bundle', { id: j.id }, `packing ${this.robot(j.robotId).name}`, REST_MS);
     const [bundle, session] = await receipts;
     if (bundle?.sha256 !== r.blobs.bundle || session.sha256 !== r.blobs.session) throw new Error(`the files of move ${j.id} did not arrive as they left`);
     // what the worker's rest stopped is what opens here
@@ -624,7 +644,14 @@ export class Placement {
 
   private async finish(j: MoveJournal): Promise<void> {
     const back = j.to === this.d.me;
+    // a mark with an error is a robot that may be closed, which one on its way may not
+    this.d.store.update((d) => {
+      const m = d.robots[j.robotId]?.moving;
+      if (m?.id === j.id) delete m.error;
+    });
     try {
+      // a robot closed once its move stalled has nothing to start; the worktree it left is still locked
+      if (j.phase !== 'release' && !this.d.store.state.robots[j.robotId]) j = this.enter(j, 'release');
       if (j.phase === 'commit') {
         await this.commit(j);
         j = this.enter(j, 'activate');
@@ -692,7 +719,7 @@ export class Placement {
       const s = await this.d.links.call<{ phase: string }>(j.to, 'move.state', { id: j.id });
       if (s.phase === 'done') return undefined;
       if (s.phase !== 'commit' && s.phase !== 'activate') return `${this.name(j.to)} holds nothing prepared for move ${j.id}`;
-      const r = await this.d.links.call<{ ok: boolean; error?: string; asks?: true }>(j.to, 'move.activate', { id: j.id }, { timeoutMs: (this.d.watchMs ?? WATCH_MS) + 60_000 });
+      const r = await this.step<{ ok: boolean; error?: string; asks?: true }>(j.to, 'move.activate', { id: j.id }, `starting ${this.robot(j.robotId).name}`, (this.d.watchMs ?? WATCH_MS) + 60_000);
       if (r.ok && r.asks) this.d.store.update((d) => { if (d.robots[j.robotId]) addLine(d.robots[j.robotId], TRUST_ASKED); });
       return r.ok ? undefined : r.error ?? 'the robot did not start';
     } catch (e) {

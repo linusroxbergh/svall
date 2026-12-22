@@ -72,8 +72,8 @@ const INTERRUPT = '[Request interrupted by user';
 export function interruptedAt(text: string): number | undefined {
   const last = entries(text).filter((e) => e.type === 'user' && !e.isSidechain && !e.isMeta).at(-1);
   const c = last?.message?.content;
-  const said = typeof c === 'string' ? c : c?.find((b) => b.type === 'text')?.text;
-  return said?.startsWith(INTERRUPT) ? Date.parse(last?.timestamp ?? '') || undefined : undefined;
+  const cut = orSkip(() => (typeof c === 'string' ? c : c?.find((b) => b.type === 'text')?.text)?.startsWith(INTERRUPT));
+  return cut ? Date.parse(last?.timestamp ?? '') || undefined : undefined;
 }
 
 export type Pending = { id: string; text: string; at: number };
@@ -110,12 +110,12 @@ const opens = (e: Entry): boolean => {
 };
 
 // the session as lastSaid reads it: what the agent wrote and called, and what opened or cut short a turn
-const turnEvents = (text: string): Event[] => entries(text).filter((e) => !e.isSidechain && !e.isMeta).flatMap((e): Event[] => {
+const turnEvents = (text: string): Event[] => entries(text).filter((e) => !e.isSidechain && !e.isMeta).flatMap((e) => orSkip((): Event[] => {
   if (e.type !== 'assistant') return opens(e) ? [{ kind: 'user', text: '' }] : [];
   const blocks = Array.isArray(e.message?.content) ? e.message.content : [];
   return blocks.flatMap((b): Event[] => (b.type === 'tool_use' ? [{ kind: 'tool', name: b.name ?? 'tool', given: b.input }]
     : b.type === 'text' && b.text?.trim() ? [{ kind: 'agent', text: b.text.trim() }] : []));
-});
+}) ?? []);
 
 export const lastMessageClaude = (text: string): string | undefined => lastSaid(turnEvents(text));
 

@@ -79,7 +79,8 @@ export function createBrowserManager(api: Api, bridge: Bridge, store: AppStore):
       state().webviewState(tab, rest);
       const id = ownerOf(tab);
       const known = id && tabOf(id, tab);
-      if (known && (known.url !== m.url || known.title !== m.title)) api.fire('browser.update', { id, tab, url: m.url, title: m.title });
+      // a url the fleet holds already may be longer than a request may carry
+      if (known && (known.url !== m.url || known.title !== m.title)) api.fire('browser.update', { id, tab, ...(known.url !== m.url && { url: m.url }), title: m.title });
     }
     if (m.type === 'browser.opened') {
       const id = ownerOf(m.from);

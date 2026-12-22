@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Config } from '../../src/config.js';
 import { Fleet } from '../../src/fleet.js';
 import { ProcessTable, killGroup } from '../../src/processes.js';
-import { classifyTerminals, restTerminals, unapproved } from '../../src/placement/rest.js';
+import { restTerminals } from '../../src/placement/rest.js';
 import { silentLogger } from '../../src/log.js';
 import { resolvePaths } from '../../src/paths.js';
 import { Store } from '../../src/store.js';
@@ -117,10 +117,9 @@ runIf(`resting real terminals${hasTmux() ? '' : ' (skipped: tmux is not on PATH)
     await tmux.sendBytes(w.paneId, Buffer.from('\x1a'));
     await waitFor(() => execFileSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).startsWith('T'));
 
-    const classified = classifyTerminals(store.state, await tmux.listWindows(), await ProcessTable.read());
-    expect(unapproved(store.state, classified, {})).toEqual([
-      { code: 'shell_busy', message: `ada's terminal has ${claude} 300 suspended`, robotId: 'c_ada' },
-    ]);
+    expect(await restTerminals({ store, tmux, viewers: { detach: async () => {} }, journal: restJournal() }, { choices: {} })).toEqual({
+      ok: false, blockers: [{ code: 'shell_busy', message: `ada's terminal has ${claude} 300 suspended`, robotId: 'c_ada' }],
+    });
 
     const signals: string[] = [];
     const result = await restTerminals(

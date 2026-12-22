@@ -968,6 +968,20 @@ esac
     expect(ssh.remoteCalls().some((w) => w.includes('cat > "$1"'))).toBe(true);
   });
 
+  it('deletes what an upload that failed left of its archive, and nothing else', async () => {
+    ssh.reply(['uname', '-sm'], { stdout: 'Linux aarch64\n' });
+    ssh.reply(['cat', '/etc/os-release'], { stdout: OS_RELEASE });
+    ssh.reply(['cat > "$1"'], { stderr: 'cat: write error: No space left on device\n', code: 1 });
+    for (const m of ['mkdir', 'rm']) ssh.reply([m], {});
+    ssh.reply(['readlink'], { stdout: `${BASE}/releases/1.2.2\n` });
+    const out = await upgradeHost('trift', { release: archive() }, deps({ registry: registered() }));
+    expect(out.stopped).toBe('upload');
+    expect(JSON.stringify(step('upload').at(-1))).toContain('No space left on device');
+    const calls = ssh.remoteCalls();
+    const upload = calls.find((w) => w.includes('cat > "$1"'))!.at(-1);
+    expect(calls.filter((w) => w[0] === 'rm')).toEqual([['rm', '-f', '--', upload]]);
+  });
+
   it('deletes the archive it uploaded and the release it unpacked once the release is installed, each run only its own', async () => {
     ssh.reply(['uname', '-sm'], { stdout: 'Linux aarch64\n' });
     ssh.reply(['cat', '/etc/os-release'], { stdout: OS_RELEASE });
