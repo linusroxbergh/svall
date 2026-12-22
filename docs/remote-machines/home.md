@@ -216,7 +216,8 @@ A move that stops leaves mission control's robots that went ahead where they wen
 robot, and stays where it runs.
 
 Going out, the Mac asks the server how the move ended, and believes only the machine and the fleet it marked for: a folder
-renamed there, or an ssh name that now leads elsewhere, reads as no answer. Coming back, the server has no route to the Mac, so a
+renamed there, or an ssh name that now leads elsewhere, reads as no answer. A refused login or host key is asked again only after a
+wake or a network change, at least ten minutes after the last refusal, **Call it off** or a start of the Mac's daemon; **Finish the move** asks over a connection of its own. Coming back, the server has no route to the Mac, so a
 server left frozen waits for the Mac to tell it, and the Mac keeps trying. If that Mac is gone for good, nothing on the server ends
 the wait. A Mac whose server is gone for good, wiped or reinstalled waits the same way, as nothing answers there as the machine it marked for: see Limitations.
 

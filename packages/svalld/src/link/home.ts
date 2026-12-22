@@ -18,12 +18,15 @@ import { svallExe } from '../release.js';
 import type { Store } from '../store.js';
 import { shq } from '../text.js';
 import { Inventory, RobotSync, Snapshot } from '../worker/snapshot.js';
-import { inFull, SshMaster } from './ssh.js';
+import { refusedWait, watchNetwork } from './network.js';
+import { inFull, loginRefused, SshMaster } from './ssh.js';
 import { answerCall, LinkStream, MAX_LINE } from './stream.js';
 
-/** How often the home pings a worker; a ping still unanswered at the next beat closes the link. A worker closes a link
- *  silent for three beats, so a change here needs a new PROTOCOL_VERSION. */
+/** How often the home pings a worker. Either end closes a link silent for three beats, so a change here needs a new
+ *  PROTOCOL_VERSION. */
 export const HEARTBEAT_MS = 15_000;
+/** How long nothing may arrive on a link: room for a ping or its pong to pass the parts of a blob queued before it. */
+export const SILENT_MS = 3 * HEARTBEAT_MS;
 const FIRST_RETRY_MS = 1_000;
 const LAST_RETRY_MS = 60_000;
 const PUSH_AFTER_MS = 250;
@@ -80,6 +83,8 @@ type Options = {
   docs?: Pick<HomeDocs, 'push' | 'watch'>;
   /** While the fleet moves to another home: anything from a worker but its running fields stays in its outbox, unacknowledged. */
   held?: () => boolean;
+  /** What this machine's network addresses come to, which changes as a network comes back. */
+  network?: () => string;
 };
 
 /** The far `svall worker link` over this machine's ssh master to the worker. */
@@ -140,7 +145,6 @@ export class WorkerLink {
   // the newest snapshot the worker has taken, and who waits for one
   private taken = 0;
   private takers: { version: number; done(): void }[] = [];
-  private answered = true;
   // who waits in `linked`
   private linkers: ((linked: boolean) => void)[] = [];
   private heartbeat?: NodeJS.Timeout;
@@ -148,6 +152,11 @@ export class WorkerLink {
   private retryMs = FIRST_RETRY_MS;
   // an attempt waits on the transport
   private connecting = false;
+  // ssh refused the last try, so the next waits for `askAgain`, a refresh or the daemon's start
+  private refused = false;
+  private refusedAt = 0;
+  // `askAgain` came during the try under way, whose refusal may be the old network's
+  private changed = false;
   private lastWhy?: string;
   private stopped = false;
   // the worker greeted this stream, or the last one if none has opened since
@@ -214,6 +223,16 @@ export class WorkerLink {
     if (this.stream || this.connecting) return;
     clearTimeout(this.retry);
     void this.attempt();
+  }
+
+  /** Tries a link ssh refused once more, as after a wake or a network change, once `refusedWait` is over; one that waits out a backoff keeps it. */
+  askAgain(): void {
+    if (this.connecting) { this.changed = true; return; }
+    if (!this.refused || this.stopped) return;
+    clearTimeout(this.retry);
+    const wait = refusedWait(this.refusedAt);
+    if (wait) this.retry = setTimeout(() => this.retryNow(), wait);
+    else this.retryNow();
   }
 
   /** The worker's socket appeared: a try that reached no worker, as on a stream only sshd's old listener took, goes again at
@@ -350,18 +369,25 @@ export class WorkerLink {
     let token: string | undefined;
     let conn: Awaited<ReturnType<Transport>>;
     this.connecting = true;
+    this.refused = this.changed = false;
     this.heard = false;
     try {
       // read at each try: issuing a new token replaces the one the worker accepts
       token = tokenFor(this.o.paths, this.machine);
-      if (!token) return this.lost(`no token for ${this.name} in ${this.o.paths.workersFile}`, false);
+      if (!token) return this.lost(`no token for ${this.name} in ${this.o.paths.workersFile}`, 'stop');
       conn = await (this.dialsIn ? this.o.dialIn : this.o.connect)(this.entry);
     } catch (e) {
-      return this.lost(inFull(e));
+      this.connecting = false;
+      this.refused = loginRefused(e);
+      this.refusedAt = Date.now();
+      this.lost(inFull(e), this.refused ? 'wait' : 'retry');
+      if (this.changed) this.askAgain();
+      return;
     } finally {
       this.connecting = false;
     }
     const stream: LinkStream = new LinkStream(conn.stream, {
+      idleMs: SILENT_MS,
       onFrame: (f) => { if (stream === this.stream) this.take(stream, f); },
       onClose: (err) => { if (stream === this.stream) this.closed(err); },
     });
@@ -369,16 +395,7 @@ export class WorkerLink {
     this.stream = stream;
     this.route = conn.via;
     this.token = token;
-    this.answered = true;
-    this.heartbeat = setInterval(() => {
-      if (!this.answered) {
-        this.o.log.error(`${this.name}: a ping went unanswered for ${HEARTBEAT_MS / 1000} s, closing the link`);
-        stream.close();
-        return;
-      }
-      this.answered = false;
-      stream.send({ t: 'ping' });
-    }, HEARTBEAT_MS);
+    this.heartbeat = setInterval(() => stream.send({ t: 'ping' }), HEARTBEAT_MS);
     this.greet(stream);
   }
 
@@ -388,10 +405,7 @@ export class WorkerLink {
 
   private take(stream: LinkStream, f: LinkFrame): void {
     if (f.t === 'hello') return this.greeted(stream, f);
-    if (this.odd) {
-      if (f.t === 'pong') this.answered = true;
-      return;
-    }
+    if (this.odd) return;
     if (!this.peer) {
       this.o.log.error(`${this.name}: ${f.t} before hello, closing the link`);
       stream.close();
@@ -413,7 +427,6 @@ export class WorkerLink {
         this.lastWhy = undefined;
         return;
       case 'pong':
-        this.answered = true;
         return;
       case 'call':
         void answerCall(stream, f, this.o.onCall && ((params) => inCallerNames(this.peer?.names ?? {}, () => this.o.onCall!(f.method, params, this.machine))));
@@ -538,13 +551,15 @@ export class WorkerLink {
     this.hook('onLost failed', () => this.o.onLost?.(this.machine));
   }
 
-  private lost(why: string, again = true): void {
+  // `wait` leaves the next try to `askAgain`, a refresh or the daemon's next start
+  private lost(why: string, next: 'retry' | 'wait' | 'stop' = 'retry'): void {
     if (this.stopped) return;
     const held = this.o.store.state.machines?.[this.machine];
     if (held?.reachable !== false || held.mismatch) this.mark({ name: this.name, reachable: false, since: Date.now(), mismatch: undefined });
-    if (!again) return;
-    if (why !== this.lastWhy) this.o.log.error(`${this.name} is not reachable: ${why}; trying again`);
+    if (next === 'stop') return;
+    if (why !== this.lastWhy) this.o.log.error(`${this.name} is not reachable: ${why}${next === 'wait' ? '' : '; trying again'}`);
     this.lastWhy = why;
+    if (next === 'wait') return;
     this.retry = setTimeout(() => void this.attempt(), this.retryMs);
     this.retryMs = Math.min(this.retryMs * 2, LAST_RETRY_MS);
   }
@@ -566,6 +581,7 @@ export class HomeLinks {
   private unsubscribe?: () => void;
   private unwatchDocs?: () => void;
   private sockets?: fs.FSWatcher;
+  private network?: NodeJS.Timeout;
   private oversize = false;
   // set while the links run
   private pushSoon?: () => void;
@@ -580,6 +596,7 @@ export class HomeLinks {
     this.pushSoon = pushSoon;
     this.watchSockets();
     this.refresh();
+    this.network = watchNetwork(() => { for (const link of this.links.values()) link.askAgain(); }, this.o.network);
     // every change while a worker is synced reaches it
     this.unsubscribe = this.o.store.subscribe(() => { if ([...this.links.values()].some((l) => l.synced)) pushSoon(); });
     // and every change to the docs, but to the worker whose note it was
@@ -616,6 +633,7 @@ export class HomeLinks {
     this.unsubscribe?.();
     this.unwatchDocs?.();
     this.sockets?.close();
+    clearInterval(this.network);
     for (const link of this.links.values()) link.stop();
     this.queued?.fire();
   }
@@ -652,9 +670,9 @@ export class HomeLinks {
     await Promise.all([...this.links.values()].map((l) => l.settled()));
   }
 
-  /** Every held event comes again, once the move is off. */
+  /** Every held event comes again, once the move is off, and a link ssh refused, which no refresh reached meanwhile, is tried. */
   released(): void {
-    for (const link of this.links.values()) link.released();
+    for (const link of this.links.values()) { link.released(); link.askAgain(); }
   }
 
   /** The workers a call reaches now. */

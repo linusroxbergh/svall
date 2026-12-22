@@ -127,7 +127,9 @@ describe('the terminal of a robot on a worker', () => {
 
   it('a viewer whose socket is full misses output and is resynced once it drains, and the link\'s heartbeat is answered meanwhile', async () => {
     vi.useFakeTimers({ toFake: ['setInterval'] });
-    const { w, phone, other } = await linked();
+    const { w, sockets, phone, other } = await linked();
+    let pongs = 0;
+    sockets.at(-1)!.on('data', (c: Buffer) => { pongs += String(c).split('"t":"pong"').length - 1; });
     await w.home.terminals.open('c_1', 40, 12, 2000, phone);
     await w.home.terminals.open('c_1', 120, 40, 2000, other);
     // the worker's end of the link is behind: nothing more goes on it
@@ -138,7 +140,7 @@ describe('the terminal of a robot on a worker', () => {
       vi.advanceTimersByTime(HEARTBEAT_MS);
       await new Promise((r) => setTimeout(r, 100));
     }
-    expect(w.home.links.for(W)?.connected()).toBe(true);
+    expect(pongs).toBe(3);
     expect([...phone.got, ...other.got]).toEqual([]);
     behind.mockRestore();
     await until(() => expect(phone.got).toEqual([resync('$ \n')]));
