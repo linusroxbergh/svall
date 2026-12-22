@@ -45,9 +45,9 @@ final class HostProcessTests: XCTestCase {
         return (steps, code)
     }
 
-    func testAHelperThatCannotLaunchThrowsAndIsReleased() {
+    func testAHelperThatCannotLaunchThrowsAndIsReleased() throws {
         weak var released: LineChild?
-        autoreleasepool {
+        try autoreleasepool {
             let child = LineChild(executable: "/nonexistent/svall", arguments: [])
             released = child
             XCTAssertThrowsError(try child.start())
