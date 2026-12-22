@@ -13,7 +13,7 @@ export type HomeLink = { name: string; state: HomeState; detail?: string; newer?
 
 // the fleet as the daemon last showed it, the listing that hangs off it, and the state of the link itself; `via` is the
 // worker a page stands on while the home is elsewhere, and `home` how a window stands with that home
-export type FleetSliceState = { fleet: FleetState; loaded: boolean; status: Status; resources: ResourceSource[]; via?: Via; home?: HomeLink };
+export type FleetSliceState = { fleet: FleetState; loaded: boolean; status: Status; resources: ResourceSource[]; via?: Via; viaKnown?: true; home?: HomeLink };
 
 export type FleetActions = {
   setFleet(fleet: FleetState): void;
@@ -47,9 +47,10 @@ const only = <T,>(r: Record<string, T>, ok: (key: string) => boolean): Record<st
   const kept = Object.entries(r).filter(([k]) => ok(k));
   return kept.length === Object.keys(r).length ? r : Object.fromEntries(kept);
 };
-// drafts and column folds outlive the page, so they go only on the home's own word: a worker's copy can miss robots
+// drafts and column folds outlive the page, so they go only on the word of a source known to be
+// the home: a worker's copy can miss robots
 const forgotten = (s: App, fleet: FleetState, storage?: AppStorage) => {
-  if (s.via && (!s.via.online || s.via.served)) return {};
+  if (!s.viaKnown || (s.via && (!s.via.online || s.via.served))) return {};
   const askDrafts = only(s.askDrafts, (id) => id in fleet.robots);
   const sections = only(s.sections, (k) => !k.startsWith(COLUMN_SECTION) || fleet.columns.some((c) => COLUMN_SECTION + c.id === k));
   if (askDrafts !== s.askDrafts) storage?.setAskDrafts(askDrafts);
@@ -94,7 +95,7 @@ export const createFleetSlice = (storage?: AppStorage): StateCreator<App, [], []
     set((s) => ({ fleet, ...pruned(s, fleet) }));
   },
   setStatus: (status) => set({ status }),
-  setVia: (via) => set({ via }),
+  setVia: (via) => set({ via, viaKnown: true }),
   setHome: (home) => set({ home }),
   // a listing without the chosen source has nothing to show under it: the rail falls back to its first; a chosen tier is always there
   setResources: (resources) => set((s) => ({ resources, resourcesWhere: whereTier(s.resourcesWhere) || resources.some((r) => r.rootId === s.resourcesWhere) ? s.resourcesWhere : undefined })),

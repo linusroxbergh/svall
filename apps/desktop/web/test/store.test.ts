@@ -48,6 +48,11 @@ describe('store', () => {
     f.robots.c0.tmux = undefined;
     f.robots.c1.machine = VAULT;
     const store = createAppStore(mem);
+    // until the daemon says whether it is the home, its fleet may be a worker's copy
+    store.getState().setFleet(f);
+    expect(mem.drafts).toHaveProperty('gone');
+    expect(mem.sections).toHaveProperty(['board.column.k_gone']);
+    store.getState().setVia(undefined);
     store.getState().setFleet(f);
     expect(store.getState().askDrafts).toEqual({ c0: 'dormant', c1: 'away' });
     expect(store.getState().sections).toEqual({ [column]: { shut: true }, 'robot.note': { height: 180 } });
