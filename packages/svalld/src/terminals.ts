@@ -51,10 +51,10 @@ export class TerminalHub {
   private writes = new Map<string, Promise<void>>();
   // robots whose tmux window a viewer has pinned to manual sizing
   private pinned = new Set<string>();
-  // how often each viewer was let go of whole, and of each terminal: a wait to rejoin, or an open, begun before the
-  // last time must not go on
+  // the opens under way; one its viewer closes goes from here, and must not go on
+  private opening = new Set<{ id: string; viewer: Viewer }>();
+  // how often each viewer was let go of whole: a wait to rejoin begun before the last time must not go on
   private closes = new WeakMap<Viewer, number>();
-  private closed = new WeakMap<Viewer, Map<string, number>>();
   // viewers whose socket held DRAIN_LIMIT unsent and has not drained to REJOIN_AT, and the terminals they missed output of
   private behind = new Map<Viewer, Set<string>>();
   // on the home: the terminals viewers here hold on placed robots, and on either side the last lines the machine a robot
@@ -87,22 +87,23 @@ export class TerminalHub {
     const c = this.fleet.live(id);
     let set = this.viewers.get(id);
     if (!set) { set = new Set(); this.viewers.set(id, set); }
-    // the viewer can leave while tmux is answering; resuming against a set close() already dropped
-    // would stream to nobody and re-pin a window close() has just handed back
-    const closed = this.closed.get(viewer)?.get(id);
-    const current = () => this.viewers.get(id) === set && this.closed.get(viewer)?.get(id) === closed;
+    // the viewer can leave while tmux is answering; going on would stream to nobody and re-pin a window close() has
+    // just handed back
+    const mine = { id, viewer };
+    this.opening.add(mine);
     try {
       await this.resizeFor(viewer, id, c.tmux.windowId, cols, rows);
-      if (!current()) throw new Gone(id);
+      if (!this.opening.has(mine)) throw new Gone(id);
       this.fleet.setPaneOutput(id, true);
       const screen = (await this.tmux.viewerScreen(c.tmux.paneId, Math.min(lines, viewer.lines ?? lines))).toString('base64');
       // joining only now: output emitted while capture ran is already in the screen, so it must not also stream.
-      if (!current()) throw new Gone(id);
+      if (!this.opening.has(mine)) throw new Gone(id);
       set.add(viewer);
+      this.opening.delete(mine);
       return screen;
     } catch (e) {
-      if (current() && set.size === 0) { this.viewers.delete(id); this.fleet.setPaneOutput(id, false); }
-      if (!this.viewers.get(id)) this.unpin(id);
+      this.opening.delete(mine);
+      this.dropIfUnheld(id);
       throw e;
     }
   }
@@ -173,17 +174,23 @@ export class TerminalHub {
 
   close(id: string, viewer: Viewer): void {
     this.far?.close(id, viewer);
-    const closed = this.closed.get(viewer) ?? new Map<string, number>();
-    this.closed.set(viewer, closed.set(id, (closed.get(id) ?? 0) + 1));
-    const set = this.viewers.get(id);
-    if (!set) return;
-    set.delete(viewer);
-    const lastPhone = viewer.kind === 'phone' && ![...set].some((v) => v.kind === 'phone');
-    if (set.size === 0 || lastPhone) this.unpin(id);
-    if (set.size === 0) {
-      this.viewers.delete(id);
-      this.fleet.setPaneOutput(id, false);
-    }
+    let held = this.viewers.get(id)?.delete(viewer) ?? false;
+    for (const o of this.opening) if (o.id === id && o.viewer === viewer) held = this.opening.delete(o);
+    // every socket that closes comes through here, for terminals it never opened too
+    if (!held) return;
+    if (viewer.kind === 'phone' && !this.holders(id).some((v) => v.kind === 'phone')) this.unpin(id);
+    this.dropIfUnheld(id);
+  }
+
+  // who watches a terminal, or is opening it
+  private holders(id: string): Viewer[] {
+    return [...(this.viewers.get(id) ?? []), ...[...this.opening].filter((o) => o.id === id).map((o) => o.viewer)];
+  }
+
+  private dropIfUnheld(id: string): void {
+    if (this.holders(id).length) return;
+    if (this.viewers.delete(id)) this.fleet.setPaneOutput(id, false);
+    this.unpin(id);
   }
 
   closeAll(viewer: Viewer): void {
