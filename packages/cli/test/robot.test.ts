@@ -95,7 +95,7 @@ function caller(who: string): void {
   if (who === 'no terminal') process.stdin.isTTY = false;
   else vi.stubEnv(who, '1');
 }
-afterEach(() => { process.stdin.isTTY = stdinTTY; });
+afterEach(() => { process.stdin.isTTY = stdinTTY; vi.unstubAllEnvs(); });
 
 describe('robot new --command', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
@@ -210,27 +210,29 @@ describe('robot update --note-file', () => {
 
 describe('the guard with the setting off', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
-  const note = async (cwd: string, file: string) => {
+  const note = async (file: string) => {
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    const client = { call: async (m: string) => (m === 'state.get' ? { islands: {}, robots: { c_a: { ...base, cwd } }, home: { cwd: '/crew' }, svallPermissions: false } : base), close() {} };
+    const client = { call: async (m: string) => (m === 'state.get' ? { islands: {}, robots: { c_a: base }, svallPermissions: false } : base), close() {} };
     await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['update', 'c_a', '--note-file', file], { from: 'user' });
   };
 
-  it("holds in mission control, whose folder has rules of its own, and for a rule on that command alone", async () => {
+  it("holds for any agent, whose folder may have rules of its own, and for a script once a rule allows that command", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-'));
     const file = path.join(dir, 'note.md');
     fs.writeFileSync(file, 'text');
     vi.stubEnv('CLAUDE_CONFIG_DIR', dir);
     vi.stubEnv('CODEX_HOME', dir);
-    caller('SVALL_ROBOT_ID');
-    vi.stubEnv('SVALL_ROBOT_ID', 'c_a');
-    await expect(note('/crew', file)).rejects.toThrow(/only reads \/dev\/stdin/);
-    await note('/work', file);
+    for (const who of AGENT_ENV) {
+      caller(who);
+      await expect(note(file), who).rejects.toThrow(/only reads \/dev\/stdin for an agent/);
+    }
+    caller('no terminal');
+    await note(file);
     const allow = (rule: string) => fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ permissions: { allow: [rule] } }));
     allow('Bash(svall status:*)');
-    await note('/work', file);
+    await note(file);
     allow('Bash(svall robot update:*)');
-    await expect(note('/work', file)).rejects.toThrow(/only reads \/dev\/stdin/);
+    await expect(note(file)).rejects.toThrow(/only reads \/dev\/stdin/);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
@@ -646,6 +648,7 @@ describe('robot move to a machine', () => {
   });
 
   it('sends the interrupt and the credential files chosen, and phrases what else the sheet says', async () => {
+    person();
     const d = daemon({
       check: { ok: true, sheet: { ...sheet, sessionBytes: 0, branch: 'kanban', commits: 1, changedFiles: 0, untrackedFiles: 0, clone: 'warm', stays: [], interrupts: true, question: true, converts: { main: '/Users/ada/code/svall', branch: 'kanban', changed: 1 } } },
     });

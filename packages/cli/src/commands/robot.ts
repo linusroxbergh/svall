@@ -43,16 +43,15 @@ const callerRobot = (): string | undefined => process.env.SVALL_ROBOT_ID ?? proc
 // what Claude Code, Codex and OpenCode set in the shells their tools run
 const AGENT_ENV = ['CLAUDECODE', 'CODEX_THREAD_ID', 'OPENCODE', 'AI_AGENT'];
 
-/** Refuses `what` to any caller but a person at a terminal while the allow rules let agents run svall without asking. */
+/** Refuses `what` to any caller but a person at a terminal while allow rules may let agents run svall without asking. */
 function personOnly(what: string, state: FleetState, verb: 'new' | 'update' | 'move'): void {
-  const by = callerRobot();
-  if (process.stdin.isTTY === true && !by && !AGENT_ENV.some((k) => process.env[k])) return;
-  // mission control's folder carries rules of its own, whatever the setting
-  const home = state.home && expandHome(state.home.cwd);
-  const crew = verb !== 'new' && home !== undefined && (process.cwd() === home || (!!by && state.robots[by]?.cwd === home));
+  const agent = !!callerRobot() || AGENT_ENV.some((k) => process.env[k]);
+  if (process.stdin.isTTY === true && !agent) return;
+  // mission control's folder allows its agents these two, whatever the setting, the fleet they name or the folder they are in
+  const always = agent && verb !== 'new';
   // the rules hold for every fleet on this machine, so one with the setting off does not lift them
-  if (!(state.svallPermissions || crew || svallUnprompted(path.join(claudePaths().dir, 'settings.json'), codexPaths().dir, verb))) return;
-  throw new Error(`${what} while agents run svall without asking; run it in a terminal of your own outside Svall${state.svallPermissions && !crew ? ', or turn that off in Settings' : ''}`);
+  if (!(always || state.svallPermissions || svallUnprompted(path.join(claudePaths().dir, 'settings.json'), codexPaths().dir, verb))) return;
+  throw new Error(`${what} ${always ? 'for an agent' : 'while agents run svall without asking'}; run it in a terminal of your own outside Svall${state.svallPermissions && !always ? ', or turn that off in Settings' : ''}`);
 }
 
 function askingRobot(): string {

@@ -7,9 +7,11 @@ const NAME_MAX = 200;
 const oneLine = (s: string, max = Infinity) => s.replace(/\s+/g, ' ').replace(CONTROL, '').slice(0, max);
 
 // Claude Code attaches a file outside its project unasked when a prompt names it after an @; without the @ it asks to read it
-const MENTION = /(^|\s)@+(?=["/~]|\S*\.\.)/g;
+const MENTION = /(^|[\s。、？！])@+(?="?(?:\/|~[/"])|"(?:[^"]*\/)?\.\.[/"])/g;
 /** `text` naming the files it would attach by path alone. */
-export const unattached = (text: string): string => text.replace(MENTION, '$1');
+export const unattached = (text: string): string => text.replace(MENTION, '$1')
+  // a path that climbs out, looked for once a word, as a look from each @ is quadratic
+  .replace(/\S+/g, (w) => (/[/@]\.\.\//.test(w) ? w.replace(/(^|[。、？！])@+/g, '$1') : w));
 
 /** `text` as robot `from`'s message, after a line naming the sender and how to answer it. */
 export const robotMessage = (from: { name: string; id: string }, text: string): string =>
@@ -40,7 +42,7 @@ const plain = (s: string) => unattached(s.replace(/\r\n?/g, '\n').replace(CONTRO
 export const says = (text: string): string => plain(text).slice(0, 80);
 
 /** Whether `text` is the request a report knows by its head. */
-export const saysIn = (r: { says?: string }, text: string): boolean => !r.says || plain(text).includes(r.says);
+export const saysIn = (r: { says?: string }, text: string): boolean => !r.says || plain(text).includes(unattached(r.says));
 
 /** Whether `c`'s newest prompt is the request a report is owed on. An agent takes a prompt sent mid-turn into that turn,
  *  Claude Code and Codex under the turn's id, OpenCode under one of its own; a robot's message or svalld's line so taken

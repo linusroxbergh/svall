@@ -423,7 +423,8 @@ one you turn off it takes them out:
   model or the session it resumes, attach a file with `@` to a `/command` in
   its `--run`, give `svall robot update --note-file` a file other than
   `/dev/stdin`, or give `svall robot move` a `--carry`. Turning it off in
-  Settings takes the rules out.
+  Settings takes the rules out; the last two stay refused to agents, as
+  mission control's folder has rules of its own.
 
 A change to the Claude Code or Codex file keeps a `.bak-<time>` copy, the
 newest three per file. Setup and uninstall rewrite the file only when its

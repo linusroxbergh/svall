@@ -28,9 +28,28 @@ describe('a file a robot names after an @', () => {
     expect(robotMessage(from, text).endsWith(`\n${text}`)).toBe(true);
   });
 
+  it('is named by path alone after the CJK stops Claude Code takes a mention after, and in quotes', () => {
+    const text = '見。@/etc/a、@~/k！@../d？@"/b c" @a。/../../e @"x y/../../z" @".." @"~"';
+    expect(robotMessage(from, text).split('\n')[1]).toBe('見。/etc/a、~/k！../d？"/b c" a。/../../e "x y/../../z" ".." "~"');
+  });
+
+  it('leaves dots, decorators, git revisions and string literals alone', () => {
+    const text = '@bob... @Input(...args) @types/node.. @{u}..HEAD @..main @~2 @"hi" $s = @"\nx\n"@ @@ -1,2 +1,2 @@';
+    expect(robotMessage(from, text).endsWith(`\n${text}`)).toBe(true);
+  });
+
+  it('is looked for in linear time', () => {
+    for (const text of ['@'.repeat(250_000), '。@'.repeat(125_000), ' @"'.repeat(80_000), ' @a/..'.repeat(40_000)]) {
+      const began = performance.now();
+      robotMessage(from, text);
+      expect(performance.now() - began).toBeLessThan(1000);
+    }
+  });
+
   it('still lets a report know its request', () => {
     const text = 'look at @/etc/a first';
     expect(saysIn({ says: says(text) }, robotMessage(from, text))).toBe(true);
+    expect(saysIn({ says: text }, robotMessage(from, text))).toBe(true);
   });
 });
 
