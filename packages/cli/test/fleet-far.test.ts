@@ -63,8 +63,12 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); cleanHomes(); });
 
+// this folder as a worker of the home the move leaves
+const serving = () => fs.writeFileSync(resolvePaths(home).workerFile, JSON.stringify({ homeMachineId: MAC, fleetId: FLEET, token: 'b'.repeat(48), homeName: 'mac' }));
+
 // the archive of a move to this machine, staged here
 async function stagedHere() {
+  serving();
   const w = await world();
   await w.mac.daemon.stop();
   const me = machineId();
@@ -76,7 +80,6 @@ async function stagedHere() {
 
 describe('what the far machine runs for a driver', () => {
   const ASKED = ['--asker', MAC, '--fleet', FLEET];
-  const serving = () => fs.writeFileSync(resolvePaths(home).workerFile, JSON.stringify({ homeMachineId: MAC, fleetId: FLEET, token: 'b'.repeat(48), homeName: 'mac' }));
 
   it('status: an id never heard of, from the home this folder serves, is refused for good, and says so', async () => {
     serving();

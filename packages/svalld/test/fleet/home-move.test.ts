@@ -236,14 +236,14 @@ describe('staging', () => {
     ['serves another fleet', { homeMachineId: MAC, fleetId: '0d9e8f7a-6b5c-4d3e-8f1a-2b3c4d5e6f71', token: TOKEN, homeName: 'mac' }],
     ['serves another home', { homeMachineId: STUDIO, fleetId: FLEET, token: TOKEN, homeName: 'other' }],
     ['serves no home', undefined],
-  ])('refuses a folder that %s, and changes none of its files', async (_what, worker) => {
+  ])('refuses a folder that %s, changes none of its files and leaves no archive there', async (_what, worker) => {
     const w = await world();
     if (worker) fs.writeFileSync(w.studio.paths.workerFile, JSON.stringify(worker));
     else fs.rmSync(w.studio.paths.workerFile);
     const before = fs.readFileSync(w.studio.paths.state, 'utf8');
     await expect(stageAdopt(w.studio.deps, ID, w.archive.sha256, w.archive.bytes)).rejects.toThrow(`does not serve mac as a worker of fleet ${FLEET}`);
     expect(fs.readFileSync(w.studio.paths.state, 'utf8')).toBe(before);
-    expect(fs.existsSync(path.join(adoptDir(w.studio.paths, ID), 'incoming'))).toBe(false);
+    expect(fs.existsSync(adoptDir(w.studio.paths, ID))).toBe(false);
   });
 
   it('refuses a machine another fleet here reaches over ssh, before anything is marked, and leaves its record', async () => {

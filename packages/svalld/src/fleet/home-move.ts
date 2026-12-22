@@ -209,7 +209,11 @@ export function stageAdopt(d: AdoptDeps, id: HomeMoveId, sha256: string, archive
     if (manifest.id !== id) throw new Error(`the archive is of move ${manifest.id}, not ${id}`);
     if (manifest.to !== d.me) throw new Error(`the archive is for machine ${manifest.to}, not this one`);
     // the install replaces this folder's files, so it must be the one that serves the home the fleet leaves
-    if (!servesAsker(p, { machine: manifest.from, fleetId: manifest.fleetId })) throw new Error(`${p.home} does not serve ${manifest.record.name} as a worker of fleet ${manifest.fleetId}`);
+    if (!servesAsker(p, { machine: manifest.from, fleetId: manifest.fleetId })) {
+      // it holds the fleet's keys, and an abort answers for no folder that does not serve the asker
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw new Error(`${p.home} does not serve ${manifest.record.name} as a worker of fleet ${manifest.fleetId}`);
+    }
     refuseShared(d, manifest);
     fs.renameSync(incoming, path.join(dir, 'incoming'));
     enter(p, id, 'staged');
