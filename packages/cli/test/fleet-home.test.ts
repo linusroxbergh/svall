@@ -67,7 +67,7 @@ beforeEach(() => {
 afterEach(() => { disarmCrash(); cleanHomes(); });
 afterAll(() => { expect(POINTS_OF.driver.filter((p) => !crashesFired().has(p))).toEqual([]); });
 
-function outDeps(far: (line: string, input?: string) => { code: number; stdout: string; stderr?: string } | Promise<{ code: number; stdout: string; stderr?: string }>, o: Parameters<typeof daemon>[0] = {}) {
+function outDeps(far: (line: string, input?: string) => { code: number; stdout: string; stderr?: string } | Promise<{ code: number; stdout: string; stderr?: string }>, o: Parameters<typeof daemon>[0] = {}, serves: object = { role: 'worker', worker: { fleetId: FLEET } }) {
   const registry = MachineRegistry.load();
   const entryId = STUDIO;
   registry.put(entryId, STUDIO_RECORD as never);
@@ -78,6 +78,7 @@ function outDeps(far: (line: string, input?: string) => { code: number; stdout: 
     run: async (argv: string[], opts?: { input?: string }) => {
       const line = argv.join(' ');
       if (line.includes('connection-info')) return { code: 0, signal: null, stdout: JSON.stringify(FAR_INFO(entryId)), stderr: '' };
+      if (/ version --json$/.test(line)) return { code: 0, signal: null, stdout: JSON.stringify({ machineId: entryId, release: '1.0.0', ...serves }), stderr: '' };
       const r = await far(line, opts?.input);
       return { signal: null, stderr: '', ...r };
     },
@@ -264,6 +265,33 @@ describe('fleet home set <machine>: its steps as NDJSON', () => {
     }, close: () => {} } as unknown as Client);
     expect((await moveHomeOut('studio', deps)).result).toBe('ready');
     expect(readMarker(resolvePaths(home))?.enrol).toBeDefined();
+  });
+
+  it('a daemon that refuses the outcome ends the join at once, in its words, with nothing written past it', async () => {
+    const { deps, started } = outDeps(happy);
+    const client = await deps.client();
+    deps.client = () => Promise.resolve({ ...client, call: (m: never, p: never) => {
+      const params = p as Called['params'];
+      if (params.op === 'mark') putMarker(resolvePaths(home), params.marker!);
+      if (params.op === 'join') return Promise.reject(new ApiError('frozen', 'only the run that started this move ends it, with its key'));
+      return client.call(m, p);
+    }, close: () => {} } as unknown as Client);
+    expect((await moveHomeOut('studio', deps)).stopped).toBe('join');
+    expect(failed()).toMatchObject({ step: 'join', action: 'svall fleet home retry', raw: 'only the run that started this move ends it, with its key' });
+    expect(readMarker(resolvePaths(home))?.enrol).toBeUndefined();
+    expect(started()).toBe(0);
+  });
+
+  it.each([
+    ['another fleet', { role: 'worker', worker: { fleetId: crypto.randomUUID() } }],
+    ['no home', { role: 'home', fleetId: FLEET }],
+  ])('a folder there that serves %s stops the move at its check, with nothing frozen or sent', async (_what, serves) => {
+    const lines: string[] = [];
+    const { deps, called } = outDeps((line) => { lines.push(line); return happy(line); }, {}, serves);
+    await moveHomeOut('studio', deps);
+    expect(failed()).toMatchObject({ step: 'check', detail: 'studio does not serve this fleet' });
+    expect(called.some((c) => c.method === 'fleet.freeze')).toBe(false);
+    expect(lines.some((l) => l.includes('--stage'))).toBe(false);
   });
 
   it('the mark holds the hash of a key only the driver\'s journal holds, and the join carries that key', async () => {

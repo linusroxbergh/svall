@@ -219,7 +219,7 @@ export function mirrorCalls(o: MirrorHomes & {
       try {
         if ((await b.got).sha256 !== b.sha256) throw new Error('the agent setup did not arrive as it left');
         await unpack(path.join(b.dir, 'mirror.tar'), path.join(b.dir, 'blob'));
-        const unlock = await lockAgentFiles(o.homedir, b.abandon.signal);
+        const unlock = await lockAgentFiles(o.homedir, b.abandon.signal, o.log);
         let done: Awaited<ReturnType<typeof applyMirror>>;
         try {
           // an older push would put back what a later one took away

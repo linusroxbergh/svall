@@ -6,11 +6,11 @@ import { z } from 'zod';
 import { AdoptAnswer, ApiError, CONFIG_WORD, crewAway, FleetId, homeMoveStands, INTERRUPT_ACTIONS, keyLabel, keyMask, MachineId, MachineRecord, PROTOCOL_VERSION, STATE_SCHEMA_VERSION, WorkerFile, type Enrolment, type FleetState, type HomeDelivery, type HomeFacts, type HomeManifest, type HomeMoveId, type HomeMoving, type HomeSheet, type Refusal } from '@svall/protocol';
 import { readFleetConfig } from '@svall/svalld/config';
 import { HomeCrash, homePoint } from '@svall/svalld/failpoints';
-import { markedThere } from '@svall/svalld/fleet/home-far';
+import { farSvall, markedThere } from '@svall/svalld/fleet/home-far';
 import { abortAdopt, adoptDir, carriedWorkers, driverAdoptKey, driverKey, enter, installAdopt, journalLines, markKey, MAX_ARCHIVE, mintAdoptKey, moveOutcome, oldHomeName, owe, packFleet, readManifest, readMarker, readOwed, stageAdopt, writeEnrol, type AdoptDeps, type Asker, type HomeDaemon } from '@svall/svalld/fleet/home-move';
 import { newHomeMoveId } from '@svall/svalld/ids';
 import { kickstart } from '@svall/svalld/launchd';
-import { remoteConnectionInfo } from '@svall/svalld/link/connection-info';
+import { farFleet, remoteConnectionInfo } from '@svall/svalld/link/connection-info';
 import { realRun, stopUnit } from '@svall/svalld/linux/service';
 import { serveAsWorker, svalldUnitName, unitDirOf } from '@svall/svalld/linux/setup';
 import { dialSocket, dialSocketTooLong, fleetHomeOfSocket, resolvePaths, type Paths } from '@svall/svalld/paths';
@@ -312,13 +312,11 @@ const driverJournal = (paths: Paths, id: string, phase: string, data?: object): 
 const askedBy = (asker: Asker): string[] => ['--asker', asker.machine, '--fleet', asker.fleetId];
 const oldHome = (owed: HomeDelivery): Asker => ({ machine: owed.from, fleetId: owed.fleetId });
 
-const farCommand = (svallBase: string, fleetHome: string, args: string[]): string[] => ['env', shq(`SVALL_HOME=${fleetHome}`), shq(svallExe(svallBase)), '--json', ...args.map(shq)];
-
 // what the far machine did not do of a move, by the command it was asked
 const FAR_DID: Record<string, string> = { adopt: 'did not take the fleet', status: 'did not say how the move stands', abort: 'did not call the move off' };
 
 async function farAnswer(master: SshMaster, o: { svallBase: string; fleetHome: string; name: string }, args: string[], input?: string): Promise<AdoptAnswer> {
-  const r = await master.run(farCommand(o.svallBase, o.fleetHome, args), { timeoutMs: STEP_MS, ...(input !== undefined && { input }) });
+  const r = await master.run(farSvall(o.svallBase, o.fleetHome, args), { timeoutMs: STEP_MS, ...(input !== undefined && { input }) });
   if (r.code === 255 || r.code === null) throw new SshError('unreachable', `the connection to ${o.name} went away`);
   const parsed = AdoptAnswer.safeParse((() => { try { return JSON.parse(r.stdout) as unknown; } catch { return undefined; } })());
   if (!parsed.success) {
@@ -478,6 +476,8 @@ export function moveHomeOut(machine: string, d: MoveDeps, o: CrewChoice = {}): P
         // the fleet there by the folder it answers from: its profile there need not be the one it has here
         const there = workerProfile(paths, to) ?? farProfile(d.target);
         farHome = (await remoteConnectionInfo(master, entry, { ...(there && there !== PRIVATE && { profile: there }) })).fleetHome;
+        // by its worker.json: a worker's own fleet.json may go by another id
+        await farFleet(master, { svall: ['env', shq(`SVALL_HOME=${farHome}`), shq(svallExe(entry.record.svallBase))], name, ssh, machine: to, fleetId, as: 'worker', timeoutMs: STEP_MS });
         await checkCrew(client, id, to, o, `svall fleet home set ${name}`);
         return { value: undefined, detail: `${c.sheet.here} robots stay here, ${c.sheet.there} on ${name}${lacking(c.sheet, name)}${waiting(c.sheet, name)}` };
       });
@@ -550,7 +550,13 @@ async function finishOut(run: Runner, d: MoveDeps, client: Client, paths: Paths,
     if (enrol) {
       const key = driverKey(paths, id);
       if (!key) throw new StepError(`${thisMachine()}'s journal holds no key of this move; Svall's background service asks ${o.name} itself`);
-      await client.call('fleet.homeMove', { op: 'join', id, enrol, key }).catch(() => writeEnrol(paths, id, enrol, key));
+      await client.call('fleet.homeMove', { op: 'join', id, enrol, key }).catch((e: Error) => {
+        // only a daemon that answered refuses, and it holds the lock the file waits for; one past the marker has heard
+        if (e instanceof ApiError && readMarker(paths)?.id === id) {
+          throw new StepError(`${thisMachine()}'s background service did not take the end of the move`, 'svall fleet home retry', undefined, o.ends, e.message);
+        }
+        return writeEnrol(paths, id, enrol, key);
+      });
       await d.daemon.start();
     }
     return { value: undefined, detail: `${thisMachine()} is its worker` };
@@ -645,7 +651,7 @@ export function moveHomeBack(d: MoveDeps, o: CrewChoice = {}): Promise<HostOutco
       await run.step('copy', async () => {
         const manifest: HomeManifest = { id, fleetId: worker.fleetId, from, to: d.me, toName: here.name, toHome: here.home as HomeManifest['toHome'], record: { ...entry.record, ssh, dial: undefined }, phone, adoptKeySha256, ...(worker.homeProfile && { fromProfile: worker.homeProfile }) };
         // on stdin, as an argv is seen by every account there, and the manifest holds who the phone lets in
-        const r = await master!.run(farCommand(svallBase, fleetHome, ['fleet', 'export', id]), { timeoutMs: STEP_MS, maxOutputBytes: MAX_ARCHIVE, input: JSON.stringify(manifest) });
+        const r = await master!.run(farSvall(svallBase, fleetHome, ['fleet', 'export', id]), { timeoutMs: STEP_MS, maxOutputBytes: MAX_ARCHIVE, input: JSON.stringify(manifest) });
         if (r.code !== 0) throw new StepError(`${name} did not pack the fleet's files`, undefined, undefined, undefined, `svall fleet export there exited ${r.code}: ${r.stderr.trim().slice(0, 400)}`);
         const packed = z.object({ sha256: z.string(), archive: z.string() }).safeParse((() => { try { return JSON.parse(r.stdout) as unknown; } catch { return undefined; } })());
         if (!packed.success) throw new StepError(`svall fleet export there did not answer a whole archive, as the fleet may have grown past what a move carries`, 'check again, and it says what to do');

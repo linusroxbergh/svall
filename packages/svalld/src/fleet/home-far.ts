@@ -16,8 +16,8 @@ const ASK_MS = 30_000;
 // a phone link's try: why it is off, what to do, the command that does it, and what the tool said
 type Served = { error?: string | null; fix?: string; run?: string; raw?: string };
 
-// the fleet there by its folder, as its profile there need not be the one it has here
-const farSvall = (svallBase: string, fleetHome: string, args: string[]): string[] => ['env', shq(`SVALL_HOME=${fleetHome}`), shq(svallExe(svallBase)), '--json', ...args.map(shq)];
+/** A command of the fleet there by its folder, as its profile there need not be the one it has here. */
+export const farSvall = (svallBase: string, fleetHome: string, args: string[]): string[] => ['env', shq(`SVALL_HOME=${fleetHome}`), shq(svallExe(svallBase)), '--json', ...args.map(shq)];
 
 // ssh exits 255 on its own failure, which leaves the far command's end unknown
 const farFailed = (what: string, r: Pick<RunResult, 'code' | 'signal' | 'stderr'>): SshError => {

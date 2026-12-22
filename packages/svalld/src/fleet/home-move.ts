@@ -208,7 +208,12 @@ export function stageAdopt(d: AdoptDeps, id: HomeMoveId, sha256: string, archive
     const manifest = HomeManifest.parse(JSON.parse(fs.readFileSync(path.join(incoming, MANIFEST), 'utf8')));
     if (manifest.id !== id) throw new Error(`the archive is of move ${manifest.id}, not ${id}`);
     if (manifest.to !== d.me) throw new Error(`the archive is for machine ${manifest.to}, not this one`);
-    if (fs.existsSync(p.workerFile) && (read(p.workerFile) as { fleetId?: string }).fleetId !== manifest.fleetId) throw new Error(`this machine is a worker of another fleet, not of ${manifest.fleetId}`);
+    // the install replaces this folder's files, so it must be the one that serves the home the fleet leaves
+    if (!servesAsker(p, { machine: manifest.from, fleetId: manifest.fleetId })) {
+      // it holds the fleet's keys, and an abort answers for no folder that does not serve the asker
+      fs.rmSync(dir, { recursive: true, force: true });
+      throw new Error(`${p.home} does not serve ${manifest.record.name} as a worker of fleet ${manifest.fleetId}`);
+    }
     refuseShared(d, manifest);
     fs.renameSync(incoming, path.join(dir, 'incoming'));
     enter(p, id, 'staged');
@@ -338,7 +343,7 @@ function buildReady(d: AdoptDeps, id: HomeMoveId, m: HomeManifest, token: string
   writeDurable(path.join(ready, 'fleet.json'), carriedConfig(read(path.join(ready, 'fleet.json')) as CarriedConfig, m, p.home), { mode: 0o600 });
   const fresh = Object.fromEntries((m.workers ?? []).map((w) => [w.id, { token: crypto.randomBytes(24).toString('hex'), addedAt: at, ...(w.profile && { profile: w.profile }) }]));
   writeDurable(path.join(ready, 'workers.json'), { ...fresh, [m.from]: { token, addedAt: at, ...(m.fromProfile && { profile: m.fromProfile }) } }, { mode: 0o600 });
-  if (m.workers?.length) writeDurable(path.join(ready, 'workers-owed.json'), { id, workers: Object.fromEntries(m.workers.map((w) => [w.id, {}])) }, { mode: 0o600 });
+  if (m.workers?.length) writeOwed({ workersOwed: path.join(ready, 'workers-owed.json') }, id, m.workers.map((w) => w.id));
   carriedConsent(path.join(ready, 'mirror-consent.json'), p.mirrorConsent, d.me, m.from);
   return ready;
 }
@@ -539,6 +544,9 @@ const WorkersOwed = z.object({ id: z.string(), workers: z.record(z.string(), z.o
   why: z.string().optional(), login: z.string().optional(), unreached: z.enum(['unreachable', 'timeout']).optional(), raw: z.string().optional(), tried: z.number().optional(),
 })) });
 export type WorkersOwed = z.infer<typeof WorkersOwed>;
+
+/** The workers a move owes an enrolment, for its install to carry in. */
+export const writeOwed = (p: Pick<Paths, 'workersOwed'>, id: string, workers: string[]): void => writeDurable(p.workersOwed, { id, workers: Object.fromEntries(workers.map((w) => [w, {}])) }, { mode: 0o600 });
 
 /** Why worker `name` has not joined, then `; ` and the fix; a refused login and a machine not reached name this home as its reader calls it. */
 export const owedWhy = (owed: WorkersOwed['workers'][string], name: string): string => {
