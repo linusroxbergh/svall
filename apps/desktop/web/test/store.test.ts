@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ResourceSource } from '@svall/protocol';
+import type { MachineId, ResourceSource } from '@svall/protocol';
 import { openFleetPicker } from '../src/keyboard.js';
 import { isVeiled, panesOf } from '../src/selectors.js';
 import type { Tier } from '../src/resources/model.js';
@@ -27,6 +27,8 @@ const memStorage = (): Mem => {
   return s;
 };
 
+const VAULT = '4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a' as MachineId;
+const HOME = '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f' as MachineId;
 const shellInfo = (ghosttyKeys?: Record<string, string>) => ({ home: '/h', log: [], op: false, ghosttyKeys });
 
 describe('store', () => {
@@ -36,6 +38,40 @@ describe('store', () => {
     expect(createAppStore(mem).getState().askDrafts).toEqual({ c0: '1 yes' });
     createAppStore(mem).getState().setAskDraft('c0', '');
     expect(mem.drafts).toEqual({});
+  });
+  it('a fleet from its home drops the drafts and column folds of what is gone, saved ones too', () => {
+    const mem = memStorage();
+    const f = fleet();
+    const column = `board.column.${f.columns[0].id}`;
+    mem.drafts = { c0: 'dormant', c1: 'away', gone: 'x' };
+    mem.sections = { [column]: { shut: true }, 'board.column.k_gone': { shut: true }, 'robot.note': { height: 180 } };
+    f.robots.c0.tmux = undefined;
+    f.robots.c1.machine = VAULT;
+    const store = createAppStore(mem);
+    store.getState().setFleet(f);
+    expect(store.getState().askDrafts).toEqual({ c0: 'dormant', c1: 'away' });
+    expect(store.getState().sections).toEqual({ [column]: { shut: true }, 'robot.note': { height: 180 } });
+    expect(mem.drafts).toEqual(store.getState().askDrafts);
+    expect(mem.sections).toEqual(store.getState().sections);
+  });
+  it("a worker's copy of the fleet, which can miss robots, drops no draft or fold; the home it follows does", () => {
+    const mem = memStorage();
+    mem.drafts = { late: 'x' };
+    mem.sections = { 'board.column.k_late': { shut: true } };
+    const store = createAppStore(mem);
+    for (const how of [{}, { online: true, served: true }] as const) {
+      store.getState().setVia({ machine: VAULT, home: HOME, ...how });
+      store.getState().setFleet(fleet());
+      expect(mem.drafts).toEqual({ late: 'x' });
+      expect(mem.sections).toEqual({ 'board.column.k_late': { shut: true } });
+    }
+    store.getState().setVia({ machine: VAULT, home: HOME, online: true });
+    // a patch from the home can land on the copy before the home's own fleet has come
+    store.getState().applyPatch([{ op: 'replace', path: '/robots/c0/unread', value: true }]);
+    expect(mem.drafts).toEqual({ late: 'x' });
+    store.getState().setFleet(fleet());
+    expect(mem.drafts).toEqual({});
+    expect(mem.sections).toEqual({});
   });
   it('mirrors the fleet through patches', () => {
     const store = createAppStore();

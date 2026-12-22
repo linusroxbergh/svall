@@ -61,6 +61,8 @@ const SIZE_KEY = 'svall.resources.size';
 const GROUPS_KEY = 'svall.resources.tiers';
 const SIDES_KEY = 'svall.side.widths';
 const TREE_KEY = 'svall.files.tree';
+// a board column's fold is a section under its id
+export const COLUMN_SECTION = 'board.column.';
 const SECTIONS_KEY = 'svall.side.sections';
 const DRAFTS_KEY = 'svall.asks.drafts';
 export const SETTINGS_KEY = 'svall.settings';
