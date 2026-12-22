@@ -332,7 +332,7 @@ Once the home answers, what the worker did lands here once each, in the order it
   reopens in its new worktree. A link to the worker that drops before the carry is waited for up to a minute, and the
   move goes on once it is back and the agent setup the link sends then has gone or failed.
 - **After it is**, a crash on either machine resumes the move from its journal; the robot never reopens on the machine
-  it left. An agent that does not start there shows its error on the card with **Retry**, or
+  it left. An agent that does not start there shows its error in its terminal with **Try again**, or
   `svall robot move <id> --retry`, which starts it without moving it again.
 - **A worker the home cannot reach**: its robots show the status unreachable, their cards "linus-vault is not reachable"
   (or "runs a different build; upgrade it under Machines") under the machine line with **Check linus-vault**, which opens

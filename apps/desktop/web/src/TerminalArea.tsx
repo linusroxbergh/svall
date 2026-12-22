@@ -94,13 +94,17 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
     app.manager().show(key, rectOf(el), opacity, !s.settingsOpen && !keepPageFocus && !aside).catch(() => {});
   }, [key, opacity, away, veiled]);
 
+  // the mark keeps its error until a retry gets past the step that stopped
+  const [retrying, setRetrying] = useState(false);
+
   if (!c) return null;
   if (movingTo) {
+    const stopped = retrying ? undefined : c.moving?.error;
     return (
       <div className="revive" data-testid="terminal-moving">
-        <span>{c.moving?.error ? `The move to ${movingTo} stopped` : `moving to ${movingTo}…`}</span>
-        {c.moving?.error && <div data-testid="move-error"><Said {...splitRaw(c.moving.error)} /></div>}
-        {c.moving?.error && <button data-testid="move-retry" onClick={() => void retryMove(deps(), c.moving!.id)}>Try again</button>}
+        <span>{stopped ? `The move to ${movingTo} stopped` : `moving to ${movingTo}…`}</span>
+        {stopped && <div data-testid="move-error"><Said {...splitRaw(stopped)} /></div>}
+        {stopped && <button data-testid="move-retry" onClick={() => { setRetrying(true); void retryMove(deps(), c.moving!.id).finally(() => setRetrying(false)); }}>Try again</button>}
       </div>
     );
   }

@@ -234,8 +234,14 @@ test('a moving robot says where it goes, and one whose activate failed says it s
   expect(screen.getByTestId('terminal-moving').firstChild!.textContent).toBe('The move to linus-vault stopped');
   expect(screen.getByTestId('move-error').textContent).toBe('claude exited back to its shell');
   expect(screen.getByTestId('move-retry').textContent).toBe('Try again');
+  let answer!: () => void;
+  call.mockImplementationOnce(() => new Promise((resolve) => { answer = () => resolve({}); }));
   await act(async () => screen.getByTestId('move-retry').click());
   expect(call).toHaveBeenCalledWith('robot.moveRetry', { moveId: 'mv_0123456789' });
+  // the mark keeps its error while the retry runs
+  expect(screen.getByTestId('terminal-moving').textContent).toBe('moving to linus-vault…');
+  await act(async () => answer());
+  expect(screen.getByTestId('move-retry').textContent).toBe('Try again');
 });
 
 test('a resume or a move that failed says its sentence, and what the tool said waits behind details', () => {

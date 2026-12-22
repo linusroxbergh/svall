@@ -70,7 +70,7 @@ test('a placed robot\'s Files and Changes say its machine is not reachable while
   }
 });
 
-test('the card greys while moving and shows Retry on an activate error', async ({ page, svall }) => {
+test('the card greys while moving, and the terminal shows Try again on an activate error', async ({ page, svall }) => {
   const id = await seed(svall, true, (c) => {
     c.machine = VAULT;
     c.moving = { id: 'mv_0123456789', to: VAULT, phase: 'activate', error: 'claude exited back to its shell' };
@@ -84,9 +84,9 @@ test('the card greys while moving and shows Retry on an activate error', async (
   await expect(page.getByTestId(`kc-${id}`)).toHaveAttribute('data-status', 'moving');
   await page.getByTestId(`kc-${id}`).dblclick();
   const moving = page.getByTestId('terminal-moving');
-  await expect(moving).toContainText('moving to linus-vault…');
+  await expect(moving).toContainText('The move to linus-vault stopped');
   await expect(moving.getByTestId('move-error')).toHaveText('claude exited back to its shell');
-  await expect(moving.getByTestId('move-retry')).toHaveText('Retry');
+  await expect(moving.getByTestId('move-retry')).toHaveText('Try again');
   await expect(page.getByTestId('side-card').locator('[data-testid^="side-move"]')).toHaveCount(0);
 });
 
