@@ -69,7 +69,7 @@ function HomeFiles({ id, skills, home }: { id: string; skills: number; home: str
 }
 
 /** What of this machine's agent setup holds a key, each with its switch for the home: nothing goes switched off. */
-export function SetupTicks({ rows, tick }: { rows: SetupRow[]; tick: (r: SetupRow, fields: string[], on: boolean) => void }) {
+function SetupTicks({ rows, tick }: { rows: SetupRow[]; tick: (r: SetupRow, fields: string[], on: boolean) => void }) {
   const home = useApp((s) => (s.via ? homeName(s.fleet, s.via) : 'the home'));
   const label = (r: SetupRow, field?: string) => {
     const mask = keyMask(r, field);

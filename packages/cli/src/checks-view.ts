@@ -33,7 +33,7 @@ export const useColor = (): boolean =>
   process.env.FORCE_COLOR !== undefined ? process.env.FORCE_COLOR !== '0' : !process.env.NO_COLOR && process.stdout.isTTY === true;
 
 /** Text a terminal shows dim, as what a tool said under the sentence it backs. */
-export const dim = (text: string): string => (useColor() ? styleText('dim', text, { validateStream: false }) : text);
+const dim = (text: string): string => (useColor() ? styleText('dim', text, { validateStream: false }) : text);
 
 /** What a tool said of a check that failed or warned, two spaces in under its line, and nothing of one that did not. */
 export const rawLines = (c: { status: string; raw?: string }, paint: (text: string) => string = dim): string =>
