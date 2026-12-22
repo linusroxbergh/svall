@@ -3,6 +3,7 @@ import { AGENT_LABEL, tierOf, type AgentKind, type LimitsOffer, type SetupPlan, 
 import { copyText, createBridge, openUrl, type Bridge, type HostOp, type HostStep } from './bridge.js';
 import { FeedbackPopover } from './FeedbackPanel.js';
 import { AS_TYPED } from './Field.js';
+import { useCopied } from './hooks.js';
 import { onThisMac, plainStep, plural, splitRaw, stepLabel, stepTier, withoutTokens } from './host.js';
 import { shortPath } from './paths.js';
 import { Caret, Close, Mark } from './icons.js';
@@ -503,12 +504,7 @@ function FarSteps({ rows, running, code, stopped, bridge, server }: { rows: FarR
 }
 
 function Command({ bridge, text }: { bridge: Bridge; text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
+  const [copied, setCopied] = useCopied();
   return (
     <div className="setup-code">
       <code>{text}</code>

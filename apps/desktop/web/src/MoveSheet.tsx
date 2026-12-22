@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AGENT_LABEL, ApiError, convertLine, INTERRUPT_ACTIONS, MovePhase, moveRows, UPGRADE_ACTION, updatesIn, WORKTREE_ACTION,
+  AGENT_LABEL, ApiError, convertLine, MovePhase, moveRows, UPGRADE_ACTION, updatesIn, WORKTREE_ACTION,
   type AgentKind, type Blocker, type MachineId, type MoveSheet as What, type Moving, type Refusal,
 } from '@svall/protocol';
 import { NOT_CONNECTED } from './api.js';
+import { blockersOf, INTERRUPT_AFTER_MS, interruptOf, KEPT, type Interrupt } from './blockers.js';
 import { app } from './boot.js';
 import { CloseX } from './CloseX.js';
 import { machineNames, plainStep, plural, splitRaw, stepLabel } from './host.js';
 import { Caret, Mark } from './icons.js';
-import { startHost } from './hostRun.js';
+import { startHost, terminalOn } from './hostRun.js';
 import { dialogKeys, useApp } from './hooks.js';
 import { setupNote } from './landings.js';
 import { destinationName, homeName } from './placement.js';
@@ -16,24 +17,10 @@ import { Said } from './Said.js';
 
 const store = () => app.store.getState();
 
-/** A terminal on a worker in the Machines panel, `run` typed at its prompt, `forward` its login's port; the registry it reads names the way there. */
-export function terminalOn(machine: string, run?: string, forward?: number): void {
-  app.bridge.send({ type: 'host.list' });
-  store().openHostTerminal(machine, run, forward);
-}
-
-export type Interrupt = keyof typeof INTERRUPT_ACTIONS;
-// the refusals the sheet answers itself by choosing the interrupt, and the box that then keeps it, worded for what it ends
-export const interruptOf = (action: string): Interrupt | undefined => (Object.keys(INTERRUPT_ACTIONS) as Interrupt[]).find((k) => INTERRUPT_ACTIONS[k] === action);
-export const KEPT: Record<Interrupt, string> = { agent: 'Interrupt it now', command: 'Move anyway and end it' };
 // a credential file's box says whether it stays
 const staying = (w: What): What => ({ ...w, stays: w.stays.filter((x) => !w.credentialFiles.some((f) => x === `${f} stays here`)) });
-// every check a move failed, the first and the rest alike
-export const blockersOf = (r: Refusal): Blocker[] => [r, ...(r.more ?? [])];
 // whether a blocker's row has a button of its own; one without leaves checking again to the sheet's foot
 const hasButton = (b: Blocker, atMe: boolean): boolean => (!atMe && (b.action === UPGRADE_ACTION || !!b.run)) || b.action === WORKTREE_ACTION || interruptOf(b.action) !== undefined;
-// the interrupt: Escape at once
-export const INTERRUPT_AFTER_MS = 0;
 
 type Answer = { ok: true; sheet: What } | { ok: false; refusal: Refusal } | { error: string };
 // a refusal fixed from the sheet: on its way, `upgrade` the machine's upgrade the Machines panel's run carries, or failed,

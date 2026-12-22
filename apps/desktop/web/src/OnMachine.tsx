@@ -3,8 +3,7 @@ import { aside, asideLine, keyLabel, notNeeded, toTick, type MachineId, type Set
 import { app } from './boot.js';
 import { useApp } from './hooks.js';
 import { cdLine, hasRoute } from './host.js';
-import { startHost } from './hostRun.js';
-import { terminalOn } from './MoveSheet.js';
+import { startHost, terminalOn } from './hostRun.js';
 import { copiedAt, machineOf } from './placement.js';
 import { Section } from './Section.js';
 import { VarField } from './VarField.js';

@@ -5,8 +5,8 @@ import type { HostArgs, HostOp, HostStep } from './bridge.js';
 import { CloseX } from './CloseX.js';
 import { AS_TYPED } from './Field.js';
 import {
-  addedBy, asideStep, busyLine, cdDir, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, plainStep, plural, rowToStep,
-  removedBy, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, stepTier, type HostRun,
+  addedBy, asideStep, busyLine, cdDir, copiesKey, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, PHONE, plainStep, plural, rowControl, rowToStep,
+  removedBy, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, stepTier, type HostRun, type RowControl,
 } from './host.js';
 import { useApp, useMeasure } from './hooks.js';
 import { startHost, stopHost } from './hostRun.js';
@@ -20,25 +20,18 @@ import { Caret, Mark, More } from './icons.js';
 import type { App } from './store/index.js';
 import { VarField } from './VarField.js';
 
-// the machine's own setup, which installing this Mac's release there runs again
-const SETUP = /^svall(-dev)? setup$/;
 const isFarHome = (s: App): boolean => { const id = s.machines?.find((m) => m.name === s.hostMachine)?.id; return !!id && id === s.via?.home; };
 // a machine of a far home is reached through that home, whose own ssh knows it
 const homeSshOf = (s: App): string | undefined => (s.via && !isFarHome(s) ? s.machines?.find((m) => m.id === s.via!.home)?.ssh : undefined);
 // a login's fix runs where the login starts: on a far home through its ssh, else on this Mac, which a machine's terminal is not
 const useLoginTerminal = (step: string, terminal?: Terminal): Terminal | undefined =>
   useApp((s) => (step === 'ssh' || step === 'master') && !homeSshOf(s)) ? undefined : terminal;
-const FORGET = /\bhost remove \S+ --forget\b/;
-const UPGRADE = /\bhost upgrade\b/;
-// what a failed row runs again as it ran; an add goes back to its form, a remove to its foot, a home move through its sheet
-const RUN_AGAIN = new Set<HostOp>(['upgrade', 'rollback']);
 // the runs the sheet's title names with their machine, as `Check studio`
 const TITLED = new Set<HostOp>(['doctor', 'upgrade', 'rollback', 'remove']);
 // the ssh a terminal opens for the user, ahead of what an action says to run there
 const SSH_THEN = /^ssh \S+, then /;
 // what the sheet's own Check again does
 const SEE_WHY = /^see why: .*\bhost doctor \S+$/;
-const PHONE = 'mirror:phone';
 const farId = (args: HostArgs): { id?: string } => (args.id ? { id: args.id } : {});
 const homeOf = (s: App): string | undefined => (s.via ? homeName(s.fleet, s.via) : undefined);
 
@@ -218,8 +211,6 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
   const [state, leads] = said?.includes(': ') ? [said.slice(0, said.indexOf(': ')), said.slice(said.indexOf(': ') + 2)] : [said, undefined];
   const idle = !run.running;
   const busy = useApp(busyLine);
-  // no upgrade from a row while the machine runs a newer release or serves another Mac: a fix that is not an upgrade
-  const noUpgrade = run.steps.some((s) => (s.step === 'release' || s.step === 'worker') && s.action && !UPGRADE.test(s.action));
   const release = useApp((s) => (s.via?.name && s.via.home !== id ? `${s.via.name}'s` : "this Mac's"));
   // the rows svalld answers a change with go to the run the change was made in, known by its args, which its rows keep,
   // or to a check of the machine since
@@ -257,23 +248,9 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
       .finally(() => setUpdating(undefined));
   };
   // a key's row is named by its key, and its box copies it; a program's box says the machine does not need it
-  const key = !!row.tick && !notNeeded(row) && row.step !== PHONE;
+  const key = copiesKey(row);
   const label = key ? keyLabel(row) : stepLabel(row.step, home);
-  // setup there puts it right: this fleet's, or a named fleet's, which an upgrade from here writes again
-  const bySetup = row.run ? SETUP.test(row.run) : !!row.action && UPGRADE.test(row.action);
-  // a key the machine has its own of, with none of its keys ticked, is nothing to copy over
-  const own = key && row.status === 'ok' && !row.tick?.on && !row.tick?.ticked?.length;
-  const control = row.tick && !own ? 'tick'
-    : (updates || onMac) && idle ? 'update'
-    : run.op === 'doctor' && row.step === 'release' && row.status === 'fail' && !(row.action && !UPGRADE.test(row.action)) && idle ? 'upgrade'
-    : run.op === 'doctor' && row.step === 'worker' && row.status === 'fail' && !noUpgrade && idle ? 'worker'
-    : run.op === 'doctor' && bySetup && run.steps.some((s) => s.step === 'release' && s.status === 'ok') && !noUpgrade && idle ? 'repair'
-    : row.step.startsWith('mirror:var:') && row.status === 'warn' && row.action && id && idle ? 'var'
-    // a remove that did not finish offers Forget in its ⋯ menu
-    : run.op !== 'remove' && row.status === 'fail' && row.action && FORGET.test(row.action) && id && idle ? 'forget'
-    : row.run && terminal && idle ? 'terminal'
-    : RUN_AGAIN.has(run.op) && !row.action && row.status === 'fail' && idle ? 'again'
-    : undefined;
+  const control = rowControl(row, run, { id, terminal: !!terminal, update: !!(updates || onMac) });
   // a program row keeps its install command's terminal beside the box that says the machine does not need it, and the phone's its repair beside its own
   const opens = control === 'terminal' || ((notNeeded(row) || row.step === PHONE) && !!row.run && !!terminal && idle);
   // what to do, as the row says it or its sentence ended in it, less what its box does and the ssh its terminal opens; then what a tool said
@@ -300,7 +277,7 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
       {notNeeded(row) ? 'not needed' : key ? 'copy' : 'on'}
     </label>
   );
-  const controls: Record<string, () => ReactNode> = {
+  const controls: Record<RowControl, () => ReactNode> = {
     tick: () => (opens ? <span className="host-ctl">{open}{box}</span> : box),
     update: () => (
       <button className="btn sm" data-testid={`host-update-${row.step}`} disabled={!!updating || !id}

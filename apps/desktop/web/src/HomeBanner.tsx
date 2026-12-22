@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { crewAway, homeMoveStands } from '@svall/protocol';
+import { interruptOf, KEPT } from './blockers.js';
 import { app } from './boot.js';
 import { copyText, type HostStep } from './bridge.js';
-import { useApp } from './hooks.js';
+import { useApp, useCopied } from './hooks.js';
 import { startHost } from './hostRun.js';
 import { machineNames, onThisMac, plainStep, splitRaw } from './host.js';
-import { interruptOf, KEPT } from './MoveSheet.js';
 import { copiedAt, machineOf, myMachine } from './placement.js';
 import { Fix } from './Said.js';
 
@@ -108,12 +108,7 @@ const sshIn = (t?: string): string | undefined => (t ? /\bssh \S+/.exec(t)?.[0] 
 
 // a command copied for a terminal on this Mac, where the window opens none, as a problem's Copy does
 function CopyCommand({ run }: { run: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
+  const [copied, setCopied] = useCopied();
   return (
     <button className="btn sm" data-testid="home-copy" data-tip={`Copy ${run} to run in a terminal on this Mac`}
       onClick={() => { copyText(app.bridge, run); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>

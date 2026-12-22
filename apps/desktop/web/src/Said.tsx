@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { app } from './boot.js';
 import { copyText } from './bridge.js';
+import { useCopied } from './hooks.js';
+import { terminalOn } from './hostRun.js';
 import { Caret, Mark } from './icons.js';
-import { terminalOn } from './MoveSheet.js';
 import { useRoute } from './OnMachine.js';
 
 /** `fix` with the command `run` in it set as code, whole; one that ends the fix on a line of its own, as a command it does not quote stands. */
@@ -28,12 +29,7 @@ export function Said({ line, fix, raw, run, on, settings, mark = 'fail', copy }:
   const here = !!run && (on === undefined || !!copy);
   const quoted = typeof fix === 'string' && !!run && fix.includes(run);
   const more = [!terminal && !here && run && !quoted ? run : undefined, raw].filter(Boolean).join('\n\n');
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
+  const [copied, setCopied] = useCopied();
   return (
     <div className="said" data-mark={mark || undefined}>
       {mark && <span className="said-mark" aria-hidden><Mark status={mark} /></span>}
