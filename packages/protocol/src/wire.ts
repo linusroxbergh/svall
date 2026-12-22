@@ -22,8 +22,8 @@ const FLEET_START_TIMEOUT_MS = 20_000;
 // how long robot.wait waits when not told, and the most it may: past 2^31-1 ms a timer fires at once, and a client waits a little longer
 export const WAIT_DEFAULT_MS = 600_000;
 export const WAIT_MAX_MS = 2_000_000_000;
-// how long a move may take to rest, carry, commit and start a robot, past the interrupt it was asked to wait for: longer
-// than the daemon gives its steps together, the longest 15 minutes, so the step that ran out answers first
+// how long a move may take past the interrupt it was asked to wait for: more than the timeouts of its steps, the longest
+// 15 minutes, add up to; packing and sending the files have none
 const MOVE_TIMEOUT_MS = 30 * 60_000;
 // a check asks the worker its agents and probes its clone (an ls-remote of up to 20 s), and builds the bundle to size it
 const MOVE_CHECK_TIMEOUT_MS = 3 * 60_000;

@@ -330,13 +330,16 @@ Once the home answers, what the worker did lands here once each, in the order it
 - **Before the robot is the destination's** (a failed check of the files, a lost connection, a crash), the robot
   reopens where it was, with its window, and the destination removes what it prepared, but for an OpenCode session it
   read in, which the next move there replaces. A main checkout the move converted stays converted, and the robot
-  reopens in its new worktree. A link to the worker that drops before the carry is waited for up to a minute, and the
-  move goes on once it is back and the agent setup the link sends then has gone or failed.
+  reopens in its new worktree. When Svall cannot tell that what the robot ran before has ended, such as its OpenCode
+  server, the robot stays dormant instead, and its terminal says why; revive it or move it again. A link to the worker
+  that drops before the carry is waited for up to a minute, and the move goes on once it is back and the agent setup the
+  link sends then has gone or failed.
 - **After it is**, a crash on either machine resumes the move from its journal; the robot never reopens on the machine
   it left. An agent that does not start there shows its error on the card with **Retry**, or
   `svall robot move <id> --retry`, which starts it without moving it again. When the worker is gone for good, close the
   robot instead: its move ends, and the worktree it left on the home stays, locked, as the move left it. A worker that
-  does come back closes its half and keeps its worktree, locked. While a Retry runs, closing is refused.
+  does come back closes its half and keeps its worktree, locked. `git worktree unlock <path>` frees either. While a
+  Retry runs, closing is refused.
 - **A step the worker does not finish in time** says which: "linus-vault did not finish unpacking kanban in 15 min; try
   again".
 - **A worker the home cannot reach**: its robots show the status unreachable, their cards "linus-vault is not reachable"

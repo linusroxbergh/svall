@@ -382,19 +382,24 @@ export class Placement {
   }
 
   // the terminals the rest closed open again where they were; while an OpenCode server of theirs may still run they stay
-  // dormant, as one resumed beside it would share its database
+  // dormant and say so, as one resumed beside it would share its database
   private async reopen(j: MoveJournal): Promise<void> {
     const id = j.robotId;
-    const left = await serversLeft(this.restDeps(), j, (x) => this.save(x)).then(() => false, (e: Error) => {
+    const unsure = await serversLeft(this.restDeps(), j, (x) => this.save(x)).then(() => undefined, (e: Error) => {
       this.d.log.error(`move ${j.id}: ${id} stays dormant: ${e.message}`);
-      return true;
+      return e.message;
     });
     this.d.store.update((d) => {
       const c = d.robots[id];
       if (!c) return;
       if (c.moving?.id === j.id) delete c.moving;
+      if (unsure === undefined) return;
+      for (const t of j.rest?.stoppedTerminals ?? []) {
+        const slot = t.term === 2 ? c.second : c;
+        if (slot && !slot.tmux) slot.resumeError = `${c.name} stays dormant, as what it ran before the move may still run: ${unsure}`;
+      }
     });
-    if (left) return;
+    if (unsure !== undefined) return;
     for (const t of j.rest?.stoppedTerminals ?? []) {
       await (t.term === 2 ? this.d.fleet.openSecond(id) : this.d.fleet.reviveRobot(id))
         .catch((e: Error) => this.d.log.error(`move ${j.id}: ${id} did not reopen: ${e.message}`));
@@ -406,7 +411,7 @@ export class Placement {
   private async back(j: MoveJournal): Promise<void> {
     try {
       if (j.phase === 'rest') {
-        const r = await this.step<{ ok: boolean; error?: string }>(j.from, 'move.rest', { journal: j }, `bringing ${this.robot(j.robotId).name} to rest`, REST_MS);
+        const r = await this.step<{ ok: boolean; error?: string }>(j.from, 'move.rest', { journal: j }, `bringing ${this.robot(j.robotId).name} to rest`, REST_MS + (j.plan.interruptAfterMs ?? 0));
         if (!r.ok) throw new Error(r.error ?? 'the rest failed');
         j = this.enter(j, 'bundle');
       }
