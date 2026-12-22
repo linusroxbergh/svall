@@ -764,7 +764,7 @@ describe('a path that is a file on one machine and a folder on the other', () =>
     for (const f of ['p/aaa', 'p/zzz']) expect(fs.statSync(at(f)).isDirectory()).toBe(true);
   });
 
-  it('this Mac follows a link: one to a file is that file, one to a folder holds its place, a dangling one is nothing, and no folder through one is removed outside the docs', () => {
+  it('this Mac follows a link: one to a file is that file, one to a folder holds its place, and a dangling one is nothing', () => {
     const home = path.join(makeHome(), 'docs');
     const at = (rel: string) => path.join(home, 'robots/c_1', rel);
     const outside = makeHome();
@@ -783,8 +783,7 @@ describe('a path that is a file on one machine and a folder on the other', () =>
     expect(docs.apply('docs.write', write('robots/c_1/l', 'l from w1\n', { id: ids[0] }), W)).toEqual({ file: 'robots/c_1/l', kept: `robots/c_1/l.w1.${ids[0]}.conflict.md`, under: 'robots/c_1/l' });
     // a doc in a linked folder is one there, as the tar has it
     expect(docs.apply('docs.write', write('robots/c_1/l/c/z.md', 'z from w1\n'), W)).toBeUndefined();
-    expect(docs.apply('docs.write', write('robots/c_1/ext/Projects', 'p from w1\n', { id: ids[1] }), W)).toMatchObject({ under: 'robots/c_1/ext/Projects' });
-    expect(docs.apply('docs.delete', { path: 'robots/c_1/ext/Projects', id: newMutationId(), base: sha256Hex(Buffer.from('p\n')) }, W)).toBeUndefined();
+    expect(docs.apply('docs.write', write('robots/c_1/ext', 'e from w1\n', { id: ids[1] }), W)).toMatchObject({ under: 'robots/c_1/ext' });
     expect(fs.statSync(path.join(outside, 'Projects/2026/q4')).isDirectory()).toBe(true);
     expect(read(path.join(outside, 'f.md'))).toBe('v1\n');
     expect(fs.lstatSync(at('lf')).isFile()).toBe(true);
@@ -792,6 +791,28 @@ describe('a path that is a file on one machine and a folder on the other', () =>
     expect(tree(path.join(home, 'robots/c_1'))).toMatchObject({
       lf: 'lf from w1\n', dl: 'dl from w1\n', 'x/c/z.md': 'z from w1\n', 'l/c/z.md': 'z from w1\n', [`l.w1.${ids[0]}.conflict.md`]: 'l from w1\n',
     });
+  });
+
+  it('this Mac drops, logged, a change through a linked folder that leads outside the docs', () => {
+    const home = path.join(makeHome(), 'docs');
+    const outside = makeHome();
+    put(path.join(outside, 'f.md'), 'v1\n');
+    fs.mkdirSync(path.join(outside, 'empty'));
+    fs.mkdirSync(path.join(home, 'fleet'), { recursive: true });
+    fs.symlinkSync(outside, path.join(home, 'fleet/ext'));
+    fs.symlinkSync(path.join(outside, 'gone'), path.join(home, 'fleet/dangling'));
+    const errors: string[] = [];
+    const docs = new HomeDocs(home, { ...silentLogger, error: (m) => errors.push(m) }, () => 'w1', () => true);
+    const base = { base: sha256Hex(Buffer.from('v1\n')) };
+    const before = tree(outside);
+    for (const rel of ['ext/new.md', 'ext/sub/new.md', 'ext/empty', 'dangling/new.md']) expect(docs.apply('docs.write', write(`fleet/${rel}`, 'w1\n'), W)).toBeUndefined();
+    expect(docs.apply('docs.write', write('fleet/ext/f.md', 'w1\n', base), W)).toBeUndefined();
+    expect(docs.apply('docs.write', write('fleet/ext/f.md', 'w1\n'), W)).toBeUndefined();
+    expect(docs.apply('docs.delete', { path: 'fleet/ext/f.md', id: newMutationId(), ...base }, W)).toBeUndefined();
+    expect(tree(outside)).toEqual(before);
+    expect(fs.existsSync(path.join(outside, 'gone'))).toBe(false);
+    expect(errors).toHaveLength(7);
+    for (const e of errors) expect(e).toContain('is not inside');
   });
 
   it('changes w1 made under a file here keep one copy, and no other doc\'s copy, a cut name\'s or a path\'s, is taken for theirs', () => {

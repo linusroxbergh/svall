@@ -111,7 +111,7 @@ export function world(o: {
   let version = 100;
   const homeLog = o.homeLog ?? silentLogger;
   const homeDocs = o.docs && new HomeDocs(homePaths.docs, homeLog, (m) => homeStore.state.machines?.[m]?.name ?? m, (id) => Object.hasOwn(homeStore.state.robots, id), 100);
-  const homeMirror = o.mirror && new Mirror({ ...o.mirror.home, consent: homePaths.mirrorConsent, log: homeLog, envFile: homePaths.env });
+  const homeMirror = o.mirror && new Mirror({ ...o.mirror.home, consent: homePaths.mirrorConsent, stage: homePaths.cache, log: homeLog, envFile: homePaths.env });
   // while `hold` holds, the next mutation waits
   let held: Promise<void> | undefined;
   const links: HomeLinks = new HomeLinks({
@@ -191,7 +191,7 @@ export function world(o: {
   const farViewers = new FarViewers({ connection });
   const workerMirror = o.mirror && mirrorCalls({ platform: 'linux', ...o.mirror.worker, stage: workerPaths.cache, stateFile: workerPaths.mirrorState, varsFile: workerPaths.mirrorVars, envFile: workerPaths.env, connection, log: silentLogger });
   const ownSetup = o.mirror && workerSetup({
-    mirror: new Mirror({ ...o.mirror.worker, consent: workerPaths.mirrorConsent, log: silentLogger, envFile: workerPaths.env }), connection, home: H, homeName: () => 'studio', stateFile: workerPaths.mirrorState, pushFailed: () => workerMirror?.failed(),
+    mirror: new Mirror({ ...o.mirror.worker, consent: workerPaths.mirrorConsent, stage: workerPaths.cache, log: silentLogger, envFile: workerPaths.env }), connection, home: H, homeName: () => 'studio', stateFile: workerPaths.mirrorState, pushFailed: () => workerMirror?.failed(),
   });
   const workerRouter = new Router({ store: workerStore, me: W, log: silentLogger, home: { id: H, connection, word: () => 'ada-mac' } });
   const workerTmux = { ...o.tmux } as Tmux;

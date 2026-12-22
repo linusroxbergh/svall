@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import { z } from 'zod';
-import { ApiError, type MobileStatus } from '@svall/protocol';
+import type { MobileStatus } from '@svall/protocol';
 import { writeDurable } from '../durable.js';
 import { readJsonOrQuarantine } from '../jsonfile.js';
 import { homeWord, inCallerNames } from '../machine.js';
 import { watchServed, type Mobile } from '../mobile.js';
+import { parse } from '../placement/router.js';
 import { Subscription } from '../push/store.js';
 import type { Vapid } from '../push/vapid.js';
 
@@ -99,9 +100,8 @@ export class WorkerPhone {
 
   /** Takes the home's phone.set. A link already served stays as it is, so the key turns over only on an off. */
   async set(raw: unknown): Promise<PhoneAnswer> {
-    const p = PhoneSet.safeParse(raw);
-    if (!p.success) throw new ApiError('invalid_params', z.prettifyError(p.error));
-    if (!p.data.on) {
+    const p = parse(PhoneSet, raw);
+    if (!p.on) {
       const was = this.held;
       this.held = undefined;
       this.watching?.stop?.();
@@ -111,7 +111,7 @@ export class WorkerPhone {
       const s = await this.link.set(false);
       return s.error ? why(s) : {};
     }
-    const { word, ...on } = p.data;
+    const { word, ...on } = p;
     this.write(on);
     return inCallerNames({ home: word }, async () => {
       this.look();

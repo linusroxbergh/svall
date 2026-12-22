@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { z } from 'zod';
-import { ApiError, MutationId, Sha256, type FleetState, type MachineId, type Robot } from '@svall/protocol';
+import { MutationId, Sha256, type FleetState, type MachineId, type Robot } from '@svall/protocol';
 import { repoSlug } from '../docs.js';
 import { setNote } from '../fleet.js';
 import { DURABLE_TEMP, writeDurable } from '../durable.js';
@@ -15,10 +15,12 @@ import type { HomeConnection } from '../link/worker.js';
 import type { Logger } from '../log.js';
 import { homeWord } from '../machine.js';
 import type { Store } from '../store.js';
+import { realOf, within } from '../workspace/paths.js';
 import { packTar, ustarFits } from './bundle.js';
 import { unpack } from './move-steps.js';
 import { homeRootOf } from './repo-key.js';
 import { withLine } from './replay.js';
+import { parse } from './router.js';
 
 // the most a worker takes of the fleet's docs, gzipped
 const DOCS_MAX = 20 * 1024 * 1024;
@@ -132,10 +134,11 @@ export async function docsTar(dir: string): Promise<Buffer> {
   }
 }
 
-// the file a worker's event names, refused unless it lies inside `dir`
+// the file a worker's event names, refused unless its folder lies inside `dir` wherever links lead
 function inside(dir: string, rel: string): string {
   const file = path.resolve(dir, rel);
-  if (!file.startsWith(`${path.resolve(dir)}${path.sep}`)) throw new Error(`${rel} is not inside ${dir}`);
+  const [root, folder] = [realOf(path.resolve(dir)), realOf(path.dirname(file))];
+  if (!file.startsWith(`${path.resolve(dir)}${path.sep}`) || !root || !folder || !within(folder, root)) throw new Error(`${rel} is not inside ${dir}`);
   return file;
 }
 
@@ -392,9 +395,7 @@ export class WorkerDocs {
 
   // the blob's id is taken before the home sends a byte of it; tars are settled one at a time, in order
   private async offer(raw: unknown): Promise<{ ready: true }> {
-    const p = DocsBlob.safeParse(raw);
-    if (!p.success) throw new ApiError('invalid_params', z.prettifyError(p.error));
-    const { id, sha256, seq } = p.data;
+    const { id, sha256, seq } = parse(DocsBlob, raw);
     fs.mkdirSync(this.o.stage, { recursive: true });
     const dir = fs.mkdtempSync(path.join(this.o.stage, 'docs-in-'));
     const got = this.o.connection.receiveBlob(id, path.join(dir, 'docs.tgz'));
