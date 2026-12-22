@@ -47,7 +47,8 @@ async function unserveFleets(homes: string[], d: MobileDeps): Promise<string[]> 
     // a tailscale that cannot start can still exit 0, saying so in prose
     try { JSON.parse(status); } catch { throw new Error(status.trim() || 'no output'); }
   } catch (e) {
-    return [`could not read tailscale serve status, so any phone link was left in place: ${(e as Error).message.split('\n')[0]}`];
+    // most often a Tailscale that is not running, which serves no link, so a note rather than a failed step
+    return [`left any phone link in place, as Tailscale did not answer (${(e as Error).message.split('\n')[0]}); once it runs, tailscale serve status lists it`];
   }
   const done: string[] = [];
   for (const home of homes) {

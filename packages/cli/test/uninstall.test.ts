@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { unitDirOf } from '@svall/svalld/linux/setup';
 import { machineId } from '@svall/svalld/machine';
+import { realDeps } from '@svall/svalld/mobile';
 import { bundleRuntime, releaseRuntime } from '@svall/svalld/runtime';
 import { runUninstall } from '@svall/svalld/uninstall';
 import { keptLine, uninstall, type UninstallDeps } from '../src/commands/uninstall.js';
@@ -126,6 +127,19 @@ describe('svall uninstall', () => {
     expect(err.join('')).toContain('\ncould not remove /u/b: EACCES\nleft /u/c, which Svall did not write\n');
     if (fromApp) expect(JSON.parse(out.join('')).done).toEqual(expect.arrayContaining(done));
     else expect(out.join('')).toMatch(/^removed \/u\/a\n(kept .*\n)?$/);
+  });
+
+  it('exits 0 where Tailscale is installed but not running, and says any phone link stays', async () => {
+    const home = path.join(os.homedir(), '.svall');
+    fs.mkdirSync(home, { recursive: true });
+    fs.writeFileSync(path.join(home, 'fleet.json'), JSON.stringify({ id: '7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f' }));
+    fs.writeFileSync(path.join(home, 'mobile-key'), 'mine');
+    const out: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out.push(String(s)); return true; });
+    const mobile = realDeps(async (_cmd, args) => { if (args[0] === 'serve') throw new Error('is Tailscale running?'); return ''; });
+    await uninstallCommand(() => false, (o) => runUninstall({ ...o, mobile, platform: 'linux', run: async () => ({ stdout: '', stderr: '' }) })).parseAsync(['--no-launchctl'], { from: 'user' });
+    expect(process.exitCode ?? 0).toBe(0);
+    expect(out.join('')).toContain('left any phone link in place, as Tailscale did not answer (is Tailscale running?)');
   });
 
   it('exits 0 and prints what it left on stdout when no step failed', async () => {

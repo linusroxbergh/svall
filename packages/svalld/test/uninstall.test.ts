@@ -626,7 +626,7 @@ describe('runUninstall', () => {
 
     calls.length = 0;
     const unread = tailscale(() => { throw new Error('tailscaled is not running\nretry later'); });
-    expect(await runUninstall({ ...f.o, homes: [f.home, work], mobile: unread })).toEqual(['could not read tailscale serve status, so any phone link was left in place: tailscaled is not running']);
+    expect(await runUninstall({ ...f.o, homes: [f.home, work], mobile: unread })).toEqual(['left any phone link in place, as Tailscale did not answer (tailscaled is not running); once it runs, tailscale serve status lists it']);
     expect(calls.filter((a) => a.includes('off'))).toEqual([]);
   });
 
@@ -654,7 +654,7 @@ describe('runUninstall', () => {
     await runSetup(f.o);
     fs.writeFileSync(path.join(f.home, 'mobile-key'), 'mine');
     const mobile = realDeps(async (_cmd, args) => args.join(' ') === 'serve status --json' ? 'The Tailscale CLI failed to start: Failed to load preferences.\n' : '');
-    expect(await runUninstall({ ...f.o, mobile })).toContain('could not read tailscale serve status, so any phone link was left in place: The Tailscale CLI failed to start: Failed to load preferences.');
+    expect(await runUninstall({ ...f.o, mobile })).toContain('left any phone link in place, as Tailscale did not answer (The Tailscale CLI failed to start: Failed to load preferences.); once it runs, tailscale serve status lists it');
     expect(JSON.parse(fs.readFileSync(f.settingsPath, 'utf8'))).toEqual(f.mine);
     expect(fs.readdirSync(f.launchAgentsDir)).toEqual([]);
     expect(fs.readdirSync(f.shimDir)).toEqual([]);
