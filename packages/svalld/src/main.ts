@@ -22,6 +22,7 @@ import { workerProfile } from './placement/workers.js';
 import { bootId } from './processes.js';
 import { agentProber, realProbeDeps } from './sessions/registry.js';
 import { startHookReceiver } from './hooks/receiver.js';
+import { readText } from './jsonfile.js';
 import { HomeApi } from './link/home-api.js';
 import { HomeDial } from './link/dialout.js';
 import { HomeLinks, socketTransport, sshTransport, UnknownEvent } from './link/home.js';
@@ -183,6 +184,8 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const off = new Set<Off>(worker?.off ?? []);
   // a state.json this svalld refuses stops it before the hooks, tmux.conf and Codex's trust are touched
   const store = Store.load(paths.state, log.error);
+  // nor is anything written while a file read further down would refuse the start
+  for (const file of [paths.push, worker ? paths.phone : paths.phoneFallbacks]) readText(file);
   const homeLabel = (): string => registeredName(worker!.worker.homeMachineId) ?? store.state.machines?.[worker!.worker.homeMachineId]?.name ?? worker!.worker.homeName;
   if (off.has('scribe')) store.update((d) => { d.scribeOff = true; });
   // a home holds its fleet as its own, so what said it was a worker's goes, and heldAsHome counts it again

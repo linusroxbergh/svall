@@ -202,18 +202,20 @@ runIf('svalld bin', () => {
     }
   }, 70_000);
 
-  it('waits on a push.json it cannot read, keeping it, and starts once it can', async () => {
+  it.each(['push', 'phoneFallbacks'] as const)('waits on a %s file it cannot read, keeping it, and starts once it can', async (name) => {
     const home = makeHome();
     homes.push(home);
     const p = resolvePaths(home);
     const log = () => (fs.existsSync(p.log) ? fs.readFileSync(p.log, 'utf8') : '');
     fs.writeFileSync(p.legacyConfig, JSON.stringify({ shell: '/bin/sh', port: 0 }));
-    fs.mkdirSync(p.push);
+    fs.mkdirSync(p[name]);
     const daemon = spawn(tsx, [bin], { env: { ...process.env, SVALL_HOME: home }, stdio: 'ignore' });
     try {
       await waitFor(() => log().includes('svalld starts once it is fixed'), 30_000);
-      expect(log()).toContain(`${p.push} cannot be read`);
-      fs.rmdirSync(p.push);
+      expect(log()).toContain(`${p[name]} cannot be read`);
+      // refused before the start wrote anything
+      expect(fs.existsSync(p.token)).toBe(false);
+      fs.rmdirSync(p[name]);
       await waitFor(() => fs.existsSync(p.port), 30_000);
     } finally {
       daemon.kill('SIGTERM');

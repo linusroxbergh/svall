@@ -100,6 +100,12 @@ runIf('Fleet home', () => {
     expect(heldAsHome(paths, crypto.randomUUID())).toBeUndefined();
   });
 
+  it('does not take a state.json it cannot read for an empty fleet', () => {
+    const paths = resolvePaths(makeHome());
+    fs.mkdirSync(paths.state);
+    expect(() => heldAsHome(paths, crypto.randomUUID())).toThrow(`${paths.state} cannot be read`);
+  });
+
   it('a real first start as a worker seeds no robot and no island of its own, so it holds nothing to refuse and nothing to replay', async () => {
     const me = crypto.randomUUID();
     const { store, home } = await boot({ opening: true, platform: 'darwin', remote: { onWorker: true, me, homeConnected: false, runsHere: () => true } as never });

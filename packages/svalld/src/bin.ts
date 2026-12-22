@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { NewerStateVersion, OlderStateVersion } from '@svall/protocol';
 import { InvalidConfig } from './config.js';
+import { readText, Unreadable } from './jsonfile.js';
 import { createLogger } from './log.js';
 import { configDir, machineId, machineIdFailure } from './machine.js';
 import { AlreadyRunning, OtherBuildHome, startDaemon, type Daemon } from './main.js';
@@ -29,13 +30,15 @@ const report = (line: string, detail = line) => {
 };
 
 const journals = (): string[] => { try { return fs.readdirSync(paths.homeMoves).map((n) => path.join(paths.homeMoves, n)); } catch { return []; } };
-// changes whenever a config file, state.json, push.json or a home move's journal is written or has its mode changed, the files a start can be refused for
-const stamp = (): string => [paths.fleetConfig, paths.nodeConfig, paths.legacyConfig, `${paths.legacyConfig}.bak`, paths.state, paths.push, paths.workerFile, paths.workersFile, paths.homeMoving, paths.homeMoves, ...journals(), path.join(configDir(), 'machine.json')].map((file) => {
+// changes whenever a config file, state.json or a home move's journal is written or has its mode changed, the files a start can be refused for
+const stamp = (): string => [paths.fleetConfig, paths.nodeConfig, paths.legacyConfig, `${paths.legacyConfig}.bak`, paths.state, paths.workerFile, paths.workersFile, paths.homeMoving, paths.homeMoves, ...journals(), path.join(configDir(), 'machine.json')].map((file) => {
   try { const s = fs.statSync(file); return `${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`; } catch { return '-'; }
 }).join(' ');
 
+const readable = (file: string): boolean => { try { readText(file); return true; } catch { return false; } };
+
 // the app would start an exiting daemon again every ten seconds while its window is open, so one refused for its config
-// or state.json waits for one of them to change. The stamp is taken before the start, so a fix written while it fails is not missed
+// or state.json waits for one of them to change, or for the one the disk refused to be read. The stamp is taken before the start, so a fix written while it fails is not missed
 async function start(): Promise<Daemon> {
   for (;;) {
     const before = stamp();
@@ -49,7 +52,7 @@ async function start(): Promise<Daemon> {
       }
       if (!(e instanceof InvalidConfig || e instanceof NewerStateVersion || e instanceof OlderStateVersion)) throw e;
       report(`${e.message}; svalld starts once it is fixed`);
-      while (stamp() === before) await new Promise((r) => setTimeout(r, 1000));
+      do await new Promise((r) => setTimeout(r, 1000)); while (stamp() === before && !(e instanceof Unreadable && readable(e.file)));
     }
   }
 }
