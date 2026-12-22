@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Robot } from '@svall/protocol';
 import { Config } from '../src/config.js';
 import type { Proc } from '../src/dormancy.js';
@@ -44,6 +44,33 @@ function events(procs: Proc[], delayMs = 20, failures = 0) {
   const sessions = () => (fs.existsSync(paths.retroSessions) ? fs.readFileSync(paths.retroSessions, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as object) : []);
   return { store, hook, said, reads: () => reads, ev, sessions, paths };
 }
+
+describe('AgentEvents and a robot\'s open asks', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('names them on the first prompt after one is saved, and on no later one until another is', async () => {
+    const { store, hook } = events([]);
+    const now = vi.spyOn(Date, 'now');
+    const prompt = (at: number) => { now.mockReturnValue(at); return hook('UserPromptSubmit', 0, { backend: 'claude', prompt: { id: `p${at}`, text: 'go on' } }); };
+    const save = (n: number, label: string, at: number) => store.update((d) => { (d.robots.c_a.asks ??= { next: 1, open: [] }).open.push({ n, label, text: 't', at }); });
+    now.mockReturnValue(1000);
+    await hook('SessionStart', 0, { backend: 'claude' });
+    expect(await prompt(2000)).toBeUndefined();
+    save(1, 'Deploy target', 2500);
+    expect(await prompt(3000)).toMatch(/^Your open asks: 1 Deploy target\. Run `svall robot resolve <number>`/);
+    expect(await prompt(4000)).toBeUndefined();
+    save(2, 'Merge', 4500);
+    expect(await prompt(5000)).toMatch(/^Your open asks: 1 Deploy target; 2 Merge\. /);
+    expect(await prompt(6000)).toBeUndefined();
+  });
+
+  it('names none to the second terminal\'s agent', async () => {
+    const { store, hook } = events([]);
+    store.update((d) => { d.robots.c_a.second = { cwd: '/tmp', unread: false }; d.robots.c_a.asks = { next: 2, open: [{ n: 1, label: 'Merge', text: 't', at: Date.now() }] }; });
+    await hook('SessionStart', 0, { backend: 'claude', term: 2 });
+    expect(await hook('UserPromptSubmit', 0, { backend: 'claude', term: 2, prompt: { id: 'p', text: 'go on' } })).toBeUndefined();
+  });
+});
 
 describe('AgentEvents and the shared codex server', () => {
   it('reads the process list once for the events that arrive together, and says once whose hooks it drops', async () => {

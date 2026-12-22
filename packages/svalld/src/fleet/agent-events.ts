@@ -6,7 +6,7 @@ import { applyHook, applyStatus, type Slot } from '../agent/reducer.js';
 import { readTail } from '../agent/transcript.js';
 import { underCodexServer } from '../codex/server.js';
 import type { Config } from '../config.js';
-import { briefReply } from '../context/brief.js';
+import { asksReminder, briefReply } from '../context/brief.js';
 import { expandPointers } from '../context/launch.js';
 import type { Proc } from '../dormancy.js';
 import type { RefreshLinks } from '../fleet.js';
@@ -99,6 +99,9 @@ export class AgentEvents {
           const r = briefReply(e.hook.name, island ? this.deps.render(island, c, ev.term) : '', next.agent.brief, e.hook.backend === 'opencode');
           if (r.delivered !== undefined) next.agent.brief = r.delivered;
           reply = r.reply;
+          // the second terminal's agent saves no asks and cannot resolve them
+          const asks = e.hook.name === 'UserPromptSubmit' && ev.term !== 2 ? asksReminder(c.asks?.open ?? [], c.agent?.lastPrompt?.at) : '';
+          if (asks) reply = reply ? `${reply}\n\n${asks}` : asks;
         }
         return next;
       };

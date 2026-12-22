@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Robot, Island } from '@svall/protocol';
-import { briefDiff, briefReply, carryBrief, renderBrief } from '../src/context/brief.js';
+import { asksReminder, briefDiff, briefReply, carryBrief, renderBrief } from '../src/context/brief.js';
 import type { DocFolder } from '../src/docs.js';
 
 const island = (extra: Partial<Island> = {}): Island =>
@@ -182,6 +182,18 @@ describe('briefDiff', () => {
   });
   it('emits no stray line when the next brief is empty', () => {
     expect(briefDiff('B', '')).toBe('# Svall context changed\n- B');
+  });
+});
+
+describe('asksReminder', () => {
+  const open = Array.from({ length: 10 }, (_, i) => ({ n: i + 1, label: `q${i + 1}`, text: 't', at: 100 + i }));
+  it('names the open asks, the oldest eight of many, once one was saved since the prompt before', () => {
+    expect(asksReminder(open, 108)).toContain('Your open asks: 1 q1; 2 q2; ');
+    expect(asksReminder(open)).toContain('8 q8; and 2 more. Run');
+  });
+  it('says nothing with no ask open, or none saved since the prompt before', () => {
+    expect(asksReminder([])).toBe('');
+    expect(asksReminder(open, 109)).toBe('');
   });
 });
 
