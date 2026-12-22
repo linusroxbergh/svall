@@ -399,10 +399,16 @@ reset and kill a move, a worker or an install makes, with what authorises it:
   stays one of tmux's paste buffers there, at most 50, while the server runs.
 - **A worker can drive the home.** The link passes on any change a `svall` on the worker asks for, so a process
   running as the user there can do on the Mac what the API lets it. Both accounts are the user's.
-- **Another account can squat the daemon's lock name on Linux.** The lock is an abstract socket named from the home's
-  real path, so another account can bind it first and hold the daemon in a restart loop. Mixing a 0600 key from the
-  fleet home into the name would stop it. It needs a second account on the machine, and it only keeps the daemon from
-  starting, reading and changing nothing.
+- **Another account can squat Svall's lock names on Linux.** Each lock in `kernel-lock.ts` is an abstract socket named
+  from the hash of a path, so another account that knows the path can bind it first. Mixing a 0600 key from the
+  fleet home into the name would stop it. It needs a second account on the machine, and it only holds things up, reading
+  and changing nothing:
+  - the daemon's (`svall-svalld-`): the daemon restarts in a loop, and a home move that waits for it fails after 60 s;
+  - a home move's (`svall-home-move-`): each adopt, status and abort there answers `pending running`, so a home marked
+    for the move stays frozen for as long as the name is held;
+  - a worker's enrolment (`svall-worker-enrol-`) and a host add or upgrade (`svall-host-`): neither runs;
+  - the agent files' (`svall-mirror-`) and the phone ports' (`svall-phone-`): an agent setup push gives up at its
+    limit, and the phone link does not come on. The daemon's log names either lock after 5 seconds of waiting.
 - **A far machine with no release of its own to pin a signer**, a first install or a release built before the first
   signing key, unpacks the upload before any check of its own. It rests on the controller's check against its own
   pinned signers, made before the upload and before the controller unpacked anything, and the `install` step says so.

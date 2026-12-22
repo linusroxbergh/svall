@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { sha256Hex } from './hash.js';
+import type { Logger } from './log.js';
+
+const SAY_WAIT_MS = 5_000;
 
 // macOS's O_EXLOCK, which node names no constant for
 const O_EXLOCK = 0x20;
@@ -50,19 +53,25 @@ export const hostLock = (dir: string, name: string): Promise<(() => void) | unde
 
 /** Holds this user's agent files for a mirror's apply or a move's trust seed, waiting while another fleet's daemon holds
  *  them, as every fleet's mirror writes the same files. Rejects once `signal` aborts before it holds them. */
-export const lockAgentFiles = (homedir: string, signal?: AbortSignal): Promise<() => void> =>
-  waitLock(path.join(homedir, '.svall-mirror.lock'), `svall-mirror-${sha256Hex(fs.realpathSync(homedir))}`, signal);
+export const lockAgentFiles = (homedir: string, signal?: AbortSignal, log?: Pick<Logger, 'info'>): Promise<() => void> =>
+  waitLock(path.join(homedir, '.svall-mirror.lock'), `svall-mirror-${sha256Hex(fs.realpathSync(homedir))}`, signal, log);
 
 /** Held while a fleet picks and serves its phone link's port, so two of this user's fleets cannot take the same one. */
-export const lockPhonePorts = (homedir: string): Promise<() => void> =>
-  waitLock(path.join(homedir, '.svall-phone.lock'), `svall-phone-${sha256Hex(fs.realpathSync(homedir))}`);
+export const lockPhonePorts = (homedir: string, log?: Pick<Logger, 'info'>): Promise<() => void> =>
+  waitLock(path.join(homedir, '.svall-phone.lock'), `svall-phone-${sha256Hex(fs.realpathSync(homedir))}`, undefined, log);
 
-async function waitLock(file: string, name: string, signal?: AbortSignal): Promise<() => void> {
+async function waitLock(file: string, name: string, signal?: AbortSignal, log?: Pick<Logger, 'info'>): Promise<() => void> {
+  const sayAt = Date.now() + SAY_WAIT_MS;
+  let said = false;
   for (;;) {
     signal?.throwIfAborted();
     const unlock = await tryLock(file, name);
     if (unlock && signal?.aborted) unlock();
     else if (unlock) return unlock;
+    if (!said && Date.now() >= sayAt) {
+      said = true;
+      log?.info(`still waiting for the lock ${process.platform === 'linux' ? `@${name}` : file}, which another process holds`);
+    }
     await new Promise((r) => setTimeout(r, 100));
   }
 }

@@ -5,8 +5,8 @@ import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'v
 import type { FleetState, HomeFacts, HomeWorker, MachineId, MachineRecord } from '@svall/protocol';
 import { dispatch, type Ctx } from '../../src/api/methods.js';
 import { homeCheck } from '../../src/fleet/home-freeze.js';
-import { reachWorkers, settleOwed, startRejoins, writeOwed } from '../../src/fleet/home-workers.js';
-import { createMarker, enter, owedWhy, owedWorkers, readMarker, readWorkersOwed } from '../../src/fleet/home-move.js';
+import { reachWorkers, settleOwed, startRejoins } from '../../src/fleet/home-workers.js';
+import { createMarker, enter, owedWhy, owedWorkers, readMarker, readWorkersOwed, writeOwed } from '../../src/fleet/home-move.js';
 import { enrolLock, homeMoveLock } from '../../src/kernel-lock.js';
 import { SshError } from '../../src/link/ssh.js';
 import { homeWord, inCallerNames } from '../../src/machine.js';

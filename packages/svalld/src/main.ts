@@ -418,7 +418,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const phones = new Phones();
   const phoneLink = (logins: () => string[]) => mobileControl(realDeps(), {
     home: paths.home, profile, logins, phones, httpsPort: config.mobile.httpsPort, rotateKey: key.rotate, pass,
-    kept: () => keptPorts(homes().filter((h) => h !== paths.home)), lock: () => lockPhonePorts(os.homedir()),
+    kept: () => keptPorts(homes().filter((h) => h !== paths.home)), lock: () => lockPhonePorts(os.homedir(), log),
     savePort: (httpsPort) => {
       try { saveConfig(paths, { mobile: { httpsPort } }, log.info); return true; } catch (e) { log.error(`phone port ${httpsPort} not saved: ${(e as Error).message}`); return false; }
     },
