@@ -156,3 +156,46 @@ test('the sent and error lines are announced', async () => {
   fireEvent.click(send());
   expect((await screen.findByTestId('feedback-sent')).getAttribute('role')).toBe('status');
 });
+
+test('a successful post preserves edits made while it was sending', async () => {
+  let done!: (response: Response) => void;
+  fetchMock.mockImplementation(() => new Promise<Response>((r) => { done = r; }));
+  await shown();
+  type('first');
+  fireEvent.click(send());
+  type('second');
+  done(ok());
+  await waitFor(() => expect(send().disabled).toBe(false));
+  expect((screen.getByTestId('feedback-text') as HTMLTextAreaElement).value).toBe('second');
+  expect(screen.queryByTestId('feedback-sent')).toBeNull();
+});
+
+test('clicking the already selected kind while sending still clears the submitted draft', async () => {
+  let done!: (response: Response) => void;
+  fetchMock.mockImplementation(() => new Promise<Response>((r) => { done = r; }));
+  await shown();
+  type('first');
+  fireEvent.click(send());
+  fireEvent.click(screen.getByTestId('feedback-kind-bug'));
+  done(ok());
+  await screen.findByTestId('feedback-sent');
+  expect((screen.getByTestId('feedback-text') as HTMLTextAreaElement).value).toBe('');
+});
+
+test('reopening feedback cannot send the same pending draft twice', async () => {
+  let done!: (response: Response) => void;
+  fetchMock.mockImplementation(() => new Promise<Response>((r) => { done = r; }));
+  const panel = render(<FeedbackPanel diagnostics={async () => DIAG} />);
+  await waitFor(() => expect(box().disabled).toBe(false));
+  type('first');
+  fireEvent.click(send());
+  panel.unmount();
+  await shown();
+  expect(send().disabled).toBe(true);
+  fireEvent.click(send());
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  type('new draft');
+  done(ok());
+  await waitFor(() => expect(send().disabled).toBe(false));
+  expect((screen.getByTestId('feedback-text') as HTMLTextAreaElement).value).toBe('new draft');
+});

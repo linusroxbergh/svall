@@ -105,7 +105,19 @@ export function markSaved(id: string, path: string, doc: Text, mtimeMs: number):
   b.diskMtimeMs = undefined;
 }
 
-const drop = (k: string): void => { views.get(k)?.destroy(); views.delete(k); buffers.delete(k); listeners.delete(k); };
+const disposeListeners = new Set<(k: string) => void>();
+
+export function onBufferDisposed(listener: (k: string) => void): void {
+  disposeListeners.add(listener);
+}
+
+const drop = (k: string): void => {
+  views.get(k)?.destroy();
+  views.delete(k);
+  const disposed = buffers.delete(k);
+  listeners.delete(k);
+  if (disposed) for (const listener of disposeListeners) listener(k);
+};
 
 /** A closed file keeps nothing: opening it again reads the disk. */
 export const dropBuffer = (id: string, path: string): void => drop(key(id, path));

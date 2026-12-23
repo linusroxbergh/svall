@@ -56,6 +56,8 @@ test('on a Mac home the dialog has no folder field, asks for no list, and starts
   expect(asked()).toBe(0);
   await create();
   expect(creates()).toEqual([expect.objectContaining({ islandId: 'i_b', cwd: '/tmp' })]);
+  expect(screen.queryByTestId('new-robot')).toBeNull();
+  expect(store.getState()).toMatchObject({ focusedId: 'c_new', selectedId: 'c_new', card: 'c_new', sideCardOpen: true });
 });
 
 test('on a Mac home a folder gone gives way to the fleet\'s default, as ever', async () => {
@@ -478,4 +480,21 @@ test('a folder chosen from a list a new source no longer holds shows in the fiel
   expect(picked()).toBeUndefined();
   expect(folder().value).toBe('/home/linus/notes');
   expect(screen.getByTestId('new-robot-other').getAttribute('aria-selected')).toBe('true');
+});
+
+test('a cancelled creation places its robot in the original column without closing a later dialog', async () => {
+  let finish!: (value: unknown) => void;
+  answers(MAC, FOLDERS, () => new Promise((resolve) => { finish = resolve; }));
+  await open();
+  act(() => store.getState().setNamingRobot(true, 'k_review'));
+  await create();
+  fireEvent.click(screen.getByText('Cancel'));
+  act(() => store.getState().setNamingRobot(true, 'k_done'));
+  fireEvent.change(screen.getByTestId('new-robot-name'), { target: { value: 'next' } });
+  await act(async () => { finish({ id: 'c_new' }); });
+  expect(store.getState().namingRobot).toBe(true);
+  expect(store.getState().namingColumn).toBe('k_done');
+  expect(screen.getByTestId<HTMLInputElement>('new-robot-name').value).toBe('next');
+  expect(store.getState().focusedId).not.toBe('c_new');
+  expect(call.mock.calls.filter(([m]) => m === 'robot.place').map(([, p]) => p)).toEqual([{ id: 'c_new', columnId: 'k_review' }]);
 });

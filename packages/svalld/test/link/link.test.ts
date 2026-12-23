@@ -704,14 +704,15 @@ describe('the link', () => {
     links.start();
     await until(() => expect(w.store.state.robots.r_1.name).toBe('named at home'));
 
-    w.home.update((d) => { d.robots.r_1.note = 'x'.repeat(MAX_LINE); });
+    w.home.update((d) => { d.robots.r_1.browser = { tabs: [{ id: 'tab', url: 'https://example.com/' + 'å'.repeat(MAX_LINE / 2), title: 'large' }] }; });
+    const robotBytes = Buffer.byteLength(JSON.stringify(w.home.state.robots.r_1));
     await expect(links.pushSnapshot()).rejects.toMatchObject({ code: 'too_large' });
     await expect(links.pushSnapshot()).rejects.toMatchObject({ code: 'too_large' });
-    expect(logged).toEqual([expect.stringMatching(new RegExp(`^the fleet's snapshot is \\d+ bytes, over the link's limit of ${MAX_LINE}; no worker gets it; the longest notes are named at home \\(${MAX_LINE}\\)$`))]);
+    expect(logged).toEqual([expect.stringMatching(new RegExp(`^the fleet's snapshot is \\d+ bytes, over the link's limit of ${MAX_LINE}; no worker gets it; the largest robots are named at home \\(${robotBytes} bytes\\)$`))]);
     expect(links.for(W)?.connected()).toBe(true);
     expect(w.store.state.robots.r_1.note).toBe('');
 
-    w.home.update((d) => { d.robots.r_1.note = 'short'; });
+    w.home.update((d) => { delete d.robots.r_1.browser; d.robots.r_1.note = 'short'; });
     await links.pushSnapshot();
     expect(w.store.state.robots.r_1.note).toBe('short');
   });
@@ -932,6 +933,33 @@ describe('the link', () => {
     await until(() => expect(w.synced).toEqual([W, W]));
     await until(() => expect(w.linked).toEqual([true, false, true]));
     expect(w.lost).toEqual([W]);
+  });
+
+  it('a blob the worker cancels has its late parts dropped unlogged, and another in flight on the link arrives whole', async () => {
+    const errors: string[] = [];
+    const w = world({ workerLog: { ...silentLogger, error: (m) => { errors.push(m); } } });
+    await w.worker.start();
+    const sock = net.connect(w.workerPaths.linkSock);
+    await once(sock, 'connect');
+    const send = (f: LinkFrame) => sock.write(`${JSON.stringify(f)}\n`);
+    send({ t: 'hello', token: tokenFor(w.homePaths, W)!, ...HELLO });
+    send({ t: 'ack', seq: 0 });
+    await until(() => expect(w.worker.connected()).toBe(true));
+    const at = (id: string) => path.join(w.workerPaths.home, id);
+    const cancelled = expect(w.worker.receiveBlob('gone', at('gone'))).rejects.toMatchObject({ code: 'aborted' });
+    const kept = w.worker.receiveBlob('kept', at('kept'));
+    const part = (id: string, index: number, text: string) => send({ t: 'blob', id, index, count: 3, data: Buffer.from(text).toString('base64') });
+    part('gone', 0, 'a');
+    part('kept', 0, 'x');
+    await until(() => expect(fs.readFileSync(at('kept'), 'utf8')).toBe('x'));
+    w.worker.cancelBlob('gone');
+    await cancelled;
+    for (const [i, text] of [[1, 'y'], [2, 'z']] as const) { part('gone', i, 'b'); part('kept', i, text); }
+    expect(await kept).toEqual({ sha256: crypto.createHash('sha256').update('xyz').digest('hex') });
+    expect(fs.readFileSync(at('kept'), 'utf8')).toBe('xyz');
+    expect(w.worker.connected()).toBe(true);
+    expect(errors).toEqual([]);
+    sock.destroy();
   });
 
   it("the worker's backlog is 0 until the home is linked, and the bytes waiting once it is", async () => {

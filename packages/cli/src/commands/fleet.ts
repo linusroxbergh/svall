@@ -19,7 +19,7 @@ import { MachineRegistry } from '../controller/registry.js';
 import { closeMastersOnSignal, SshMaster } from '../controller/ssh.js';
 import { printResult } from '../format.js';
 import { ask } from '../prompt.js';
-import { farProfile, type Target } from '../target.js';
+import { farProfile, svallOf, type Target } from '../target.js';
 import { ended, interactiveSsh, stepLine, tiered } from './host.js';
 import { connectChoice } from './limits.js';
 import { interruptChoice } from './parse.js';
@@ -215,10 +215,11 @@ export function fleetActions(target: () => Target, json: () => boolean) {
       finishFlow(await resumeHome(moveDeps(target(), json(), steps)), json(), steps, { done: 'The move has gone through. Open the phone from its new QR code once.', stopped: 'The move did not finish.' });
     },
     homeAbort: async () => {
+      const t = target();
       const steps: StepEvent[] = [];
       // mission control's robots stay where the move sent them unless a person brings them back
-      finishFlow(await abortHome(moveDeps(target(), json(), steps)), json(), steps, {
-        done: 'mission control\'s robots that went ahead stay there: svall fleet home crew-back brings them back', stopped: 'The move was not called off.',
+      finishFlow(await abortHome(moveDeps(t, json(), steps)), json(), steps, {
+        done: `mission control's robots that went ahead stay there: ${svallOf(farProfile(t), 'fleet home crew-back')} brings them back`, stopped: 'The move was not called off.',
       });
     },
     crewBack: async (o: { interruptAfter?: string }) => {

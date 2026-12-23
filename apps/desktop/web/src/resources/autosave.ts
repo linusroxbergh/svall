@@ -1,6 +1,7 @@
 import { frontmatter } from '@svall/protocol';
-import { getBuffer, isDirty, key, subscribeBuffer, type Buffer } from '../ide/buffers.js';
+import { getBuffer, isDirty, key, onBufferDisposed, subscribeBuffer, type Buffer } from '../ide/buffers.js';
 import { onSaved, saveFile } from '../ide/files.js';
+import { fileLocked } from '../store/ide.js';
 import { theme } from '../theme.js';
 import { reloadResources, type ResourcesDeps } from './load.js';
 import { isAgentProfiles } from './model.js';
@@ -19,15 +20,16 @@ async function save(d: ResourcesDeps, id: string, path: string): Promise<void> {
   if (!b || !isDirty(b) || b.diskMtimeMs !== undefined) return;
   await saveFile(d, id, path);
   // what was typed while the write was out goes in the next one; a write that failed waits for the next edit or ⌘S
-  if (!d.store.getState().ide[id]?.failed.includes(path)) schedule(d, id, path);
+  if (getBuffer(id, path) === b && !d.store.getState().ide[id]?.failed.includes(path)) schedule(d, id, path);
 }
 
 // chains onto whatever save is already running for this doc, so an edit made mid-write lands in a second write with the mtime the first one left;
 // a save that failed is swallowed here, not carried into the next one
 function startSave(d: ResourcesDeps, id: string, path: string): Promise<void> {
   const k = key(id, path);
+  const b = getBuffer(id, path);
   const prev = inflight.get(k) ?? Promise.resolve();
-  const p = prev.catch(() => {}).then(() => save(d, id, path));
+  const p = prev.catch(() => {}).then(() => getBuffer(id, path) === b ? save(d, id, path) : undefined);
   inflight.set(k, p);
   const settled = () => { if (inflight.get(k) === p) inflight.delete(k); };
   void p.then(settled, settled);
@@ -40,7 +42,11 @@ function schedule(d: ResourcesDeps, id: string, path: string): void {
   timers.delete(k);
   const b = getBuffer(id, path);
   if (!b || !isDirty(b)) return;
-  timers.set(k, setTimeout(() => { timers.delete(k); void startSave(d, id, path); }, theme.docSaveMs));
+  timers.set(k, setTimeout(() => {
+    timers.delete(k);
+    if (fileLocked(d.store.getState(), id, path)) schedule(d, id, path);
+    else void startSave(d, id, path);
+  }, theme.docSaveMs));
 }
 
 // runs after every successful write; a watched doc's changed description sends the listing back for another read, and so does
@@ -55,6 +61,13 @@ function noticeSave(d: ResourcesDeps, id: string, path: string): void {
   void reloadResources(d);
 }
 onSaved(noticeSave);
+
+onBufferDisposed((k) => {
+  clearTimeout(timers.get(k));
+  timers.delete(k);
+  docs.delete(k);
+  lastDescription.delete(k);
+});
 
 /** Saves the open doc a moment after each edit. A buffer is watched once; one read again after a close is a new buffer. */
 export function watchDoc(d: ResourcesDeps, id: string, path: string): void {
@@ -82,5 +95,5 @@ export async function flushDoc(id: string, path: string): Promise<void> {
 }
 
 export async function flushDocs(): Promise<void> {
-  await Promise.all([...docs.keys()].map(flush));
+  await Promise.all([...new Set([...docs.keys(), ...inflight.keys()])].map(flush));
 }

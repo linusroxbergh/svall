@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { AgentKind } from '@svall/protocol';
 import { parse as parseToml } from 'smol-toml';
 import { lockAgentFiles } from '../kernel-lock.js';
-import { realPath } from '../path-tools.js';
+import { realPathWithTail as realPath } from '../path-tools.js';
 import { formatJsonSettings } from '../settings-file.js';
 import { configOf } from '../sessions/claude.js';
 import type { SessionAdapter } from '../sessions/types.js';

@@ -413,13 +413,14 @@ describe('host remove', () => {
   });
 
   it('reports a far uninstall that failed for itself with its exit and what it said, not as a machine out of reach', async () => {
-    ssh.reply(['uninstall'], { stderr: 'svall: tmux refused to stop the fleet\n', code: 1 });
+    const stderr = ['svall: tmux refused to stop the fleet', ...Array.from({ length: 10 }, (_, n) => `could not stop svall-svalld@work-${n}.service: unit still running`)].join('\n');
+    ssh.reply(['uninstall'], { stderr, code: 1 });
     const registry = registered('trift.test');
     const out = await removeHost('trift', {}, deps({ registry }));
     expect(out.result).toBe('actions');
     const failed = step('uninstall').at(-1);
-    expect(failed).toMatchObject({ status: 'fail', detail: 'stopped with an error', raw: 'svall uninstall exited 1 on trift.test: svall: tmux refused to stop the fleet' });
-    expect(failed?.action).toContain('ssh trift.test, then svall uninstall');
+    expect(failed).toMatchObject({ status: 'fail', detail: 'stopped with an error', raw: `svall uninstall exited 1 on trift.test: ${stderr}` });
+    expect(failed?.action).toContain('ssh trift.test, then finish the uninstall by hand');
     expect(registry.get('trift')).toBeDefined();
   });
 

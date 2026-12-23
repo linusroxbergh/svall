@@ -16,6 +16,11 @@ const offeredOf = (r: Result<'workspace.clones'>, via: Via) => r.folders.filter(
 // no folder of its own to go by, so there the dialog asks for one of that machine's.
 export function NewRobot() {
   const open = useApp((s) => s.namingRobot);
+  const generation = useApp((s) => s.namingGeneration);
+  return open ? <NamingDialog key={generation} generation={generation} /> : null;
+}
+
+function NamingDialog({ generation }: { generation: number }) {
   const via = useApp((s) => s.via);
   const machines = useApp((s) => s.fleet.machines);
   const [name, setName] = useState('');
@@ -39,14 +44,13 @@ export function NewRobot() {
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) { setName(''); setNote(''); setLinks(''); setMore(false); setBusy(false); setCwd(''); setOther(false); setListed(undefined); setRefused(undefined); chosen.current = false; return; }
     field.current?.focus();
-  }, [open]);
+  }, []);
 
   // answered by whichever machine a robot would start on now, so a window that changes source reads the list again
   const startsAt = via && startsOn(via);
   useEffect(() => {
-    if (!open || !via) return;
+    if (!via) return;
     let left = false;
     setListed(undefined);
     // a refusal was of a folder on the machine the list came from
@@ -62,12 +66,11 @@ export function NewRobot() {
       if (!chosen.current) setCwd([r.start, wanted, r.defaults.cwd, offered[0]].find((p) => p !== undefined && offered.includes(p)) ?? '');
     }, () => { if (!left) setListed(null); });
     return () => { left = true; };
-  }, [open, startsAt]);
+  }, [startsAt]);
 
   const measure = () => { const el = list.current; setBelow(!!el && el.scrollTop + el.clientHeight < el.scrollHeight - 1); };
-  useLayoutEffect(measure, [open, listed]);
+  useLayoutEffect(measure, [listed]);
 
-  if (!open) return null;
   const close = () => app.store.getState().setNamingRobot(false);
   const on = via && (listed?.machine ?? startsOn(via));
   const where = via && (on === via.machine ? 'this Mac' : homeName({ machines }, via));
@@ -83,19 +86,19 @@ export function NewRobot() {
     setBusy(true);
     setRefused(undefined);
     const d = deps();
+    const column = d.store.getState().namingColumn;
+    const current = () => d.store.getState().namingGeneration === generation;
     const refs = links.split('\n').map((u) => u.trim()).filter(Boolean);
     try {
       const id = await newNamedRobot(d, { name: name.trim(), note: note.trim(), refs, ...(via && { cwd: folder }), ...(remote && { remote }) });
-      const column = d.store.getState().namingColumn;
-      close();
-      showCreated(d, id);
+      if (current()) { close(); showCreated(d, id); }
       if (column) await placeRobot(d, id, column);
     } catch (e) {
       const { code, data } = e as { code?: string; data?: { kind?: string } };
       // the field above holds the path, so the refusal does not say it again
-      if (via && code === 'not_a_folder') setRefused(data?.kind === 'file' ? 'That is a file, not a folder' : `No such folder on ${where}`);
+      if (current() && via && code === 'not_a_folder') setRefused(data?.kind === 'file' ? 'That is a file, not a folder' : `No such folder on ${where}`);
       else d.store.getState().showToast(e as Error);
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   };
   const choose = (path: string, typed = false) => { chosen.current = true; keyed.current = false; setOther(typed); setCwd(path); setRefused(undefined); };

@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { vi } from 'vitest';
 import { emptyState, type AgentAdapter, type FleetState, type Mutation, type Robot } from '@svall/protocol';
 import { answer, type Ctx } from '../../src/api/methods.js';
 import { Config } from '../../src/config.js';
@@ -16,7 +15,7 @@ import { HomeConnection } from '../../src/link/worker.js';
 import { hooklessGit, type GitRunner } from '../../src/links/git.js';
 import { silentLogger } from '../../src/log.js';
 import type { MachineEntry } from '../../src/machine.js';
-import { realPath } from '../../src/path-tools.js';
+import { realPathWithTail as realPath } from '../../src/path-tools.js';
 import { resolvePaths, type Paths } from '../../src/paths.js';
 import { FarViewers } from '../../src/placement/far-viewers.js';
 import type { Mirror } from '../../src/placement/mirror.js';
@@ -35,7 +34,7 @@ import { Outbox } from '../../src/worker/outbox.js';
 import { applyReport } from '../../src/worker/snapshot.js';
 import { git } from '../git-fixture.js';
 import { makeHome } from '../helpers.js';
-import { H, W, island } from './world.js';
+import { H, W, island, until as waitUntil } from './world.js';
 
 export const SID = '0b1c2d3e-4f50-4162-8394-a5b6c7d8e9f0';
 const FRESH_SID = '3e4f5061-7283-4495-a6b7-d8e9f0a1b2c3';
@@ -214,7 +213,7 @@ const socketTo = (sock: string): Transport => async () => {
   return { stream, via: { ssh: 'w1', controlSocket: '/tmp/svall-501/1-abc' } };
 };
 
-export const until = (check: () => void, timeout = 10_000) => vi.waitFor(check, { timeout, interval: 50 });
+export const until = (check: () => void, timeout = 10_000) => waitUntil(check, timeout);
 
 const put = (file: string, data: string): void => {
   fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -18,7 +18,7 @@ import { must, type GitRunner } from '../links/git.js';
 import type { Logger } from '../log.js';
 import { installedScripts } from '../paths.js';
 import type { Store } from '../store.js';
-import { clean, holds, realPath } from '../path-tools.js';
+import { clean, holds, realPathWithTail as realPath } from '../path-tools.js';
 import { noServer, type Tmux } from '../tmux/tmux.js';
 import { BundleManifest, buildBundle, CREDENTIAL_GLOBS, fingerprintOf, isCredential, untrackedFiles, untrackedOnly, wasCredential } from './bundle.js';
 import { MovePlan, type Carried } from './checks.js';

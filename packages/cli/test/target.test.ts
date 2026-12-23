@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { farProfile, resolveTarget, targetFor } from '../src/target.js';
+import { farProfile, resolveTarget, svallOf, targetFor } from '../src/target.js';
 
 describe('target', () => {
   it('prefers --profile, then $SVALL_HOME, then private', () => {
@@ -64,6 +64,11 @@ describe('target', () => {
     expect(farProfile(resolveTarget({ profile: 'work', homedir: '/u' }))).toBe('work');
     expect(farProfile(resolveTarget({ homedir: '/u' }))).toBeUndefined();
     expect(farProfile(resolveTarget({ env: '/tmp/svall-dev', homedir: '/u' }))).toBeUndefined();
+  });
+
+  it('keeps an unexpected worker profile in a single shell word in a hint', () => {
+    expect(svallOf('work', 'doctor')).toBe('svall -p work doctor');
+    expect(svallOf('work; echo bad', 'doctor')).toBe("svall -p 'work; echo bad' doctor");
   });
 
   it('refuses a name that is not a profile', () => {

@@ -12,7 +12,7 @@ import { applyMirror, takeBackCopies } from '../../src/placement/mirror-apply.js
 import { carriable, mirrorPlan, packMirror } from '../../src/placement/mirror-plan.js';
 import { unpack } from '../../src/placement/move-steps.js';
 import { makeHome } from '../helpers.js';
-import { realPath } from '../../src/paths.js';
+import { realPathOrSelf } from '../../src/paths.js';
 
 afterEach(async () => { vi.restoreAllMocks(); await stopWorlds(); });
 const call = async <T = unknown>(ctx: Ctx, method: string, params: object): Promise<T> => {
@@ -99,7 +99,7 @@ describe('the mirror on what a person holds, by its guards', () => {
     const { home, mac, w } = setup();
     ownPlugin(mac);
     put(path.join(mac.claudeDir, 'rules/style.md'), 'mine\n');
-    const stop = realPath(path.join(mac.claudeDir, 'rules/style.md'));
+    const stop = realPathOrSelf(path.join(mac.claudeDir, 'rules/style.md'));
     const write = DurableBatch.prototype.write;
     let cut = true;
     vi.spyOn(DurableBatch.prototype, 'write').mockImplementation(async function (this: DurableBatch, file, data, mode) {

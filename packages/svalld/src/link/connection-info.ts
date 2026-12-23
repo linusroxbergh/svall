@@ -31,13 +31,13 @@ export type ConnectionInfo = z.infer<typeof ConnectionInfo>;
 
 type Far = { id: MachineId; record: Pick<MachineRecord, 'name' | 'svallBase'> & { ssh?: string } };
 
-const FarFleet = z.object({ machineId: z.string(), release: z.string(), role: z.enum(['home', 'worker']).optional(), fleetId: z.string().optional(), worker: z.object({ fleetId: z.string() }).optional() });
+const FarFleet = z.object({ machineId: z.string(), release: z.string(), role: z.enum(['home', 'worker']).optional(), fleetId: z.string().optional(), worker: z.object({ fleetId: z.string(), homeMachineId: z.string().optional() }).optional() });
 
 /**
  * What a relay and a re-enrol each read on their own master before anything of the fleet goes: the machine must be `machine`,
  * and the folder `svall` names there its `as` of `fleetId`. `svall`: the command that names that folder there, quoted.
  */
-export async function farFleet(master: Pick<SshMaster, 'run'>, o: { svall: string[]; name: string; ssh: string; machine: string; fleetId: string; as: 'home' | 'worker'; timeoutMs?: number }): Promise<{ release: string }> {
+export async function farFleet(master: Pick<SshMaster, 'run'>, o: { svall: string[]; name: string; ssh: string; machine: string; fleetId: string; as: 'home' | 'worker'; homeMachineId?: MachineId; timeoutMs?: number }): Promise<{ release: string }> {
   const r = await master.run([...o.svall, 'version', '--json'], { ...(o.timeoutMs !== undefined && { timeoutMs: o.timeoutMs }) });
   if (r.code !== 0) throw new SshError(classifyExit(r, 'other'), `Svall on ${o.name} did not answer`, `svall version exited ${r.code ?? r.signal}: ${r.stderr.trim().slice(0, 200) || 'no output'}`);
   let v: z.infer<typeof FarFleet>;
@@ -46,6 +46,7 @@ export async function farFleet(master: Pick<SshMaster, 'run'>, o: { svall: strin
   if (v.machineId !== o.machine) throw new MachineMismatch(`${o.ssh} reaches another machine than ${o.name}`, v.machineId as MachineId);
   const serves = o.as === 'home' ? (v.role === 'home' ? v.fleetId : undefined) : v.worker?.fleetId;
   if (serves !== o.fleetId) throw new FleetMismatch(o.as === 'home' ? `${o.name} is not this fleet's home` : `${o.name} does not serve this fleet`, serves ?? 'none');
+  if (o.homeMachineId !== undefined && v.worker?.homeMachineId !== o.homeMachineId) throw new SshError('other', v.worker?.homeMachineId ? `${o.name} serves this fleet under another home` : `${o.name} did not identify the home it serves`);
   return { release: v.release };
 }
 
