@@ -267,6 +267,9 @@ export class HomeConnection {
       case 'call':
         void answerCall(stream, f, Object.hasOwn(this.o.handlers, f.method) ? this.o.handlers[f.method] : undefined);
         return;
+      // a part of a cancelled blob, sent before the home heard of it
+      case 'blob':
+        return;
       default:
         this.o.log.error(`link: ${f.t} from the home is not taken`);
     }

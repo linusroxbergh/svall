@@ -934,6 +934,33 @@ describe('the link', () => {
     expect(w.lost).toEqual([W]);
   });
 
+  it('a blob the worker cancels has its late parts dropped unlogged, and another in flight on the link arrives whole', async () => {
+    const errors: string[] = [];
+    const w = world({ workerLog: { ...silentLogger, error: (m) => { errors.push(m); } } });
+    await w.worker.start();
+    const sock = net.connect(w.workerPaths.linkSock);
+    await once(sock, 'connect');
+    const send = (f: LinkFrame) => sock.write(`${JSON.stringify(f)}\n`);
+    send({ t: 'hello', token: tokenFor(w.homePaths, W)!, ...HELLO });
+    send({ t: 'ack', seq: 0 });
+    await until(() => expect(w.worker.connected()).toBe(true));
+    const at = (id: string) => path.join(w.workerPaths.home, id);
+    const cancelled = expect(w.worker.receiveBlob('gone', at('gone'))).rejects.toMatchObject({ code: 'aborted' });
+    const kept = w.worker.receiveBlob('kept', at('kept'));
+    const part = (id: string, index: number, text: string) => send({ t: 'blob', id, index, count: 3, data: Buffer.from(text).toString('base64') });
+    part('gone', 0, 'a');
+    part('kept', 0, 'x');
+    await until(() => expect(fs.readFileSync(at('kept'), 'utf8')).toBe('x'));
+    w.worker.cancelBlob('gone');
+    await cancelled;
+    for (const [i, text] of [[1, 'y'], [2, 'z']] as const) { part('gone', i, 'b'); part('kept', i, text); }
+    expect(await kept).toEqual({ sha256: crypto.createHash('sha256').update('xyz').digest('hex') });
+    expect(fs.readFileSync(at('kept'), 'utf8')).toBe('xyz');
+    expect(w.worker.connected()).toBe(true);
+    expect(errors).toEqual([]);
+    sock.destroy();
+  });
+
   it("the worker's backlog is 0 until the home is linked, and the bytes waiting once it is", async () => {
     let called!: () => void;
     const answering = new Promise<void>((r) => { called = r; });

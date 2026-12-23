@@ -280,7 +280,7 @@ describe('a drop the home sends a worker', () => {
   });
 
   // a home whose link is this worker's calls, with `sent` standing in for the blob crossing it
-  function linked(sent: () => void, failReply?: string) {
+  function linked(sent: () => void, failReply?: string, noReply?: string) {
     const tmp = makeHome();
     const { calls } = dropCalls({ connection: { receiveBlob: async () => ({ sha256: sha256Hex('x') }), cancelBlob: () => {} }, machine: () => 'w1', folder: { tmp } });
     const link = {
@@ -288,6 +288,7 @@ describe('a drop the home sends a worker', () => {
         if (method === 'drop.land' && method === failReply) throw new Error('call failed');
         const result = await calls[method](params);
         if (method === failReply) throw new Error('call failed');
+        if (method === noReply) return new Promise(() => {});
         return result;
       },
       sendBlob: async () => sent(),
@@ -319,6 +320,12 @@ describe('a drop the home sends a worker', () => {
   it.each(['drop.blob', 'drop.land'])('forgets an offer when %s gets no reply', async (method) => {
     const { tmp, drops, upload } = linked(() => {}, method);
     await expect(drops.land('c_1', upload, 'a.txt')).rejects.toThrow('call failed');
+    expect(folders(tmp)).toEqual([]);
+  });
+
+  it('answers a failure without waiting for the worker to say it forgot', async () => {
+    const { tmp, drops, upload } = linked(() => { throw new Error('read failed'); }, undefined, 'drop.forget');
+    await expect(drops.land('c_1', upload, 'a.txt')).rejects.toThrow('read failed');
     expect(folders(tmp)).toEqual([]);
   });
 

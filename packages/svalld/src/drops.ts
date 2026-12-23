@@ -144,7 +144,8 @@ export class Drops {
         if (signal?.aborted) throw new ApiError('aborted', 'the page that sent this drop is gone');
         return Landed.parse(await link.call('drop.land', { id: blob }, { timeoutMs: LAND_MS }));
       } catch (e) {
-        await link.call('drop.forget', { id: blob }).catch(() => {});
+        // not awaited: a worker that does not answer would hold the failure back from the page
+        void link.call('drop.forget', { id: blob }).catch(() => {});
         throw e;
       }
     } finally {
