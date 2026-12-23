@@ -8,10 +8,10 @@ import type { AppStore } from '../store/index.js';
 import { dropBuffer, editBuffer, getBuffer, isDirty, key, loadBuffer, markSaved, replaceText, select, type Buffer } from './buffers.js';
 import { cdLine, hasRoute } from '../host.js';
 import { machineOf, readsOn, robotMachine } from '../placement.js';
-import { Compartment, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { editorExtensions, languageFor, readOnlyExtensions } from './codemirror.js';
-import { rootIn } from '../store/ide.js';
+import { fileLocked, rootIn } from '../store/ide.js';
 import { absOf, isAbsolute, placeOf, resolve, rootOf } from './where.js';
 
 type FilesDeps = { api: Pick<Api, 'call'>; store: AppStore };
@@ -24,6 +24,36 @@ const checks = new WeakMap<Buffer, number>();
 const access = new Compartment();
 const accessOn = (d: FilesDeps, id: string, path: string, on: string | undefined): Extension =>
   (on ? [readOnlyExtensions(), EditorView.lineWrapping] : editorExtensions(() => { void saveFile(d, id, path); }));
+
+const mutationAccess = new Compartment();
+// read-only yet still editable to the DOM, which keeps or takes the keyboard while locked
+const lockedExtensions = Prec.highest(EditorState.readOnly.of(true));
+const unlockedExtensions: Extension = [];
+
+function updateMutationAccess(d: FilesDeps, id: string, path: string): void {
+  const b = getBuffer(id, path);
+  const extensions = fileLocked(d.store.getState(), id, path) ? lockedExtensions : unlockedExtensions;
+  if (b && mutationAccess.get(b.state) !== extensions) editBuffer(id, path, { effects: mutationAccess.reconfigure(extensions) });
+}
+
+/** Locks a resource and its open descendants until the mutation settles. */
+export function lockFileMutation(d: FilesDeps, id: string, path: string): (() => void) | undefined {
+  const state = d.store.getState();
+  if (fileLocked(state, id, path) || state.fileMutations.some((m) => m.id === id && m.path.startsWith(`${path}/`))) return;
+  const mutation = { id, path };
+  const update = () => {
+    for (const p of d.store.getState().ide[id]?.open ?? []) {
+      if (p === path || p.startsWith(`${path}/`)) updateMutationAccess(d, id, p);
+    }
+  };
+  state.setFileMutations([...state.fileMutations, mutation]);
+  update();
+  return () => {
+    const current = d.store.getState();
+    current.setFileMutations(current.fileMutations.filter((m) => m !== mutation));
+    update();
+  };
+}
 
 /** Runs after every successful write, whichever call made it — autosave, Cmd-S, or Overwrite. */
 export function onSaved(listener: (d: FilesDeps, id: string, path: string) => void): void {
@@ -40,7 +70,7 @@ async function load(d: FilesDeps, id: string, path: string, seed?: string): Prom
   const [{ text, mtimeMs, root }, lang] = await Promise.all([read, languageFor(basename(path))]);
   if (getBuffer(id, path)) return;
   const on = readsOn(d.store.getState().fleet, id, d.store.getState().via);
-  Object.assign(loadBuffer(id, path, text, mtimeMs, [access.of(accessOn(d, id, path, on)), lang ?? []]), { root, on });
+  Object.assign(loadBuffer(id, path, text, mtimeMs, [access.of(accessOn(d, id, path, on)), mutationAccess.of(unlockedExtensions), lang ?? []]), { root, on });
 }
 
 /** Shows the file in the editor: from its buffer when it has one, else read from svalld. One that cannot be read opens no tab and says why, unless `seed` stands in for one not there yet. */
@@ -52,6 +82,7 @@ export async function openFile(d: FilesDeps, id: string, path: string, seed?: st
     d.store.getState().showToast(`${place}: ${(e as Error).message}`);
     return;
   }
+  updateMutationAccess(d, id, place);
   d.store.getState().openFile(id, place);
 }
 
@@ -93,6 +124,7 @@ export async function openPath(d: FilesDeps & { bridge: Pick<Bridge, 'present' |
     else s.showToast(code === 'not_found' ? `${shortPath(abs)} is not there` : (e as Error).message);
     return;
   }
+  updateMutationAccess(d, id, path);
   d.store.getState().openFile(id, path);
   if (line) placeLine(id, path, Number(line));
   return path;

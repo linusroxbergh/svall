@@ -411,6 +411,7 @@ const handlers: Handlers = {
     return {};
   },
   'docs.delete': (p, { workspace }) => { workspace.remove(p.id, p.path); return {}; },
+  'docs.discard': (p, { workspace }) => { workspace.remove(p.id, p.path, p.expectedText); return {}; },
   'resources.delete': (p, ctx) => {
     const { store, claude, codex, docs, agentProfiles, workspace } = ctx;
     refuseRemote(ctx, p.id, p.path);
