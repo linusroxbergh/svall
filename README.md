@@ -74,8 +74,8 @@ CLIs.
    finds none of the three CLIs, it shows how to install one and checks again
    when you return. Its hooks do nothing outside Svall;
    [What setup changes](#what-setup-changes) has the details. If
-   `~/.local/bin` isn't on your PATH, it shows the line to add to your shell
-   profile so the `svall` command works.
+   `~/.local/bin` isn't on your PATH, setup adds it to your shell's startup
+   file so the `svall` command works, or shows the line to add where it can't.
 
 4. A new fleet opens with Island 1 holding one robot, a shell in your
    projects folder, and a short tour of the map. The shell becomes an agent
@@ -149,15 +149,18 @@ left off when you open it.
 ### Uninstalling
 
 Svall → Uninstall Svall… stops every fleet and its tmux server, removes the
-hooks (your own statusline stays), the launchd agents, the `svall` command and
-each fleet's phone link, and moves the app to the Trash. The settings backups
-stay. With "Also delete fleet data" ticked, it deletes `~/.svall`, the other
-fleets' homes and the app's preferences, sign-ins and caches in `~/Library` too.
+hooks (your own statusline stays), the launchd agents, the `svall` command, its
+PATH block in your shell's startup file and each fleet's phone link, and moves
+the app to the Trash. The settings and startup file backups stay. With "Also delete fleet data"
+ticked, it deletes `~/.svall`, the other fleets' homes and the app's preferences, sign-ins and caches in `~/Library` too.
 `~/.config/svall`, with this Mac's machine id, machines and keys, stays either way.
 
 `svall uninstall` does the same from a terminal, but deletes the app instead of
 moving it to the Trash, and asks before deleting it or the fleets. `--purge`
 deletes them without asking.
+
+A step that fails doesn't stop the rest: Svall says what it could not do, keeps
+the app and the fleet data, and `svall uninstall` exits 1.
 
 With [remote machines](docs/remote-machines/README.md), move each robot back
 to this Mac and remove each machine with `svall host remove <name>` first:
@@ -410,12 +413,21 @@ one you turn off it takes them out:
 - `~/.config/opencode/plugins/svall.js` (or under `$XDG_CONFIG_HOME`): Svall's
   OpenCode plugin.
 - With *Let robots run svall without asking* on, as it is by default:
-  `permissions.allow` rules in that Claude Code file for the `svall` commands
-  robots use to save and resolve questions, start, message and wait for each other, with
+  `permissions.allow` rules in that Claude Code file, with
   `~/.claude/svall-permissions.json` recording which rules are Svall's, and
-  `~/.codex/rules/svall.rules` for Codex. OpenCode robots get the same rules in
-  their environment, and a robot's `svall robot new --command` may then only
-  pick an agent's model. Turning it off in Settings takes them out.
+  `~/.codex/rules/svall.rules` for Codex. They hold for every Claude Code and
+  Codex session on this machine, in a robot or not; OpenCode robots get the
+  same rules in their environment. Without asking, an agent may then read the
+  fleet's status, robots and islands, save and resolve questions, start,
+  message, wait for, change and move robots (to another machine too), create,
+  change and arrange islands, run a scribe sweep, and plan, run and mark a
+  retro. While the rules are in place, only a person at a terminal outside
+  Svall may give `svall robot new --command` anything but an agent and its
+  model or the session it resumes, attach a file with `@` to a `/command` in
+  its `--run`, give `svall robot update --note-file` a file other than
+  `/dev/stdin`, or give `svall robot move` a `--carry`. Turning it off in
+  Settings takes the rules out; the last two stay refused to agents, as
+  mission control's folder has rules of its own.
 
 A change to the Claude Code or Codex file keeps a `.bak-<time>` copy, the
 newest three per file. Setup and uninstall rewrite the file only when its
@@ -428,7 +440,14 @@ keep an agent's hooks out, leave it off on the setup screen or run
 
 - `~/Library/LaunchAgents/io.github.linusroxbergh.svall.svalld*.plist`, one per
   fleet, which the app uses to start each daemon.
-- `~/.local/bin/svall`: a shim into `Svall.app`.
+- `~/.local/bin/svall`: a shim into `Svall.app`. A file there that Svall did not
+  write is left alone, and setup says so.
+- On a Mac where `~/.local/bin` isn't on your PATH, a marked block that adds it
+  to `~/.zshrc`, bash's startup file (`~/.bash_profile`, or the `~/.bash_login`
+  or `~/.profile` you have instead) or `~/.config/fish/conf.d/svall.fish`,
+  whichever your shell reads. A file that was already there keeps up to three
+  `.bak-<time>` copies beside it. `svall uninstall` takes the block out and
+  leaves the copies.
 - `~/.svall` and `~/.svall-<name>`: each fleet's state, config, log, hook
   scripts and tmux server; mission control's folder is `~/.svall/home` unless
   `home.cwd` names another, and a new profile fleet's is `~/.svall-<name>/home`.

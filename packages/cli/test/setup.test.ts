@@ -106,6 +106,32 @@ describe('svall setup on Linux', () => {
     expect((await check()).filter((w) => w.includes('opencode plugin'))).toEqual([]);
   });
 
+  it('reports hooks left in the file of an agent the fleet turned off, and no missing ones once they are gone', async () => {
+    const home = makeHome();
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('CLAUDE_CONFIG_DIR', '');
+    vi.stubEnv('CODEX_HOME', '');
+    vi.stubEnv('SHELL', '/usr/bin/true');
+    vi.stubEnv('PATH', '/usr/bin:/bin');
+    const fleet = path.join(home, '.svall');
+    const settings = path.join(home, '.claude', 'settings.json');
+    fs.mkdirSync(path.dirname(settings));
+    fs.mkdirSync(fleet);
+    fs.writeFileSync(path.join(fleet, 'fleet.json'), JSON.stringify({ id: crypto.randomUUID() }));
+    fs.writeFileSync(resolvePaths(fleet).nodeConfig, JSON.stringify({ agentsOff: ['claude'] }));
+    const check = async () => {
+      const out: string[] = [];
+      const write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => { out.push(String(chunk)); return true; });
+      await setupCommand(() => ({ name: 'private', home: fleet, managed: true }), () => true, 'linux').parseAsync(['--check'], { from: 'user' });
+      write.mockRestore();
+      return (JSON.parse(out.join('')).warnings as string[]).filter((w) => w.startsWith('! hooks'));
+    };
+    fs.writeFileSync(settings, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: `node '${resolvePaths(fleet).hookScript}' claude` }] }] } }));
+    expect(await check()).toEqual(['! hooks  missing or out of date: run svall setup']);
+    fs.writeFileSync(settings, '{}');
+    expect(await check()).toEqual([]);
+  });
+
   it('writes the hooks where the unit\'s CLAUDE_CONFIG_DIR and CODEX_HOME point, which only the login shell names', async () => {
     const home = makeHome();
     vi.stubEnv('HOME', home);

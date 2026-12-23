@@ -197,7 +197,7 @@ runIf('svalld --worker', () => {
         stream.send({ t: 'hello', token: workerFile.token, release: releaseVersion(), schema: STATE_SCHEMA_VERSION, protocol: PROTOCOL_VERSION });
         stream.send({ t: 'snapshot', version: 1, data: { version: 1, state: emptyState(), agentHomes: { claude: '/h/.claude', codex: '/h/.codex', opencode: '/h/.config/opencode' }, home: '/home/ada' } });
         await vi.waitFor(() => expect(d.store.state.machines?.[workerFile.homeMachineId as MachineId]?.name).toBe('atelier'));
-        expect(frames.find((f) => f.t === 'hello')?.names).toEqual({ home: 'atelier', ...(process.platform === 'darwin' && { me: machineId(config) }) });
+        await vi.waitFor(() => expect(frames.find((f) => f.t === 'hello')?.names).toEqual({ home: 'atelier', ...(process.platform === 'darwin' && { me: machineId(config) }) }));
       } finally { stream.close(); }
     } finally { api.close(); await d.stop(); }
   });

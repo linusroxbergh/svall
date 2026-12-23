@@ -396,7 +396,7 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
 }
 
 const NOTIFY = { title: 'Notify me when an agent needs me', text: 'A banner with Approve and Deny when an agent asks for permission, and one when it finishes.' };
-const PERMISSIONS = { title: 'Let robots run svall without asking', text: 'Robots can save questions for you and start, message and wait for other robots without a permission prompt.' };
+const PERMISSIONS = { title: 'Let robots run svall without asking', text: 'Claude Code and Codex, in a robot or not, and OpenCode robots can save questions for you, start, message, change and move robots, change islands, and run the scribe and retros without a permission prompt.' };
 
 const Preference = ({ title, text, value, set }: { title: string; text: string; value: boolean; set: (on: boolean) => void }) => (
   <label className="setup-preference"><span><input type="checkbox" aria-label={title} checked={value} onChange={(e) => set(e.target.checked)} />{title}</span><small>{text}</small></label>

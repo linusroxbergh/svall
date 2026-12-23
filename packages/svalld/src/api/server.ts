@@ -208,7 +208,10 @@ export function startApi(opts: Opts): Promise<{ port: number; close(): Promise<v
     const given = await body(req, res);
     if (given === undefined) return;
     if (!tokenMatches(given, opts.pass)) { res.writeHead(403).end(); return; }
-    res.writeHead(204, { 'set-cookie': `${passCookie(opts.pass)}=${opts.pass}; Path=/; Max-Age=${PASS_MAX_AGE_S}; Secure; HttpOnly; SameSite=Strict` }).end();
+    res.writeHead(204, {
+      'set-cookie': `${passCookie(opts.pass)}=${opts.pass}; Path=/; Max-Age=${PASS_MAX_AGE_S}; Secure; HttpOnly; SameSite=Strict`,
+      'svall-pair-cookie': 'fleet',
+    }).end();
   }
 
   // a worker answering a notification has no socket; it posts one call, vouched for the way a phone socket is
