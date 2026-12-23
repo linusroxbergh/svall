@@ -48,7 +48,7 @@ export function FeedbackPanel({ diagnostics, hint = 'Version, health checks, las
       <div className="seg" role="group" aria-label="Kind">
         <Glide at={kind} />
         {(['bug', 'idea'] as const).map((k) => (
-          <button key={k} data-testid={`feedback-kind-${k}`} aria-pressed={kind === k} onClick={() => setDraft({ kind: k })}>{k === 'bug' ? 'Bug' : 'Idea'}</button>
+          <button key={k} data-testid={`feedback-kind-${k}`} aria-pressed={kind === k} onClick={() => { if (kind !== k) setDraft({ kind: k }); }}>{k === 'bug' ? 'Bug' : 'Idea'}</button>
         ))}
       </div>
       <textarea ref={area} className="fld" data-testid="feedback-text" value={text} maxLength={FEEDBACK_TEXT_MAX} placeholder={PLACEHOLDER[kind]}

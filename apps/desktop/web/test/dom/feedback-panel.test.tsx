@@ -170,6 +170,18 @@ test('a successful post preserves edits made while it was sending', async () => 
   expect(screen.queryByTestId('feedback-sent')).toBeNull();
 });
 
+test('clicking the already selected kind while sending still clears the submitted draft', async () => {
+  let done!: (response: Response) => void;
+  fetchMock.mockImplementation(() => new Promise<Response>((r) => { done = r; }));
+  await shown();
+  type('first');
+  fireEvent.click(send());
+  fireEvent.click(screen.getByTestId('feedback-kind-bug'));
+  done(ok());
+  await screen.findByTestId('feedback-sent');
+  expect((screen.getByTestId('feedback-text') as HTMLTextAreaElement).value).toBe('');
+});
+
 test('reopening feedback cannot send the same pending draft twice', async () => {
   let done!: (response: Response) => void;
   fetchMock.mockImplementation(() => new Promise<Response>((r) => { done = r; }));
