@@ -32,10 +32,14 @@ export function readJsonSettings(file: string): JsonSettings {
   }
 }
 
-/** Throws when `next` changes a file that links into a folder that cannot be written, such as home-manager's store, or,
- *  unless the file is to be removed, a file that is read-only. */
+/** Throws when `next` changes a file that links to one that is gone or into a folder that cannot be written, such as
+ *  home-manager's store, or, unless the file is to be removed, a file that is read-only. */
 export function requireWritable(current: JsonSettings, next: Record<string, unknown>, removing = false): void {
-  if (current.text === undefined || same(current.settings, next)) return;
+  if (same(current.settings, next)) return;
+  if (current.text === undefined) {
+    if (!fs.lstatSync(current.file, { throwIfNoEntry: false })?.isSymbolicLink()) return;
+    throw new Error(`${current.file} links to ${fs.readlinkSync(current.file)}, which does not exist, so nothing was changed; create that file or remove the link, then run again`);
+  }
   const real = fs.realpathSync(current.file);
   try {
     fs.accessSync(path.dirname(real), fs.constants.W_OK);

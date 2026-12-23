@@ -563,8 +563,32 @@ describe('runUninstall', () => {
     const f = installed();
     fs.mkdirSync(f.shimDir);
     fs.writeFileSync(path.join(f.shimDir, 'svall'), '#!/bin/sh\necho someone else\n');
-    await runUninstall(f.o);
+    expect(await runUninstall(f.o)).toEqual([`left ${path.join(f.shimDir, 'svall')}, which Svall did not write; delete it yourself if you do not want it`]);
     expect(fs.readFileSync(path.join(f.shimDir, 'svall'), 'utf8')).toContain('someone else');
+  });
+
+  it.each([['is not loaded', 1, false], ['would not stop', 0, true]])('says a launchd agent could not be stopped only while launchd still has it: one that %s', async (_what, print, said) => {
+    const f = installed();
+    const bin = path.join(f.root, 'fake');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'launchctl'), `#!/bin/sh\n[ "$1" = print ] && exit ${print}\nexit 5\n`, { mode: 0o755 });
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+    fs.mkdirSync(f.launchAgentsDir);
+    const plist = path.join(f.launchAgentsDir, `${LAUNCHD_LABEL}.plist`);
+    fs.writeFileSync(plist, '');
+    expect(await runUninstall({ ...f.o, launchctl: true, platform: 'darwin' }))
+      .toEqual([...(said ? [`could not stop ${LAUNCHD_LABEL}.plist; it may still be running`] : []), `removed ${plist}`]);
+  });
+
+  it.runIf(hasTmux())('reports no failure for the socket of a tmux server that died', async () => {
+    const f = installed();
+    const sock = path.join(f.home, 'tmux.sock');
+    execFileSync('tmux', ['-S', sock, '-f', '/dev/null', 'new-session', '-d', 'cat', '-']);
+    const pid = Number(execFileSync('tmux', ['-S', sock, 'display-message', '-p', '#{pid}'], { encoding: 'utf8' }));
+    process.kill(pid, 'SIGKILL');
+    await waitFor(() => { try { process.kill(pid, 0); return false; } catch { return true; } });
+    expect(fs.existsSync(sock)).toBe(true);
+    expect(await runUninstall(f.o)).toEqual([]);
   });
 
   it.runIf(hasTmux())('stops every fleet\'s tmux server and keeps its home', async () => {
@@ -602,7 +626,7 @@ describe('runUninstall', () => {
 
     calls.length = 0;
     const unread = tailscale(() => { throw new Error('tailscaled is not running\nretry later'); });
-    expect(await runUninstall({ ...f.o, homes: [f.home, work], mobile: unread })).toEqual(['could not read tailscale serve status, so any phone link was left in place: tailscaled is not running']);
+    expect(await runUninstall({ ...f.o, homes: [f.home, work], mobile: unread })).toEqual(['left any phone link in place, as Tailscale did not answer (tailscaled is not running); once it runs, tailscale serve status lists it']);
     expect(calls.filter((a) => a.includes('off'))).toEqual([]);
   });
 
@@ -630,7 +654,7 @@ describe('runUninstall', () => {
     await runSetup(f.o);
     fs.writeFileSync(path.join(f.home, 'mobile-key'), 'mine');
     const mobile = realDeps(async (_cmd, args) => args.join(' ') === 'serve status --json' ? 'The Tailscale CLI failed to start: Failed to load preferences.\n' : '');
-    expect(await runUninstall({ ...f.o, mobile })).toContain('could not read tailscale serve status, so any phone link was left in place: The Tailscale CLI failed to start: Failed to load preferences.');
+    expect(await runUninstall({ ...f.o, mobile })).toContain('left any phone link in place, as Tailscale did not answer (The Tailscale CLI failed to start: Failed to load preferences.); once it runs, tailscale serve status lists it');
     expect(JSON.parse(fs.readFileSync(f.settingsPath, 'utf8'))).toEqual(f.mine);
     expect(fs.readdirSync(f.launchAgentsDir)).toEqual([]);
     expect(fs.readdirSync(f.shimDir)).toEqual([]);
@@ -658,6 +682,57 @@ describe('runUninstall', () => {
     fs.writeFileSync(path.join(prefix, 'gateway/fleets', `${FLEET}.json`), '{}');
     expect(await runUninstall({ ...f.o, prefix })).toContain(`removed ${path.join(f.shimDir, 'svall')}`);
     expect(fs.existsSync(path.join(f.launchAgentsDir, `${LAUNCHD_LABEL}.plist`))).toBe(false);
+  });
+
+  it.each([
+    ['a permissions record that is not JSON', (f: ReturnType<typeof installed>) => fs.writeFileSync(path.join(path.dirname(f.settingsPath), 'svall-permissions.json'), '{ nope'), 'could not take back the svall permissions beside'],
+    ['a permissions.allow that is not a list', (f: ReturnType<typeof installed>) => fs.writeFileSync(f.settingsPath, JSON.stringify({ ...JSON.parse(fs.readFileSync(f.settingsPath, 'utf8')), permissions: { allow: 'all' } })), 'could not take back the svall permissions beside'],
+    ['a PATH record that is not JSON', (f: ReturnType<typeof installed>) => fs.writeFileSync(pathRecordFile(f.home), '{ nope'), 'could not take back the PATH lines'],
+    ['a trust record that is not JSON', (f: ReturnType<typeof installed>) => fs.writeFileSync(trustRecordFile(f.home), '{ nope'), 'could not take back the folder trust'],
+  ])('goes on past %s, and says what it left', async (_what, breakIt, said) => {
+    const f = installed();
+    await runSetup({ ...f.o, agents: ['claude'], svallPermissions: true });
+    breakIt(f);
+    const lines = await runUninstall(f.o);
+    expect(lines.some((l) => l.startsWith(said))).toBe(true);
+    expect(JSON.parse(fs.readFileSync(f.settingsPath, 'utf8')).hooks).toEqual(f.mine.hooks);
+    expect(fs.existsSync(path.join(f.launchAgentsDir, `${LAUNCHD_LABEL}.plist`))).toBe(false);
+    expect(fs.existsSync(path.join(f.shimDir, 'svall'))).toBe(false);
+  });
+
+  it('takes the PATH block out of every startup file on record past one it cannot edit, and names that one', async () => {
+    const f = installed();
+    const [bad, good] = ['bad.rc', 'good.rc'].map((n) => path.join(f.root, n)) as [string, string];
+    for (const rc of [bad, good]) {
+      fs.writeFileSync(rc, 'mine\n');
+      setupPath(rc, f.shimDir, false, false, pathRecordFile(f.home));
+    }
+    fs.chmodSync(bad, 0o444);
+    const lines = await runUninstall(f.o);
+    expect(lines.some((l) => l.startsWith(`could not take Svall's PATH line out of ${fs.realpathSync.native(bad)}: `)), lines.join('\n')).toBe(true);
+    expect(fs.readFileSync(good, 'utf8')).not.toContain('Svall PATH');
+  });
+
+  it.each([['on', 'yes', true], ['off', 'no', false]])('on Linux says how to turn lingering off while it is %s, and leaves it as it is', async (_state, linger, said) => {
+    const f = installed();
+    const unitDir = path.join(f.root, 'units');
+    fs.mkdirSync(unitDir);
+    fs.writeFileSync(path.join(unitDir, 'svall-svalld@private.service'), '[Service]\n');
+    const calls: string[][] = [];
+    const run: Run = async (cmd, args) => { calls.push([cmd, ...args]); return { stdout: cmd === 'loginctl' ? `Linger=${linger}\n` : '', stderr: '' }; };
+    const lines = await runUninstall({ ...f.o, platform: 'linux', unitDir, run, launchctl: true });
+    expect(lines.some((l) => l.includes(`loginctl disable-linger ${os.userInfo().username}`))).toBe(said);
+    expect(calls.filter(([cmd]) => cmd === 'loginctl').map((c) => c[1])).toEqual(['show-user']);
+  });
+
+  it('takes nothing from a Claude settings link whose file is gone, and removes the rest', async () => {
+    const f = installed();
+    await runSetup(f.o);
+    fs.rmSync(f.settingsPath);
+    fs.symlinkSync(path.join(f.root, 'gone.json'), f.settingsPath);
+    await runUninstall(f.o);
+    expect(fs.readlinkSync(f.settingsPath)).toBe(path.join(f.root, 'gone.json'));
+    expect(fs.existsSync(path.join(f.shimDir, 'svall'))).toBe(false);
   });
 
   it('changes nothing when the Claude settings are not valid JSON', async () => {

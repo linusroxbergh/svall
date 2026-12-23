@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { AgentKind } from '@svall/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rollbackRelease } from '../../../scripts/install-release.mjs';
 import { codexPaths } from '../src/codex/install.js';
@@ -283,6 +284,19 @@ describe('setupLinux', () => {
     await setupLinux({ ...bare.o, agents: ['claude'] });
     expect(fs.existsSync(opencodePaths({}, bare.root).plugin)).toBe(true);
     expect(dir).toBe(path.join(f.root, '.config', 'opencode'));
+  });
+
+  it('takes the hooks back from an agent the fleet turned off, and writes it none', async () => {
+    const f = installed();
+    const agents: AgentKind[] = ['claude', 'codex'];
+    await setupLinux({ ...f.o, agents });
+    const node = path.join(f.home, 'node.json');
+    fs.writeFileSync(node, JSON.stringify({ ...JSON.parse(fs.readFileSync(node, 'utf8')), agentsOff: ['codex'] }));
+    const { done } = await setupLinux({ ...f.o, agents });
+    expect(done).toContain(`codex hooks removed -> ${f.o.codex.hooks}`);
+    expect(JSON.parse(fs.readFileSync(f.o.codex.hooks, 'utf8'))).toEqual({});
+    expect(JSON.parse(fs.readFileSync(f.o.settingsPath, 'utf8')).hooks.SessionStart).toBeDefined();
+    expect((await setupLinux({ ...f.o, agents })).done.some((l) => l.includes('codex hooks'))).toBe(false);
   });
 
   it('rewrites nothing on a repeat run', async () => {
