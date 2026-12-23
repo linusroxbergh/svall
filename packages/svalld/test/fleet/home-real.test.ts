@@ -4,6 +4,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import WebSocket from 'ws';
 import { emptyState, HOME_ISLAND, MachineId, type HomeManifest, type Response } from '@svall/protocol';
+import { patchFleetConfig } from '../../src/config.js';
+import { writeDurable } from '../../src/durable.js';
 import { HomeCrash } from '../../src/failpoints.js';
 import { HomeFreeze } from '../../src/fleet/home-freeze.js';
 import { abortAdopt, adoptStatus, enter, installAdopt, journalLines, markKey, packFleet, stageAdopt, writeOwed, type HomeDaemon } from '../../src/fleet/home-move.js';
@@ -99,7 +101,7 @@ runIf('a home move through real starts', () => {
   describe('the check asks the machine taking the fleet of each path that changes', () => {
     const NONE = 'svall-holds-no-such-folder';
     afterEach(() => { vi.restoreAllMocks(); });
-    const config = (paths: Paths, cwd: string) => fs.writeFileSync(paths.fleetConfig, JSON.stringify({ ...JSON.parse(fs.readFileSync(paths.fleetConfig, 'utf8')), defaultCwd: cwd }));
+    const config = (paths: Paths, cwd: string) => patchFleetConfig(paths.fleetConfig, { defaultCwd: cwd });
 
     it('going out, over the link to the worker, and says what it answers', async () => {
       const paths = fleetHome();
@@ -360,7 +362,7 @@ runIf('a home move through real starts', () => {
 
   it('a worker owes the old home what its status names, and is asked for nothing else', async () => {
     const { paths, daemon } = await taking();
-    fs.writeFileSync(paths.homeDeliver, JSON.stringify({ id: ID, ssh: 'ada@nowhere', svallBase: '/x', fleetHome: '/y', from: MAC, fleetId: FLEET }));
+    writeDurable(paths.homeDeliver, { id: ID, ssh: 'ada@nowhere', svallBase: '/x', fleetHome: '/y', from: MAC, fleetId: FLEET });
     expect(await daemon.ask('fleet.homeMove', { op: 'status' })).toMatchObject({ result: { moving: { id: ID, asks: false, unmarked: true } } });
     markKey(paths, ID);
     expect(((await daemon.ask('fleet.homeMove', { op: 'status' })) as { result: { moving: object } }).result.moving).not.toHaveProperty('unmarked');
