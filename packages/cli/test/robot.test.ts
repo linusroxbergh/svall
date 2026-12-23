@@ -5,7 +5,9 @@ import type { Command } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, WORKTREE_ACTION, type Asks, type MoveSheet, type Refusal, type Robot, type SetupRow } from '@svall/protocol';
 import { setSvallPermissions } from '@svall/svalld/svall-permissions';
+import * as clients from '../src/client.js';
 import type { Client } from '../src/client.js';
+import { buildProgram } from '../src/program.js';
 import { agentFor, termOf } from '../src/commands/robot.js';
 import { robotCommands } from '../src/definitions/robot.js';
 import { statusCommand } from '../src/definitions/status.js';
@@ -355,6 +357,52 @@ describe('robot list --started-by', () => {
     const client = { call: async () => ({ version: 12, islands: {}, robots }), close() {} };
     await robotCommands(async () => client as unknown as Client, () => true, THERE).parseAsync(['list', '--started-by', 'lead'], { from: 'user' });
     expect((JSON.parse(out) as Robot[]).map((c) => c.id)).toEqual(['c_kid']);
+  });
+});
+
+describe('robot prompt arguments', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  const prompt = async (verb: 'run' | 'send', ...args: string[]) => {
+    vi.stubEnv('SVALL_ROBOT_ID', 'c_a');
+    vi.stubEnv('SVALL_TERM', '1');
+    vi.stubEnv('SVALL_HOME', '/tmp/svall-prompt-test');
+    vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const call = vi.fn(async (method: string, _params: unknown) => method === 'state.get'
+      ? { robots: { c_a: base }, islands: {}, svallPermissions: true } : { delivery: 'delivered' });
+    const connect = vi.spyOn(clients, 'connectFor').mockResolvedValue({ call, close() {} } as unknown as Client);
+    const program = buildProgram();
+    const robot = program.commands.find((c) => c.name() === 'robot')!;
+    robot.commands.find((c) => c.name() === verb)!.exitOverride().configureOutput({ writeErr: () => {} });
+    await program.parseAsync(['robot', verb, 'c_a', ...args], { from: 'user' });
+    expect(program.opts()).toEqual({});
+    expect(connect).toHaveBeenCalledWith(expect.objectContaining({ home: '/tmp/svall-prompt-test', host: undefined }));
+    return call.mock.calls.slice(1);
+  };
+
+  it.each(['run', 'send'] as const)('passes dash-leading text through robot %s', async (verb) => {
+    for (const text of ['- [ ] fix the bug', '-1 is wrong']) {
+      expect(await prompt(verb, text)).toEqual([[`robot.${verb}`, expect.objectContaining({ text })]]);
+    }
+  });
+
+  it.each(['run', 'send'] as const)('stops parsing local and global options after -- in robot %s', async (verb) => {
+    const words = ['see', '--report', '-p', 'prod', '--json', '--host', 'vault', '--no-enter', '--term', '2'];
+    expect(await prompt(verb, '--', ...words)).toEqual([[`robot.${verb}`, verb === 'run'
+      ? { id: 'c_a', text: words.join(' '), enter: true, term: undefined }
+      : { id: 'c_a', from: 'c_a', text: words.join(' ') }]]);
+  });
+
+  it('takes --report before literal text', async () => {
+    expect(await prompt('send', '--report', '--', 'see', '--report', '-p', 'prod', '--json')).toEqual([
+      ['robot.send', { id: 'c_a', from: 'c_a', text: 'see --report -p prod --json', report: true }],
+    ]);
+  });
+
+  it.each(['run', 'send'] as const)('passes restricted flags as text only in robot %s', async (verb) => {
+    const words = ['--command', 'id', '--note-file', '/tmp/note', '--carry', '.env'];
+    expect(await prompt(verb, ...words)).toEqual([[`robot.${verb}`, verb === 'run'
+      ? { id: 'c_a', text: words.join(' '), enter: true, term: undefined }
+      : { id: 'c_a', from: 'c_a', text: words.join(' ') }]]);
   });
 });
 
