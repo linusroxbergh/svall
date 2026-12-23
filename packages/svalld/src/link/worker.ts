@@ -114,6 +114,10 @@ export class HomeConnection {
     return link.stream.receiveBlob(id, into);
   }
 
+  cancelBlob(id: string): void {
+    this.link?.stream.cancelBlob(id);
+  }
+
   // a report holds every field the worker owns of its robot, so the newest stands for those before it
   report(r: RobotSync): void {
     try {

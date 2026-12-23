@@ -214,9 +214,9 @@ describe('a drop through the API', () => {
 });
 
 describe('a drop the home sends a worker', () => {
-  const blob = (receive: (into: string) => Promise<{ sha256: string }>) => {
+  const blob = (receive: (into: string) => Promise<{ sha256: string }>, cancelBlob = vi.fn()) => {
     const tmp = makeHome();
-    return { tmp, ...dropCalls({ connection: { receiveBlob: (_id, into) => receive(into) }, machine: () => 'w1', folder: { tmp } }) };
+    return { tmp, ...dropCalls({ connection: { receiveBlob: (_id, into) => receive(into), cancelBlob }, machine: () => 'w1', folder: { tmp } }) };
   };
   const folders = (tmp: string) => fs.readdirSync(path.join(tmp, `svall-drop-${uid}`));
   const offer = { id: 'd1', sha256: sha256Hex('x'), bytes: 1, name: 'a.txt' };
@@ -256,6 +256,23 @@ describe('a drop the home sends a worker', () => {
     expect(folders(tmp)).toEqual([path.basename(path.dirname(kept))]);
   });
 
+  it('cancels receivers when forgotten or expired, even while landing waits for parts', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const fail = new Map<string, (e: Error) => void>();
+    const cancel = vi.fn((id: string) => fail.get(id)?.(new Error('cancelled')));
+    let next = 1;
+    const { tmp, calls } = blob(() => new Promise((_resolve, reject) => { fail.set(`d${next++}`, reject); }), cancel);
+    await calls['drop.blob'](offer);
+    await calls['drop.blob']({ ...offer, id: 'd2' });
+    const landing = expect(calls['drop.land']({ id: 'd2' })).rejects.toThrow('cancelled');
+    await calls['drop.forget']({ id: 'd1' });
+    expect(cancel).toHaveBeenCalledWith('d1');
+    vi.advanceTimersByTime(15 * 60_000);
+    expect(cancel).toHaveBeenCalledWith('d2');
+    await landing;
+    expect(folders(tmp)).toEqual([]);
+  });
+
   it('refuses in words what would not fit, which would otherwise close the link as the write failed', async () => {
     const { tmp, calls } = blob(async () => ({ sha256: sha256Hex('x') }));
     await expect(calls['drop.blob']({ ...offer, bytes: Number.MAX_SAFE_INTEGER })).rejects.toThrow('w1 has no room in /tmp for a.txt');
@@ -263,11 +280,16 @@ describe('a drop the home sends a worker', () => {
   });
 
   // a home whose link is this worker's calls, with `sent` standing in for the blob crossing it
-  function linked(sent: () => void) {
+  function linked(sent: () => void, failReply?: string) {
     const tmp = makeHome();
-    const { calls } = dropCalls({ connection: { receiveBlob: async () => ({ sha256: sha256Hex('x') }) }, machine: () => 'w1', folder: { tmp } });
+    const { calls } = dropCalls({ connection: { receiveBlob: async () => ({ sha256: sha256Hex('x') }), cancelBlob: () => {} }, machine: () => 'w1', folder: { tmp } });
     const link = {
-      call: (method: string, params: unknown) => calls[method](params),
+      call: async (method: string, params: unknown) => {
+        if (method === 'drop.land' && method === failReply) throw new Error('call failed');
+        const result = await calls[method](params);
+        if (method === failReply) throw new Error('call failed');
+        return result;
+      },
       sendBlob: async () => sent(),
     };
     const home = makeHome();
@@ -285,6 +307,18 @@ describe('a drop the home sends a worker', () => {
     const ac = new AbortController();
     const { tmp, drops, upload } = linked(() => ac.abort());
     await expect(drops.land('c_1', upload, 'a.txt', ac.signal)).rejects.toThrow('the page that sent this drop is gone');
+    expect(folders(tmp)).toEqual([]);
+  });
+
+  it('forgets an accepted offer when sending fails', async () => {
+    const { tmp, drops, upload } = linked(() => { throw new Error('read failed'); });
+    await expect(drops.land('c_1', upload, 'a.txt')).rejects.toThrow('read failed');
+    expect(folders(tmp)).toEqual([]);
+  });
+
+  it.each(['drop.blob', 'drop.land'])('forgets an offer when %s gets no reply', async (method) => {
+    const { tmp, drops, upload } = linked(() => {}, method);
+    await expect(drops.land('c_1', upload, 'a.txt')).rejects.toThrow('call failed');
     expect(folders(tmp)).toEqual([]);
   });
 
