@@ -53,5 +53,7 @@ export function removeSetupPaths(home: string): string[] {
   const file = pathRecordFile(home);
   const record = readUserFile(file);
   const records: PathRecord[] = record.text ? JSON.parse(record.text) : [];
-  return records.flatMap((r) => setupPath(r.file, '', false, true, file));
+  return records.flatMap((r) => {
+    try { return setupPath(r.file, '', false, true, file); } catch (e) { return [`could not take Svall's PATH line out of ${r.file}: ${(e as Error).message}`]; }
+  });
 }

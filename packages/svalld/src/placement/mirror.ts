@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { ApiError, REPORT_MS, Sha256, type AgentKind, type MachineId, type SetupRow } from '@svall/protocol';
@@ -22,6 +21,7 @@ import { holdsSetup, mirrorPlan, packMirror, readyToPush, tickedWhole } from './
 import { ConfigReport, configReport, forRobot, ReportAsk, reportAsk, setupRows } from './mirror-report.js';
 import { configState, OPENCODE_FILES, readState, StateAsk, WorkerFacts, type MirrorHomes } from './mirror-state.js';
 import { unpack } from './move-steps.js';
+import { parse } from './router.js';
 
 // unpacking and applying a mirror of several trees at their limit
 const APPLY_MS = 2 * 60_000;
@@ -47,7 +47,7 @@ export class Mirror {
 
   /** `overridesThere`: the fleet's overrides folder on a worker, as its rows name it. */
   /** `envFile`: the fleet's .env on this Mac, one place a variable may be copied to a worker from. */
-  constructor(private o: MirrorHomes & { consent: string; log: Logger; overridesThere?: (machine: MachineId) => string; envFile?: string }) {}
+  constructor(private o: MirrorHomes & { consent: string; stage: string; log: Logger; overridesThere?: (machine: MachineId) => string; envFile?: string }) {}
 
   /** Resolves once the worker has applied what `link` carried; pushes to one worker go one at a time, in order. */
   push(link: MirrorLink): Promise<Pushed> {
@@ -149,7 +149,9 @@ export class Mirror {
       return { sent: 0 };
     }
     for (const line of plan.skipped) this.o.log.info(`mirror: ${line}; it stays on ${homeWord()}`);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svall-mirror-'));
+    // it may hold ticked keys, and lies where dropBlobs sweeps what a killed daemon left
+    fs.mkdirSync(this.o.stage, { recursive: true });
+    const dir = fs.mkdtempSync(path.join(this.o.stage, 'mirror-'));
     try {
       const file = path.join(dir, 'mirror.tar');
       const { sent } = await packMirror(plan, file, facts.state);
@@ -162,16 +164,10 @@ export class Mirror {
       const { backup, replaced, left } = await link.call<Omit<Pushed, 'sent'>>('config.apply', { id, seq }, { timeoutMs: APPLY_MS });
       return { sent, ...(backup && { backup }), ...(replaced && { replaced }), ...(left && { left }) };
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      await fsp.rm(dir, { recursive: true, force: true });
     }
   }
 }
-
-const parse = <T>(schema: z.ZodType<T>, raw: unknown): T => {
-  const p = schema.safeParse(raw);
-  if (!p.success) throw new ApiError('invalid_params', z.prettifyError(p.error));
-  return p.data;
-};
 
 /**
  * A worker's side. `config.apply` refuses a push whose `seq` is not above the last applied, and gives up one abandoned before it

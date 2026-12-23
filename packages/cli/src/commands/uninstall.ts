@@ -16,6 +16,10 @@ import { DEFAULT_PREFIX } from '../../../../scripts/install-release.mjs';
 import { printResult } from '../format.js';
 import { ask } from '../prompt.js';
 
+// a step that failed; and one that left something that is the user's or changed since
+const FAILED = /^could not /;
+const UNDONE = /^(could not|left) /;
+
 export type UninstallDeps = {
   uninstall(): Promise<string[]>;
   data(): string[];
@@ -29,6 +33,8 @@ export type UninstallDeps = {
 export async function uninstall(o: { purge: boolean }, d: UninstallDeps): Promise<{ done: string[]; kept: string[] }> {
   const done = await d.uninstall();
   const data = d.data();
+  // the fleet homes hold the records of what a failed step left, which a purge would lose
+  if (done.some((l) => FAILED.test(l))) return { done, kept: data };
   if (!data.length) return { done, kept: [] };
   const backups = d.backups();
   const own = backups.length ? `${backups.join(', ')}, which ${backups.length === 1 ? 'holds' : 'hold'} the copies of your own agent files from before Svall replaced them,` : '';
@@ -79,11 +85,17 @@ export function uninstallActions(json: () => boolean, run: typeof runUninstall =
         prompt: (q) => ask(q),
         isTTY: !o.fromApp && process.stdin.isTTY === true,
       });
+      const failed = r.done.some((l) => FAILED.test(l));
       // the app deletes its Library data itself once it has quit, as it would write it back while it runs
       printResult(o.fromApp ? { ...r, library: libraryData(os.homedir()) } : r, json(), () => [
-        ...(r.done.length ? r.done : ['nothing to remove']),
+        ...(r.done.length ? r.done.filter((l) => !failed || !UNDONE.test(l)) : ['nothing to remove']),
         ...(r.kept.length ? [keptLine(r.kept, ownRuntime())] : []),
       ].join('\n'));
+      if (!failed) return;
+      // the app and host remove show only stderr of a run that failed
+      const next = o.fromApp ? 'fix these and uninstall again, or quit Svall and drag it to the Trash' : 'finish these by hand';
+      process.stderr.write(`svall: the rest is uninstalled${r.kept.length ? ', and fleet data is kept' : ''}; ${next}:\n${r.done.filter((l) => UNDONE.test(l)).join('\n')}\n`);
+      process.exitCode = 1;
     },
   };
 }

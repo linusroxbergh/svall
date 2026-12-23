@@ -61,7 +61,12 @@ function pair(then: () => void): void {
   };
   const pass = location.hash.slice(1);
   if (!pass) { manifest(); then(); return; }
-  const paired = fetch('/pair', { method: 'POST', body: pass }).catch(() => {});
+  const paired = fetch('/pair', { method: 'POST', body: pass }).then((res) => {
+    // Older daemons share a cookie across fleets on the host, so their links must keep the pass.
+    if (res.ok && res.headers.get('svall-pair-cookie') === 'fleet' && location.hash.slice(1) === pass) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+  }).catch(() => {});
   void paired.then(manifest);
   void Promise.race([paired, new Promise((r) => setTimeout(r, PAIR_MS))]).then(then);
 }

@@ -321,6 +321,8 @@ Once the home answers, what the worker did lands here once each, in the order it
   robots/c_4f2k9a/plan is a file on this Mac; linus-vault's version is kept as
   robots/c_4f2k9a/plan-a.4be0c1.linus-vault.mu_3k9x0q2m7a.conflict.md". A file made a folder, or a folder a file, on a
   worker before it ran this release drains too, but leaves such a copy and a note behind.
+- A doc in a folder that is a link out of the home's docs reaches a worker, but nothing it changes there is written or
+  removed through the link: its text is kept as such a copy beside the link, and the note names it.
 - A change the home cannot apply is skipped, and the robot's note says why. So is a report on a robot that the home
   cannot read: "linus-vault sent a report on this robot that this Mac cannot read; it was skipped: …".
 - A robot started on a branch another robot of the same repository works on, on either machine, says so in its note:

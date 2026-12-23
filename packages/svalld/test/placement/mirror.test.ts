@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DurableBatch } from '../../src/durable.js';
 import { realPath } from '../../src/path-tools.js';
 import { claudeAdapter } from '../../src/sessions/claude.js';
-import { clearConsent, mask, readConsent, setConsent, tickedFields } from '../../src/placement/mirror-consent.js';
+import { carriedConsent, clearConsent, mask, readConsent, replaceConsent, setConsent, tickedFields } from '../../src/placement/mirror-consent.js';
 import { silentLogger } from '../../src/log.js';
 import { lockAgentFiles } from '../../src/kernel-lock.js';
 import { fileSha } from '../../src/placement/bundle.js';
@@ -244,6 +244,18 @@ describe('the agent configuration mirror', () => {
     expect(fs.statSync(file).mode & 0o777).toBe(0o600);
     expect(mask('lin_api_1234567890')).toBe('lin…90'); expect(mask('short-value')).toBe('••••');
   });
+
+  it('a consent file that cannot be read is left as it is: a tick or untick is refused, and a removed machine or a carried fleet changes nothing', () => {
+    const dir = makeHome();
+    const file = path.join(dir, 'mirror-consent.json');
+    const broken = '{"w1": ["phone#off"';
+    fs.writeFileSync(file, broken);
+    expect(() => setConsent(file, W, 'claude:mcp:linear', ['env.K'], true)).toThrow(`${file} cannot be read, so nothing was changed; repair it, or remove it`);
+    expect(() => replaceConsent(file, W, 'phone', [])).toThrow('cannot be read');
+    expect(clearConsent(file, W)).toBe(false);
+    carriedConsent(file, path.join(dir, 'held.json'), W, H);
+    expect(read(file)).toBe(broken);
+  });
 });
 
 describe('the mirror over the link carries servers, plugins and each agent\'s config by key, only what changed, with keys only where ticked', () => {
@@ -270,6 +282,20 @@ describe('the mirror over the link carries servers, plugins and each agent\'s co
     expect(workerJson().mcpServers.linear.env.LINEAR_API_KEY).toBe('lin_api_1234567890');
     tick('claude:mcp:linear', [], false); await push();
     expect(workerJson().mcpServers.linear.env).toEqual({ LINEAR_API_KEY: '${LINEAR_API_KEY}' });
+  });
+
+  it('a push packs where the next daemon\'s sweep finds what a killed one left', async () => {
+    const link = w.home.links.for(W)!;
+    let left: string[] = [];
+    await w.home.mirror!.push({
+      machine: W, call: link.call.bind(link),
+      sendBlob: async (id: string, file: string) => {
+        left = [path.dirname(path.dirname(file)), path.basename(path.dirname(file))];
+        await link.sendBlob(id, file);
+      },
+    });
+    expect(left).toEqual([w.home.paths.cache, expect.stringMatching(/^mirror-/)]);
+    expect(fs.readdirSync(left[0]).filter((f) => f.startsWith('mirror-'))).toEqual([]);
   });
 
   it('an unticked field keeps the worker\'s own non-empty value; a copied value an agent wrote back after the untick is emptied on the next push', async () => {

@@ -1,26 +1,28 @@
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolvePaths } from '@svall/svalld/paths';
 import { asksNoOne, carriedGoes, endsWithConnection } from '../../src/commands/host.js';
 import { byHome, farDocument, farHomeOf, relay, relayFor } from '../../src/controller/on-home.js';
 import { MachineRegistry } from '../../src/controller/registry.js';
+import { cleanHomes, makeHome } from '../../../svalld/test/helpers.js';
+
+afterEach(cleanHomes);
 
 const HOME = crypto.randomUUID();
 const dial = { homeMachineId: HOME, fleetId: crypto.randomUUID(), token: 'a'.repeat(48), homeName: 'studio', homeSsh: 'ada@studio', homeSocket: '/home/ada/.svall/w/0123456789ab.sock', homeSvallBase: '/home/ada/.local/share/svall' };
 
 function fleet(worker?: object): string {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'svall-on-home-'));
+  const home = makeHome();
   if (worker) fs.writeFileSync(resolvePaths(home).workerFile, JSON.stringify(worker));
   return home;
 }
 
 function registry(): MachineRegistry {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svall-on-home-reg-'));
+  const dir = makeHome();
   const r = MachineRegistry.load(dir, { hostname: 'ada-mac' });
   r.put(HOME as never, { name: 'studio', ssh: 'ada@studio', platform: 'linux', arch: 'arm64', home: '/home/ada', svallBase: dial.homeSvallBase });
   return r;
@@ -307,7 +309,7 @@ describe('a host command on a fleet whose home is far', () => {
     // the probe steps a run takes before it looks for the release, as each run of a host add does
     const PROBES = ['{"step":"ssh","status":"start"}', '{"step":"ssh","status":"ok","detail":"ada@box"}', '{"step":"linger","status":"start"}', '{"step":"linger","status":"warn","detail":"off"}', '{"step":"release","status":"start"}'];
     const archive = () => {
-      const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'svall-carried-')), 'svall-1.2.3-linux-arm64.tar.gz');
+      const file = path.join(makeHome(), 'svall-1.2.3-linux-arm64.tar.gz');
       fs.writeFileSync(file, 'the archive');
       return file;
     };

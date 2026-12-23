@@ -8,7 +8,7 @@ import { sha256Hex } from '../hash.js';
 import { clean, holds } from '../path-tools.js';
 import { realPath } from '../paths.js';
 import { OTHER_SHIM, SHIM } from '../profile.js';
-import { CREDENTIAL_PATTERNS, fileSha, packTar, ustarFits } from './bundle.js';
+import { CREDENTIAL_PATTERNS, fileSha, nameRegex, packTar, ustarFits } from './bundle.js';
 import { agentKeys, agentLeaves } from './mirror-agents.js';
 import {
   configNeeds, configRedacted, configSecrets, getAt, headedEntries, isMacOnly, isOAuth, isReferenceOnly, keyedLsp, lspKeys, marketplaceBare, marketplaceList, needsOf,
@@ -71,7 +71,7 @@ const OPENCODE_TREES = ['agent', 'agents', 'command', 'commands', 'plugin', 'plu
 const SECRET = [
   ...CREDENTIAL_PATTERNS, '.credentials.json', 'credentials.json', 'credentials.toml', 'auth.json', 'mcp-auth.json', 'token.json', 'token.pickle', 'service-account.json',
   'client_secret_*.json', 'AuthKey_*.p8', '*.p12', '*.pfx', '.git-credentials', '.npmrc', '.pypirc', '.pgpass', '.vault-token',
-].map((p) => new RegExp(`^${p.replaceAll('.', '\\.').replaceAll('*', '.*')}$`, 'i'));
+].map(nameRegex);
 const SECRET_DIRS = ['.aws', '.ssh', '.gnupg', '.kube', '.azure', '.config/gcloud'];
 const SECRET_FILES = ['.docker/config.json', 'gh/hosts.yml'];
 // by any case, as the Mac's disk finds a folder whatever case a link spells it in

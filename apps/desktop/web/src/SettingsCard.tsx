@@ -349,7 +349,7 @@ function RobotPreferences() {
   };
   return <>
     <div className="row"><span>new robots start</span><b><select className="fld inline" aria-label="New robots start" value={start} onChange={(e) => set({ newRobotStart: e.target.value as 'agent' | 'shell' })}><option value="agent">Your main agent</option><option value="shell">A shell</option></select></b></div>
-    <div className="row"><span>run svall without asking<Info id="svall-permissions">Robots can save questions for you and start, message and wait for other robots without a permission prompt. New sessions read this choice.</Info></span><b><button className="set-switch" role="switch" aria-label="Let robots run svall without asking" aria-checked={permissions} onClick={() => set({ svallPermissions: !permissions })}>{permissions ? 'on' : 'off'}</button></b></div>
+    <div className="row"><span>run svall without asking<Info id="svall-permissions">Claude Code and Codex, in a robot or not, and OpenCode robots can save questions for you, start, message, change and move robots, change islands, and run the scribe and retros without a permission prompt. New sessions read this choice.</Info></span><b><button className="set-switch" role="switch" aria-label="Let robots run svall without asking" aria-checked={permissions} onClick={() => set({ svallPermissions: !permissions })}>{permissions ? 'on' : 'off'}</button></b></div>
   </>;
 }
 

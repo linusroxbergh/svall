@@ -1,8 +1,10 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { askCodexTrust, ourTrust } from '../src/codex/trust.js';
+import { cleanHomes, makeHome } from './helpers.js';
+
+afterEach(cleanHomes);
 
 const SCRIPT = '/u/.svall/hooks/agent-hook.mjs';
 const hook = (command: string, trustStatus: string) => ({ command, trustStatus, sourcePath: '/u/.codex/hooks.json' });
@@ -23,7 +25,7 @@ describe('ourTrust', () => {
 
 // a codex whose app-server answers initialize, then runs `answer` for hooks/list
 function fakeCodex(answer: string): { bin: string; codexHome: string } {
-  const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), 'svall-trust-'));
+  const codexHome = makeHome();
   const bin = path.join(codexHome, 'codex');
   fs.writeFileSync(bin, `#!${process.execPath}
 const rl = require('node:readline').createInterface({ input: process.stdin });
