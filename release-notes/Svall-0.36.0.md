@@ -1,0 +1,10 @@
+- While agents may run svall without asking, svall refuses to start an arbitrary command for them. It never lets an agent copy a file into a note by its path, or take a credential file along to another machine.
+- The Changes pane runs no commands that a repository's own git config names.
+- What you type while a doc is being renamed or a file reloads is kept, and an empty doc an agent has just written in is not discarded.
+- A robot whose move stalled after it reached the other machine can be closed as well as retried, and a move that times out says which step it was.
+- Links between machines survive slow transfers. After a refused ssh login svall no longer retries every minute: it tries again after a wake or a network change, or when you press Check under Machines, which shows what ssh said.
+- A running machine check or upgrade can be reopened from Settings → Machines, and says how it ended if you closed its panel.
+- A phone stays paired with every fleet on the same machine, and the pairing pass leaves the address bar once paired. If a fleet has dropped off your phone, scan its QR code once more.
+- Uninstall carries on past a step that fails and lists what it could not do.
+- `svall robot run` and `svall robot send` accept text that starts with a dash.
+- If you run robots on another machine, update both machines.
