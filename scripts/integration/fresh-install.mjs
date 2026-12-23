@@ -1,7 +1,7 @@
 // A fresh install of the Linux companion, provisioned as a user does it, driven from the host through docker:
 //
 //   node scripts/integration/fresh-install.mjs --release <dir> --upgrade <dir> --arch x64|arm64
-//                                              [--image <tag>] [--out <dir>] [--keep]
+//                                              [--image <tag>] [--out <dir>] [--prefix <name>] [--keep]
 //
 // Each folder holds one release as scripts/release-build.sh writes it. The controller runs on this host from that
 // release's tree with a home of its own; the machine is a clean Ubuntu 24.04 container with an account at that home
@@ -14,9 +14,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { brief, flags, harness, lines } from './harness.mjs';
+import { brief, flags, harness, lines, dockerFixture } from './harness.mjs';
 
-const M = 'svall-fresh';
 const USER = 'svall';
 // host add starts the private fleet's daemon, as this fleet's worker
 const UNITS = ['svall-svalld@private.service'];
@@ -24,9 +23,11 @@ const LOOPBACK = /^http:\/\/127\.0\.0\.1:\d+\//;
 
 const o = flags(process.argv.slice(2));
 if (!o.release || !o.upgrade || !['x64', 'arm64'].includes(o.arch)) throw new Error('--release <dir>, --upgrade <dir> and --arch x64|arm64 are required');
+const M = o.prefix ?? `svall-fresh-${crypto.randomUUID().slice(0, 8)}`;
 const image = o.image ?? 'svall-it:machine';
 const out = o.out ? path.resolve(o.out) : fs.mkdtempSync(path.join(os.tmpdir(), 'fresh-install-'));
 const { log, say, docker, check, step, booted } = harness(out);
+const owned = dockerFixture(docker);
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'svall-fresh-'));
 // the controller's own home, which the machine's account shares: short, as the fleet's sockets live under it and a
@@ -52,7 +53,9 @@ function release(dir, name) {
   const packed = one(dir, /^svall-controller-.+\.tar\.gz$/);
   const unpacked = path.join(work, name);
   fs.mkdirSync(unpacked);
-  spawnSync('tar', ['-xzf', packed, '-C', unpacked], { stdio: 'inherit' });
+  const extracted = spawnSync('tar', ['-xzf', packed, '-C', unpacked], { stdio: 'inherit', timeout: 15 * 60_000, killSignal: 'SIGKILL' });
+  if (extracted.error) throw extracted.error;
+  if (extracted.status !== 0) throw new Error(`tar exited ${extracted.status ?? extracted.signal}`);
   const [version] = fs.readdirSync(path.join(unpacked, 'releases'));
   const root = path.join(unpacked, 'releases', version);
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'release.json'), 'utf8'));
@@ -75,7 +78,7 @@ const ENV = {
 };
 
 function spawnLogged(label, exe, args, env = ENV, input = undefined) {
-  const r = spawnSync(exe, args, { env, encoding: 'utf8', timeout: 30 * 60_000, maxBuffer: 256 * 1024 * 1024, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], input });
+  const r = spawnSync(exe, args, { env, encoding: 'utf8', timeout: 30 * 60_000, killSignal: 'SIGKILL', maxBuffer: 256 * 1024 * 1024, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], input });
   log(`$ ${label} ${args.join(' ')}\n${r.stdout ?? ''}${r.stderr ?? ''}[exit ${r.status ?? r.signal}]\n`);
   if (r.error) throw r.error;
   return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
@@ -150,8 +153,7 @@ function controller(rels) {
 }
 
 function machine() {
-  docker(['rm', '-f', M]);
-  const r = docker(['run', '-d', '--name', M, '--hostname', M, '--privileged', '--cgroupns=private', '--tmpfs', '/run', '--tmpfs', '/run/lock',
+  const r = owned.run(['-d', '--name', M, '--hostname', M, '--privileged', '--cgroupns=private', '--tmpfs', '/run', '--tmpfs', '/run/lock',
     '-p', '127.0.0.1::22', image]);
   if (r.code !== 0) throw new Error(`${M} did not start: ${r.stderr}`);
   booted(M);
@@ -405,6 +407,7 @@ function upgradedHome(b, kept) {
 let code = 0;
 let server;
 try {
+  owned.refuse([M]);
   const [a, b] = step('the controller the app carries', () => {
     const rels = [release(path.resolve(o.release), 'release'), release(path.resolve(o.upgrade), 'upgrade')];
     controller(rels);
@@ -438,12 +441,18 @@ try {
   code = 1;
 } finally {
   server?.kill();
-  save('machine.log', root(`tail -n 300 '${PREFIX}'/log/*.log 2>/dev/null; journalctl -b --no-pager -n 200 2>/dev/null`, { ok: false }).stdout);
-  if (!o.keep) {
-    docker(['rm', '-f', M]);
-    for (const dir of [work, HOME]) fs.rmSync(dir, { recursive: true, force: true });
-  } else {
-    say(`   kept ${M}, ${work} and ${HOME}; ssh with ${BIN}/ssh fresh`);
+  try {
+    if (owned.containers().some(([, name]) => name === M)) save('machine.log', root(`tail -n 300 '${PREFIX}'/log/*.log 2>/dev/null; journalctl -b --no-pager -n 200 2>/dev/null`, { ok: false }).stdout);
+  } catch (e) {
+    say(`log collection failed: ${e.message}`);
+    code = 1;
+  } finally {
+    if (!o.keep) {
+      try { owned.cleanup(); } catch (e) { say(`cleanup failed: ${e.message}`); code = 1; }
+      for (const dir of [work, HOME]) fs.rmSync(dir, { recursive: true, force: true });
+    } else {
+      say(`   kept ${M}, ${work} and ${HOME}; ssh with ${BIN}/ssh fresh`);
+    }
   }
 }
 process.exitCode = code;

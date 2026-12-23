@@ -254,6 +254,8 @@ async function link(cmd) {
     let said = '';
     sock.on('data', (d) => { said += d; if (said.includes('\n')) { sock.end(); resolve(said.trim()); } });
     sock.on('error', reject);
+    sock.on('close', () => reject(new Error(`link ${cmd} closed without an answer`)));
+    sock.setTimeout(30_000, () => { sock.destroy(); reject(new Error(`link ${cmd} timed out`)); });
   });
 }
 
@@ -276,6 +278,7 @@ async function driveMove(o) {
   const t0 = Date.now();
   const summary = { kind, robot, fault, at: at ?? null, moveId: null, trigger: null, phases: [] };
   let busy = false;
+  let landingError;
   const watcher = fs.watch(dir, (_e, name) => {
     if (busy || summary.trigger || !name || !/^mv_[0-9a-z]{10}\.json$/.test(name) || before.has(name)) return;
     busy = true;
@@ -294,27 +297,35 @@ async function driveMove(o) {
       if (armed && !(reached && fault === 'kill')) try { process.kill(pid, 'SIGCONT'); } catch { /* gone */ }
       busy = false;
     };
-    void land();
+    void land().catch((e) => {
+      landingError = e;
+      if (armed) try { process.kill(pid, 'SIGCONT'); } catch { /* gone */ }
+      busy = false;
+    });
   });
   let r;
-  for (let tries = 0; ; tries++) {
-    r = await new Promise((resolve) => {
-      const child = spawn(path.join(HOME, '.local', 'bin', 'svall'), ['robot', 'move', robot, '--machine', machine, '--json'], { stdio: ['ignore', 'pipe', 'pipe'] });
-      let stdout = '';
-      let stderr = '';
-      child.stdout.on('data', (d) => { stdout += d; });
-      child.stderr.on('data', (d) => { stderr += d; });
-      let timer;
-      if (fault === 'drop') timer = setTimeout(() => { summary.capped = true; child.kill('SIGKILL'); }, Number(o.cap ?? 300) * 1000);
-      child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
-    });
-    if (summary.moveId || !/catching up/.test(r.stderr) || tries >= 30) break;
-    await sleep(1000);
+  try {
+    for (let tries = 0; ; tries++) {
+      r = await new Promise((resolve, reject) => {
+        const child = spawn(path.join(HOME, '.local', 'bin', 'svall'), ['robot', 'move', robot, '--machine', machine, '--json'], { stdio: ['ignore', 'pipe', 'pipe'] });
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (d) => { stdout += d; });
+        child.stderr.on('data', (d) => { stderr += d; });
+        const timer = setTimeout(() => { summary.capped = true; child.kill('SIGKILL'); }, Number(o.cap ?? 300) * 1000);
+        child.on('error', (e) => { clearTimeout(timer); reject(e); });
+        child.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
+      });
+      if (summary.capped || landingError || summary.moveId || !/catching up/.test(r.stderr) || tries >= 30) break;
+      await sleep(1000);
+    }
+  } finally {
+    watcher.close();
+    // a fault that is landing finishes before the move is read back
+    while (busy) await sleep(10);
+    if (summary.drop || (fault === 'drop' && summary.trigger)) summary.restore = await link('restore');
   }
-  // a fault that is landing finishes before the move is read back
-  while (busy) await sleep(10);
-  watcher.close();
-  if (summary.drop) summary.restore = await link('restore');
+  if (landingError) throw landingError;
   Object.assign(summary, { exit: r.code, stdout: r.stdout.trim(), stderr: r.stderr.trim(), ms: Date.now() - t0 });
   const phase = summary.moveId && readJson(path.join(dir, `${summary.moveId}.json`))?.phase;
   if (phase && summary.phases.at(-1) !== phase) summary.phases.push(phase);

@@ -1,6 +1,7 @@
 // What the integration drivers share: the command line, the run log, docker, the two machines and each step's checks.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 export function flags(argv) {
@@ -33,7 +34,7 @@ export function harness(out) {
   const say = (line) => { process.stdout.write(`${stamp()} ${line}\n`); log(`${stamp()} ${line}\n`); };
 
   function docker(args, opts = {}) {
-    const r = spawnSync('docker', args, { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, ...opts });
+    const r = spawnSync('docker', args, { encoding: 'utf8', timeout: 5 * 60_000, killSignal: 'SIGKILL', maxBuffer: 512 * 1024 * 1024, ...opts });
     log(`$ docker ${args.map((a) => (a.length > 200 ? `${a.slice(0, 200)}…` : a)).join(' ')}\n${r.stdout ?? ''}${r.stderr ?? ''}[exit ${r.status}]\n`);
     if (r.error) throw r.error;
     return { code: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
@@ -82,9 +83,52 @@ export function machines(prefix, docker) {
     'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus', 'LANG=C.UTF-8'].flatMap((e) => ['-e', e]);
   function sh(machine, script, opts = {}) {
     const who = opts.root ? [] : ['-u', 'svall', '-w', HOMES[machine], ...userEnv(machine)];
-    const r = docker(['exec', '-i', ...who, machine, 'bash', '-lc', script], { input: opts.input ?? '' });
+    const r = docker(['exec', '-i', ...who, machine, 'bash', '-lc', script], { input: opts.input ?? '', ...(opts.timeout && { timeout: opts.timeout }) });
     if (opts.ok !== false && r.code !== 0) throw new Error(`${machine}: ${script.slice(0, 120)} exited ${r.code}: ${r.stderr.trim().slice(-800)}`);
     return r;
   }
   return { L, R, NET: `${prefix}-it`, HOMES, sh };
+}
+
+/** Each invocation labels its own fixtures, including containers whose start failed. */
+export function dockerFixture(docker) {
+  const label = `svall.integration.run=${randomUUID()}`;
+  function listing(args) {
+    const r = docker(args);
+    if (r.code !== 0) throw new Error(`docker ${args.join(' ')}: ${r.stderr}`);
+    return r.stdout.trim().split('\n').filter(Boolean);
+  }
+  function refuse(names, net) {
+    const used = listing(['ps', '-a', '--format', '{{.Names}}']);
+    const networks = net ? listing(['network', 'ls', '--format', '{{.Name}}']) : [];
+    const collision = names.find((name) => used.includes(name)) ?? (networks.includes(net) ? net : undefined);
+    if (collision) throw new Error(`fixture name already in use: ${collision}`);
+  }
+  function containers() {
+    return listing(['ps', '-a', '--no-trunc', '--filter', `label=${label}`, '--format', '{{.ID}} {{.Names}}']).map((line) => line.split(' '));
+  }
+  function remove(args) {
+    const r = docker(args);
+    if (r.code !== 0) throw new Error(`docker ${args.join(' ')}: ${r.stderr}`);
+  }
+  function cleanup() {
+    const errors = [];
+    const attempt = (fn) => { try { fn(); } catch (e) { errors.push(e); } };
+    attempt(() => {
+      for (const [id] of containers()) attempt(() => remove(['rm', '-f', id]));
+    });
+    attempt(() => {
+      for (const id of listing(['network', 'ls', '--no-trunc', '--filter', `label=${label}`, '-q'])) attempt(() => remove(['network', 'rm', id]));
+    });
+    if (errors.length) throw new AggregateError(errors, errors.map((e) => e.message).join('; '));
+  }
+  return {
+    refuse, containers, cleanup,
+    run: (args) => docker(['run', '--label', label, ...args]),
+    network: (name) => docker(['network', 'create', '--label', label, name]),
+    remove: (name) => {
+      const owned = containers().find(([, n]) => n === name);
+      if (owned) remove(['rm', '-f', owned[0]]);
+    },
+  };
 }
