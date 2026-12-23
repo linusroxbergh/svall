@@ -224,7 +224,7 @@ runIf('Fleet dormancy', () => {
       let list: Proc[] = [];
       const b = await boot({
         resumeGapMs: 0,
-        readProcs: async () => list.map((p) => ({ pid: p.pid, ppid: p.ppid, start: 0, cpuNs: 0, mem: 0, path: p.args.split(' ')[0], args: p.args })),
+        readProcs: async () => list.map((p) => ({ pid: p.pid, ppid: p.ppid, start: 1, cpuNs: 0, mem: 0, path: p.args.split(' ')[0], args: p.args })),
         endOpts: { kill: () => {}, wait: async () => {} },
       });
       list = b.procs;
@@ -404,7 +404,7 @@ runIf('Fleet dormancy', () => {
 
   describe('sleepRobot', () => {
     // the agent's pid and args reach the fleet through the same list the sweep reads; nothing the sleep ends is signalled
-    const live = (ps: Proc[]): LiveProc[] => ps.map((p) => ({ pid: p.pid, ppid: p.ppid, start: 0, cpuNs: 0, mem: 0, path: p.args.split(' ')[0], args: p.args }));
+    const live = (ps: Proc[]): LiveProc[] => ps.map((p) => ({ pid: p.pid, ppid: p.ppid, start: 1, cpuNs: 0, mem: 0, path: p.args.split(' ')[0], args: p.args }));
     const ended = { kills: 0, waits: 0, gate: Promise.resolve() };
     const reading = { hold: Promise.resolve() };
     const sleepBoot = (extra: { pollMs?: number } = {}) => {
