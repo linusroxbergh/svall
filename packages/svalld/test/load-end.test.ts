@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { endProcs } from '../src/load/end.js';
-import type { LiveProc } from '../src/load/procs.js';
+import { readProcs, type LiveProc } from '../src/load/procs.js';
 
 const proc = (pid: number, start = 100): LiveProc => ({ pid, ppid: 1, start, cpuNs: 0, mem: 0, path: '/bin/x', args: 'x' });
 const setup = (after: LiveProc[], before = [proc(1), proc(2)]) => {
@@ -98,5 +100,33 @@ describe('endProcs', () => {
     await endProcs([], async () => { throw new Error('read'); }, { kill: s.kill, wait: async () => { waited = true; } });
     expect(waited).toBe(false);
     expect(s.calls).toEqual([]);
+  });
+});
+
+describe('endProcs on a real process read through ps', () => {
+  const ps = () => readProcs(undefined);
+  const stubborn = async () => {
+    const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000); console.log('up')"], { stdio: ['ignore', 'pipe', 'inherit'] });
+    onTestFinished(() => { child.kill('SIGKILL'); });
+    const exit = once(child, 'exit');
+    await once(child.stdout, 'data');
+    const row = (await ps()).find((p) => p.pid === child.pid);
+    expect(row?.start).toBeGreaterThan(0);
+    return { child, exit, row: row! };
+  };
+
+  it('ends a child that ignores SIGTERM', async () => {
+    const { child, exit, row } = await stubborn();
+    await endProcs([row], ps, { graceMs: 100 });
+    expect(await exit).toEqual([null, 'SIGKILL']);
+    expect(() => process.kill(child.pid!, 0)).toThrow('ESRCH');
+  });
+
+  it('leaves alone a pid whose start differs', async () => {
+    const { child, row } = await stubborn();
+    const sent: [number, string][] = [];
+    await endProcs([{ ...row, start: row.start - 10 }], ps, { graceMs: 100, kill: (pid, sig) => { sent.push([pid, sig]); process.kill(pid, sig); } });
+    expect(sent).toEqual([]);
+    expect(process.kill(child.pid!, 0)).toBe(true);
   });
 });
