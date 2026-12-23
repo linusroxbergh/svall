@@ -20,8 +20,15 @@ describe('parseHelper', () => {
 describe('parsePs', () => {
   it('reads a ps row', () => {
     expect(parsePs('  42     1 Mon Dec  7 07:04:29 2026 32:36.80  442544 /usr/bin/x -y\n')).toEqual([
-      { pid: 42, ppid: 1, start: 'Mon Dec 7 07:04:29 2026', cpuNs: 1956.8e9, mem: 442544 * 1024, path: '/usr/bin/x', args: '/usr/bin/x -y' },
+      { pid: 42, ppid: 1, start: Date.UTC(2026, 11, 7, 7, 4, 29) / 1000, cpuNs: 1956.8e9, mem: 442544 * 1024, path: '/usr/bin/x', args: '/usr/bin/x -y' },
     ]);
+  });
+
+  it('gives the same start after a clock step moves the boot time with it', () => {
+    const before = parsePs('7 1 Mon Dec  7 07:04:29 2026 0:01 10 x', Date.UTC(2026, 11, 7, 7) / 1000);
+    const after = parsePs('7 1 Mon Dec  7 07:04:34 2026 0:01 10 x', Date.UTC(2026, 11, 7, 7, 0, 5) / 1000);
+    expect(before[0].start).toBe(269);
+    expect(after[0].start).toBe(269);
   });
 
   it('reads h:mm:ss times', () => {
@@ -38,7 +45,7 @@ describe('readProcs', () => {
     const procs = await readProcs('/nonexistent');
     expect(procs.length).toBeGreaterThan(0);
     const self = procs.find((p) => p.pid === process.pid);
-    expect(self?.start).toEqual(expect.any(String));
+    expect(self?.start).toBeGreaterThan(0);
     expect((await readProcs(undefined)).find((p) => p.pid === process.pid)?.start).toBe(self?.start);
   });
 

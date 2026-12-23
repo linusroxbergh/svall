@@ -80,8 +80,7 @@ export class LoadSampler {
     const elapsedNs = Math.max(at - prev.at, 1) * 1e6;
     const gained = (p: LiveProc): number => {
       const old = before.get(p.pid);
-      // CPU deltas can still use the PID when a reading switches between sources.
-      const same = old && (sameStart(old, p) || !old.start || !p.start || typeof old.start !== typeof p.start);
+      const same = old && sameStart(old, p);
       return Math.max(p.cpuNs - (same ? old.cpuNs : 0), 0);
     };
     const usage = (ps: LiveProc[]): LoadUsage => ({

@@ -8,7 +8,8 @@ export async function endProcs(victims: LiveProc[], read: () => Promise<LiveProc
   const kill = o.kill ?? ((pid, sig) => { process.kill(pid, sig); });
   const send = (pid: number, sig: NodeJS.Signals): boolean => { try { kill(pid, sig); return true; } catch { return false; } };
   const matching = async (rows: LiveProc[]): Promise<LiveProc[]> => {
-    const now = new Map((await read()).map((p) => [p.pid, p]));
+    // a read that fails once must not leave the victims running
+    const now = new Map((await read().catch(read)).map((p) => [p.pid, p]));
     return rows.filter((v) => {
       const p = now.get(v.pid);
       return p && sameStart(p, v);

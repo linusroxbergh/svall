@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { endProcs } from '../src/load/end.js';
 import type { LiveProc } from '../src/load/procs.js';
 
-const proc = (pid: number, start: LiveProc['start'] = 100): LiveProc => ({ pid, ppid: 1, start, cpuNs: 0, mem: 0, path: '/bin/x', args: 'x' });
+const proc = (pid: number, start = 100): LiveProc => ({ pid, ppid: 1, start, cpuNs: 0, mem: 0, path: '/bin/x', args: 'x' });
 const setup = (after: LiveProc[], before = [proc(1), proc(2)]) => {
   const calls: [number, string][] = [];
   const kill = (pid: number, sig: NodeJS.Signals) => { calls.push([pid, sig]); };
@@ -65,12 +65,24 @@ describe('endProcs', () => {
     expect(s.calls).toEqual([]);
   });
 
-  it('spares a reused ps pid and a pid whose identity source changed', async () => {
-    const start = 'Mon Dec 7 07:04:29 2026';
-    const victims = [proc(1, start), proc(2, 100), proc(3, start)];
-    const s = setup([proc(1, 'Mon Dec 7 07:04:30 2026'), proc(2, start), proc(3, start)], victims);
-    await endProcs(victims, s.read, { kill: s.kill, wait: s.wait });
-    expect(s.calls).toEqual([[1, 'SIGTERM'], [2, 'SIGTERM'], [3, 'SIGTERM'], [3, 'SIGKILL']]);
+  it('ends a victim the helper listed when ps answers the re-reads', async () => {
+    const s = setup([proc(1, 100)], [proc(1, 100)]);
+    await endProcs([proc(1, 100.75)], s.read, { kill: s.kill, wait: s.wait });
+    expect(s.calls).toEqual([[1, 'SIGTERM'], [1, 'SIGKILL']]);
+  });
+
+  it('reads again when a read fails', async () => {
+    const s = setup([proc(1)]);
+    let reads = 0;
+    const read = async () => { if (reads++ % 2 === 0) throw new Error('read'); return [proc(1)]; };
+    await endProcs([proc(1)], read, { kill: s.kill, wait: s.wait });
+    expect(s.calls).toEqual([[1, 'SIGTERM'], [1, 'SIGKILL']]);
+  });
+
+  it('signals nothing when no read succeeds', async () => {
+    const s = setup([]);
+    await expect(endProcs([proc(1)], async () => { throw new Error('read'); }, { kill: s.kill, wait: s.wait })).rejects.toThrow('read');
+    expect(s.calls).toEqual([]);
   });
 
   it('waits the grace period between TERM and KILL', async () => {
