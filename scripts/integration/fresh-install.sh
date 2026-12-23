@@ -4,7 +4,7 @@
 # wrote, then runs fresh-install.mjs, which says what it checks. A release pinning its companions on http://127.0.0.1:<port>/
 # is served by the run, one built with --url-base companions carries them, and any other is installed by path.
 #
-#   scripts/integration/fresh-install.sh [--release <dir> --upgrade <dir>] [--out <dir>] [--keep]
+#   scripts/integration/fresh-install.sh [--release <dir> --upgrade <dir>] [--out <dir>] [--prefix <name>] [--keep]
 #
 # Needs docker (Docker Desktop, colima, or a Linux runner's engine) and Node 24.
 set -euo pipefail

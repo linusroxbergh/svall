@@ -67,15 +67,22 @@ try {
   const readMobile = `
     import { Client, withClient } from './packages/cli/src/client.ts';
     import { resolveTarget } from './packages/cli/src/target.ts';
-    withClient(() => Client.connect(resolveTarget({ profile: ${JSON.stringify(o.profile)} }).home), c => c.call('mobile.get', {}))
-      .then(({ serving, pair, error }) => console.log(JSON.stringify({ serving, pair, error })), e => { console.error(e.message); process.exitCode = 1; });
+    import { resolvePaths } from './packages/svalld/src/paths.ts';
+    import fs from 'node:fs';
+    const { home } = resolveTarget({ profile: ${JSON.stringify(o.profile)} });
+    const file = resolvePaths(home).phoneFallbacks;
+    const off = fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).off === true;
+    withClient(() => Client.connect(home), c => c.call('mobile.get', {}))
+      .then(({ serving, pair, error, pageMissing }) => console.log(JSON.stringify({ serving, pair, error, pageMissing, off })), e => { console.error(e.message); process.exitCode = 1; });
   `;
   const mobile = JSON.parse(execFileSync(path.join(root, 'node_modules/.bin/tsx'), ['-e', readMobile], {
     cwd: root, encoding: 'utf8', env: { ...process.env, SVALL_VARIANT: 'release' },
   }));
   if (mobile.error) throw new Error(mobile.error);
-  enabled = !mobile.serving;
-  const { pair } = enabled ? JSON.parse(svall('--json', 'mobile', 'on')) : mobile;
+  if (mobile.serving && mobile.pageMissing) throw new Error('the phone page is missing: pnpm --filter @svall/desktop-web build:mobile');
+  // an off is lasting and clears the phones' notifications, so it is put back only where the switch was off, not where the link had yet to come on
+  enabled = !mobile.serving && mobile.off;
+  const { pair } = !mobile.serving ? JSON.parse(svall('--json', 'mobile', 'on')) : mobile;
   // opening the fleet brings its window to the front, and WebKit draws nothing in a window that is covered
   svall();
   await sleep(2000);
