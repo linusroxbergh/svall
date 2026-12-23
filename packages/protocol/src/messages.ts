@@ -461,7 +461,7 @@ export const methods = {
   // a docs folder's own .md files; every other root stays read and write
   'docs.create': { params: RootPath.extend({ text: z.string() }), result: z.object({ mtimeMs: z.number() }) },
   'docs.rename': { params: RootPath.extend({ to: z.string() }), result: z.object({}) },
-  'docs.delete': { params: RootPath, result: z.object({}) },
+  'docs.delete': { params: RootPath.extend({ expectedText: z.string().optional() }), result: z.object({}) },
   // a row deletable() takes, by its open path or a skill's folder, set aside until resources.restore puts it back or svalld restarts
   'resources.delete': { params: RootPath, result: z.object({ token: z.string() }) },
   'resources.restore': { params: z.object({ token: z.string() }), result: z.object({}) },

@@ -1,6 +1,7 @@
 import { frontmatter } from '@svall/protocol';
 import { getBuffer, isDirty, key, onBufferDisposed, subscribeBuffer, type Buffer } from '../ide/buffers.js';
 import { onSaved, saveFile } from '../ide/files.js';
+import { fileLocked } from '../store/ide.js';
 import { theme } from '../theme.js';
 import { reloadResources, type ResourcesDeps } from './load.js';
 import { isAgentProfiles } from './model.js';
@@ -41,7 +42,11 @@ function schedule(d: ResourcesDeps, id: string, path: string): void {
   timers.delete(k);
   const b = getBuffer(id, path);
   if (!b || !isDirty(b)) return;
-  timers.set(k, setTimeout(() => { timers.delete(k); void startSave(d, id, path); }, theme.docSaveMs));
+  timers.set(k, setTimeout(() => {
+    timers.delete(k);
+    if (fileLocked(d.store.getState(), id, path)) schedule(d, id, path);
+    else void startSave(d, id, path);
+  }, theme.docSaveMs));
 }
 
 // runs after every successful write; a watched doc's changed description sends the listing back for another read, and so does

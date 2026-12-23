@@ -410,7 +410,7 @@ const handlers: Handlers = {
     if (agentProfiles !== undefined && p.id === rootIdOf(agentProfiles)) fleet.renameAgentProfile(p.path.slice(0, -3), p.to.slice(0, -3));
     return {};
   },
-  'docs.delete': (p, { workspace }) => { workspace.remove(p.id, p.path); return {}; },
+  'docs.delete': (p, { workspace }) => { workspace.remove(p.id, p.path, p.expectedText); return {}; },
   'resources.delete': (p, ctx) => {
     const { store, claude, codex, docs, agentProfiles, workspace } = ctx;
     refuseRemote(ctx, p.id, p.path);

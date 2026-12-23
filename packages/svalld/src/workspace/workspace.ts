@@ -225,8 +225,17 @@ export class Workspace {
     try { fs.renameSync(from, dest); } catch (e) { throw refuse(rel, 'be renamed', e); }
   }
 
-  remove(id: string, rel: string): void {
+  remove(id: string, rel: string, expectedText?: string): void {
     const abs = this.docAt(id, rel);
+    if (expectedText !== undefined) {
+      const expected = Buffer.from(expectedText);
+      const st = statOf(rel, abs);
+      if (!st?.isFile()) throw new WorkspaceError('not_found', `${rel} is not a file`);
+      if (st.size !== expected.length) throw new WorkspaceError('invalid', `${rel} changed on disk`);
+      let text: Buffer;
+      try { text = fs.readFileSync(abs); } catch (e) { throw refuse(rel, 'be read', e); }
+      if (!text.equals(expected)) throw new WorkspaceError('invalid', `${rel} changed on disk`);
+    }
     try { fs.unlinkSync(abs); } catch (e) { throw refuse(rel, 'be deleted', e); }
   }
 

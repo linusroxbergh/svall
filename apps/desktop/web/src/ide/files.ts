@@ -8,10 +8,10 @@ import type { AppStore } from '../store/index.js';
 import { dropBuffer, editBuffer, getBuffer, isDirty, key, loadBuffer, markSaved, replaceText, select, type Buffer } from './buffers.js';
 import { cdLine, hasRoute } from '../host.js';
 import { machineOf, readsOn, robotMachine } from '../placement.js';
-import { Compartment, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { editorExtensions, languageFor, readOnlyExtensions } from './codemirror.js';
-import { rootIn } from '../store/ide.js';
+import { fileLocked, rootIn } from '../store/ide.js';
 import { absOf, isAbsolute, placeOf, resolve, rootOf } from './where.js';
 
 type FilesDeps = { api: Pick<Api, 'call'>; store: AppStore };
@@ -24,6 +24,29 @@ const checks = new WeakMap<Buffer, number>();
 const access = new Compartment();
 const accessOn = (d: FilesDeps, id: string, path: string, on: string | undefined): Extension =>
   (on ? [readOnlyExtensions(), EditorView.lineWrapping] : editorExtensions(() => { void saveFile(d, id, path); }));
+
+const mutationAccess = new Compartment();
+const mutationExtensions = (locked: boolean): Extension => locked
+  ? Prec.highest([EditorState.readOnly.of(true), EditorView.editable.of(false)]) : [];
+
+/** Locks a resource and its open descendants until the mutation settles. */
+export function lockFileMutation(d: FilesDeps, id: string, path: string): (() => void) | undefined {
+  const state = d.store.getState();
+  if (fileLocked(state, id, path) || state.fileMutations.some((m) => m.id === id && m.path.startsWith(`${path}/`))) return;
+  const mutation = { id, path };
+  const update = (locked: boolean) => {
+    for (const p of d.store.getState().ide[id]?.open ?? []) {
+      if (p === path || p.startsWith(`${path}/`)) editBuffer(id, p, { effects: mutationAccess.reconfigure(mutationExtensions(locked)) });
+    }
+  };
+  state.setFileMutations([...state.fileMutations, mutation]);
+  update(true);
+  return () => {
+    const current = d.store.getState();
+    current.setFileMutations(current.fileMutations.filter((m) => m !== mutation));
+    update(false);
+  };
+}
 
 /** Runs after every successful write, whichever call made it — autosave, Cmd-S, or Overwrite. */
 export function onSaved(listener: (d: FilesDeps, id: string, path: string) => void): void {
@@ -40,7 +63,7 @@ async function load(d: FilesDeps, id: string, path: string, seed?: string): Prom
   const [{ text, mtimeMs, root }, lang] = await Promise.all([read, languageFor(basename(path))]);
   if (getBuffer(id, path)) return;
   const on = readsOn(d.store.getState().fleet, id, d.store.getState().via);
-  Object.assign(loadBuffer(id, path, text, mtimeMs, [access.of(accessOn(d, id, path, on)), lang ?? []]), { root, on });
+  Object.assign(loadBuffer(id, path, text, mtimeMs, [access.of(accessOn(d, id, path, on)), mutationAccess.of(mutationExtensions(fileLocked(d.store.getState(), id, path))), lang ?? []]), { root, on });
 }
 
 /** Shows the file in the editor: from its buffer when it has one, else read from svalld. One that cannot be read opens no tab and says why, unless `seed` stands in for one not there yet. */

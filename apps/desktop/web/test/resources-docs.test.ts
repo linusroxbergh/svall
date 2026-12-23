@@ -16,13 +16,13 @@ function fake(files: Record<string, string> = {}) {
   const calls: [string, unknown][] = [];
   const fail = (code: string, message: string) => Promise.reject(Object.assign(new Error(message), { code }));
   const api = {
-    call: (m: string, p: { id: string; path: string; text?: string; to?: string }) => {
+    call: (m: string, p: { id: string; path: string; text?: string; to?: string; expectedText?: string }) => {
       calls.push([m, p]);
       if (m === 'resources.get') return Promise.resolve({ sources: [] });
       if (m === 'fs.read') return p.path in files ? Promise.resolve({ text: files[p.path], mtimeMs: 1 }) : fail('not_found', `${p.path} is not a file`);
       if (m === 'docs.create') { if (p.path in files) return fail('exists', `${p.path} is already there`); files[p.path] = p.text!; return Promise.resolve({ mtimeMs: 1 }); }
       if (m === 'docs.rename') { if (p.to! in files) return fail('exists', `${p.to} is already there`); files[p.to!] = files[p.path]; delete files[p.path]; return Promise.resolve({}); }
-      if (m === 'docs.delete') { delete files[p.path]; return Promise.resolve({}); }
+      if (m === 'docs.delete') { if (p.expectedText !== undefined && files[p.path] !== p.expectedText) return fail('invalid', 'File changed'); delete files[p.path]; return Promise.resolve({}); }
       if (m === 'fs.write') { files[p.path] = p.text!; return Promise.resolve({ mtimeMs: 2 }); }
       return fail('unknown_method', m);
     },
@@ -263,4 +263,99 @@ describe('waiting edits', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(files).toEqual({ 'plan.md': 'text!' });
   });
+});
+
+it('discards a fresh blank doc only if the disk is still blank at deletion', async () => {
+  const { d, files } = fake();
+  await createDoc(d, ROOT, 'racy');
+  const call = d.api.call;
+  d.api.call = ((m: string, p: { path: string }) => {
+    if (m === 'docs.delete') files[p.path] = 'agent text';
+    return (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+  }) as typeof call;
+  await letGo(d, ROOT, 'racy.md');
+  expect(files['racy.md']).toBe('agent text');
+});
+
+it('keeps new edits made while checking a blank doc', async () => {
+  const { d, files } = fake();
+  await createDoc(d, ROOT, 'racy');
+  const call = d.api.call;
+  d.api.call = ((m: string, p: { path: string }) => {
+    const result = (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+    if (m === 'fs.read') editBuffer(ROOT, p.path, { changes: { from: skeleton().length, insert: 'new text' } });
+    return result;
+  }) as typeof call;
+  await letGo(d, ROOT, 'racy.md');
+  expect(files['racy.md']).toBe(skeleton());
+  expect(getBuffer(ROOT, 'racy.md')!.state.doc.toString()).toBe(skeleton() + 'new text');
+});
+
+it.each(['docs.rename', 'docs.delete'])('keeps late edits during %s and locks the editor until the action finishes', async (method) => {
+  const { d, files, store } = fake({ 'old.md': 'text' });
+  await openFile(d, ROOT, 'old.md');
+  const call = d.api.call;
+  let locked = false;
+  d.api.call = ((m: string, p: { path: string }) => {
+    if (m === method) {
+      locked = getBuffer(ROOT, 'old.md')!.state.readOnly;
+      editBuffer(ROOT, 'old.md', { changes: { from: 4, insert: '!' } });
+    }
+    return (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+  }) as typeof call;
+  if (method === 'docs.rename') {
+    await renameDoc(d, ROOT, 'old.md', 'new');
+    expect(getBuffer(ROOT, 'new.md')!.state.doc.toString()).toBe('text!');
+    expect(store.getState().ide[ROOT].dirty).toContain('new.md');
+  } else {
+    await deleteDoc(d, ROOT, 'old.md');
+    store.getState().runToastAction();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(files['old.md']).toBe('text!');
+  }
+  expect(locked).toBe(true);
+});
+
+it('refuses another mutation of a doc while its rename is pending', async () => {
+  const { d, files, calls } = fake({ 'old.md': 'text' });
+  await openFile(d, ROOT, 'old.md');
+  const renaming = renameDoc(d, ROOT, 'old.md', 'new');
+  await deleteDoc(d, ROOT, 'old.md');
+  expect(await renaming).toBe(true);
+  expect(files).toEqual({ 'new.md': 'text' });
+  expect(calls.filter(([m]) => m === 'docs.delete')).toEqual([]);
+  expect(getBuffer(ROOT, 'new.md')!.state.readOnly).toBe(false);
+});
+
+it('preserves edits to a skill file that arrive while its folder is set aside', async () => {
+  const { d, store } = fake({ 'skill/SKILL.md': 'text' });
+  await openFile(d, ROOT, 'skill/SKILL.md');
+  const call = d.api.call;
+  d.api.call = ((m: string, p: unknown) => {
+    if (m === 'resources.delete') {
+      expect(getBuffer(ROOT, 'skill/SKILL.md')!.state.readOnly).toBe(true);
+      editBuffer(ROOT, 'skill/SKILL.md', { changes: { from: 4, insert: '!' } });
+      return Promise.resolve({ token: 't1' });
+    }
+    return (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+  }) as typeof call;
+  await deleteResource(d, 'skill', { rootId: ROOT, path: 'skill/SKILL.md', folder: 'skill' });
+  expect(getBuffer(ROOT, 'skill/SKILL.md')!.state.doc.toString()).toBe('text!');
+  expect(store.getState().ide[ROOT].dirty).toContain('skill/SKILL.md');
+  expect(getBuffer(ROOT, 'skill/SKILL.md')!.state.readOnly).toBe(false);
+});
+
+it('keeps new text editable if it arrives during the conditional discard itself', async () => {
+  const { d, files, store } = fake();
+  await createDoc(d, ROOT, 'late');
+  const call = d.api.call;
+  d.api.call = ((m: string, p: { path: string }) => {
+    if (m === 'docs.delete') editBuffer(ROOT, p.path, { changes: { from: skeleton().length, insert: 'new text' } });
+    return (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+  }) as typeof call;
+  await letGo(d, ROOT, 'late.md');
+  expect(files['late.md']).toBeUndefined();
+  expect(getBuffer(ROOT, 'late.md')!.state.doc.toString()).toBe(skeleton() + 'new text');
+  expect(getBuffer(ROOT, 'late.md')!.mtimeMs).toBe(0);
+  expect(store.getState().ide[ROOT].dirty).toContain('late.md');
 });
