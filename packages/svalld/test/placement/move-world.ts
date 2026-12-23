@@ -15,7 +15,7 @@ import { HomeConnection } from '../../src/link/worker.js';
 import { hooklessGit, type GitRunner } from '../../src/links/git.js';
 import { silentLogger } from '../../src/log.js';
 import type { MachineEntry } from '../../src/machine.js';
-import { realPath } from '../../src/path-tools.js';
+import { realPathWithTail as realPath } from '../../src/path-tools.js';
 import { resolvePaths, type Paths } from '../../src/paths.js';
 import { FarViewers } from '../../src/placement/far-viewers.js';
 import type { Mirror } from '../../src/placement/mirror.js';

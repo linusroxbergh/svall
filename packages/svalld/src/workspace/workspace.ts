@@ -7,7 +7,7 @@ import type { Viewer } from '../terminals.js';
 import { inStagedMove } from '../paths.js';
 import { WorkspaceError } from './errors.js';
 import { baseRef, branchOf, changedFiles, fileAt, ignoredNames, isTop, sizeAt } from './git.js';
-import { anywhere, inside, realOf, within } from './paths.js';
+import { anywhere, inside, realPathOrAncestor, within } from './paths.js';
 
 const MAX_FILE = 2 * 1024 * 1024;
 const PROBE = 8 * 1024;
@@ -86,7 +86,7 @@ export class Workspace {
     const refused = this.refused();
     const ids = new Set(refused.map(idOf).filter((i) => i !== undefined));
     // a sealed or refused folder on disk goes by its identity, against each folder that leads to the path, as spelled and where it really
-    // is; one not on disk yet is matched as it is spelled, as `realOf` would answer the folder it is to lie in
+    // is; one not on disk yet is matched as it is spelled, as `realPathOrAncestor` would answer the folder it is to lie in
     const sealedNames = this.sealed();
     const isFolder = (p: string): boolean => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
     const sealedIds = new Set([...sealedNames, ...refused.filter(isFolder)].map(idOf).filter((i) => i !== undefined));
@@ -100,8 +100,8 @@ export class Workspace {
     const is = (abs: string): boolean => {
       // on a folding volume a file in the sealed folder's place, in any case, would keep the folder from being made
       if (sealedNames.some((s) => within(abs, s) || (folded(path.basename(abs)) === folded(path.basename(s)) && this.sameFile(path.dirname(abs), path.dirname(s))))) return true;
-      if (sealedIds.size && [abs, realOf(abs) ?? abs].some(leadsThrough)) return true;
-      if ([abs, realOf(abs) ?? abs].some((p) => inStagedMove(p) || this.isCopy(path.basename(p), refused))) return true;
+      if (sealedIds.size && [abs, realPathOrAncestor(abs) ?? abs].some(leadsThrough)) return true;
+      if ([abs, realPathOrAncestor(abs) ?? abs].some((p) => inStagedMove(p) || this.isCopy(path.basename(p), refused))) return true;
       const own = idOf(abs);
       if (own !== undefined) return ids.has(own);
       const name = folded(path.basename(abs));
@@ -193,7 +193,7 @@ export class Workspace {
   private isDocs(root: string): boolean {
     return this.trees.some((tree) => {
       if (!within(path.resolve(root), path.resolve(tree))) return false;
-      const real = realOf(root), realTree = realOf(tree);
+      const real = realPathOrAncestor(root), realTree = realPathOrAncestor(tree);
       return real !== undefined && realTree !== undefined && within(real, realTree);
     });
   }

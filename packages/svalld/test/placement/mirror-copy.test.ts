@@ -19,7 +19,7 @@ import { keysOnly, MANIFEST, readState } from '../../src/placement/mirror-state.
 import { unpack } from '../../src/placement/move-steps.js';
 import { seedTrust } from '../../src/placement/trust.js';
 import { inCallerNames } from '../../src/machine.js';
-import { realPath } from '../../src/paths.js';
+import { realPathOrSelf } from '../../src/paths.js';
 import { silentLogger } from '../../src/log.js';
 import { fleetBackups } from '../../src/uninstall.js';
 import { makeHome } from '../helpers.js';
@@ -216,7 +216,7 @@ describe('the backup of the first push onto a Mac', () => {
     const w = world({ mirror: { home, worker: { ...mac, backups } } });
     const LINEAR = { machine: W, item: 'claude:mcp:linear', fields: ['env.LINEAR_API_KEY'] };
     setConsent(w.home.paths.mirrorConsent, W, LINEAR.item, LINEAR.fields, true);
-    const stop = realPath(path.join(mac.claudeDir, 'rules/style.md'));
+    const stop = realPathOrSelf(path.join(mac.claudeDir, 'rules/style.md'));
     const write = DurableBatch.prototype.write;
     const spy = vi.spyOn(DurableBatch.prototype, 'write').mockImplementation(function (this: DurableBatch, file, data, mode) {
       if (file === stop) throw new Error('killed');
@@ -274,7 +274,7 @@ describe('the backup of the first push onto a Mac', () => {
 
   it('a push killed between a copy and its write loses nothing, and the next goes on in the same folder without overwriting the copy', async () => {
     const { home, mac, backups, w, day } = onto();
-    const stop = realPath(path.join(mac.claudeDir, 'rules/style.md'));
+    const stop = realPathOrSelf(path.join(mac.claudeDir, 'rules/style.md'));
     const write = DurableBatch.prototype.write;
     let dead = true;
     const spy = vi.spyOn(DurableBatch.prototype, 'write').mockImplementation(function (this: DurableBatch, file, data, mode) {
@@ -303,7 +303,7 @@ describe('the backup of the first push onto a Mac', () => {
 
   it('a file a push cut short wrote, which the next removes, is copied first', async () => {
     const { home, mac, w, day } = onto();
-    const stop = realPath(path.join(mac.claudeDir, 'rules/style.md'));
+    const stop = realPathOrSelf(path.join(mac.claudeDir, 'rules/style.md'));
     const write = DurableBatch.prototype.write;
     const spy = vi.spyOn(DurableBatch.prototype, 'write').mockImplementation(function (this: DurableBatch, file, data, mode) {
       if (file === stop) throw new Error('killed');
@@ -739,7 +739,7 @@ describe('a key the target holds itself', () => {
       await w.link();
       await w.home.links.mirrorSettled(W);
       editJson(worker.claudeJson, (j) => { j.mcpServers.linear.env.LINEAR_API_KEY = K1; });
-      const stop = realPath(worker.claudeJson);
+      const stop = realPathOrSelf(worker.claudeJson);
       const write = DurableBatch.prototype.write;
       const spy = vi.spyOn(DurableBatch.prototype, 'write').mockImplementation(function (this: DurableBatch, file, data, mode) {
         if (file === stop) throw new Error('killed');
@@ -1084,7 +1084,7 @@ describe('the entry a target keeps', () => {
     const { home, mac, w, synced, push } = target();
     put(path.join(home.claudeDir, 'rules/from-home.md'), 'the home\'s\n');
     await synced();
-    const temp = (n: number) => `${realPath(mac.claudeJson)}.durable-${n}-0000000${n}.tmp`;
+    const temp = (n: number) => `${realPathOrSelf(mac.claudeJson)}.durable-${n}-0000000${n}.tmp`;
     fs.writeFileSync(temp(1), KEY);
     await push();
     expect(fs.existsSync(temp(1))).toBe(false);

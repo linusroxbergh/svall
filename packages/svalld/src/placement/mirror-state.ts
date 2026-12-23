@@ -5,7 +5,7 @@ import { Sha256 } from '@svall/protocol';
 import { canonicalJson, sha256Hex } from '../hash.js';
 import { clean, holds } from '../path-tools.js';
 import { relocate } from './relocate.js';
-import { realPath } from '../paths.js';
+import { realPathOrSelf as realPath } from '../paths.js';
 import type { Place } from './mirror-config.js';
 
 /** Where a machine keeps what the mirror carries; `agentProfiles` is the fleet home's. */

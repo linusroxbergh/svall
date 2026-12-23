@@ -11,7 +11,7 @@ import { writeDurable } from './durable.js';
 import { bootstrapAgent, isLoaded, plistCurrent, plistFile, takenOverBy, writePlist } from './launchd.js';
 import { installOpencodePlugin, opencodePluginCurrent, removeOpencodePlugin, type OpencodePaths } from './opencode/install.js';
 import { LAUNCHD_LABEL, PRIVATE, SHIM, homePrefix, profileLabel, profileOf, reservedProfileHomes } from './profile.js';
-import { HOOK_SCRIPT, expandHome, realPath, resolvePaths, type Paths } from './paths.js';
+import { HOOK_SCRIPT, expandHome, realPathOrSelf as realPath, resolvePaths, type Paths } from './paths.js';
 import { assetDir, hookHelperSource, hookHelperSources, variant, type Runtime } from './runtime.js';
 import { readJsonSettings, readOrUndefined, writeJsonSettings, type JsonSettings } from './settings-file.js';
 import { shq } from './text.js';

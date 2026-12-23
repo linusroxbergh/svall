@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseToml } from 'smol-toml';
 import { AGENTS } from '../agents.js';
-import { realPath } from '../path-tools.js';
+import { realPathWithTail } from '../path-tools.js';
 import { transcriptFile } from './records.js';
 import { SessionError, type ResumeFolder, type SessionAdapter, type SessionFs } from './types.js';
 
@@ -15,7 +15,7 @@ function trusts(home: string, folder: ResumeFolder): boolean {
   try { projects = (parseToml(fs.readFileSync(path.join(home, 'config.toml'), 'utf8')) as { projects?: unknown }).projects; } catch { return false; }
   if (!projects || typeof projects !== 'object') return false;
   const entries = projects as Record<string, { trust_level?: unknown } | undefined>;
-  return [folder.cwd, folder.repo].some((p) => p !== undefined && [p, realPath(p)].some((k) => Object.hasOwn(entries, k) && entries[k]?.trust_level === 'trusted'));
+  return [folder.cwd, folder.repo].some((p) => p !== undefined && [p, realPathWithTail(p)].some((k) => Object.hasOwn(entries, k) && entries[k]?.trust_level === 'trusted'));
 }
 
 export const codexAdapter: SessionAdapter = {

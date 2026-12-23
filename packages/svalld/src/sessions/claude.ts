@@ -3,7 +3,7 @@ import path from 'node:path';
 import { AGENTS } from '../agents.js';
 import { claudePaths } from '../paths.js';
 import { byCodeUnit } from '../hash.js';
-import { holds, realPath } from '../path-tools.js';
+import { holds, realPathWithTail } from '../path-tools.js';
 import { filesUnder, transcriptFile } from './records.js';
 import { SessionError, type ResumeFolder, type SessionAdapter, type SessionFs } from './types.js';
 
@@ -46,7 +46,7 @@ function trusts(home: string, folder: ResumeFolder): boolean {
   if (!projects || typeof projects !== 'object') return false;
   const entries = projects as Record<string, { hasTrustDialogAccepted?: unknown } | undefined>;
   const trusted = (p: string) => Object.hasOwn(entries, p) && entries[p]?.hasTrustDialogAccepted === true;
-  const key = (p: string) => realPath(p).normalize('NFC');
+  const key = (p: string) => realPathWithTail(p).normalize('NFC');
   if (folder.repo && trusted(key(folder.repo))) return true;
   const top = folder.root && key(folder.root);
   for (let p = key(folder.cwd); !top || holds(top, p); p = path.dirname(p)) {

@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeDurable } from './durable.js';
-import { realPath } from './path-tools.js';
+import { realPathWithTail } from './path-tools.js';
 
 // Resolve even a dangling file link before rename: an atomic write must replace its target, never the user's link.
 export function userFileTarget(file: string, seen = new Set<string>()): string {
-  const real = realPath(file);
+  const real = realPathWithTail(file);
   if (!fs.lstatSync(real, { throwIfNoEntry: false })?.isSymbolicLink()) return real;
   if (seen.has(real)) throw new Error(`file symlink loop at ${file}`);
   seen.add(real);

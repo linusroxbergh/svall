@@ -8,7 +8,7 @@ import { docsDir, fleetDir, listDocs, repoRootOf, repoSlug } from '../docs.js';
 import { NotFound } from '../errors.js';
 import type { ClaudePaths } from '../paths.js';
 import { profileOf } from '../profile.js';
-import { realOf, within } from '../workspace/paths.js';
+import { realPathOrAncestor, within } from '../workspace/paths.js';
 import { hooks, mcpServers, plugins, type Parsed } from './parse.js';
 
 export const rootIdOf = (root: string): string => `r:${root}`;
@@ -34,14 +34,14 @@ export function fleetRoots(state: FleetState, rootOf: RootOf = repoRootOf): Flee
 // may be a link out of the tree, so it is judged by where its closest existing ancestor really is
 function isDocsRoot(root: string, state: FleetState, docs: string, docsRootOf: RootOf = repoRootOf): boolean {
   // the fleet's own folder names no entity, so it is known by its place alone
-  if (root === fleetDir(docs)) { const r = realOf(root), rd = realOf(docs); return r !== undefined && rd !== undefined && within(r, rd); }
+  if (root === fleetDir(docs)) { const r = realPathOrAncestor(root), rd = realPathOrAncestor(docs); return r !== undefined && rd !== undefined && within(r, rd); }
   const [tree, id, ...rest] = path.relative(docs, root).split(path.sep);
   if (rest.length || !id || root !== path.join(docs, tree, id)) return false;
   const known = tree === 'islands' ? Object.hasOwn(state.islands, id)
     : tree === 'robots' ? Object.hasOwn(state.robots, id)
     : tree === 'repos' && (fleetRoots(state, docsRootOf).some((r) => repoSlug(r.root) === id) || fs.statSync(root, { throwIfNoEntry: false })?.isDirectory() === true);
   if (!known) return false;
-  const real = realOf(root), realDocs = realOf(docs);
+  const real = realPathOrAncestor(root), realDocs = realPathOrAncestor(docs);
   return real !== undefined && realDocs !== undefined && within(real, realDocs);
 }
 
@@ -135,7 +135,7 @@ function skills(b: Base, dir: string, tag?: string): Row[] {
 
 // a repository's commands are walked to any depth, so a committed link out of the repository is not followed
 const own = (b: Base, dir: string): boolean => {
-  const real = realOf(path.join(b.root, dir)), root = realOf(b.root);
+  const real = realPathOrAncestor(path.join(b.root, dir)), root = realPathOrAncestor(b.root);
   return real !== undefined && root !== undefined && within(real, root);
 };
 

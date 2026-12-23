@@ -24,7 +24,7 @@ const cpuNs = (time: string): number => {
 };
 
 /** `ps -axww -o pid=,ppid=,time=,rss=,args=`. */
-export function parsePs(out: string): LiveProc[] {
+export function parseUsage(out: string): LiveProc[] {
   const procs: LiveProc[] = [];
   for (const line of out.split('\n')) {
     const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\d+)\s+(.+)$/.exec(line);
@@ -44,5 +44,5 @@ export async function readProcs(helper: string | undefined): Promise<LiveProc[]>
       if (parsed) return parsed;
     } catch { /* missing or failing helper: ps */ }
   }
-  return parsePs((await exec('ps', ['-axww', '-o', 'pid=,ppid=,time=,rss=,args='], { encoding: 'utf8', maxBuffer: MAX_BUFFER, timeout: 10_000 })).stdout);
+  return parseUsage((await exec('ps', ['-axww', '-o', 'pid=,ppid=,time=,rss=,args='], { encoding: 'utf8', maxBuffer: MAX_BUFFER, timeout: 10_000 })).stdout);
 }

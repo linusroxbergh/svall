@@ -6,7 +6,7 @@ import { HOME_ISLAND, type AgentKind, type RetroPlan } from '@svall/protocol';
 import { orSkip } from '../agent/jsonl.js';
 import { BRIEF_CHANGED, BRIEF_HEADING } from '../context/brief.js';
 import { resolveRepo, type GitRunner } from '../links/git.js';
-import { realPath, resolvePaths } from '../paths.js';
+import { realPathOrSelf, resolvePaths } from '../paths.js';
 import { cliRunner } from '../sessions/registry.js';
 import type { CliRun } from '../sessions/types.js';
 import { fleetHomes } from '../fleet-homes.js';
@@ -186,8 +186,8 @@ type Others = { homes: Set<string>; sessions: Set<string> };
 
 /** The other fleets on this machine, by real home, and the sessions they recorded, which a retro of this one never reads. */
 export function otherFleets(home: string, homedir: string = os.homedir()): Others {
-  const self = realPath(home);
-  const homes = fleetHomes(homedir).map(realPath).filter((h) => h !== self);
+  const self = realPathOrSelf(home);
+  const homes = fleetHomes(homedir).map(realPathOrSelf).filter((h) => h !== self);
   return { homes: new Set(homes), sessions: new Set(homes.flatMap((h) => [...readSessions(resolvePaths(h).retroSessions).keys()])) };
 }
 
@@ -237,7 +237,7 @@ export async function scope(o: {
   const reals = new Map<string, string>();
   const real = (p: string): string => {
     let r = reals.get(p);
-    if (r === undefined) reals.set(p, (r = realPath(path.resolve(p))));
+    if (r === undefined) reals.set(p, (r = realPathOrSelf(path.resolve(p))));
     return r;
   };
   const [excludedRepos, picks] = [new Set(o.exclude.repos.map(real)), new Set(o.unrecorded.map(real))];

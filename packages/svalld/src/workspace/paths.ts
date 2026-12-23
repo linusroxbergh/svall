@@ -11,7 +11,7 @@ const there = (p: string): boolean => { try { return !!fs.lstatSync(p, { throwIf
 
 // where `p` really is, judged by its closest ancestor that exists so a file about to be created counts by its folder.
 // lstat sees a link that leads nowhere, and such a link has no real path: a write would follow it out
-export function realOf(p: string): string | undefined {
+export function realPathOrAncestor(p: string): string | undefined {
   let cur = p;
   while (!there(cur)) cur = path.dirname(cur);
   try { return fs.realpathSync(cur); } catch { return undefined; }
@@ -26,7 +26,7 @@ export function inside(root: string, rel: string): string {
   if (path.isAbsolute(rel) || !within(abs, root)) throw out();
   let realRoot: string;
   try { realRoot = fs.realpathSync(root); } catch { throw new WorkspaceError('not_found', `${root} is gone`); }
-  const real = realOf(abs);
+  const real = realPathOrAncestor(abs);
   if (!real || !within(real, realRoot)) throw out();
   if (inGit(root, abs) || inGit(realRoot, real)) throw new WorkspaceError('invalid', `${rel} is in .git`);
   return abs;
@@ -36,7 +36,7 @@ export function inside(root: string, rel: string): string {
 export function anywhere(p: string): string {
   const abs = path.resolve(p);
   const top = path.parse(abs).root;
-  const real = realOf(abs);
+  const real = realPathOrAncestor(abs);
   if (inGit(top, abs) || (real !== undefined && inGit(top, real))) throw new WorkspaceError('invalid', `${p} is in .git`);
   return abs;
 }
