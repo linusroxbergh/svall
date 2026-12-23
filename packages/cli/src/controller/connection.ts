@@ -11,6 +11,7 @@ import { workerProfile } from '@svall/svalld/placement/workers';
 import { svallExe, releaseVersion } from '@svall/svalld/release';
 import { shq } from '@svall/svalld/text';
 import { Client } from '../client.js';
+import { svallOf } from '../target.js';
 import { redact } from './process.js';
 import type { MachineEntry, MachineRegistry } from './registry.js';
 import { SshError, SshMaster, type SshErrorKind } from './ssh.js';
@@ -122,7 +123,7 @@ export async function connectRemote(o: { registry: MachineRegistry; machine: str
   const machine = o.registry.get(o.machine);
   if (!machine) throw new Error(`no machine ${o.machine} in this list${o.registry.setAside()}`);
   const destination = machine.record.ssh;
-  if (!destination) throw new Error(noSshHint(o.registry, machine));
+  if (!destination) throw new Error(noSshHint(o.registry, machine, o.fleetHome, o.profile));
   const fleetId = localFleetId(o.fleetHome);
   // the fleet there by the profile its link dials, which a move may have named apart from this one's
   const there = workerProfile(resolvePaths(o.fleetHome), machine.id) ?? o.profile;
@@ -140,7 +141,9 @@ export async function connectRemote(o: { registry: MachineRegistry; machine: str
   });
 }
 
-export function noSshHint(registry: MachineRegistry, machine: MachineEntry): string {
+export function noSshHint(registry: MachineRegistry, machine: MachineEntry, fleetHome: string, profile?: string): string {
   const name = machine.record.name;
-  return machine.id === registry.localId ? `${name} is this machine; run svall doctor` : `${name} dials in; run svall doctor on it`;
+  if (machine.id === registry.localId) return `${name} is this machine; run ${svallOf(profile, 'doctor')}`;
+  const there = workerProfile(resolvePaths(fleetHome), machine.id) ?? profile;
+  return `${name} dials in; run ${svallOf(there === PRIVATE ? undefined : there, 'doctor')} on it`;
 }

@@ -30,6 +30,10 @@ describe('host doctor', () => {
     registry.add({ name: 'ada-mac', platform: 'darwin', arch: 'arm64', home: HOME, svallBase: BASE, dial: 'worker' }, REMOTE);
     await expect(doctorHost('ada-mac', deps({ registry }))).rejects.toThrow('ada-mac dials in; run svall doctor on it');
     await expect(doctorHost('local', deps({ registry }))).rejects.toThrow('is this machine; run svall doctor');
+    const named = deps({ registry, fleet: { home: fleet, profile: 'work' } });
+    fs.writeFileSync(resolvePaths(fleet).workersFile, JSON.stringify({ [REMOTE]: { token: 'a'.repeat(48), addedAt: 1, profile: 'other' } }));
+    await expect(doctorHost('local', named)).rejects.toThrow('is this machine; run svall -p work doctor');
+    await expect(doctorHost('ada-mac', named)).rejects.toThrow('ada-mac dials in; run svall -p other doctor on it');
   });
 
   it('consentHost asks the daemon with the registry\'s id and the row\'s fields, the rows asked without waiting, and the command prints the rows with [x]', async () => {

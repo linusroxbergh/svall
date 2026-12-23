@@ -433,6 +433,14 @@ describe('svall fleet join', () => {
     expect(enrolled).toEqual([]);
   });
 
+  it('names both profiles when retrying a join with another name', async () => {
+    const d = deps({ enrolCode: 1, enrolStderr: 'svall: a machine named mac is already in the registry' });
+    d.target = { ...d.target, name: 'work', managed: true };
+    const out = await joinHome({ ssh: 'ada@studio', homeProfile: 'other' }, d);
+    expect(out.stopped).toBe('enrol');
+    expect(failure()?.action).toBe('svall -p work fleet join ada@studio --home-profile other --name <another name>');
+  });
+
   it('refuses a token for a fleet other than the one that answered', async () => {
     const out = await joinHome({ ssh: 'ada@studio' }, deps({ enrolled: { ...ENROLLED, fleetId: '0d9e8f7a-6b5c-4d3e-8f1a-2b3c4d5e6f70' } }));
     expect(out.stopped).toBe('enrol');

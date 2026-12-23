@@ -662,6 +662,16 @@ describe('fleet home retry', () => {
     expect(out.actions).toEqual(['svall fleet home retry on studio']);
   });
 
+  it('names the destination fleet when the other machine holds the move', async () => {
+    const { deps } = outDeps(() => answer({ status: 'done' }), { abort: { moving: { id: 'hm_abcdefghij', to: STUDIO, name: 'studio', asks: false } } });
+    deps.target = { ...deps.target, name: 'work', managed: true };
+    const paths = resolvePaths(home);
+    fs.writeFileSync(paths.workersFile, JSON.stringify({ [STUDIO]: { token: 'a'.repeat(48), addedAt: 1, profile: 'other' } }));
+    putMarker(paths, marker(false));
+    expect((await resumeHome(deps)).actions).toEqual(['svall -p other fleet home retry on studio']);
+    expect((await abortHome(deps)).actions).toEqual(['svall -p other fleet home abort on studio']);
+  });
+
   it('a far machine that does not answer leaves this home frozen, saying so', async () => {
     const { deps } = outDeps(() => answer({ status: 'done' }));
     deps.openMaster = () => Promise.reject(new Error('ssh: connect to host studio'));

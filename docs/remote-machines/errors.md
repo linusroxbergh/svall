@@ -95,7 +95,7 @@ log in, install the program, or check the machine again. A row of something that
 ### Doctor checks
 
 `svall doctor` checks the machine it runs on; `svall host doctor <host>` runs the companion's doctor on that machine
-and adds what only this Mac can check. A check that fails makes the command exit 1.
+and adds what only this Mac can check. For this machine or a worker that dials in, run doctor on that machine in the fleet named by the message. A check that fails makes the command exit 1.
 
 | Check | Where | What it checks |
 | --- | --- | --- |
@@ -141,11 +141,12 @@ and lists each of those rows with its name, what it lacks and the one thing to d
 
 `svall fleet join` and `svall fleet home set`, `retry`, `abort` and `crew-back` run their steps in order and stop at the
 first that fails, with the [statuses](#step-statuses) above. In the table `out` is `set <machine>` and `back` is `set local`.
+For a named fleet, include `-p <fleet>` before the command, using the profile of that fleet on the machine where the command runs.
 What a stopped move leaves standing is in [When a move stops](home.md#when-a-move-stops).
 
 | Step | Command | What it checks or does | When it fails |
 | --- | --- | --- | --- |
-| `fleet` | join | This fleet holds nothing the home's first snapshot would erase. | Join from an empty fleet, as the action names. |
+| `fleet` | join | This fleet holds nothing the home's first snapshot would erase. | Fix an unreadable file if one is named, or join from an empty fleet as the action names. |
 | `tailscale` | join | This machine's Tailscale runs and is signed in. | Start it or sign in, then join again. |
 | `ssh` | join | An interactive ssh to the home, to accept its host key and log in. | `ssh <destination>` once in a terminal, then join again. |
 | `master` | join | One ssh connection for the rest, which asks nothing. | Install a key there with `ssh-copy-id`, then join again. |

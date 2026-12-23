@@ -185,7 +185,7 @@ export function joinHome(o: JoinOptions, d: JoinDeps): Promise<HostOutcome> {
         ], { timeoutMs: ENROLL_TIMEOUT });
         // the answer holds the token, so only what ssh said is quoted back
         if (r.code !== 0) {
-          throw new StepError(`${o.ssh} did not take ${thisMachine()} as a worker`, /already in the registry/.test(r.stderr) ? `svall fleet join ${o.ssh} --name <another name>` : undefined,
+          throw new StepError(`${o.ssh} did not take ${thisMachine()} as a worker`, /already in the registry/.test(r.stderr) ? svallOf(farProfile(d.target), `fleet join ${o.ssh}${o.homeProfile ? ` --home-profile ${o.homeProfile}` : ''} --name <another name>`) : undefined,
             undefined, undefined, `svall fleet enroll-worker there exited ${r.code ?? `on ${r.signal}`}: ${r.stderr.trim().replace(/^svall: /, '').slice(0, 400) || 'no output'}`);
         }
         let answer: z.infer<typeof Enrolled>;
@@ -767,7 +767,7 @@ export function resumeHome(d: MoveDeps): Promise<HostOutcome> {
     }
     const marker = readMarker(paths);
     if (!marker) return refuse(run, `no move of the fleet waits on ${thisMachine()}`);
-    if (!marker.ask) return refuse(run, `${marker.toName} has the only route here, and tells ${thisMachine()} how the move ended`, `${svallOf(farProfile(d.target), 'fleet home retry')} on ${marker.toName}`, `Finish the move on ${marker.toName}`);
+    if (!marker.ask) return refuse(run, `${marker.toName} has the only route here, and tells ${thisMachine()} how the move ended`, `${svallOf(workerProfile(paths, marker.to) ?? farProfile(d.target), 'fleet home retry')} on ${marker.toName}`, `Finish the move on ${marker.toName}`);
     const { ask, id, to, toName: name } = marker;
     const client = await daemonClient(d);
     const master = await d.openMaster(ask.ssh).catch((e: Error) => {
@@ -809,7 +809,7 @@ export function abortHome(d: MoveDeps): Promise<HostOutcome> {
       if (!(await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'status' }))).moving) throw new StepError(`no move of the fleet waits on ${thisMachine()}`, 'one still running stops with the command or sheet that runs it');
       const { moving } = await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'abort' }));
       if (!moving) return { value: undefined, detail: 'the move is off, and this home takes writes again' };
-      if (!moving.asks) throw new StepError(`${moving.name} holds this move, and tells ${thisMachine()} how it ended`, `${svallOf(farProfile(d.target), 'fleet home abort')} on ${moving.name}`, undefined, `Call it off on ${moving.name}`);
+      if (!moving.asks) throw new StepError(`${moving.name} holds this move, and tells ${thisMachine()} how it ended`, `${svallOf(workerProfile(resolvePaths(d.target.home), moving.to) ?? farProfile(d.target), 'fleet home abort')} on ${moving.name}`, undefined, `Call it off on ${moving.name}`);
       if (moving.phase === 'adopted' || moving.phase === 'done') throw new StepError(`${moving.name} has taken the fleet, so the move cannot be called off`, svallOf(farProfile(d.target), 'fleet home retry'), undefined, 'Finish the move');
       // the last answer is a word for where the move stands there, or what stopped the asking, which goes behind
       const answer = moving.answer;

@@ -857,10 +857,11 @@ async function setupSteps(run: Runner, machine: MachineId, name: string, d: Host
 /** `release`: the one the machine answered it runs. */
 export type HostReport = { machine: string; checks: Check[]; release?: string };
 
-function need(registry: MachineRegistry, name: string): Registered {
+function need(d: Pick<HostDeps, 'registry' | 'fleet'>, name: string): Registered {
+  const registry = d.registry;
   const entry = registry.get(name);
   if (!entry) throw new StepError(`no machine ${name} in this list${registry.setAside()}`);
-  if (!entry.record.ssh) throw new StepError(noSshHint(registry, entry));
+  if (!entry.record.ssh) throw new StepError(noSshHint(registry, entry, d.fleet.home, d.fleet.profile));
   return entry as Registered;
 }
 
@@ -877,8 +878,8 @@ async function sameMachine(master: SshMaster, entry: Registered, d: Pick<HostDep
   });
 }
 
-const machineOutcome = (registry: MachineRegistry, name: string): Outcome<Registered> => {
-  const entry = need(registry, name);
+const machineOutcome = (d: Pick<HostDeps, 'registry' | 'fleet'>, name: string): Outcome<Registered> => {
+  const entry = need(d, name);
   return { value: entry, detail: `${entry.record.name} at ${entry.record.ssh}` };
 };
 
@@ -886,11 +887,11 @@ const machineOutcome = (registry: MachineRegistry, name: string): Outcome<Regist
 const removable = (name: string, d: HostDeps): Outcome<MachineEntry> => {
   const entry = d.registry.get(name);
   // without its record a fleet cannot upgrade or check the home it serves, and the far uninstall would stop that home and its robots
-  if (entry && servedHome(entry.id, d)) throw new StepError(`${name} is this fleet's home, so it stays listed here`, `bring the fleet back here first: svall${d.fleet.profile ? ` -p ${d.fleet.profile}` : ''} fleet home set local`);
+  if (entry && servedHome(entry.id, d)) throw new StepError(`${name} is this fleet's home, so it stays listed here`, `bring the fleet back here first: ${svallOf(d.fleet.profile, 'fleet home set local')}`);
   const dialing = entry && dialingFleet(entry.id, d.homedir);
   if (dialing?.unreadable) throw new StepError(`cannot read ${resolvePaths(dialing.home).workerFile}, which may name ${name}`, 'fix it');
   if (dialing && dialing.home !== d.fleet.home) throw new StepError(`${name} is the home of the fleet in ${dialing.home}, so it stays listed here and keeps running`, `bring the fleet in ${dialing.home} back here first: SVALL_HOME=${dialing.home} svall fleet home set local`);
-  return entry?.record.dial === 'worker' ? { value: entry, detail: `${name} dials in` } : machineOutcome(d.registry, name);
+  return entry?.record.dial === 'worker' ? { value: entry, detail: `${name} dials in` } : machineOutcome(d, name);
 };
 
 // a step's own words for what stopped a check, or that it could not be made, with what was said behind
@@ -913,7 +914,7 @@ async function joinSettled(machine: MachineId, d: Pick<HostDeps, 'joining'>, sin
 
 /** `svall host doctor`: the companion's own doctor plus what only the controller can check, each emitted as a step once found. */
 export async function doctorHost(name: string, d: HostDeps): Promise<HostReport> {
-  const entry = need(d.registry, name);
+  const entry = need(d, name);
   const since = Date.now();
   // a link that is down is retried now, so the rows read last find it up if the machine answers
   await d.refreshLinks();
@@ -1045,7 +1046,7 @@ export function upgradeHost(asked: string, o: { release?: string; allowUnsigned?
   const lock = machineLock();
   return flow(d.emit, async (run) => {
     const entry = await run.step('machine', async () => {
-      const out = machineOutcome(d.registry, asked);
+      const out = machineOutcome(d, asked);
       mayActOn(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;
@@ -1153,7 +1154,7 @@ export function rollbackHost(name: string, o: { to?: string }, d: HostDeps): Pro
   const lock = machineLock();
   return flow(d.emit, async (run) => {
     const entry = await run.step('machine', async () => {
-      const out = machineOutcome(d.registry, name);
+      const out = machineOutcome(d, name);
       servedHome(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;
@@ -1248,7 +1249,7 @@ function placedOn(entry: MachineEntry, d: HostDeps): void {
  * unticks every field of it.
  */
 export async function consentHost(name: string, o: { item: string; on: boolean; fields?: string[] }, d: HostDeps): Promise<SetupRow[]> {
-  const entry = need(d.registry, name);
+  const entry = need(d, name);
   if (o.fields && !o.on) throw new StepError('off takes every key of the item; drop --field');
   const listed = (await d.setupRows(entry.id, 0)).find((r) => r.tick?.item === o.item)?.tick?.fields;
   if (!listed) throw new StepError(`${name} has no agent setup item ${o.item}; ${hostCmd(d)} doctor ${name} --all lists them`);
