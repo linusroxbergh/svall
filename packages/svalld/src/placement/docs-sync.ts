@@ -91,9 +91,9 @@ function clearFolder(file: string): boolean {
 
 /**
  * Calls `onChange` with each file under `dir` that changed once it has rested `debounceMs`: with its bytes, or with none
- * once it is gone. A folder that appears stands for each file in it.
+ * once it is gone. A folder that appears stands for each file in it; `onFolder` can also check for missing files.
  */
-function watchDocs(dir: string, onChange: (rel: string, data?: Buffer) => void, debounceMs = 500, log?: Pick<Logger, 'error'>): () => void {
+function watchDocs(dir: string, onChange: (rel: string, data?: Buffer) => void, debounceMs = 500, log?: Pick<Logger, 'error'>, onFolder?: (rel: string) => void): () => void {
   fs.mkdirSync(dir, { recursive: true });
   const timers = new Map<string, NodeJS.Timeout>();
   const settle = (rel: string): void => {
@@ -102,8 +102,11 @@ function watchDocs(dir: string, onChange: (rel: string, data?: Buffer) => void, 
       const file = path.join(dir, rel);
       const st = statOf(file);
       if (!st) onChange(rel);
-      else if (st.isDirectory()) for (const f of filesIn(file)) onChange(path.join(rel, f), fs.readFileSync(path.join(file, f)));
-      else if (st.isFile()) onChange(rel, fs.readFileSync(file));
+      else if (st.isDirectory()) {
+        // A new folder's event may cover files removed before the recursive watch reached them.
+        onFolder?.(rel);
+        for (const f of filesIn(file)) onChange(path.join(rel, f), fs.readFileSync(path.join(file, f)));
+      } else if (st.isFile()) onChange(rel, fs.readFileSync(file));
     } catch (e) {
       log?.error(`docs: ${path.join(dir, rel)}: ${(e as Error).message}`);
     }
@@ -362,7 +365,7 @@ export class WorkerDocs {
   start(): void {
     this.synced = this.load();
     this.catchUp();
-    this.unwatch = watchDocs(this.o.dir, (rel, data) => this.changed(rel, data), this.o.quietMs, this.o.log);
+    this.unwatch = watchDocs(this.o.dir, (rel, data) => this.changed(rel, data), this.o.quietMs, this.o.log, (rel) => this.changed(rel));
   }
 
   stop(): void {

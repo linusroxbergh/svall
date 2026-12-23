@@ -681,6 +681,23 @@ describe('a path that is a file on one machine and a folder on the other', () =>
     expect(errors).toEqual([]);
   });
 
+  it('journals a delete when only the new parent folder was reported by the watcher', async () => {
+    const watch = fs.watch.bind(fs);
+    let changed!: fs.WatchListener<string>;
+    const spy = vi.spyOn(fs, 'watch').mockImplementationOnce(((dir: string, options: fs.WatchOptionsWithStringEncoding, listener: typeof changed) => {
+      changed = listener;
+      return watch(dir, options);
+    }) as typeof fs.watch);
+    stops.push(() => spy.mockRestore());
+    const { journaled, here, there, send } = tars();
+    put(there('gone.md'), 'g\n');
+    put(there('stays.md'), 's\n');
+    await send(0);
+    fs.rmSync(here('gone.md'));
+    changed('rename', 'robots');
+    await until(() => expect(journaled).toEqual([['docs.delete', 'robots/c_1/gone.md']]));
+  });
+
   it('a doc too large to send stays on the worker and holds its place, said once, and a delete the home took is journaled once', async () => {
     const { journaled, errors, infos, here, there, ours, send } = tars();
     put(there('gone.md'), 'g\n');

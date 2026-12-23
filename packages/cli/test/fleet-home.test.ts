@@ -67,7 +67,7 @@ beforeEach(() => {
 afterEach(() => { disarmCrash(); cleanHomes(); });
 afterAll(() => { expect(POINTS_OF.driver.filter((p) => !crashesFired().has(p))).toEqual([]); });
 
-function outDeps(far: (line: string, input?: string) => { code: number; stdout: string; stderr?: string } | Promise<{ code: number; stdout: string; stderr?: string }>, o: Parameters<typeof daemon>[0] = {}, serves: object = { role: 'worker', worker: { fleetId: FLEET } }) {
+function outDeps(far: (line: string, input?: string) => { code: number; stdout: string; stderr?: string } | Promise<{ code: number; stdout: string; stderr?: string }>, o: Parameters<typeof daemon>[0] = {}, serves: object = { role: 'worker', worker: { fleetId: FLEET, homeMachineId: machineId() } }) {
   const registry = MachineRegistry.load();
   const entryId = STUDIO;
   registry.put(entryId, STUDIO_RECORD as never);
@@ -290,6 +290,15 @@ describe('fleet home set <machine>: its steps as NDJSON', () => {
     const { deps, called } = outDeps((line) => { lines.push(line); return happy(line); }, {}, serves);
     await moveHomeOut('studio', deps);
     expect(failed()).toMatchObject({ step: 'check', detail: 'studio does not serve this fleet' });
+    expect(called.some((c) => c.method === 'fleet.freeze')).toBe(false);
+    expect(lines.some((l) => l.includes('--stage'))).toBe(false);
+  });
+
+  it('a folder serving the same fleet under another home stops the move at its check', async () => {
+    const lines: string[] = [];
+    const { deps, called } = outDeps((line) => { lines.push(line); return happy(line); }, {}, { role: 'worker', worker: { fleetId: FLEET, homeMachineId: STUDIO } });
+    await moveHomeOut('studio', deps);
+    expect(failed()).toMatchObject({ step: 'check', detail: 'studio serves this fleet under another home' });
     expect(called.some((c) => c.method === 'fleet.freeze')).toBe(false);
     expect(lines.some((l) => l.includes('--stage'))).toBe(false);
   });

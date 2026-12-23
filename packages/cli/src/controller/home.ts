@@ -477,7 +477,7 @@ export function moveHomeOut(machine: string, d: MoveDeps, o: CrewChoice = {}): P
         const there = workerProfile(paths, to) ?? farProfile(d.target);
         farHome = (await remoteConnectionInfo(master, entry, { ...(there && there !== PRIVATE && { profile: there }) })).fleetHome;
         // by its worker.json: a worker's own fleet.json may go by another id
-        await farFleet(master, { svall: ['env', shq(`SVALL_HOME=${farHome}`), shq(svallExe(entry.record.svallBase))], name, ssh, machine: to, fleetId, as: 'worker', timeoutMs: STEP_MS });
+        await farFleet(master, { svall: ['env', shq(`SVALL_HOME=${farHome}`), shq(svallExe(entry.record.svallBase))], name, ssh, machine: to, fleetId, as: 'worker', homeMachineId: d.me, timeoutMs: STEP_MS });
         await checkCrew(client, id, to, o, `svall fleet home set ${name}`);
         return { value: undefined, detail: `${c.sheet.here} robots stay here, ${c.sheet.there} on ${name}${lacking(c.sheet, name)}${waiting(c.sheet, name)}` };
       });

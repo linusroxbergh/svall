@@ -704,14 +704,15 @@ describe('the link', () => {
     links.start();
     await until(() => expect(w.store.state.robots.r_1.name).toBe('named at home'));
 
-    w.home.update((d) => { d.robots.r_1.note = 'x'.repeat(MAX_LINE); });
+    w.home.update((d) => { d.robots.r_1.browser = { tabs: [{ id: 'tab', url: 'https://example.com/' + 'å'.repeat(MAX_LINE / 2), title: 'large' }] }; });
+    const robotBytes = Buffer.byteLength(JSON.stringify(w.home.state.robots.r_1));
     await expect(links.pushSnapshot()).rejects.toMatchObject({ code: 'too_large' });
     await expect(links.pushSnapshot()).rejects.toMatchObject({ code: 'too_large' });
-    expect(logged).toEqual([expect.stringMatching(new RegExp(`^the fleet's snapshot is \\d+ bytes, over the link's limit of ${MAX_LINE}; no worker gets it; the longest notes are named at home \\(${MAX_LINE}\\)$`))]);
+    expect(logged).toEqual([expect.stringMatching(new RegExp(`^the fleet's snapshot is \\d+ bytes, over the link's limit of ${MAX_LINE}; no worker gets it; the largest robots are named at home \\(${robotBytes} bytes\\)$`))]);
     expect(links.for(W)?.connected()).toBe(true);
     expect(w.store.state.robots.r_1.note).toBe('');
 
-    w.home.update((d) => { d.robots.r_1.note = 'short'; });
+    w.home.update((d) => { delete d.robots.r_1.browser; d.robots.r_1.note = 'short'; });
     await links.pushSnapshot();
     expect(w.store.state.robots.r_1.note).toBe('short');
   });
