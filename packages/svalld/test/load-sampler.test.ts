@@ -94,8 +94,8 @@ describe('LoadSampler', () => {
     load.stop();
   });
 
-  it('matches a ps row, which has no start, to the helper row of the same pid', async () => {
-    const { load } = sampler([[proc(10, 1, 900, { start: 0 })], [proc(10, 1, 1000, { start: 5 })]]);
+  it('matches a ps row to the helper row of the same pid', async () => {
+    const { load } = sampler([[proc(10, 1, 900, { start: 'Mon Dec 7 07:04:29 2026' })], [proc(10, 1, 1000, { start: 5 })]]);
     const p = load.get();
     await vi.advanceTimersByTimeAsync(500);
     expect((await p).robots.c_a.cpu).toBeCloseTo(20);

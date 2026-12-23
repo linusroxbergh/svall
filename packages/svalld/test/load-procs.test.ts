@@ -19,17 +19,17 @@ describe('parseHelper', () => {
 
 describe('parsePs', () => {
   it('reads a ps row', () => {
-    expect(parsePs('  42     1 32:36.80  442544 /usr/bin/x -y\n')).toEqual([
-      { pid: 42, ppid: 1, start: 0, cpuNs: 1956.8e9, mem: 442544 * 1024, path: '/usr/bin/x', args: '/usr/bin/x -y' },
+    expect(parsePs('  42     1 Mon Dec  7 07:04:29 2026 32:36.80  442544 /usr/bin/x -y\n')).toEqual([
+      { pid: 42, ppid: 1, start: 'Mon Dec 7 07:04:29 2026', cpuNs: 1956.8e9, mem: 442544 * 1024, path: '/usr/bin/x', args: '/usr/bin/x -y' },
     ]);
   });
 
   it('reads h:mm:ss times', () => {
-    expect(parsePs('7 1 1:02:03.50 10 x')[0].cpuNs).toBe(3723.5e9);
+    expect(parsePs('7 1 Mon Dec 7 07:04:29 2026 1:02:03.50 10 x')[0].cpuNs).toBe(3723.5e9);
   });
 
   it("reads procps's times past a day", () => {
-    expect(parsePs('7 1 2-01:00:00 10 x')[0].cpuNs).toBe((2 * 86_400 + 3600) * 1e9);
+    expect(parsePs('7 1 Mon Dec 7 07:04:29 2026 2-01:00:00 10 x')[0].cpuNs).toBe((2 * 86_400 + 3600) * 1e9);
   });
 });
 
@@ -37,7 +37,9 @@ describe('readProcs', () => {
   it('falls back to ps when the helper is missing', async () => {
     const procs = await readProcs('/nonexistent');
     expect(procs.length).toBeGreaterThan(0);
-    expect(procs.some((p) => p.pid === process.pid)).toBe(true);
+    const self = procs.find((p) => p.pid === process.pid);
+    expect(self?.start).toEqual(expect.any(String));
+    expect((await readProcs(undefined)).find((p) => p.pid === process.pid)?.start).toBe(self?.start);
   });
 
   it('gives up on a ps that does not answer within 10 s', async () => {

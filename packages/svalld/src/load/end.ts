@@ -7,12 +7,15 @@ export async function endProcs(victims: LiveProc[], read: () => Promise<LiveProc
   if (!victims.length) return;
   const kill = o.kill ?? ((pid, sig) => { process.kill(pid, sig); });
   const send = (pid: number, sig: NodeJS.Signals): boolean => { try { kill(pid, sig); return true; } catch { return false; } };
-  const termed = victims.filter((v) => send(v.pid, 'SIGTERM'));
+  const matching = async (rows: LiveProc[]): Promise<LiveProc[]> => {
+    const now = new Map((await read()).map((p) => [p.pid, p]));
+    return rows.filter((v) => {
+      const p = now.get(v.pid);
+      return p && sameStart(p, v);
+    });
+  };
+  const termed = (await matching(victims)).filter((v) => send(v.pid, 'SIGTERM'));
   if (!termed.length) return;
   await (o.wait ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms))))(o.graceMs ?? 3000);
-  const now = new Map((await read()).map((p) => [p.pid, p]));
-  for (const v of victims) {
-    const p = now.get(v.pid);
-    if (p && sameStart(p, v)) send(v.pid, 'SIGKILL');
-  }
+  for (const v of await matching(termed)) send(v.pid, 'SIGKILL');
 }
