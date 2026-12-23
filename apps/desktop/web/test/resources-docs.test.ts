@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Api } from '../src/api.js';
 import { dropBuffers, editBuffer, getBuffer } from '../src/ide/buffers.js';
-import { openFile } from '../src/ide/files.js';
+import { lockFileMutation, openFile } from '../src/ide/files.js';
 import { flushDoc, watchDoc } from '../src/resources/autosave.js';
 import { createDoc, deleteDoc, deleteResource, isFresh, letGo, renameDoc, skeleton } from '../src/resources/docs.js';
 import { createAppStore } from '../src/store/index.js';
@@ -22,7 +22,8 @@ function fake(files: Record<string, string> = {}) {
       if (m === 'fs.read') return p.path in files ? Promise.resolve({ text: files[p.path], mtimeMs: 1 }) : fail('not_found', `${p.path} is not a file`);
       if (m === 'docs.create') { if (p.path in files) return fail('exists', `${p.path} is already there`); files[p.path] = p.text!; return Promise.resolve({ mtimeMs: 1 }); }
       if (m === 'docs.rename') { if (p.to! in files) return fail('exists', `${p.to} is already there`); files[p.to!] = files[p.path]; delete files[p.path]; return Promise.resolve({}); }
-      if (m === 'docs.delete') { if (p.expectedText !== undefined && files[p.path] !== p.expectedText) return fail('invalid', 'File changed'); delete files[p.path]; return Promise.resolve({}); }
+      if (m === 'docs.discard' && files[p.path] !== p.expectedText) return fail('invalid', 'File changed');
+      if (m === 'docs.delete' || m === 'docs.discard') { delete files[p.path]; return Promise.resolve({}); }
       if (m === 'fs.write') { files[p.path] = p.text!; return Promise.resolve({ mtimeMs: 2 }); }
       return fail('unknown_method', m);
     },
@@ -219,7 +220,7 @@ describe('letGo', () => {
     files['taken.md'] = '---\ndescription: An agent wrote this\n---\nIts words\n';
     await letGo(d, ROOT, 'taken.md');
     expect(files['taken.md']).toBe('---\ndescription: An agent wrote this\n---\nIts words\n');
-    expect(calls.filter(([m]) => m === 'docs.delete')).toEqual([]);
+    expect(calls.filter(([m]) => m === 'docs.discard')).toEqual([]);
     expect(getBuffer(ROOT, 'taken.md')?.state.doc.toString()).toBe(files['taken.md']);
     expect(store.getState().ide[ROOT].dirty).not.toContain('taken.md');
     expect(store.getState().toast).toBeUndefined();
@@ -229,7 +230,7 @@ describe('letGo', () => {
     await createDoc(d, ROOT, 'gone');
     delete files['gone.md'];
     await letGo(d, ROOT, 'gone.md');
-    expect(calls.filter(([m]) => m === 'docs.delete')).toEqual([]);
+    expect(calls.filter(([m]) => m === 'docs.discard')).toEqual([]);
     expect(store.getState().ide[ROOT].open).toEqual([]);
     expect(store.getState().toast).toBeUndefined();
   });
@@ -270,7 +271,7 @@ it('discards a fresh blank doc only if the disk is still blank at deletion', asy
   await createDoc(d, ROOT, 'racy');
   const call = d.api.call;
   d.api.call = ((m: string, p: { path: string }) => {
-    if (m === 'docs.delete') files[p.path] = 'agent text';
+    if (m === 'docs.discard') files[p.path] = 'agent text';
     return (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
   }) as typeof call;
   await letGo(d, ROOT, 'racy.md');
@@ -350,7 +351,7 @@ it('keeps new text editable if it arrives during the conditional discard itself'
   await createDoc(d, ROOT, 'late');
   const call = d.api.call;
   d.api.call = ((m: string, p: { path: string }) => {
-    if (m === 'docs.delete') editBuffer(ROOT, p.path, { changes: { from: skeleton().length, insert: 'new text' } });
+    if (m === 'docs.discard') editBuffer(ROOT, p.path, { changes: { from: skeleton().length, insert: 'new text' } });
     return (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
   }) as typeof call;
   await letGo(d, ROOT, 'late.md');
@@ -358,4 +359,58 @@ it('keeps new text editable if it arrives during the conditional discard itself'
   expect(getBuffer(ROOT, 'late.md')!.state.doc.toString()).toBe(skeleton() + 'new text');
   expect(getBuffer(ROOT, 'late.md')!.mtimeMs).toBe(0);
   expect(store.getState().ide[ROOT].dirty).toContain('late.md');
+});
+
+it('keeps the doc if an older daemon cannot conditionally discard it', async () => {
+  const { d, files, store } = fake();
+  await createDoc(d, ROOT, 'legacy');
+  const call = d.api.call;
+  d.api.call = ((m: string, p: { path: string }) => {
+    if (m === 'docs.discard' || m === 'docs.delete') {
+      files[p.path] = 'agent text';
+      if (m === 'docs.discard') return Promise.reject(Object.assign(new Error('unknown method'), { code: 'unknown_method' }));
+      delete files[p.path];
+      return Promise.resolve({});
+    }
+    return (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+  }) as typeof call;
+  await letGo(d, ROOT, 'legacy.md');
+  expect(files['legacy.md']).toBe('agent text');
+  expect(getBuffer(ROOT, 'legacy.md')!.state.readOnly).toBe(false);
+  expect(store.getState().fileMutations).toEqual([]);
+});
+
+it.each(['docs.rename', 'docs.delete', 'resources.delete'])('unlocks all affected editors on a failed %s', async (method) => {
+  const { d, store } = fake({ 'old.md': 'text', 'new.md': 'other' });
+  await openFile(d, ROOT, 'old.md');
+  await openFile(d, ROOT, 'new.md');
+  const call = d.api.call;
+  d.api.call = ((m: string, p: unknown) => {
+    if (m === method) {
+      expect(getBuffer(ROOT, 'old.md')!.state.readOnly).toBe(true);
+      return Promise.reject(new Error('failed'));
+    }
+    return (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+  }) as typeof call;
+  if (method === 'docs.rename') await renameDoc(d, ROOT, 'old.md', 'new');
+  else if (method === 'docs.delete') await deleteDoc(d, ROOT, 'old.md');
+  else await deleteResource(d, 'old', { rootId: ROOT, path: 'old.md' });
+  expect(getBuffer(ROOT, 'old.md')!.state.readOnly).toBe(false);
+  expect(getBuffer(ROOT, 'new.md')!.state.readOnly).toBe(false);
+  expect(store.getState().fileMutations).toEqual([]);
+});
+
+it.each([false, true])('reconciles an editor opening while a mutation lock changes (locked: %s)', async (locked) => {
+  const { d, store } = fake({ 'file.txt': 'text' });
+  let unlock = locked ? undefined : lockFileMutation(d, ROOT, 'file.txt');
+  const opening = openFile(d, ROOT, 'file.txt');
+  for (let i = 0; i < 10 && !getBuffer(ROOT, 'file.txt'); i++) await Promise.resolve();
+  expect(getBuffer(ROOT, 'file.txt')).toBeDefined();
+  expect(store.getState().ide[ROOT]?.open ?? []).toEqual([]);
+  if (locked) unlock = lockFileMutation(d, ROOT, 'file.txt');
+  else unlock!();
+  await opening;
+  expect(getBuffer(ROOT, 'file.txt')!.state.readOnly).toBe(locked);
+  if (locked) unlock!();
+  expect(getBuffer(ROOT, 'file.txt')!.state.readOnly).toBe(false);
 });

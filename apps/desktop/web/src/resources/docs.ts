@@ -162,9 +162,10 @@ export async function letGo(d: ResourcesDeps, rootId: string, path: string): Pro
       d.store.getState().markFile(rootId, path, { dirty: false, conflict: false });
       return;
     }
-    try { await d.api.call('docs.delete', { id: rootId, path, expectedText: skeleton() }); }
+    try { await d.api.call('docs.discard', { id: rootId, path, expectedText: skeleton() }); }
     catch (e) {
       if (blank()) await reloadFile(d, rootId, path);
+      if ((e as { code?: string }).code === 'unknown_method') return;
       refuse(d, (e as Error).message);
       return;
     }

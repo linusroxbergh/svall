@@ -26,25 +26,31 @@ const accessOn = (d: FilesDeps, id: string, path: string, on: string | undefined
   (on ? [readOnlyExtensions(), EditorView.lineWrapping] : editorExtensions(() => { void saveFile(d, id, path); }));
 
 const mutationAccess = new Compartment();
-const mutationExtensions = (locked: boolean): Extension => locked
-  ? Prec.highest([EditorState.readOnly.of(true), EditorView.editable.of(false)]) : [];
+const lockedExtensions = Prec.highest([EditorState.readOnly.of(true), EditorView.editable.of(false)]);
+const unlockedExtensions: Extension = [];
+
+function updateMutationAccess(d: FilesDeps, id: string, path: string): void {
+  const b = getBuffer(id, path);
+  const extensions = fileLocked(d.store.getState(), id, path) ? lockedExtensions : unlockedExtensions;
+  if (b && mutationAccess.get(b.state) !== extensions) editBuffer(id, path, { effects: mutationAccess.reconfigure(extensions) });
+}
 
 /** Locks a resource and its open descendants until the mutation settles. */
 export function lockFileMutation(d: FilesDeps, id: string, path: string): (() => void) | undefined {
   const state = d.store.getState();
   if (fileLocked(state, id, path) || state.fileMutations.some((m) => m.id === id && m.path.startsWith(`${path}/`))) return;
   const mutation = { id, path };
-  const update = (locked: boolean) => {
+  const update = () => {
     for (const p of d.store.getState().ide[id]?.open ?? []) {
-      if (p === path || p.startsWith(`${path}/`)) editBuffer(id, p, { effects: mutationAccess.reconfigure(mutationExtensions(locked)) });
+      if (p === path || p.startsWith(`${path}/`)) updateMutationAccess(d, id, p);
     }
   };
   state.setFileMutations([...state.fileMutations, mutation]);
-  update(true);
+  update();
   return () => {
     const current = d.store.getState();
     current.setFileMutations(current.fileMutations.filter((m) => m !== mutation));
-    update(false);
+    update();
   };
 }
 
@@ -63,7 +69,7 @@ async function load(d: FilesDeps, id: string, path: string, seed?: string): Prom
   const [{ text, mtimeMs, root }, lang] = await Promise.all([read, languageFor(basename(path))]);
   if (getBuffer(id, path)) return;
   const on = readsOn(d.store.getState().fleet, id, d.store.getState().via);
-  Object.assign(loadBuffer(id, path, text, mtimeMs, [access.of(accessOn(d, id, path, on)), mutationAccess.of(mutationExtensions(fileLocked(d.store.getState(), id, path))), lang ?? []]), { root, on });
+  Object.assign(loadBuffer(id, path, text, mtimeMs, [access.of(accessOn(d, id, path, on)), mutationAccess.of(unlockedExtensions), lang ?? []]), { root, on });
 }
 
 /** Shows the file in the editor: from its buffer when it has one, else read from svalld. One that cannot be read opens no tab and says why, unless `seed` stands in for one not there yet. */
@@ -75,6 +81,7 @@ export async function openFile(d: FilesDeps, id: string, path: string, seed?: st
     d.store.getState().showToast(`${place}: ${(e as Error).message}`);
     return;
   }
+  updateMutationAccess(d, id, place);
   d.store.getState().openFile(id, place);
 }
 
@@ -116,6 +123,7 @@ export async function openPath(d: FilesDeps & { bridge: Pick<Bridge, 'present' |
     else s.showToast(code === 'not_found' ? `${shortPath(abs)} is not there` : (e as Error).message);
     return;
   }
+  updateMutationAccess(d, id, path);
   d.store.getState().openFile(id, path);
   if (line) placeLine(id, path, Number(line));
   return path;
