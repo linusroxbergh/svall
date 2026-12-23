@@ -91,9 +91,9 @@ function clearFolder(file: string): boolean {
 
 /**
  * Calls `onChange` with each file under `dir` that changed once it has rested `debounceMs`: with its bytes, or with none
- * once it is gone. A folder that appears stands for each file in it.
+ * once it is gone. A folder that appears stands for each file in it, and for each of `known` gone from it.
  */
-function watchDocs(dir: string, onChange: (rel: string, data?: Buffer) => void, debounceMs = 500, log?: Pick<Logger, 'error'>): () => void {
+function watchDocs(dir: string, onChange: (rel: string, data?: Buffer) => void, debounceMs = 500, log?: Pick<Logger, 'error'>, known?: () => Iterable<string>): () => void {
   fs.mkdirSync(dir, { recursive: true });
   const timers = new Map<string, NodeJS.Timeout>();
   const settle = (rel: string): void => {
@@ -102,16 +102,21 @@ function watchDocs(dir: string, onChange: (rel: string, data?: Buffer) => void, 
       const file = path.join(dir, rel);
       const st = statOf(file);
       if (!st) onChange(rel);
-      else if (st.isDirectory()) for (const f of filesIn(file)) onChange(path.join(rel, f), fs.readFileSync(path.join(file, f)));
-      else if (st.isFile()) onChange(rel, fs.readFileSync(file));
+      else if (st.isDirectory()) {
+        // a file removed before the watch reached its new folder has no event of its own; it rests before it counts as gone
+        for (const k of known?.() ?? []) if (k.startsWith(`${rel}/`) && !timers.has(k) && !statOf(path.join(dir, k))) rest(k);
+        for (const f of filesIn(file)) onChange(path.join(rel, f), fs.readFileSync(path.join(file, f)));
+      } else if (st.isFile()) onChange(rel, fs.readFileSync(file));
     } catch (e) {
       log?.error(`docs: ${path.join(dir, rel)}: ${(e as Error).message}`);
     }
   };
+  const rest = (rel: string): void => {
+    clearTimeout(timers.get(rel));
+    timers.set(rel, setTimeout(() => settle(rel), debounceMs));
+  };
   const watcher = fs.watch(dir, { recursive: true }, (_event, name) => {
-    if (!name || DURABLE_TEMP.test(name)) return;
-    clearTimeout(timers.get(name));
-    timers.set(name, setTimeout(() => settle(name), debounceMs));
+    if (name && !DURABLE_TEMP.test(name)) rest(name);
   });
   watcher.on('error', (e) => log?.error(`docs: ${dir} is no longer watched: ${e.message}`));
   return () => {
@@ -362,7 +367,7 @@ export class WorkerDocs {
   start(): void {
     this.synced = this.load();
     this.catchUp();
-    this.unwatch = watchDocs(this.o.dir, (rel, data) => this.changed(rel, data), this.o.quietMs, this.o.log);
+    this.unwatch = watchDocs(this.o.dir, (rel, data) => this.changed(rel, data), this.o.quietMs, this.o.log, () => this.known());
   }
 
   stop(): void {
@@ -375,11 +380,15 @@ export class WorkerDocs {
     this.paused = on;
   }
 
+  private known(): Set<string> {
+    return new Set([...Object.keys(this.synced), ...this.pending.keys()]);
+  }
+
   // a path gone stands for every doc under it
   private changed(rel: string, data?: Buffer): void {
     if (this.paused) return;
     if (data) return this.journal(rel, data);
-    for (const k of new Set([...Object.keys(this.synced), ...this.pending.keys()])) {
+    for (const k of this.known()) {
       if ((k === rel || k.startsWith(`${rel}/`)) && !fs.existsSync(path.join(this.o.dir, k))) this.journal(k);
     }
   }
@@ -397,7 +406,7 @@ export class WorkerDocs {
     const last = this.pending.get(rel);
     if (sha256 === (last ? last.sha256 : this.synced[rel])) return;
     // the removal of a doc the home has above or below this path goes first, so the home has room for this one
-    if (data) for (const k of new Set([...Object.keys(this.synced), ...this.pending.keys()])) if (rel.startsWith(`${k}/`) || k.startsWith(`${rel}/`)) this.journal(k);
+    if (data) for (const k of this.known()) if (rel.startsWith(`${k}/`) || k.startsWith(`${rel}/`)) this.journal(k);
     const base = this.synced[rel];
     const made = { id: newMutationId(), path: rel, ...(base && { base }), ...(last && { prev: last.sha256 ?? null }) };
     const seq = data ? this.o.connection.journal('docs.write', { ...made, data: data.toString('base64'), sha256 }) : this.o.connection.journal('docs.delete', made);
