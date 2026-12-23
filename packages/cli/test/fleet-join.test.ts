@@ -136,6 +136,15 @@ describe('svall fleet join', () => {
     expect(readFleetConfig(resolvePaths(home)).id).toBe(own);
   });
 
+  it('names an unreadable state file before asking the home', async () => {
+    fs.mkdirSync(resolvePaths(home).state, { recursive: true });
+    const d = deps({});
+    expect((await joinHome({ ssh: 'ada@studio' }, d)).stopped).toBe('fleet');
+    expect(failure()?.detail).toContain(resolvePaths(home).state);
+    expect(failure()?.detail).not.toContain(resolvePaths(home).workersFile);
+    expect(d.far.asked).toEqual([]);
+  });
+
   it('refuses a fleet that holds a robot before anything is written or asked', async () => {
     fs.mkdirSync(home, { recursive: true });
     const held = emptyState();
@@ -422,6 +431,14 @@ describe('svall fleet join', () => {
     expect(out.stopped).toBe('enrol');
     expect(failure()?.action).toBe('svall fleet join ada@studio --name <another name>');
     expect(enrolled).toEqual([]);
+  });
+
+  it('names both profiles when retrying a join with another name', async () => {
+    const d = deps({ enrolCode: 1, enrolStderr: 'svall: a machine named mac is already in the registry' });
+    d.target = { ...d.target, name: 'work', managed: true };
+    const out = await joinHome({ ssh: 'ada@studio', homeProfile: 'other' }, d);
+    expect(out.stopped).toBe('enrol');
+    expect(failure()?.action).toBe('svall -p work fleet join ada@studio --home-profile other --name <another name>');
   });
 
   it('refuses a token for a fleet other than the one that answered', async () => {

@@ -375,8 +375,12 @@ runIf('API', () => {
     expect((await call('docs.create', { id, path: 'note.md', text: 'hi' })).error).toMatchObject({ code: 'exists' });
     expect((await call('docs.rename', { id, path: 'note.md', to: 'memo.md' })).result).toEqual({});
     expect((await call('fs.read', { id, path: 'memo.md' })).result).toMatchObject({ text: 'hi' });
-    expect((await call('docs.delete', { id, path: 'memo.md' })).result).toEqual({});
+    expect((await call('docs.discard', { id, path: 'memo.md', expectedText: 'no' })).error).toMatchObject({ code: 'invalid' });
+    expect((await call('fs.read', { id, path: 'memo.md' })).result).toMatchObject({ text: 'hi' });
+    expect((await call('docs.discard', { id, path: 'memo.md', expectedText: 'hi' })).result).toEqual({});
     expect((await call('fs.read', { id, path: 'memo.md' })).error).toMatchObject({ code: 'not_found' });
+    expect((await call('docs.create', { id, path: 'legacy.md', text: 'old app' })).result).toMatchObject({ mtimeMs: expect.any(Number) });
+    expect((await call('docs.delete', { id, path: 'legacy.md' })).result).toEqual({});
     client.ws.close();
   });
 

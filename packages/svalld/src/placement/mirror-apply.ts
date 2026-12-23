@@ -9,7 +9,7 @@ import { BATCH_WIDTH, cleanupDurableTemps, DurableBatch, writeDurable } from '..
 import { sha256Hex } from '../hash.js';
 import { clean, holds } from '../path-tools.js';
 import { pool } from '../pool.js';
-import { realPath } from '../paths.js';
+import { realPathOrSelf as realPath } from '../paths.js';
 import { fileSha } from './bundle.js';
 import { filesIn } from './docs-sync.js';
 import { agentDoc } from './mirror-agents.js';

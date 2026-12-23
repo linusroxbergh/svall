@@ -114,6 +114,10 @@ export class HomeConnection {
     return link.stream.receiveBlob(id, into);
   }
 
+  cancelBlob(id: string): void {
+    this.link?.stream.cancelBlob(id);
+  }
+
   // a report holds every field the worker owns of its robot, so the newest stands for those before it
   report(r: RobotSync): void {
     try {
@@ -262,6 +266,9 @@ export class HomeConnection {
         return;
       case 'call':
         void answerCall(stream, f, Object.hasOwn(this.o.handlers, f.method) ? this.o.handlers[f.method] : undefined);
+        return;
+      // a part of a cancelled blob, sent before the home heard of it
+      case 'blob':
         return;
       default:
         this.o.log.error(`link: ${f.t} from the home is not taken`);

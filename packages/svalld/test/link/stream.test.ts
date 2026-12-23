@@ -85,6 +85,59 @@ describe('LinkStream', () => {
     expect(fs.readFileSync(into).equals(data)).toBe(true);
   });
 
+  it('removes its drain and close listeners after each blob part', async () => {
+    const { a, b } = ends();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'link-blob-'));
+    tmp.push(dir);
+    const into = path.join(dir, 'out.bin');
+    const out = fs.createWriteStream(into, { highWaterMark: 1 });
+    const create = vi.spyOn(fs, 'createWriteStream').mockReturnValueOnce(out);
+    const received = b.receiveBlob('b1', into);
+    create.mockRestore();
+    const data = Buffer.alloc(3 * 1024 * 1024);
+    await a.sendBlob('b1', data, data.length);
+    await received;
+    expect(out.listenerCount('drain')).toBe(0);
+    expect(out.listenerCount('close')).toBe(0);
+  });
+
+  it('cancels a receiver without closing the link or accepting its remaining parts', async () => {
+    const { a, b, got, closed } = ends();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'link-blob-'));
+    tmp.push(dir);
+    const into = path.join(dir, 'out.bin');
+    const received = b.receiveBlob('b1', into);
+    const failed = expect(received).rejects.toMatchObject({ code: 'aborted' });
+    a.send({ t: 'blob', id: 'b1', index: 0, count: 2, data: 'eA==' });
+    await vi.waitFor(() => expect(fs.readFileSync(into, 'utf8')).toBe('x'));
+    b.cancelBlob('b1');
+    b.cancelBlob('b1');
+    await failed;
+    a.send({ t: 'blob', id: 'b1', index: 1, count: 2, data: 'eQ==' });
+    a.send({ t: 'ping' });
+    await vi.waitFor(() => expect(got).toContainEqual({ t: 'ping' }));
+    expect(fs.readFileSync(into, 'utf8')).toBe('x');
+    expect(closed).toEqual([]);
+  });
+
+  it('keeps the link open if a cancelled receiver is removed before its file opens', async () => {
+    const { a, b, got, closed } = ends();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'link-blob-'));
+    tmp.push(dir);
+    const into = path.join(dir, 'out.bin');
+    const out = fs.createWriteStream(into);
+    const create = vi.spyOn(fs, 'createWriteStream').mockReturnValueOnce(out);
+    const received = b.receiveBlob('b1', into);
+    create.mockRestore();
+    b.cancelBlob('b1');
+    fs.rmSync(dir, { recursive: true, force: true });
+    await expect(received).rejects.toMatchObject({ code: 'aborted' });
+    await vi.waitFor(() => expect(out.closed).toBe(true));
+    a.send({ t: 'ping' });
+    await vi.waitFor(() => expect(got).toContainEqual({ t: 'ping' }));
+    expect(closed).toEqual([]);
+  });
+
   it('closes on a line over MAX_LINE and says the size', async () => {
     const { a, b, closed } = ends(1024);
     void b;

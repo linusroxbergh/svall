@@ -33,7 +33,7 @@ Commands:
                         changes nothing unless --rebind
   host                  the machines robots can run on
   worker                this machine as a worker of a home's fleet
-  fleet                 the fleet this machine is the home of
+  fleet                 manage this fleet and where it runs
   uninstall [options]   remove what svall setup added and stop every fleet; asks
                         before deleting the fleets and the app
   connection-info       what a controller needs to reach this fleet over a
@@ -463,9 +463,11 @@ Options:
               it is sent or cleared
   --term <n>  terminal to type into: 1 (default) or 2
   -h, --help  display help for command
+
+Put -- before text that contains flags, e.g. svall robot run <id> -- use --json.
 [exit 0]
 $ svall robot run --no-such-flag
-error: unknown option '--no-such-flag'
+error: missing required argument 'text'
 [exit 1]
 $ svall robot run x x
 svall: robot.run {"id":"x","text":"x","enter":true}
@@ -483,9 +485,11 @@ Options:
   --report    hear back when it is done, blocked or stops: svalld types a line
               into this robot
   -h, --help  display help for command
+
+Put -- before text that contains flags, e.g. svall robot send <id> -- use --report.
 [exit 0]
 $ svall robot send --no-such-flag
-error: unknown option '--no-such-flag'
+error: missing required argument 'text'
 [exit 1]
 $ svall robot send x x
 svall: robot.send {"id":"x","from":"x","text":"x"}
@@ -1184,13 +1188,13 @@ Options:
   -h, --help                               display help for command
 
 Commands:
-  add [options] <name>                     provision a remote Svall host and add it to the registry
+  add [options] <name>                     set up Svall on a remote machine and add it to this list
   limits [options] <name>                  the cores and memory the fleet may use of a Linux machine, shown, or set with --cpus, --memory or --none
-  list [options]                           every machine in the registry and its last check
-  doctor [options] <name>                  what the machine answers about itself, and what only this controller can check
+  list [options]                           every machine in this list and its last check
+  doctor [options] <name>                  what the machine answers about itself, and what only this machine can check
   consent [options] <name> <item> <state>  tick or untick one item of your agent setup for the machine, as host doctor --all lists it
-  upgrade [options] <name>                 install a new companion release, and go back to the old one if it does not answer
-  remove [options] <name>                  uninstall Svall on the machine and drop its route
+  upgrade [options] <name>                 install a new release, and go back to the old one if it does not answer
+  remove [options] <name>                  uninstall Svall on the machine and remove it from this list
   help [command]                           display help for command
 [exit 0]
 $ svall host --no-such-flag
@@ -1199,15 +1203,15 @@ error: unknown option '--no-such-flag'
 $ svall host add --help
 Usage: svall host add [options] <name>
 
-provision a remote Svall host and add it to the registry
+set up Svall on a remote machine and add it to this list
 
 Arguments:
   name                     what to call the machine here
 
 Options:
   --ssh <destination>      the ssh destination to reach it at
-  --release <archive>      install this companion archive instead of the one
-                           this release publishes
+  --release <archive>      install this release archive instead of the one this
+                           release publishes
   --allow-unsigned         install a --release archive that carries no signature
   --as-home                leave it a fleet's home, for svall fleet join to
                            follow, not a worker of this fleet
@@ -1246,7 +1250,7 @@ svall: machines.list {}
 $ svall host list --help
 Usage: svall host list [options]
 
-every machine in the registry and its last check
+every machine in this list and its last check
 
 Options:
   -h, --help  display help for command
@@ -1257,10 +1261,10 @@ error: unknown option '--no-such-flag'
 $ svall host doctor --help
 Usage: svall host doctor [options] <name>
 
-what the machine answers about itself, and what only this controller can check
+what the machine answers about itself, and what only this machine can check
 
 Arguments:
-  name        the machine in the registry
+  name        the machine in this list
 
 Options:
   --all       list every check and each part of your agent setup, not only what
@@ -1277,7 +1281,7 @@ tick or untick one item of your agent setup for the machine, as host doctor
 --all lists it
 
 Arguments:
-  name                the machine in the registry
+  name                the machine in this list
   item                the agent setup item, such as claude:mcp:linear
   state               on to copy its keys there, off to stop
 
@@ -1291,14 +1295,13 @@ error: unknown option '--no-such-flag'
 $ svall host upgrade --help
 Usage: svall host upgrade [options] <name>
 
-install a new companion release, and go back to the old one if it does not
-answer
+install a new release, and go back to the old one if it does not answer
 
 Arguments:
-  name                  the machine in the registry
+  name                  the machine in this list
 
 Options:
-  --release <archive>   install this companion archive instead of the one this
+  --release <archive>   install this release archive instead of the one this
                         release publishes
   --allow-unsigned      install a --release archive that carries no signature
   --rollback [release]  put the machine back on this release, or on the one
@@ -1311,14 +1314,13 @@ error: unknown option '--no-such-flag'
 $ svall host remove --help
 Usage: svall host remove [options] <name>
 
-uninstall Svall on the machine and drop its route
+uninstall Svall on the machine and remove it from this list
 
 Arguments:
-  name        the machine in the registry
+  name        the machine in this list
 
 Options:
-  --forget    drop the route for a machine that cannot be reached, leaving it
-              untouched
+  --forget    remove an unreachable machine from this list, leaving it untouched
   -h, --help  display help for command
 [exit 0]
 $ svall host remove --no-such-flag
@@ -1333,8 +1335,6 @@ Options:
   -h, --help        display help for command
 
 Commands:
-  link              carry the home's link to this machine's svalld on stdin and
-                    stdout; the home runs it over ssh
   enroll [options]  serve the fleet of the home named, with the token read from
                     stdin; its daemon restarts as a worker
   env <VAR>         set a variable for this fleet's robots on this machine, its
@@ -1401,7 +1401,7 @@ error: unknown option '--no-such-flag'
 $ svall fleet --help
 Usage: svall fleet [options] [command]
 
-the fleet this machine is the home of
+manage this fleet and where it runs
 
 Options:
   -h, --help                            display help for command
@@ -1415,16 +1415,6 @@ Commands:
   join [options] <ssh>                  make this fleet, empty, a worker of the
                                         fleet whose home is at <ssh>; the home
                                         never dials this machine
-  facts                                 what this machine says of itself to a
-                                        home move's check
-  status [options] <id>                 what this machine says of a home move;
-                                        to the home it serves, a move it never
-                                        heard of it refuses for good
-  abort [options] <id>                  call a home move off here, for good,
-                                        unless it has gone through
-  export <id>                           the fleet's archive as JSON, in base64,
-                                        for the machine it moves to; reads what
-                                        the archive says of itself from stdin
   home                                  where the fleet runs
   help [command]                        display help for command
 [exit 0]
@@ -1642,13 +1632,13 @@ $ svall fleet home set --no-such-flag
 error: unknown option '--no-such-flag'
 [exit 1]
 $ svall fleet home set x
-✗ check  no machine x with an ssh destination in the registry -> add it under Machines first
-✗ check  no machine x with an ssh destination in the registry -> add it under Machines first
+✗ check  no machine x with an ssh destination in this list -> add it under Machines first
+✗ check  no machine x with an ssh destination in this list -> add it under Machines first
 The move did not finish.
 [exit 1]
 $ svall --json fleet home set x
 {"step":"check","status":"start"}
-{"step":"check","status":"fail","detail":"no machine x with an ssh destination in the registry","action":"add it under Machines first"}
+{"step":"check","status":"fail","detail":"no machine x with an ssh destination in this list","action":"add it under Machines first"}
 {"result":"actions","actions":["add it under Machines first"],"stopped":"check"}
 [exit 1]
 $ svall fleet home retry --help

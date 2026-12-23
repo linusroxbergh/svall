@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { realPath } from '../src/paths.js';
+import { realPathOrSelf } from '../src/paths.js';
 import { inventory, type Target } from '../src/retro/targets.js';
 import { cleanHomes, makeHome } from './helpers.js';
 
@@ -24,14 +24,14 @@ describe('inventory', () => {
     link(path.join(dots, 'skills/shared'), path.join(home, '.codex/skills/shared'));
     put(path.join(home, '.agents/skills/mine/SKILL.md'), skill('mine'));
     put(path.join(home, '.claude/CLAUDE.md'), '# rules\n');
-    const inRepo = (p: string) => p.startsWith(realPath(dots) + path.sep);
+    const inRepo = (p: string) => p.startsWith(realPathOrSelf(dots) + path.sep);
 
     const ts = byId(await inventory({ ...dirs(home), repos: [], homeCwd: path.join(home, '.svall/home'), isGitWithRemote: inRepo }));
 
     expect(Object.keys(ts).sort()).toEqual(['rule:~/.claude/CLAUDE.md', 'skill:mine', 'skill:shared']);
     expect(ts['skill:shared']).toMatchObject({
       kind: 'skill', name: 'shared', description: 'does shared', class: 'repo',
-      path: path.join(home, '.claude/skills/shared/SKILL.md'), realPath: realPath(path.join(dots, 'skills/shared/SKILL.md')),
+      path: path.join(home, '.claude/skills/shared/SKILL.md'), realPath: realPathOrSelf(path.join(dots, 'skills/shared/SKILL.md')),
       hash: sha(path.join(dots, 'skills/shared/SKILL.md')),
     });
     expect(ts['skill:mine'].class).toBe('local');

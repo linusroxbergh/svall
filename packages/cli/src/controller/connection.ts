@@ -11,6 +11,7 @@ import { workerProfile } from '@svall/svalld/placement/workers';
 import { svallExe, releaseVersion } from '@svall/svalld/release';
 import { shq } from '@svall/svalld/text';
 import { Client } from '../client.js';
+import { svallOf } from '../target.js';
 import { redact } from './process.js';
 import type { MachineEntry, MachineRegistry } from './registry.js';
 import { SshError, SshMaster, type SshErrorKind } from './ssh.js';
@@ -120,9 +121,9 @@ export async function withReconnect<T>(attempt: () => Promise<T>): Promise<T> {
 /** A client on a daemon another machine runs: one control master, one forward, and a token kept in memory. */
 export async function connectRemote(o: { registry: MachineRegistry; machine: string; fleetHome: string; profile?: string }): Promise<Client> {
   const machine = o.registry.get(o.machine);
-  if (!machine) throw new Error(`no machine ${o.machine} in the registry${o.registry.setAside()}`);
+  if (!machine) throw new Error(`no machine ${o.machine} in this list${o.registry.setAside()}`);
   const destination = machine.record.ssh;
-  if (!destination) throw new Error(`the machine ${machine.record.name} has no ssh destination in the registry`);
+  if (!destination) throw new Error(noSshHint(o.registry, machine, o.fleetHome, o.profile));
   const fleetId = localFleetId(o.fleetHome);
   // the fleet there by the profile its link dials, which a move may have named apart from this one's
   const there = workerProfile(resolvePaths(o.fleetHome), machine.id) ?? o.profile;
@@ -138,4 +139,11 @@ export async function connectRemote(o: { registry: MachineRegistry; machine: str
     client.onClose(() => { void forward.cancel().catch(() => undefined).then(() => master.close()).catch(() => undefined); });
     return client;
   });
+}
+
+export function noSshHint(registry: MachineRegistry, machine: MachineEntry, fleetHome: string, profile?: string): string {
+  const name = machine.record.name;
+  if (machine.id === registry.localId) return `${name} is this machine; run ${svallOf(profile, 'doctor')}`;
+  const there = workerProfile(resolvePaths(fleetHome), machine.id) ?? profile;
+  return `${name} dials in; run ${svallOf(there === PRIVATE ? undefined : there, 'doctor')} on it`;
 }

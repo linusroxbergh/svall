@@ -41,9 +41,14 @@ export const pruneIde = (ide: Record<string, IdeState>, f: FleetState, prev: Fle
 };
 
 // a markdown file `svall app show --preview` asked to see formatted; its editor clears the ask once it shows it
-export type IdeSliceState = { ide: Record<string, IdeState>; previewAsk?: { id: string; path: string } };
+export type FileMutation = { id: string; path: string };
+export const fileLocked = (s: { fileMutations: FileMutation[] }, id: string, path: string): boolean =>
+  s.fileMutations.some((m) => m.id === id && (path === m.path || path.startsWith(`${m.path}/`)));
+
+export type IdeSliceState = { fileMutations: FileMutation[]; ide: Record<string, IdeState>; previewAsk?: { id: string; path: string } };
 
 export type IdeActions = {
+  setFileMutations(mutations: FileMutation[]): void;
   setPanes(id: string, panes: Panes): void;
   setRatio(id: string, ratio: number): void;
   openFile(id: string, path: string): void;
@@ -58,6 +63,8 @@ export type IdeActions = {
 
 export const createIdeSlice: StateCreator<App, [], [], IdeSliceState & IdeActions> = (set) => ({
   ide: {},
+  fileMutations: [],
+  setFileMutations: (fileMutations) => set({ fileMutations }),
   previewAsk: undefined,
   askPreview: (previewAsk) => set({ previewAsk }),
   setPanes: (id, panes) => set((s) => ({ ide: { ...s.ide, [id]: { ...(s.ide[id] ?? emptyIde()), panes } } })),

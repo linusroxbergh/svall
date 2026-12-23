@@ -15,7 +15,7 @@ import type { HomeConnection } from '../link/worker.js';
 import type { Logger } from '../log.js';
 import { homeWord } from '../machine.js';
 import type { Store } from '../store.js';
-import { realOf, within } from '../workspace/paths.js';
+import { realPathOrAncestor, within } from '../workspace/paths.js';
 import { packTar, ustarFits } from './bundle.js';
 import { unpack } from './move-steps.js';
 import { homeRootOf } from './repo-key.js';
@@ -148,10 +148,10 @@ function inside(dir: string, rel: string): string {
 
 // the topmost link in `file`'s path below `dir` that leads out of `dir`, or nowhere
 function linkOut(dir: string, file: string): string | undefined {
-  const root = realOf(path.resolve(dir));
+  const root = realPathOrAncestor(path.resolve(dir));
   let out: string | undefined;
   for (let p = path.dirname(file); p.startsWith(`${path.resolve(dir)}${path.sep}`); p = path.dirname(p)) {
-    const real = realOf(p);
+    const real = realPathOrAncestor(p);
     if (!root || !real || !within(real, root)) out = p;
   }
   return out;
