@@ -27,8 +27,8 @@ pnpm integration:placement --out /tmp/robot-placement
 | `--steps <spec>` | `all` (default) or a list of step numbers such as `1,5`. The fixture always runs, and a step also runs the steps whose robots it works with. |
 | `--scenarios <spec>` | The faults of step 5: `all` (default), `none`, `kill`, `drop`, or a list such as `kill@rest,drop@commit`. |
 | `--points <regex>` | Run only the faults of step 17 whose name matches: `out` or `back`, then a boundary, `crew`, `link` or `tar`. |
-| `--keep` | Leave the containers running afterwards, to look around with `docker exec -it -u svall svall-local bash -l`. |
-| `--prefix <name>` | Name the containers `<name>-local`, `<name>-remote`, step 19's `<name>-server` and steps 21 and 24's `<name>-box`, and the network `<name>-it` (default `svall`), so another run can share the Docker host. |
+| `--keep` | Leave the containers running afterwards, to look around with `docker exec -it -u svall <prefix>-local bash -l`; the run ends by naming the prefix. |
+| `--prefix <name>` | Name the containers `<name>-local`, `<name>-remote`, step 19's `<name>-server` and steps 21 and 24's `<name>-box`, and the network `<name>-it` (default `svall-<id>`, unique to the run, so runs can share the Docker host). A name already in use is refused. |
 
 The script builds the companion archive for the Docker host's architecture (`scripts/build-companion.mjs`), and
 `apps/desktop/web/dist-mobile` first if it is missing. It exits 0 when every check passed. Each step prints `PASS`, or
@@ -37,12 +37,20 @@ docker command and its output; a `.summary.json` per move step 5 drives, with th
 result; `home-down.watch.ndjson`, the robot as the home's API showed it while it came back in step 4; and the tail of
 each machine's daemon and unit logs.
 
+A run removes only the containers and network it made. An interrupted run removes nothing, and neither does `--keep`; with
+no other run going, this clears what they left, the fresh-install run's machines included:
+
+```sh
+docker rm -f $(docker ps -aq --filter label=svall.integration.run)
+docker network prune --filter label=svall.integration.run
+```
+
 ### The machines
 
-| | `svall-local` | `svall-remote` |
+| | `<prefix>-local` | `<prefix>-remote` |
 | --- | --- | --- |
 | Plays | the home, as a Mac | the worker |
-| Installed by | `svall setup --release <archive> --allow-unsigned` | `svall host add remote --ssh svall@svall-remote --release <archive> --allow-unsigned` from local |
+| Installed by | `svall setup --release <archive> --allow-unsigned` | `svall host add remote --ssh svall@<prefix>-remote --release <archive> --allow-unsigned` from local |
 | Runs | the fleet's svalld as a systemd user unit, and every `svall` the run types | `svalld --worker` as a systemd user unit with linger, and the bare repository both machines fetch from |
 
 - **Two homes.** The account is `svall` on both, at `/Users/svall` on local, as on a Mac, and `/home/svall` on remote,
@@ -265,6 +273,7 @@ scripts/integration/fresh-install.sh --out /tmp/fresh-install
 | --- | --- |
 | `--release <dir>`, `--upgrade <dir>` | Use these two releases, each a folder `scripts/release-build.sh` wrote, instead of building both from the checkout. Only macOS builds them, so elsewhere both are needed. A release built with `--url-base http://127.0.0.1:<port>/<path>` is served from its folder and downloaded, one built with `--url-base companions` carries its companions as Svall.app does, and any other is installed by path. |
 | `--out <dir>` | Where the logs go (default a new folder under the system temp folder). |
+| `--prefix <name>` | Name the machine `<name>` (default `svall-fresh-<id>`, unique to the run). A name already in use is refused. |
 | `--keep` | Leave the machine running, and the controller's home and ssh files in place. |
 
 Without `--release`, the script builds the checkout twice with `scripts/release-build.sh`: as its `git describe`

@@ -60,47 +60,80 @@ if (asks.length) throw new Error(`answer the question about ${asks.join(' and ')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-capture-'));
 const shots = [];
 
-// the phone panel and the phone page both need the link on; the page pairs from the link's fragment, as a phone opening the QR does
-const { pair } = JSON.parse(svall('--json', 'mobile', 'on'));
-// opening the fleet brings its window to the front, and WebKit draws nothing in a window that is covered
-svall();
-await sleep(2000);
-const { id, pid } = findWindow();
-for (const [name, flags] of VIEWS) {
-  show(robot, ...BASE, ...flags);
-  front(pid);
-  await sleep(SETTLE_MS);
-  // another app taking the front while the panes settle would grey the lights, so the window is brought back first
-  for (let i = 0; frontmost() !== pid; i++) {
-    if (i === 5) throw new Error('the fleet window would not stay in front; keep off the keyboard and mouse');
-    front(pid);
-    await sleep(500);
-  }
-  const to = path.join(tmp, `${shots.length + 1}-${name}.png`);
-  execFileSync('screencapture', ['-x', '-o', `-l${id}`, to]);
-  shots.push(to);
-}
-show(robot, '--panel', 'none');
-
-const { webkit, devices } = createRequire(path.join(root, 'apps/desktop/web/package.json'))('@playwright/test');
-const browser = await webkit.launch();
+let enabled = false;
+let panel = false;
 try {
-  // the whole screen, as the phone on the page shows it, rather than what Safari's bars leave
-  const page = await browser.newPage({ ...devices['iPhone 15'], viewport: { width: 393, height: 852 }, colorScheme: 'dark' });
-  await page.goto(pair);
-  const row = page.locator('.row-main', { hasText: o['phone-robot'] ?? robot });
-  await row.waitFor();
-  await sleep(SETTLE_MS);
-  shots.push(path.join(tmp, '6-phone-list.png'));
-  await page.screenshot({ path: shots.at(-1) });
-  await row.click();
-  await page.locator('.xterm').waitFor();
-  await sleep(SETTLE_MS);
-  shots.push(path.join(tmp, '7-phone-terminal.png'));
-  await page.screenshot({ path: shots.at(-1) });
-} finally {
-  await browser.close();
-}
+  // the phone panel and the phone page both need the link on; the page pairs from the link's fragment, as a phone opening the QR does
+  const readMobile = `
+    import { Client, withClient } from './packages/cli/src/client.ts';
+    import { resolveTarget } from './packages/cli/src/target.ts';
+    import { resolvePaths } from './packages/svalld/src/paths.ts';
+    import fs from 'node:fs';
+    const { home } = resolveTarget({ profile: ${JSON.stringify(o.profile)} });
+    const file = resolvePaths(home).phoneFallbacks;
+    const off = fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8')).off === true;
+    withClient(() => Client.connect(home), c => c.call('mobile.get', {}))
+      .then(({ serving, pair, error, pageMissing }) => console.log(JSON.stringify({ serving, pair, error, pageMissing, off })), e => { console.error(e.message); process.exitCode = 1; });
+  `;
+  const mobile = JSON.parse(execFileSync(path.join(root, 'node_modules/.bin/tsx'), ['-e', readMobile], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, SVALL_VARIANT: 'release' },
+  }));
+  if (mobile.error) throw new Error(mobile.error);
+  if (mobile.serving && mobile.pageMissing) throw new Error('the phone page is missing: pnpm --filter @svall/desktop-web build:mobile');
+  // an off is lasting and clears the phones' notifications, so it is put back only where the switch was off, not where the link had yet to come on
+  enabled = !mobile.serving && mobile.off;
+  const { pair } = !mobile.serving ? JSON.parse(svall('--json', 'mobile', 'on')) : mobile;
+  // opening the fleet brings its window to the front, and WebKit draws nothing in a window that is covered
+  svall();
+  await sleep(2000);
+  const { id, pid } = findWindow();
+  for (const [name, flags] of VIEWS) {
+    if (name === 'phone') panel = true;
+    show(robot, ...BASE, ...flags);
+    front(pid);
+    await sleep(SETTLE_MS);
+    // another app taking the front while the panes settle would grey the lights, so the window is brought back first
+    for (let i = 0; frontmost() !== pid; i++) {
+      if (i === 5) throw new Error('the fleet window would not stay in front; keep off the keyboard and mouse');
+      front(pid);
+      await sleep(500);
+    }
+    const to = path.join(tmp, `${shots.length + 1}-${name}.png`);
+    execFileSync('screencapture', ['-x', '-o', `-l${id}`, to]);
+    shots.push(to);
+  }
+  show(robot, '--panel', 'none');
+  panel = false;
 
-execFileSync('node', [path.join(root, 'scripts/site-shots.mjs'), ...shots], { stdio: 'inherit' });
-fs.rmSync(tmp, { recursive: true });
+  const { webkit, devices } = createRequire(path.join(root, 'apps/desktop/web/package.json'))('@playwright/test');
+  const browser = await webkit.launch();
+  try {
+    // the whole screen, as the phone on the page shows it, rather than what Safari's bars leave
+    const page = await browser.newPage({ ...devices['iPhone 15'], viewport: { width: 393, height: 852 }, colorScheme: 'dark' });
+    await page.goto(pair);
+    const row = page.locator('.row-main', { hasText: o['phone-robot'] ?? robot });
+    await row.waitFor();
+    await sleep(SETTLE_MS);
+    shots.push(path.join(tmp, '6-phone-list.png'));
+    await page.screenshot({ path: shots.at(-1) });
+    await row.click();
+    await page.locator('.xterm').waitFor();
+    await sleep(SETTLE_MS);
+    shots.push(path.join(tmp, '7-phone-terminal.png'));
+    await page.screenshot({ path: shots.at(-1) });
+  } finally {
+    await browser.close();
+  }
+
+  execFileSync('node', [path.join(root, 'scripts/site-shots.mjs'), ...shots], { stdio: 'inherit' });
+} finally {
+  try {
+    if (panel) show(robot, '--panel', 'none');
+  } finally {
+    try {
+      if (enabled) svall('--json', 'mobile', 'off');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+}

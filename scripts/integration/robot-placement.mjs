@@ -4,11 +4,11 @@
 //                                                [--steps all|<n>,...] [--scenarios all|none|kill|drop|<fault>@<phase>,...]
 //                                                [--points <regex>] [--keep] [--prefix <name>]
 //
-// Two Ubuntu 24.04 containers: `svall-local`, the home, set up from the companion built from this checkout, and
-// `svall-remote`, made its worker by `svall host add`; their accounts have different homes, as a Mac's and a Linux
+// Two Ubuntu 24.04 containers: `<prefix>-local`, the home, set up from the companion built from this checkout, and
+// `<prefix>-remote`, made its worker by `svall host add`; their accounts have different homes, as a Mac's and a Linux
 // machine's do. Three Claude robots (`agent`, `kanban`, `faults`) are moved between them through the STEPS below.
 // With no `--archive` the companion is built for the docker host's architecture, with no `--image` the Dockerfile here.
-// `--steps` picks steps by number (the fixture always runs); `--prefix` replaces `svall` in the machines' and network's
+// `--steps` picks steps by number (the fixture always runs); `--prefix` sets the otherwise unique prefix in the machines' and network's
 // names. Every failed check is printed; the run exits 1 on the first step that has one.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { brief, flags, harness, lines, machines, same } from './harness.mjs';
+import { brief, flags, harness, lines, machines, same, dockerFixture } from './harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
@@ -29,20 +29,22 @@ const PRE = new Set(['rest', 'bundle', 'prepare']);
 if (o.archive && !fs.existsSync(o.archive)) throw new Error(`no archive ${o.archive}`);
 const image = o.image ?? 'svall-it:latest';
 const companions = o.archive ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), 'robot-placement-companion-'));
-const archive = built();
+let archive;
 const out = o.out ? path.resolve(o.out) : fs.mkdtempSync(path.join(os.tmpdir(), 'robot-placement-'));
 const { say, docker, check, step, booted } = harness(out);
-const { L, R, NET, HOMES, sh } = machines(o.prefix ?? 'svall', docker);
+const prefix = o.prefix ?? `svall-${crypto.randomUUID().slice(0, 8)}`;
+const owned = dockerFixture(docker);
+const { L, R, NET, HOMES, sh } = machines(prefix, docker);
 // step 19's third machine, a server of no fleet yet
-const S = `${o.prefix ?? 'svall'}-server`;
-const B = `${o.prefix ?? 'svall'}-box`;
+const S = `${prefix}-server`;
+const B = `${prefix}-box`;
 
 // ---------------------------------------------------------------------------------------------- machines
 
 /** The companion archive and the machine image the run takes, each built when the command line names none. */
 function built() {
   const run = (cmd, args) => {
-    const r = spawnSync(cmd, args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024 });
+    const r = spawnSync(cmd, args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 30 * 60_000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024 });
     if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} exited ${r.status ?? r.error?.message}`);
     return r.stdout;
   };
@@ -62,20 +64,18 @@ function provision(m) {
   booted(m);
   sh(m, 'mkdir -p /opt/it', { root: true });
   for (const f of [archive, path.join(HERE, 'claude.mjs'), path.join(HERE, 'opencode.mjs'), path.join(HERE, 'machine.mjs')]) {
-    if (docker(['cp', f, `${m}:/opt/it/`]).code !== 0) throw new Error(`docker cp ${f} to ${m} failed`);
+    if (docker(['cp', f, `${m}:/opt/it/`], { timeout: 15 * 60_000 }).code !== 0) throw new Error(`docker cp ${f} to ${m} failed`);
   }
   // the harness's own node, from the release under test: the mocked agent and the in-machine checks run on it
-  sh(m, 'cd /opt/it && tar -xzf svall-companion-*.tar.gz --wildcards "releases/*/node" && mv releases/*/node node && rm -rf releases && chmod -R a+rX /opt/it', { root: true });
+  sh(m, 'cd /opt/it && tar -xzf svall-companion-*.tar.gz --wildcards "releases/*/node" && mv releases/*/node node && rm -rf releases && chmod -R a+rX /opt/it', { root: true, timeout: 15 * 60_000 });
 }
 
 function up() {
-  for (const m of [L, R, S, B]) docker(['rm', '-f', m]);
-  docker(['network', 'rm', NET]);
-  if (docker(['network', 'create', NET]).code !== 0) throw new Error('docker network create failed');
+  if (owned.network(NET).code !== 0) throw new Error('docker network create failed');
   for (const m of [L, R]) {
     // the image's account lives in /home/svall; local's moves to its own home before systemd starts
     const home = HOMES[m] === '/home/svall' ? [] : ['bash', '-c', `mkdir -p ${path.posix.dirname(HOMES[m])} && usermod -d ${HOMES[m]} -m svall && exec /sbin/init`];
-    const r = docker(['run', '-d', '--name', m, '--hostname', m, '--network', NET, '--privileged', '--cgroupns=private',
+    const r = owned.run(['-d', '--name', m, '--hostname', m, '--network', NET, '--privileged', '--cgroupns=private',
       '--tmpfs', '/run', '--tmpfs', '/run/lock', image, ...home]);
     if (r.code !== 0) throw new Error(`${m} did not start: ${r.stderr}`);
   }
@@ -111,12 +111,12 @@ const NVM = [
 
 function install() {
   const setup = sh(L, 'rm -rf /tmp/it-release && mkdir /tmp/it-release && tar -xzf /opt/it/svall-companion-*.tar.gz -C /tmp/it-release'
-    + ' && /tmp/it-release/releases/*/bin/svall setup --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json');
+    + ' && /tmp/it-release/releases/*/bin/svall setup --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json', { timeout: 15 * 60_000 });
   const done = JSON.parse(setup.stdout).done.join('\n');
   check('setup', new RegExp(`enable --now ${UNIT.replace('.', '\\.')}`).test(done), `setup did not start the daemon unit: ${done}`);
   sh(L, `systemctl --user is-active ${UNIT}`);
 
-  const add = sh(L, `svall host add remote --ssh svall@${R} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json </dev/null`, { ok: false });
+  const add = sh(L, `svall host add remote --ssh svall@${R} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const events = lines(add.stdout);
   const steps = events.filter((e) => e.step && e.status !== 'start');
   // there is no Codex or gh on the machine, a mirror not yet checked, and no limit with no one to ask, which are advice, not failures
@@ -686,7 +686,7 @@ function limits(ids, fx) {
   const dflt = farLimits(`--cpus ${none.report.suggested.cpus} --memory ${none.report.suggested.memoryMb}M`);
   check('default set', dflt.report?.state === 'applied', () => `${brief(dflt.report)} ${dflt.stderr}`);
   const [at, was] = [Date.now(), main()];
-  const again = sh(L, `svall host add remote --ssh svall@${R} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json </dev/null`, { ok: false });
+  const again = sh(L, `svall host add remote --ssh svall@${R} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const shown = again.stdout.trim().split('\n').map((l) => JSON.parse(l)).findLast((e) => e.step === 'limits');
   check('add again shows the limit', shown?.status === 'ok' && shown.detail.startsWith(`this fleet may use ${none.report.suggested.cpus} of ${none.report.size.cores} cores`), () => brief(shown));
   if (main() !== was) linked(ids, at);
@@ -710,19 +710,19 @@ function oneAndOne(when) {
 function addedLimited() {
   boxUp();
   letIn(L);
-  const add = sh(L, `svall --json host add limited --ssh svall@${B} --limits 1,1G --release /opt/it/svall-companion-*.tar.gz --allow-unsigned </dev/null`, { ok: false });
+  const add = sh(L, `svall --json host add limited --ssh svall@${B} --limits 1,1G --release /opt/it/svall-companion-*.tar.gz --allow-unsigned </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const steps = carriedSteps(add);
   check('the add ran', steps.some((e) => e.step === 'registry' && e.status === 'ok') && !steps.some((e) => e.status === 'fail'), () => `${add.code}: ${brief(steps.filter((e) => e.status === 'fail'))} ${add.stderr.slice(0, 400)}`);
   const set = steps.findLast((e) => e.step === 'limits');
   check('its limits step set them', set?.status === 'ok' && /^this fleet may use 1 of \d+ cores and 1 GB of /.test(set.detail), () => brief(set));
   oneAndOne('added');
-  const up = sh(L, 'svall --json host upgrade limited --release /opt/it/svall-companion-*.tar.gz --allow-unsigned </dev/null', { ok: false });
+  const up = sh(L, 'svall --json host upgrade limited --release /opt/it/svall-companion-*.tar.gz --allow-unsigned </dev/null', { ok: false, timeout: 15 * 60_000 });
   const upSteps = carriedSteps(up);
   check('the upgrade ran', upSteps.some((e) => e.step === 'probe' && e.status === 'ok') && !upSteps.some((e) => e.status === 'fail'), () => `${up.code}: ${brief(upSteps.filter((e) => e.status !== 'ok'))} ${up.stderr.slice(0, 400)}`);
   oneAndOne('upgraded');
   // step 21 makes box anew
   sh(L, 'svall host remove limited --forget --json </dev/null');
-  docker(['rm', '-f', B]);
+  owned.remove(B);
 }
 
 function bornOnWorker(ids, fx) {
@@ -1039,7 +1039,7 @@ console.log(a.socket);
   }
   // a worker its home dials again, as the steps after this one take it
   sh(L, 'svall host remove remote --forget --json </dev/null');
-  const again = sh(L, `svall host add remote --ssh svall@${R} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json </dev/null`, { ok: false });
+  const again = sh(L, `svall host add remote --ssh svall@${R} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const failed = lines(again.stdout).filter((e) => e.step && e.status === 'fail');
   check('remote goes back to the home dialing it', !failed.length && JSON.parse(sh(R, 'cat ~/.svall/worker.json').stdout).homeSsh === undefined, () => brief(failed));
   linked(ids);
@@ -1160,7 +1160,7 @@ function sshConfig(ids, fx) {
     check('a login of its own', /^free\nexit=0\n/.test(own) && own.includes('agent=none'), () => own.trim());
     check('the attaches bind nothing', bound() === 'free', `127.0.0.1:${FORWARDED} is bound on local`);
     // host add again runs its first ssh, a master of its own and its probe over a forward on that master, past the held port
-    const again = lines(sh(L, `svall host add remote --ssh svall@${R} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json </dev/null`, { ok: false }).stdout);
+    const again = lines(sh(L, `svall host add remote --ssh svall@${R} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --json </dev/null`, { ok: false, timeout: 15 * 60_000 }).stdout);
     const failed = again.filter((e) => e.step && e.status === 'fail');
     const probe = again.find((e) => e.step === 'probe' && e.status !== 'start');
     check('host add again', failed.length === 0 && probe?.status === 'ok', () => brief(failed.length ? failed : probe));
@@ -1182,7 +1182,7 @@ let n = 0;
 function drive(dir, fault, at) {
   const label = `${String(++n).padStart(2, '0')}-${fault ?? 'clean'}${at ? `-${at}` : ''}-${dir}`;
   const f = fault ? ` --fault ${fault} --at ${at}` : '';
-  const r = sh(L, `IT_LINK=${R}:7070 /opt/it/node/bin/node /opt/it/machine.mjs drive ${dir === 'out' ? 'move' : 'return'} ${ctx.fx.faults} --machine remote${f}`);
+  const r = sh(L, `IT_LINK=${R}:7070 /opt/it/node/bin/node /opt/it/machine.mjs drive ${dir === 'out' ? 'move' : 'return'} ${ctx.fx.faults} --machine remote${f}`, { timeout: 10 * 60_000 });
   const summary = JSON.parse(r.stdout.trim().split('\n').at(-1));
   fs.writeFileSync(path.join(out, `${label}.summary.json`), `${JSON.stringify(summary, null, 2)}\n`);
   return { label, summary };
@@ -1229,6 +1229,8 @@ function scenario(ids, fault, at, dir) {
   const d = drive(dir, fault, at);
   const { summary } = d;
   check('fault landed', summary.trigger?.phase === at, () => `wanted ${at}: ${brief({ trigger: summary.trigger, phases: summary.phases, exit: summary.exit, stderr: summary.stderr })}`);
+  // a dropped link may hold the command to its cap; a killed daemon must not
+  check('the move command returned', fault === 'drop' || !summary.capped, () => brief(summary));
   const { s, how } = settle(ids, summary.moveId, fault);
   const phase = s.moves[summary.moveId]?.phase;
   const after = { local: snap(L), remote: snap(R) };
@@ -1284,7 +1286,7 @@ function oneHome(home, ids) {
 }
 
 function setHome(on, target, label = target) {
-  const r = sh(on, `svall --json fleet home set ${target} </dev/null`, { ok: false });
+  const r = sh(on, `svall --json fleet home set ${target} </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const steps = moveSteps(r.stdout);
   for (const e of steps.filter((x) => x.status === 'fail')) check(`${label}: ${e.step}`, false, `${e.detail ?? ''} ${e.action ?? ''}`);
   check(`${label} exit`, r.code === 0, () => `${r.code}: ${r.stderr.slice(0, 400)}`);
@@ -1320,7 +1322,7 @@ function homeMoves(ids, fx) {
   ctx.blocked = true;
   // a fleet past what a move carries stops at the check, whichever way it would go
   sh(L, 'mkdir -p ~/.svall/retro && truncate -s 200M ~/.svall/retro/it-big');
-  const big = sh(L, 'svall --json fleet home set remote </dev/null', { ok: false });
+  const big = sh(L, 'svall --json fleet home set remote </dev/null', { ok: false, timeout: 15 * 60_000 });
   const bigFailed = moveSteps(big.stdout).find((e) => e.status === 'fail');
   check('a fleet too big to carry is refused at the check', big.code !== 0 && bigFailed?.step === 'check' && /^The fleet's files are 2\d\d MB; a move carries \d+ MB$/.test(bigFailed.detail), () => `${big.code}: ${brief(bigFailed)}`);
   sh(L, 'rm -f ~/.svall/retro/it-big');
@@ -1584,7 +1586,7 @@ function person(ending, revives = true) {
       revive(R);
     }
     if (settledHomes()) return;
-    sh(L, `svall --json fleet home ${ending} </dev/null`, { ok: false });
+    sh(L, `svall --json fleet home ${ending} </dev/null`, { ok: false, timeout: 15 * 60_000 });
     if (settledHomes()) return;
     sh(L, 'sleep 3');
   }
@@ -1595,7 +1597,7 @@ function homeFault(ids, dir, point, where, ending, revives = true) {
   const machine = where === 'near' ? L : R;
   const before = homeView();
   sh(machine, `echo ${point} > ${FAULT}`);
-  const r = sh(L, `svall --json fleet home set ${dir === 'out' ? 'remote' : 'local'} </dev/null`, { ok: false });
+  const r = sh(L, `svall --json fleet home set ${dir === 'out' ? 'remote' : 'local'} </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const fired = sh(machine, `test -e ${FAULT}`, { ok: false }).code !== 0;
   sh(machine, `rm -f ${FAULT}`);
   check(`${point}: the run reached it`, fired, 'the point was never reached');
@@ -1610,7 +1612,7 @@ function driverGone(ids) {
   placeHome('local');
   const before = homeView();
   sh(L, `echo move.copied > ${FAULT}`);
-  const r = sh(L, 'svall --json fleet home set remote </dev/null', { ok: false });
+  const r = sh(L, 'svall --json fleet home set remote </dev/null', { ok: false, timeout: 15 * 60_000 });
   check('move.copied: the run reached it', r.code === 137 && sh(L, `test -e ${FAULT}`, { ok: false }).code !== 0, () => `exit ${r.code}: ${r.stdout.slice(-300)}`);
   sh(L, `rm -f ${FAULT}`);
   const up = (m) => sh(m, 'test -f ~/.tailscale-double.json', { ok: false }).code === 0;
@@ -1634,7 +1636,7 @@ function recoveryFault(ids, dir, point, after, ending, revives) {
   const taking = dir === 'out' ? R : L;
   // both at once, as a driver going out asks after its kill and recovers at once
   sh(taking, `printf '${after}\\n${point}\\n' > ${FAULT}`);
-  const r = sh(L, `svall --json fleet home set ${dir === 'out' ? 'remote' : 'local'} </dev/null`, { ok: false });
+  const r = sh(L, `svall --json fleet home set ${dir === 'out' ? 'remote' : 'local'} </dev/null`, { ok: false, timeout: 15 * 60_000 });
   person(ending, revives);
   if (!revives) for (const m of [L, R]) check(`${point}: ${m}'s unit is up with no one starting it`, sh(m, `systemctl --user is-active ${UNIT}`, { ok: false }).code === 0, () => sh(m, `systemctl --user status ${UNIT} | tail -n 5`, { ok: false }).stdout);
   check(`${after}, then ${point}: the run reached both`, sh(taking, `test -e ${FAULT}`, { ok: false }).code !== 0, () => `left: ${sh(taking, `cat ${FAULT}`, { ok: false }).stdout} ${r.stdout.slice(-300)}`);
@@ -1653,7 +1655,7 @@ function crewBack(ids, dir) {
   const session = (m) => JSON.parse(sh(m, 'svall --json status').stdout).robots[crew];
   const before = session(home).agent?.sessionId;
   sh(taking, `echo adopt.stopped > ${FAULT}`);
-  sh(L, `svall --json fleet home set ${dir === 'out' ? 'remote' : 'local'} </dev/null`, { ok: false });
+  sh(L, `svall --json fleet home set ${dir === 'out' ? 'remote' : 'local'} </dev/null`, { ok: false, timeout: 15 * 60_000 });
   sh(taking, `rm -f ${FAULT}`);
   person('abort');
   const there = session(home);
@@ -1770,7 +1772,7 @@ function tarKill(ids, dir) {
   const old = dir === 'out' ? L : R;
   const shim = '#!/bin/sh\ncase "$1" in\n  -x) /usr/bin/tar "$@" fleet.json; touch /tmp/tar-killed; kill -9 $PPID $$ ;;\n  *) exec /usr/bin/tar "$@" ;;\nesac\n';
   sh(taking, 'rm -f /tmp/tar-killed; cat > /usr/local/bin/tar && chmod 755 /usr/local/bin/tar', { root: true, input: shim });
-  const r = sh(L, `svall --json fleet home set ${dir === 'out' ? 'remote' : 'local'} </dev/null`, { ok: false });
+  const r = sh(L, `svall --json fleet home set ${dir === 'out' ? 'remote' : 'local'} </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const fired = sh(taking, 'test -e /tmp/tar-killed', { ok: false }).code === 0;
   sh(taking, 'rm -f /usr/local/bin/tar /tmp/tar-killed', { root: true });
   check('the tar was killed inside its extraction', fired, () => `it never ran: ${r.stdout.slice(-400)}`);
@@ -1851,7 +1853,7 @@ function freshJoin(ids) {
   sh(R, 'SVALL_HOME=~/.svall-joined ~/.local/share/svall/current/bin/svalld >/dev/null 2>&1 & p=$!; for i in $(seq 60); do [ -f ~/.svall-joined/port ] && break; sleep 0.5; done; kill $p; wait $p; true');
   const prior = JSON.parse(sh(R, 'cat ~/.svall-joined/fleet.json').stdout).id;
   check('the fleet starts under an id of its own', prior && prior !== ids.fleet, () => prior);
-  const r = sh(R, `SHELL=/bin/bash svall -p joined --json fleet join svall@${L} --name remote-joined </dev/null`, { ok: false });
+  const r = sh(R, `SHELL=/bin/bash svall -p joined --json fleet join svall@${L} --name remote-joined </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const steps = moveSteps(r.stdout);
   check('the join ran', r.code === 0, () => `${r.code}: ${brief(steps.filter((s) => s.status === 'fail'))} ${r.stderr.slice(0, 400)}`);
   check('it ended on its snapshot', steps.some((e) => e.step === 'snapshot' && e.status === 'ok'), () => brief(steps));
@@ -1859,19 +1861,19 @@ function freshJoin(ids) {
   const worker = JSON.parse(sh(R, 'cat ~/.svall-joined/worker.json').stdout);
   check('it names the home and the fleet', worker.homeMachineId === ids.local && worker.fleetId === ids.fleet, () => brief({ ...worker, token: undefined }));
   check('it goes by the fleet\'s id', JSON.parse(sh(R, 'cat ~/.svall-joined/fleet.json').stdout).id === ids.fleet, 'another id');
-  check('a fleet that holds something is refused', sh(L, `svall --json fleet join svall@${R} </dev/null`, { ok: false }).code !== 0, 'it joined');
+  check('a fleet that holds something is refused', sh(L, `svall --json fleet join svall@${R} </dev/null`, { ok: false, timeout: 15 * 60_000 }).code !== 0, 'it joined');
   serverFirst();
 }
 
 // a machine of no fleet yet, made a home from here with host add --as-home, and this machine's empty fleet its worker by a join
 function serverFirst() {
   HOMES[S] = '/home/svall';
-  const r0 = docker(['run', '-d', '--name', S, '--hostname', S, '--network', NET, '--privileged', '--cgroupns=private', '--tmpfs', '/run', '--tmpfs', '/run/lock', image]);
+  const r0 = owned.run(['-d', '--name', S, '--hostname', S, '--network', NET, '--privileged', '--cgroupns=private', '--tmpfs', '/run', '--tmpfs', '/run/lock', image]);
   if (r0.code !== 0) throw new Error(`${S} did not start: ${r0.stderr}`);
   provision(S);
   sh(S, 'mkdir -m 700 -p ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys', { input: sh(L, 'cat ~/.ssh/id_ed25519.pub').stdout });
   sh(L, `ssh-keyscan -t ed25519 ${S} 2>/dev/null >> ~/.ssh/known_hosts`);
-  const add = sh(L, `svall -p mac2 host add server --ssh svall@${S} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --as-home --json </dev/null`, { ok: false });
+  const add = sh(L, `svall -p mac2 host add server --ssh svall@${S} --release /opt/it/svall-companion-*.tar.gz --allow-unsigned --as-home --json </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const steps = lines(add.stdout).filter((e) => e.step && e.status !== 'start');
   check('host add --as-home ran to its registry step', steps.some((e) => e.step === 'registry' && e.status === 'ok'), () => `${add.code}: ${brief(steps)} ${add.stderr.slice(0, 400)}`);
   check('it enrolled no one and failed nothing', !steps.some((e) => e.step === 'enrol' || e.status === 'fail'), () => brief(steps));
@@ -1882,7 +1884,7 @@ function serverFirst() {
   check('a server set up first holds no agent setup', call(S, 'machines.holdsSetup').holds === false, 'it holds one');
   putRule(L, 'from the joining machine');
   const settingsBefore = sh(L, 'cat ~/.claude/settings.json', { ok: false }).stdout;
-  const join = sh(L, `SHELL=/bin/bash svall -p mac2 --json fleet join svall@${S} --name mac2-joined </dev/null`, { ok: false });
+  const join = sh(L, `SHELL=/bin/bash svall -p mac2 --json fleet join svall@${S} --name mac2-joined </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const joined = moveSteps(join.stdout);
   check('this machine joined it', join.code === 0 && joined.some((e) => e.step === 'snapshot' && e.status === 'ok'), () => `${join.code}: ${brief(joined.filter((e) => e.status === 'fail'))} ${join.stderr.slice(0, 400)}`);
   const worker = JSON.parse(sh(L, 'cat ~/.svall-mac2/worker.json').stdout);
@@ -1907,7 +1909,7 @@ function serverFirst() {
 function secondDialer() {
   sh(S, 'cat >> ~/.ssh/authorized_keys', { input: sh(R, 'cat ~/.ssh/id_ed25519.pub').stdout });
   sh(R, `ssh-keyscan -t ed25519 ${S} 2>/dev/null >> ~/.ssh/known_hosts`);
-  const join = sh(R, `SHELL=/bin/bash svall -p dial2 --json fleet join svall@${S} --name dial2 </dev/null`, { ok: false });
+  const join = sh(R, `SHELL=/bin/bash svall -p dial2 --json fleet join svall@${S} --name dial2 </dev/null`, { ok: false, timeout: 15 * 60_000 });
   check('a second machine joins the same home', join.code === 0, () => `${join.code}: ${brief(moveSteps(join.stdout).filter((e) => e.status === 'fail'))} ${join.stderr.slice(0, 400)}`);
   const dialing = (seconds) => {
     let seen;
@@ -1925,7 +1927,7 @@ function secondDialer() {
 // mac2 here and private on the server: the fleet comes to mac2, which reaches the server's fleet by its own name, and goes out again
 function namedApart(serverMachine) {
   const mine = JSON.parse(sh(L, 'svall version --json').stdout).machineId;
-  const back = sh(L, 'svall -p mac2 --json fleet home set local </dev/null', { ok: false });
+  const back = sh(L, 'svall -p mac2 --json fleet home set local </dev/null', { ok: false, timeout: 15 * 60_000 });
   check('mac2 takes the fleet back from a server fleet named apart', back.code === 0, () => `${back.code}: ${brief(moveSteps(back.stdout).filter((e) => e.status === 'fail'))}`);
   check('the server is its worker', JSON.parse(sh(S, 'cat ~/.svall/worker.json').stdout).homeMachineId === mine, 'it names another home');
   const held = JSON.parse(sh(L, 'cat ~/.svall-mac2/workers.json').stdout)[serverMachine];
@@ -1933,7 +1935,7 @@ function namedApart(serverMachine) {
   // the check waits on mac2's own link to the server, which dials `worker link` under that name
   let out;
   for (let i = 0; i < 12; i++) {
-    out = sh(L, `svall -p mac2 --json fleet home set ${serverMachine} </dev/null`, { ok: false });
+    out = sh(L, `svall -p mac2 --json fleet home set ${serverMachine} </dev/null`, { ok: false, timeout: 15 * 60_000 });
     if (out.code === 0 || moveSteps(out.stdout).find((e) => e.status === 'fail')?.step !== 'check') break;
     sh(L, 'sleep 10');
   }
@@ -1967,7 +1969,7 @@ function boxFollows(label, ids) {
 
 function boxUp() {
   HOMES[B] = '/home/svall';
-  const r0 = docker(['run', '-d', '--name', B, '--hostname', B, '--network', NET, '--privileged', '--cgroupns=private', '--tmpfs', '/run', '--tmpfs', '/run/lock', image]);
+  const r0 = owned.run(['-d', '--name', B, '--hostname', B, '--network', NET, '--privileged', '--cgroupns=private', '--tmpfs', '/run', '--tmpfs', '/run/lock', image]);
   if (r0.code !== 0) throw new Error(`${B} did not start: ${r0.stderr}`);
   provision(B);
   sh(B, 'mkdir -p ~/.local/bin && printf \'#!/bin/sh\\nexec /opt/it/node/bin/node /opt/it/claude.mjs "$@"\\n\' > ~/.local/bin/claude && chmod 755 ~/.local/bin/claude');
@@ -1984,12 +1986,12 @@ const letIn = (m) => {
 function workerFromHome(ids) {
   placeHome('remote');
   boxUp();
-  const refused = sh(L, `svall --json host add box --ssh svall@${B} </dev/null`, { ok: false });
+  const refused = sh(L, `svall --json host add box --ssh svall@${B} </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const first = carriedSteps(refused).find((e) => e.status === 'fail');
   check('remote has no login there, and says so', refused.code !== 0 && first?.step === 'ssh' && /cannot log in/.test(first.detail) && /^remote|remote/.test(first.detail) && /ssh-copy-id/.test(first.run ?? ''), () => brief(first));
   check('nothing was installed there', sh(B, 'test -e ~/.local/share/svall/current', { ok: false }).code !== 0, 'it was');
   letIn(R);
-  const add = sh(L, `svall --json host add box --ssh svall@${B} </dev/null`, { ok: false });
+  const add = sh(L, `svall --json host add box --ssh svall@${B} </dev/null`, { ok: false, timeout: 15 * 60_000 });
   const steps = carriedSteps(add);
   check('it comes from remote\'s own release', / from remote's own release \(/.test(steps.find((e) => e.step === 'release' && e.status !== 'start')?.raw ?? ''), () => brief(steps.find((e) => e.step === 'release')));
   check('the add ran, each step on the way back to local', steps.some((e) => e.step === 'registry' && e.status === 'ok') && !steps.some((e) => e.status === 'fail'), () => `${add.code}: ${brief(steps.filter((e) => e.status === 'fail'))} ${add.stderr.slice(0, 400)}`);
@@ -2006,7 +2008,7 @@ function workerFromHome(ids) {
   // an archive a relay leaves where the far run removes it, as one the Mac carries for another architecture
   const carried = sh(R, 'echo "$HOME/.svall/cache/carried/copied.tar.gz"').stdout.trim();
   sh(R, `mkdir -p "$(dirname ${carried})" && cp /opt/it/svall-companion-*.tar.gz ${carried}`);
-  const up = sh(L, `svall --json host upgrade box --release ${carried} --allow-unsigned </dev/null`, { ok: false });
+  const up = sh(L, `svall --json host upgrade box --release ${carried} --allow-unsigned </dev/null`, { ok: false, timeout: 15 * 60_000 });
   check('an upgrade of it runs there', !carriedSteps(up).some((e) => e.status === 'fail'), () => brief(carriedSteps(up).filter((e) => e.status === 'fail')));
   check('and the far run removes the archive left for it', sh(R, `test -e ${carried}`, { ok: false }).code !== 0, 'it stays');
   // a home that answers as no home of this fleet takes no run, as a window on the same route says mismatch
@@ -2053,7 +2055,7 @@ function moveWithWorker(ids) {
   moves('local', 'the way back');
   // the machine the fleet left holds box's route and, stale, its old token, and takes and removes nothing by them
   const named = boxFile();
-  const upgrade = sh(R, 'svall --json host upgrade box --release /opt/it/svall-companion-*.tar.gz --allow-unsigned </dev/null', { ok: false });
+  const upgrade = sh(R, 'svall --json host upgrade box --release /opt/it/svall-companion-*.tar.gz --allow-unsigned </dev/null', { ok: false, timeout: 15 * 60_000 });
   check('the old home takes no worker by an upgrade', upgrade.code !== 0 && carriedSteps(upgrade).some((e) => e.status === 'fail' && /only it takes or removes a worker/.test(e.detail ?? '')), () => brief(carriedSteps(upgrade)));
   check('nor removes one', sh(R, 'svall --json host remove box </dev/null', { ok: false }).code !== 0, 'it removed it');
   check('box goes on as it was', boxFile().homeMachineId === named.homeMachineId && boxFile().token === named.token && sh(B, 'test -e ~/.local/share/svall/current', { ok: false }).code === 0, 'it changed');
@@ -2137,6 +2139,8 @@ let code = 0;
 try {
   const scenarios = chosen(o.scenarios);
   say(`logs in ${out}`);
+  owned.refuse([L, R, S, B], NET);
+  archive = built();
   step('two machines', up);
   const ids = step('install on local, host add remote', install);
   say(`   fleet ${ids.fleet}; local ${ids.local}; remote ${ids.remote}`);
@@ -2174,14 +2178,22 @@ try {
   say(`FAILED: ${e.message}`);
   code = 1;
 } finally {
-  for (const m of [L, R]) {
-    const logs = sh(m, 'tail -n 600 ~/.svall/svalld.log ~/.local/share/svall/log/*.log 2>/dev/null', { ok: false }).stdout;
-    fs.writeFileSync(path.join(out, `${m}.daemon.log`), logs);
+  try {
+    for (const [, m] of owned.containers()) {
+      if (m !== L && m !== R) continue;
+      const logs = sh(m, 'tail -n 600 ~/.svall/svalld.log ~/.local/share/svall/log/*.log 2>/dev/null', { ok: false }).stdout;
+      fs.writeFileSync(path.join(out, `${m}.daemon.log`), logs);
+    }
+  } catch (e) {
+    say(`log collection failed: ${e.message}`);
+    code = 1;
+  } finally {
+    if (!o.keep) {
+      try { owned.cleanup(); } catch (e) { say(`cleanup failed: ${e.message}`); code = 1; }
+    } else {
+      say(`   kept the machines and network named ${prefix}-*`);
+    }
+    if (companions) fs.rmSync(companions, { recursive: true, force: true });
   }
-  if (!o.keep) {
-    for (const m of [L, R, S, B]) docker(['rm', '-f', m]);
-    docker(['network', 'rm', NET]);
-  }
-  if (companions) fs.rmSync(companions, { recursive: true, force: true });
 }
 process.exitCode = code;
