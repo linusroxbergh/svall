@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { z } from 'zod';
 import { ellipsis, type AgentKind, type Finding, type Preset, type RetroPlan, type RetroReport, type RetroStatus } from '@svall/protocol';
 import { writeDurable } from '../durable.js';
@@ -48,10 +49,6 @@ const OVER = 'over the budget';
 
 const said = (e: unknown): string => ellipsis(String(e instanceof Error ? e.message : e).replace(/\s+/g, ' '), 300);
 const json = (text: string): unknown => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
-  const t = setTimeout(resolve, ms);
-  signal.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true });
-});
 
 /** Cards every session in scope, labels the PR comments after its review runs, synthesizes once over the groups code
  *  counted, verifies before it finalizes, and writes the cards, groups, ledger and calibration; the report is the caller's. */
@@ -94,7 +91,7 @@ export async function runPlan(o: RunInput): Promise<RetroReport> {
   const ask = async <T>(s: Stage, run: Runner, system: string, prompt: string, call: Call, reply: z.ZodType<T>, hold: number): Promise<T> => {
     try { return reply.parse(json(await once(s, run, system, prompt, call, hold))); } catch (e) {
       signal.throwIfAborted();
-      if (RATE_LIMITED.test(said(e))) { limit = SLOWED; await sleep(o.backoffMs ?? BACKOFF_MS, signal); }
+      if (RATE_LIMITED.test(said(e))) { limit = SLOWED; await sleep(o.backoffMs ?? BACKOFF_MS, undefined, { signal }); }
       if (!budget.reserve(hold)) throw new Error("the budget left won't cover a retry");
       return reply.parse(json(await once(s, run, system, prompt, call, hold)));
     }

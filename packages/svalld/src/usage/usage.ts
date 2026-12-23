@@ -131,10 +131,13 @@ const windowLabel = (minutes: number | undefined): string => {
   return `Codex ${minutes} minutes`;
 };
 
-const codexWindow = (key: string, w: RawRateWindow | undefined): UsageWindow[] =>
-  w && typeof w.used_percent === 'number'
-    ? [{ key: `codex:${key}`, label: windowLabel(w.window_minutes), pct: w.used_percent, ...(w.resets_at ? { resetsAt: new Date(w.resets_at * 1000).toISOString() } : {}) }]
-    : [];
+const codexWindow = (key: string, w: RawRateWindow | undefined): UsageWindow[] => {
+  if (!w || typeof w.used_percent !== 'number' || !Number.isFinite(w.used_percent)) return [];
+  const reset = typeof w.resets_at === 'number' && w.resets_at ? new Date(w.resets_at * 1000) : undefined;
+  const resetsAt = reset && Number.isFinite(reset.getTime()) ? reset.toISOString() : undefined;
+  const minutes = typeof w.window_minutes === 'number' && Number.isFinite(w.window_minutes) ? w.window_minutes : undefined;
+  return [{ key: `codex:${key}`, label: windowLabel(minutes), pct: w.used_percent, ...(resetsAt && { resetsAt }) }];
+};
 
 export const codexWindows = (limits: RawRateLimits): UsageWindow[] =>
   [...codexWindow('primary', limits.primary), ...codexWindow('secondary', limits.secondary)];

@@ -189,6 +189,18 @@ describe('fleetUsage', () => {
     expect(codexWindows({ primary: { used_percent: 1, window_minutes: 43200 }, secondary: null })).toEqual([{ key: 'codex:primary', label: 'Codex 30 days', pct: 1 }]);
   });
 
+  it('omits invalid Codex dates and percentages without losing the other windows', async () => {
+    const state = stateOf(robot('a', 'claude'), robot('b', 'codex', { transcriptPath: '/b.jsonl' }));
+    const readTail = () => noon().replace('1784729990', '"unknown"').replace('1784729990', '1e100');
+    const snapshot = await fleetUsage({ state, claude: async () => claudeSnapshot, readTail })();
+    expect(snapshot.windows.map((w) => [w.key, w.pct, w.resetsAt])).toEqual([
+      ['session', 5, undefined], ['codex:primary', 22, undefined], ['codex:secondary', 40, undefined],
+    ]);
+    expect(codexWindows({ primary: { used_percent: Infinity }, secondary: { used_percent: 5 } })).toEqual([
+      { key: 'codex:secondary', label: 'Codex', pct: 5 },
+    ]);
+  });
+
   it('reports no plan limits while only opencode robots run', async () => {
     const claude = vi.fn(async () => claudeSnapshot);
     expect(await fleetUsage({ state: stateOf(robot('a', 'opencode')), claude })()).toEqual({ available: false, windows: [] });

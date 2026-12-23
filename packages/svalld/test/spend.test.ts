@@ -186,6 +186,29 @@ describe('spendReader', () => {
     expect((await read()).today.tokens.output).toBe(0);
   });
 
+  it.each([false, true])('reads an in-place replacement of a transcript (growth: %s)', async (grow) => {
+    const f = write('-r/s.jsonl', reply('a', at(0), 'claude-opus-5-5', { output: 1 }));
+    const read = reader(prices);
+    expect((await read()).today.tokens.output).toBe(1);
+    fs.writeFileSync(f, reply('b', at(0), 'claude-opus-5-5', { output: 2 }) +
+      (grow ? reply('c', at(0), 'claude-opus-5-5', { output: 4 }) : ''));
+    fs.utimesSync(f, NOW / 1000 + 1, NOW / 1000 + 1);
+    expect((await read()).today.tokens.output).toBe(grow ? 6 : 2);
+  });
+
+  it('expires cached requests even in an unchanged transcript and keeps new anonymous requests distinct', async () => {
+    let now = NOW;
+    const bare = (when: string, output: number) => JSON.stringify({ type: 'assistant', message: { model: 'claude-opus-5-5', usage: { output_tokens: output } }, timestamp: when }) + '\n';
+    const f = write('-r/s.jsonl', bare(at(8), 1) + bare(at(0), 2));
+    const read = spendReader({ projects: dir, prices: async () => prices, now: () => now });
+    const span = { today: midnight(NOW, 8), week: midnight(NOW, 8) };
+    expect((await read(span)).week.tokens.output).toBe(3);
+    now += 86_400_000;
+    expect((await read(span)).week.tokens.output).toBe(2);
+    fs.appendFileSync(f, bare(at(0), 4));
+    expect((await read()).week.tokens.output).toBe(6);
+  });
+
   it('counts apart the replies that carry no message id', async () => {
     const bare = (when: string, output: number) => JSON.stringify({ type: 'assistant', message: { model: 'claude-opus-5-5', usage: { output_tokens: output } }, timestamp: when }) + '\n';
     write('-r/a.jsonl', bare(at(0), 1) + bare(at(0), 2));
