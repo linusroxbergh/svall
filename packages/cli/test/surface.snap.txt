@@ -463,9 +463,11 @@ Options:
               it is sent or cleared
   --term <n>  terminal to type into: 1 (default) or 2
   -h, --help  display help for command
+
+Put -- before text that contains flags, e.g. svall robot run <id> -- use --json.
 [exit 0]
 $ svall robot run --no-such-flag
-error: unknown option '--no-such-flag'
+error: missing required argument 'text'
 [exit 1]
 $ svall robot run x x
 svall: robot.run {"id":"x","text":"x","enter":true}
@@ -483,9 +485,11 @@ Options:
   --report    hear back when it is done, blocked or stops: svalld types a line
               into this robot
   -h, --help  display help for command
+
+Put -- before text that contains flags, e.g. svall robot send <id> -- use --report.
 [exit 0]
 $ svall robot send --no-such-flag
-error: unknown option '--no-such-flag'
+error: missing required argument 'text'
 [exit 1]
 $ svall robot send x x
 svall: robot.send {"id":"x","from":"x","text":"x"}
