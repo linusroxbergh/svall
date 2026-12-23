@@ -1366,14 +1366,16 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
       const dropped = homes.filter((home) => !ssh || home === d.fleet.home);
       // every sibling's lock before any token goes, so a refusal leaves every token as it was
       const siblings: (() => void)[] = [];
+      let unread: string[] = [];
       try {
         for (const home of dropped) if (home !== d.fleet.home) siblings.push(await heldEnrol(resolvePaths(home)));
-        for (const home of homes) clearConsent(resolvePaths(home).mirrorConsent, entry.id);
+        unread = homes.map((home) => resolvePaths(home).mirrorConsent).filter((file) => !clearConsent(file, entry.id));
         for (const home of dropped) dropHeld(resolvePaths(home), entry.id);
       } finally { for (const let_go of siblings) let_go(); }
       d.registry.update((r) => { if (r.get(entry.id)) r.remove(entry.id); });
       if (!ssh) await d.refreshLinks();
-      return ({ value: undefined, detail: uninstalled ? 'no longer listed' : 'forgotten; left as it is' });
+      const ticks = unread.length ? `; ${unread.join(' and ')} cannot be read and may still hold its ticks under ${entry.id}` : '';
+      return ({ value: undefined, detail: `${uninstalled ? 'no longer listed' : 'forgotten; left as it is'}${ticks}` });
     });
     if (!uninstalled?.length) return;
     const left = uninstalled.filter((l) => KEYS_LEFT.test(l)).length;

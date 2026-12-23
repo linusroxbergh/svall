@@ -257,7 +257,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const mirrorPlace = { ...agentHomes, overrides: paths.mirrorOverrides, stage: paths.cache, stateFile: paths.mirrorState, varsFile: paths.mirrorVars, envFile: paths.env, log };
   const homeMirror = worker ? undefined : new Mirror({
     ...agentHomes,
-    consent: paths.mirrorConsent, log, envFile: paths.env,
+    consent: paths.mirrorConsent, stage: paths.cache, log, envFile: paths.env,
     // a worker runs the release, whose fleet homes are ~/.svall and ~/.svall-<name>
     overridesThere: (m) => `~/${profileOn(m) === PRIVATE ? '.svall' : `.svall-${profileOn(m)}`}/mirror-overrides`,
   });
@@ -336,7 +336,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const workerMirror = connection && mirrorCalls({ ...mirrorPlace, connection, ...(backups && { backups }) });
   // this worker's own agent setup, which its home asks for once when a person copies it there; the keys it ticks stay on this machine
   const ownSetup = connection && worker && workerSetup({
-    mirror: new Mirror({ ...agentHomes, consent: paths.mirrorConsent, log, envFile: paths.env }), connection, home: worker.worker.homeMachineId,
+    mirror: new Mirror({ ...agentHomes, consent: paths.mirrorConsent, stage: paths.cache, log, envFile: paths.env }), connection, home: worker.worker.homeMachineId,
     homeName: () => homeLabel(), stateFile: paths.mirrorState, pushFailed: () => workerMirror?.failed(),
   });
   const workerDocs = connection ? new WorkerDocs({ dir: paths.docs, file: paths.docsSynced, stage: paths.cache, connection, log }) : undefined;

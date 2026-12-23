@@ -250,7 +250,7 @@ describe('the setup rows of the mirror', () => {
   });
 
   it('Mirror.report names the overrides folder of the fleet on the machine it reports on', async () => {
-    const mirror = new Mirror({ ...mac, consent: path.join(makeHome(), 'mirror-consent.json'), log: silentLogger, overridesThere: (m) => `~/.svall-${m === W ? 'far' : 'other'}/mirror-overrides` });
+    const mirror = new Mirror({ ...mac, consent: path.join(makeHome(), 'mirror-consent.json'), stage: makeHome(), log: silentLogger, overridesThere: (m) => `~/.svall-${m === W ? 'far' : 'other'}/mirror-overrides` });
     const row = (await mirror.report(undefined, W, { name: 'w1', fleetFlag: '-p far ' })).find(byKey('claude:mcp:linear'));
     expect(row?.action).toBe('Tick to copy, or set LINEAR_API_KEY on w1: svall -p far worker env LINEAR_API_KEY');
     const settings = (await mirror.report(undefined, W, { name: 'w1', fleetFlag: '-p far ' })).find(byKey('claude:settings'));
@@ -259,7 +259,7 @@ describe('the setup rows of the mirror', () => {
 
   it('Mirror.report reads no link as not reachable and one in mismatch as another release; a worker that does not answer is asked once, logged, and the rows come unchecked', async () => {
     const errors: string[] = [];
-    const mirror = new Mirror({ ...mac, consent: path.join(makeHome(), 'mirror-consent.json'), log: { ...silentLogger, error: (m) => errors.push(m) } });
+    const mirror = new Mirror({ ...mac, consent: path.join(makeHome(), 'mirror-consent.json'), stage: makeHome(), log: { ...silentLogger, error: (m) => errors.push(m) } });
     const remote = async (link: Parameters<Mirror['report']>[0]) => (await mirror.report(link, W, { name: 'w1', fleetFlag: '' })).find(byKey('var:REMOTE_TOKEN'));
     const call = () => Promise.reject(new Error('timed out'));
     expect(await remote(undefined)).toMatchObject({ detail: 'not checked: w1 is not reachable' });

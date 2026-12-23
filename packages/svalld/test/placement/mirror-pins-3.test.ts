@@ -333,7 +333,7 @@ describe('a known server with every raw field ticked', () => {
     const file = path.join(makeHome(), 'mirror-consent.json');
     setConsent(file, W, ITEM, RAW, true);
     setConsent(file, W, 'other', ['f'], true);
-    const mirror = new Mirror({ ...s.home, consent: file, log: silentLogger });
+    const mirror = new Mirror({ ...s.home, consent: file, stage: path.dirname(file), log: silentLogger });
     const ticked = () => mirrorPlan(s.home, readConsent(file, W)).servers.find((x) => x.key === ITEM)?.ticked;
     const raw = () => RAW.filter((f) => readConsent(file, W).has(`${ITEM}#${f}`));
     return { ...s, file, mirror, ticked, raw };

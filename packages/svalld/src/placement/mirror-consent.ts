@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import type { MachineId } from '@svall/protocol';
+import { ApiError, type MachineId } from '@svall/protocol';
 import { writeDurable } from '../durable.js';
 import type { McpServer, Secret } from './mirror-config.js';
 
@@ -42,6 +42,13 @@ export const readKnownConsent = (file: string, machine: MachineId): Set<string> 
   return all && new Set(all[machine] ?? []);
 };
 
+// what a tick is written over: a file that cannot be read may hold unticks a write would lose
+function readToWrite(file: string): Record<string, string[]> {
+  const all = readKnown(file);
+  if (!all) throw new ApiError('invalid', `${file} cannot be read, so nothing was changed; repair it, or remove it to start with no ticks or unticks`);
+  return all;
+}
+
 function writeAll(file: string, all: Record<string, string[]>): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   writeDurable(file, all, { mode: 0o600 });
@@ -49,7 +56,7 @@ function writeAll(file: string, all: Record<string, string[]>): void {
 
 /** Ticks each of `fields` of `item` for `machine`, or, `on` false, unticks every field of it, or with `exact` those `fields`. */
 export function setConsent(file: string, machine: MachineId, item: string, fields: string[], on: boolean, exact = false): void {
-  const all = readAll(file);
+  const all = readToWrite(file);
   const keys = (all[machine] ?? []).filter((k) => on || !k.startsWith(`${item}#`) || (exact && !fields.includes(k.slice(item.length + 1))));
   if (on) for (const f of fields) if (!keys.includes(fieldKey(item, f))) keys.push(fieldKey(item, f));
   all[machine] = keys;
@@ -58,7 +65,7 @@ export function setConsent(file: string, machine: MachineId, item: string, field
 
 /** The ticks of `item` for `machine` become `fields`, whatever it held. */
 export function replaceConsent(file: string, machine: MachineId, item: string, fields: string[]): void {
-  const all = readAll(file);
+  const all = readToWrite(file);
   all[machine] = [...(all[machine] ?? []).filter((k) => !k.startsWith(`${item}#`)), ...fields.map((f) => fieldKey(item, f))];
   writeAll(file, all);
 }
@@ -66,9 +73,11 @@ export function replaceConsent(file: string, machine: MachineId, item: string, f
 /**
  * The ticks a fleet's archive carried at `file`, as the machine taking the fleet holds them: a machine's ticks say what it sends, so none
  * stands under its own id, and for the machine the fleet came from those it held, at `held`, as that machine's worker.
+ * A `file` that cannot be read stays as it is, ticking nothing.
  */
 export function carriedConsent(file: string, held: string, me: MachineId, from: MachineId): void {
-  const all = readAll(file);
+  const all = readKnown(file);
+  if (!all) return;
   const mine = readAll(held)[from];
   delete all[me];
   delete all[from];
@@ -76,10 +85,13 @@ export function carriedConsent(file: string, held: string, me: MachineId, from: 
   if (fs.existsSync(file) || mine) writeAll(file, all);
 }
 
-export function clearConsent(file: string, machine: MachineId): void {
-  const all = readAll(file);
+/** Drops `machine`'s ticks; false for a file that cannot be read, which stays as it is, ticking nothing. */
+export function clearConsent(file: string, machine: MachineId): boolean {
+  const all = readKnown(file);
+  if (!all) return false;
   delete all[machine];
   writeAll(file, all);
+  return true;
 }
 
 /** The ones of `fields` ticked for `item`; the item is on when they are all of them. */

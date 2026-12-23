@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { z } from 'zod';
-import { ApiError, MutationId, Sha256, type FleetState, type MachineId, type Robot } from '@svall/protocol';
+import { MutationId, Sha256, type FleetState, type MachineId, type Robot } from '@svall/protocol';
 import { repoSlug } from '../docs.js';
 import { setNote } from '../fleet.js';
 import { DURABLE_TEMP, writeDurable } from '../durable.js';
@@ -15,10 +15,12 @@ import type { HomeConnection } from '../link/worker.js';
 import type { Logger } from '../log.js';
 import { homeWord } from '../machine.js';
 import type { Store } from '../store.js';
+import { realOf, within } from '../workspace/paths.js';
 import { packTar, ustarFits } from './bundle.js';
 import { unpack } from './move-steps.js';
 import { homeRootOf } from './repo-key.js';
 import { withLine } from './replay.js';
+import { parse } from './router.js';
 
 // the most a worker takes of the fleet's docs, gzipped
 const DOCS_MAX = 20 * 1024 * 1024;
@@ -139,6 +141,17 @@ function inside(dir: string, rel: string): string {
   return file;
 }
 
+// the topmost link in `file`'s path below `dir` that leads out of `dir`, or nowhere
+function linkOut(dir: string, file: string): string | undefined {
+  const root = realOf(path.resolve(dir));
+  let out: string | undefined;
+  for (let p = path.dirname(file); p.startsWith(`${path.resolve(dir)}${path.sep}`); p = path.dirname(p)) {
+    const real = realOf(p);
+    if (!root || !real || !within(real, root)) out = p;
+  }
+  return out;
+}
+
 const shaOf = (file: string): string | undefined => {
   try { return sha256Hex(fs.readFileSync(file)); } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
@@ -165,8 +178,8 @@ const cut = (s: string, bytes: number): string => {
 };
 
 /** A worker's change the home did not take, relative to the docs: a write kept as `kept`, beside its file or, where this Mac
- *  has a folder at its path or a file in it, beside that one, `under`; or a delete refused. */
-export type Conflict = { file: string; kept?: string; under?: string };
+ *  has a folder at its path or a file or a link out of the docs in it, beside that one, `under`; or a delete refused. */
+export type Conflict = { file: string; kept?: string; under?: string; out?: true };
 // `made` is the sha the change was made on, none for no file
 type Named = { file: string; bytes?: Buffer; sha256?: string; id: string; made?: string; prev?: string | null };
 
@@ -175,7 +188,7 @@ function lineOf(c: Conflict, worker: string): string {
   if (!c.kept) return `${worker} deleted ${c.file}, which changed here since; it stays`;
   const kept = path.dirname(c.kept) === path.dirname(c.file) ? path.basename(c.kept) : c.kept;
   if (!c.under) return `${c.file} changed on both ${worker} and ${homeWord()}; ${worker}'s version is kept as ${kept}`;
-  return `${worker} wrote ${c.file}, but ${c.under} is a ${c.under === c.file ? 'folder' : 'file'} on ${homeWord()}; ${worker}'s version is kept as ${kept}`;
+  return `${worker} wrote ${c.file}, but ${c.under} is a ${c.out ? 'link out of the docs' : c.under === c.file ? 'folder' : 'file'} on ${homeWord()}; ${worker}'s version is kept as ${kept}`;
 }
 
 /** The robots a doc at `rel` concerns: the one whose folder it is in, or `machine`'s on its island, in its repository by this Mac's main root, or anywhere for the fleet's. */
@@ -207,12 +220,19 @@ export class HomeDocs {
   constructor(readonly dir: string, private log: Logger, private nameOf: (machine: MachineId) => string, private holds: (robotId: string) => boolean, private quietMs = DOCS_QUIET_MS) {}
 
   /** Takes a worker's change made on this Mac's copy or already held, else answers the conflict, as for a write where this Mac
-   *  has a folder or a file in its path. A malformed event, or one in the folder of a robot closed here, is logged and dropped;
+   *  has a folder, or a file or a link out of the docs in its path. A malformed event, or one in the folder of a robot closed here, is logged and dropped;
    *  a failed write throws and stays in the outbox. */
   apply(kind: 'docs.write' | 'docs.delete', data: unknown, machine: MachineId): Conflict | undefined {
     const named = this.named(kind, data, machine);
     if (!named) return undefined;
     const { file, bytes, sha256, made } = named;
+    // nothing a worker sends is written or removed outside the docs
+    const out = linkOut(this.dir, file);
+    if (out) {
+      if (bytes) return this.conflict(named, machine, out, true);
+      this.log.info(`docs: ${this.nameOf(machine)} deleted ${path.relative(this.dir, file)}, which is through a link out of the docs; it stays`);
+      return undefined;
+    }
     // a file in its path leaves a delete nothing to remove
     const above = fileAbove(this.dir, file);
     if (above) return bytes ? this.conflict(named, machine, above) : undefined;
@@ -256,7 +276,7 @@ export class HomeDocs {
 
   // a write goes beside the file, or beside what holds its place `under`, into the copy kept of this machine's change before
   // it if one holds that, so changes made apart keep one copy; a delete leaves the file
-  private conflict(n: Named, machine: MachineId, under?: string): Conflict {
+  private conflict(n: Named, machine: MachineId, under?: string, out?: true): Conflict {
     const name = this.nameOf(machine);
     const file = path.relative(this.dir, n.file);
     if (!n.bytes) {
@@ -278,14 +298,14 @@ export class HomeDocs {
     while (dir.startsWith(`${this.dir}${path.sep}`) && !ustarFits(Buffer.from(`./${path.relative(this.dir, dir)}/${stemIn(dir)}${tail}`))) dir = path.dirname(dir);
     // the copy of this machine's change before it may be in any folder up the doc's path, as what held its place may be gone
     const ups: string[] = [];
-    for (let d = path.dirname(n.file); d === this.dir || d.startsWith(`${this.dir}${path.sep}`); d = path.dirname(d)) ups.push(d);
+    for (let d = path.dirname(under ?? n.file); d === this.dir || d.startsWith(`${this.dir}${path.sep}`); d = path.dirname(d)) ups.push(d);
     const mine = ups.flatMap((d) => keptIn(d, stemIn(d))).map((f) => ({ f, sha256: shaOf(f) })).find((k) => k.sha256 && (k.sha256 === n.sha256 || k.sha256 === n.prev));
     const kept = mine?.f ?? path.join(dir, `${stemIn(dir)}${tail}`);
     if (mine?.sha256 !== n.sha256) {
       fs.mkdirSync(path.dirname(kept), { recursive: true });
       writeDurable(kept, n.bytes);
     }
-    const c = { file, kept: path.relative(this.dir, kept), ...(under && { under: path.relative(this.dir, under) }) };
+    const c = { file, kept: path.relative(this.dir, kept), ...(under && { under: path.relative(this.dir, under) }), ...(out && { out }) };
     this.log.info(`docs: ${lineOf(c, name)}`);
     return c;
   }
@@ -392,9 +412,7 @@ export class WorkerDocs {
 
   // the blob's id is taken before the home sends a byte of it; tars are settled one at a time, in order
   private async offer(raw: unknown): Promise<{ ready: true }> {
-    const p = DocsBlob.safeParse(raw);
-    if (!p.success) throw new ApiError('invalid_params', z.prettifyError(p.error));
-    const { id, sha256, seq } = p.data;
+    const { id, sha256, seq } = parse(DocsBlob, raw);
     fs.mkdirSync(this.o.stage, { recursive: true });
     const dir = fs.mkdtempSync(path.join(this.o.stage, 'docs-in-'));
     const got = this.o.connection.receiveBlob(id, path.join(dir, 'docs.tgz'));

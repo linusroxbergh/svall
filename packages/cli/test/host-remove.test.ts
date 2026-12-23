@@ -217,6 +217,14 @@ describe('host remove', () => {
     }
   });
 
+  it('goes on past a consent file that cannot be read, leaves it as it is, and says it may still hold the machine\'s ticks', async () => {
+    const file = resolvePaths(fleet).mirrorConsent;
+    fs.writeFileSync(file, '{"broken');
+    await removeHost('trift', { forget: true }, deps({ registry: registered('trift.test') }));
+    expect(step('registry').at(-1)).toMatchObject({ status: 'ok', detail: `forgotten; left as it is; ${file} cannot be read and may still hold its ticks under ${REMOTE}` });
+    expect(fs.readFileSync(file, 'utf8')).toBe('{"broken');
+  });
+
   it('names the machine on the line the far uninstall ends with, whose rm -rf is for that machine', async () => {
     ssh.reply(['uninstall'], { stdout: `removed ${BASE}/current\nkept ${HOME}/.svall; rm -rf '${HOME}/.svall' deletes them\n` });
     await removeHost('trift', {}, deps({ registry: registered('trift.test') }));
