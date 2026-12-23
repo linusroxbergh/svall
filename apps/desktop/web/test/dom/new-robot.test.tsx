@@ -479,3 +479,19 @@ test('a folder chosen from a list a new source no longer holds shows in the fiel
   expect(folder().value).toBe('/home/linus/notes');
   expect(screen.getByTestId('new-robot-other').getAttribute('aria-selected')).toBe('true');
 });
+
+test('a cancelled creation places its robot in the original column without closing a later dialog', async () => {
+  let finish!: (value: unknown) => void;
+  answers(MAC, FOLDERS, () => new Promise((resolve) => { finish = resolve; }));
+  await open();
+  act(() => store.getState().setNamingRobot(true, 'k_review'));
+  await create();
+  fireEvent.click(screen.getByText('Cancel'));
+  act(() => store.getState().setNamingRobot(true, 'k_done'));
+  fireEvent.change(screen.getByTestId('new-robot-name'), { target: { value: 'next' } });
+  await act(async () => { finish({ id: 'c_new' }); });
+  expect(store.getState().namingRobot).toBe(true);
+  expect(store.getState().namingColumn).toBe('k_done');
+  expect(screen.getByTestId<HTMLInputElement>('new-robot-name').value).toBe('next');
+  expect(call.mock.calls.filter(([m]) => m === 'robot.place').map(([, p]) => p)).toEqual([{ id: 'c_new', columnId: 'k_review' }]);
+});
