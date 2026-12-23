@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fleetNamed } from '@svall/svalld/fleet-homes';
 import { isProfileName, PRIVATE, profileHome, profileOf } from '@svall/svalld/profile';
+import { shq } from '@svall/svalld/text';
 
 // managed is false for a home that is not a profile's own directory: it gets no launchd agent
 export type Target = { name: string; home: string; managed: boolean };
@@ -28,4 +29,7 @@ export function resolveTarget(o: { profile?: string; env?: string; homedir?: str
 export const farProfile = (t: Target): string | undefined => (t.managed && t.name !== PRIVATE ? t.name : undefined);
 
 /** A command hint for the named fleet, or the private fleet when no profile is given. */
-export const svallOf = (profile: string | undefined, args = ''): string => ['svall', ...(profile ? ['-p', profile] : []), ...(args ? [args] : [])].join(' ');
+export function svallOf(profile: string | undefined, args = ''): string {
+  const name = profile && (isProfileName(profile) ? profile : shq(profile));
+  return ['svall', ...(name ? ['-p', name] : []), ...(args ? [args] : [])].join(' ');
+}
