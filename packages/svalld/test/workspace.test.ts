@@ -454,6 +454,7 @@ describe('Workspace files', () => {
       // stands in for git-lfs, which runs the command it finds under this key
       fs.writeFileSync(global, '[filter "lfs"]\n\tclean = "sh -c \\"$(git config lfs.extension.x.clean)\\""\n');
       vi.stubEnv('GIT_CONFIG_GLOBAL', global);
+      vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
       try {
         fs.writeFileSync(path.join(dir, '.git/info/attributes'), '*.txt filter=lfs\n');
         sh(dir, 'config', 'lfs.extension.x.clean', command('extension'));
