@@ -38,6 +38,7 @@ async function load(d: FilesDeps, id: string, path: string, seed?: string): Prom
     return { text: seed, mtimeMs: 0, root: undefined };
   });
   const [{ text, mtimeMs, root }, lang] = await Promise.all([read, languageFor(basename(path))]);
+  if (getBuffer(id, path)) return;
   const on = readsOn(d.store.getState().fleet, id, d.store.getState().via);
   Object.assign(loadBuffer(id, path, text, mtimeMs, [access.of(accessOn(d, id, path, on)), lang ?? []]), { root, on });
 }
@@ -145,11 +146,14 @@ async function write(d: FilesDeps, id: string, path: string, over: boolean): Pro
 
 /** Takes the disk's text, dropping the buffer's edits. */
 export async function reloadFile(d: FilesDeps, id: string, path: string): Promise<void> {
+  const b = getBuffer(id, path);
+  if (!b) return;
+  const state = b.state;
   try {
     const { text, mtimeMs, root } = await d.api.call('fs.read', { id, path });
+    if (getBuffer(id, path) !== b || b.state !== state) return;
     replaceText(id, path, text, mtimeMs);
-    const b = getBuffer(id, path);
-    if (b) b.root = root;
+    b.root = root;
     d.store.getState().markFile(id, path, { dirty: false, conflict: false, failed: false });
   } catch (e) {
     d.store.getState().showToast(`${path}: ${(e as Error).message}`);
@@ -204,6 +208,6 @@ export async function checkDisk(d: FilesDeps, id: string): Promise<void> {
     // a mounted view reports the replacement as an edit; the flag is settled here
     replaceText(id, path, disk.text, disk.mtimeMs);
     b.root = disk.root;
-    d.store.getState().markFile(id, path, { dirty: false });
+    d.store.getState().markFile(id, path, { dirty: false, conflict: false });
   }));
 }
