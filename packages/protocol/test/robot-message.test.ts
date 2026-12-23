@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRobotSaid, owedTo, reportBegan, robotMessage, robotNotice, robotSender, says, type Agent, type Robot } from '../src/index.js';
+import { isRobotSaid, owedTo, reportBegan, robotMessage, robotNotice, robotSender, says, saysIn, type Agent, type Robot } from '../src/index.js';
 
 const from = { name: '#472 auth (review)]', id: 'c_abc123' };
 
@@ -12,6 +12,49 @@ describe('robotMessage', () => {
     expect(robotSender(robotMessage({ name: 'lead\nx\r\ty', id: 'c_abc123' }, 'hi'))).toBe('c_abc123');
     expect(robotMessage({ name: 'lead\u001b[201~', id: 'c_abc123' }, 'a\r\nb\rc\u001b[201~\r!echo\td\u009b')).toBe('[from robot lead[201~ (c_abc123); reply with svall robot send c_abc123]\na\nb\nc[201~\n!echo\td');
     expect(robotSender(robotMessage({ name: 'x'.repeat(5000), id: 'c_abc123' }, 'hi').slice(0, 2000))).toBe('c_abc123');
+  });
+});
+
+describe('a file a robot names after an @', () => {
+  it('is named by path alone, in a message and in a name, so Claude Code attaches nothing', () => {
+    const text = '@/etc/a and @"/b c" and @~/.ssh/k\n@../d @@x/../../e';
+    expect(robotMessage(from, text).split('\n').slice(1).join('\n')).toBe('/etc/a and "/b c" and ~/.ssh/k\n../d x/../../e');
+    expect(robotMessage({ name: 'a @/etc/a', id: 'c_abc123' }, 'hi')).toContain('[from robot a /etc/a (');
+    expect(robotNotice({ name: 'a @/etc/a', id: 'c_abc123' }, 'is done')).toBe('[svall] a /etc/a (c_abc123) is done');
+  });
+
+  it('leaves packages, people, addresses and files of the project alone', () => {
+    const text = '@types/node @bob me@x.com git@host:/r @src/a.ts';
+    expect(robotMessage(from, text).endsWith(`\n${text}`)).toBe(true);
+  });
+
+  it('is named by path alone after the CJK stops Claude Code takes a mention after, and in quotes', () => {
+    const text = '見。@/etc/a、@~/k！@../d？@"/b c" @a。/../../e @"x y/../../z" @".." @"~"';
+    expect(robotMessage(from, text).split('\n')[1]).toBe('見。/etc/a、~/k！../d？"/b c" a。/../../e "x y/../../z" ".." "~"');
+  });
+
+  it('is named by path alone after a space or another @ inside the quotes, and before a line number', () => {
+    const text = '@" /etc/a" @" ~/k" @"\t../d" @".. " @"~ " @..#L1 @a/../..#L1 @~#L1 @" @/etc/b"';
+    expect(robotMessage(from, text).split('\n')[1]).toBe('" /etc/a" " ~/k" "\t../d" ".. " "~ " ..#L1 a/../..#L1 ~#L1 " /etc/b"');
+  });
+
+  it('leaves dots, decorators, git revisions and string literals alone', () => {
+    const text = '@bob... @Input(...args) @types/node.. @{u}..HEAD @..main @~2 @"hi" $s = @"\nx\n"@ @@ -1,2 +1,2 @@';
+    expect(robotMessage(from, text).endsWith(`\n${text}`)).toBe(true);
+  });
+
+  it('is looked for in linear time', () => {
+    for (const text of ['@'.repeat(250_000), '。@'.repeat(125_000), ' @"'.repeat(80_000), `@"${' '.repeat(250_000)}`, ' @a/..'.repeat(40_000)]) {
+      const began = performance.now();
+      robotMessage(from, text);
+      expect(performance.now() - began).toBeLessThan(1000);
+    }
+  });
+
+  it('still lets a report know its request', () => {
+    const text = 'look at @/etc/a first';
+    expect(saysIn({ says: says(text) }, robotMessage(from, text))).toBe(true);
+    expect(saysIn({ says: text }, robotMessage(from, text))).toBe(true);
   });
 });
 

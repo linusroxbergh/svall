@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { checkFleetConfig } from '../config.js';
 import type { Logger } from '../log.js';
-import { realPath, type Paths } from '../paths.js';
+import { realPathOrSelf, type Paths } from '../paths.js';
 import { rootIdOf } from '../resources/scan.js';
 import { Workspace } from './workspace.js';
 
@@ -10,7 +10,7 @@ import { Workspace } from './workspace.js';
 export function fleetConfigFile(paths: Pick<Paths, 'home' | 'fleetConfig'>, log: Logger, refused: () => string[]) {
   const rootId = rootIdOf(paths.home);
   const at = () => {
-    const real = realPath(paths.fleetConfig);
+    const real = realPathOrSelf(paths.fleetConfig);
     return { name: path.basename(real), workspace: new Workspace(() => path.dirname(real), log, refused) };
   };
   return {

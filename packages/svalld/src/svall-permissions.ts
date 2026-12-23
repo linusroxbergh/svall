@@ -68,6 +68,12 @@ export function svallPermissionsStale(settingsPath: string, codexHome: string, a
   return codex !== undefined && codex !== CODEX_RULES;
 }
 
+/** Whether an agent session on this machine may run `svall robot <verb>` unprompted, whichever fleet it names. */
+export function svallUnprompted(settingsPath: string, codexHome: string, verb: string): boolean {
+  const { permissions } = readJsonSettings(settingsPath).settings as { permissions?: { allow?: string[] } };
+  return !!permissions?.allow?.some((r) => r === `Bash(svall robot ${verb}:*)` || r === `Bash(svall char ${verb}:*)`) || !!readUserFile(path.join(codexHome, 'rules/svall.rules')).text?.startsWith(RULE_MARK);
+}
+
 /** Only rules added by Svall are removed; pre-existing user allows remain theirs. */
 export function setSvallPermissions(settingsPath: string, codexHome: string, enabled: boolean, agents: string[]): string[] {
   return editUserFiles(permissionEdits(settingsPath, codexHome, enabled, agents));

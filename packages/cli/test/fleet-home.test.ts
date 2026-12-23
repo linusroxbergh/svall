@@ -217,7 +217,7 @@ describe('fleet home set <machine>: its steps as NDJSON', () => {
     expect(key).not.toBe(driverKey(resolvePaths(home), id));
     const dir = fs.mkdtempSync(path.join(home, 'tar-'));
     fs.writeFileSync(path.join(dir, 'in.tar'), Buffer.from(sent.find((s) => s.line.includes('--stage'))!.input!, 'base64'));
-    execFileSync('tar', ['-x', '-f', 'in.tar', 'home-move.json'], { cwd: dir });
+    execFileSync('tar', ['-x', '-f', 'in.tar', './home-move.json'], { cwd: dir });
     expect((JSON.parse(fs.readFileSync(path.join(dir, 'home-move.json'), 'utf8')) as HomeManifest).adoptKeySha256).toBe(crypto.createHash('sha256').update(key).digest('hex'));
     const install = sent.find((s) => s.line.includes('--home-ssh'))!;
     expect(install).toMatchObject({ input: key, marked: true });
@@ -448,7 +448,7 @@ describe('fleet home set <machine>: its steps as NDJSON', () => {
     expect(ran()).toEqual(['check:ok', 'mission:skip', 'pause:ok', 'phone:ok', 'copy:ok', 'mark:ok', 'adopt:ok', 'join:ok', 'probe:ok', 'workers:skip']);
     const dir = fs.mkdtempSync(path.join(home, 'tar-'));
     fs.writeFileSync(path.join(dir, 'in.tar'), Buffer.from(staged!, 'base64'));
-    execFileSync('tar', ['-x', '-f', 'in.tar', 'home-move.json'], { cwd: dir });
+    execFileSync('tar', ['-x', '-f', 'in.tar', './home-move.json'], { cwd: dir });
     const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'home-move.json'), 'utf8')) as HomeManifest;
     expect(manifest.phone).toEqual({ serving: true, logins: ['ada@tailnet'] });
     expect(manifest.record.dial).toBe('worker');
@@ -517,7 +517,7 @@ describe('fleet home set <machine>: its steps as NDJSON', () => {
       await moveHomeOut('studio', deps);
       const dir = fs.mkdtempSync(path.join(home, 'tar-'));
       fs.writeFileSync(path.join(dir, 'in.tar'), Buffer.from(staged()!, 'base64'));
-      execFileSync('tar', ['-x', '-f', 'in.tar', 'home-move.json'], { cwd: dir });
+      execFileSync('tar', ['-x', '-f', 'in.tar', './home-move.json'], { cwd: dir });
       expect((JSON.parse(fs.readFileSync(path.join(dir, 'home-move.json'), 'utf8')) as HomeManifest).fromProfile).toBe('work');
     });
   });

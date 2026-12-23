@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AgentKind, Limits } from '@svall/protocol';
-import { readCodexHooks, requireWritableHooks } from '../agent-hooks.js';
 import { AGENT_KINDS, AGENTS, onPath } from '../agents.js';
 import { codexPaths, type CodexPaths } from '../codex/install.js';
 import { peekConfig } from '../config.js';
@@ -11,8 +10,8 @@ import { PRIVATE, profileHome, restarted } from '../profile.js';
 import { systemdDir } from '../release.js';
 import { writeDurable } from '../durable.js';
 import type { Runtime } from '../runtime.js';
-import { readJsonSettings, readOrUndefined } from '../settings-file.js';
-import { setupFleetHome, setupUser } from '../setup.js';
+import { readOrUndefined, writeJsonSettings } from '../settings-file.js';
+import { hookFiles, setupFleetHome, setupUser } from '../setup.js';
 import { isWorker } from '../worker/mode.js';
 import { SystemdError, daemonReload, enableLinger, enableUnit, lingerState, restartUnit, type Run } from './service.js';
 
@@ -184,18 +183,16 @@ export type LinuxSetupResult = { done: string[]; started: boolean };
 export async function setupLinux(o: LinuxSetup): Promise<LinuxSetupResult> {
   // both files are read and checked before anything is written, so one that is not JSON, or cannot take
   // the change, stops a setup that has changed nothing
-  const claudeWanted = !o.agents || o.agents.includes('claude') || fs.existsSync(path.dirname(o.settingsPath));
-  const codexWanted = !!o.agents?.includes('codex') || fs.existsSync(o.codex.dir);
-  const settings = claudeWanted ? readJsonSettings(o.settingsPath) : undefined;
-  const codexHooks = readCodexHooks(o.codex, codexWanted);
-  requireWritableHooks(o.home, settings, codexHooks);
+  const { integrations } = peekConfig(resolvePaths(o.home));
+  const { settings, codexHooks, removals } = hookFiles({ ...o, integrations });
   const { homes: env, agentDirs } = o.env ? { homes: o.env, agentDirs: o.agentDirs } : await agentLoginEnv(o.run);
   // the plugin goes where the daemon's own OpenCode paths say, as the daemon rewrites it at every start
   const opencode = opencodePaths(env, o.homedir);
-  const opencodeWanted = (peekConfig(resolvePaths(o.home)).integrations?.includes('opencode') ?? true)
+  const opencodeWanted = (integrations?.includes('opencode') ?? true)
     && (!!o.agents?.includes('opencode') || fs.existsSync(opencode.dir));
   const done = setupFleetHome(o);
   done.push(...setupUser({ ...o, settings, codexHooks, replaceSettings: o.replaceSettings === true }));
+  for (const [current, next, what] of removals) done.push(...writeJsonSettings(current, next, what));
   done.push(...(opencodeWanted ? installOpencodePlugin(opencode) : removeOpencodePlugin(opencode)));
   // each other fleet's unit here takes the same template, PATH and env as this fleet's
   const named = ourUnits(o.unitDir).map(fleetOf).filter((f): f is string => f !== undefined && f !== o.fleet);

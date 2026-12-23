@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { hooklessGit, type GitRunner } from '../../src/links/git.js';
 import { MachineId, MoveId } from '@svall/protocol';
 import { applyBundle, BUNDLE_MAX, buildBundle, fingerprintOf, trackedCredentials, verifyBundle, wasCredential } from '../../src/placement/bundle.js';
@@ -28,6 +28,8 @@ const perms = (p: string): number => fs.lstatSync(p).mode & 0o777;
 
 describe.skipIf(!hasGit)('bundle', () => {
   it('round-trips staged, unstaged, untracked, modes, a symlink and a binary, and the fingerprint matches', async () => {
+    const umask = process.umask(0o022);
+    onTestFinished(() => { process.umask(umask); });
     const { at, g } = scratch();
     const src = at('src');
     g(at(''), 'init', '-q', src);

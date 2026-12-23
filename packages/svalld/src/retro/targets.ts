@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { frontmatter, type TargetClass } from '@svall/protocol';
 import { sha256Hex } from '../hash.js';
-import { realPath } from '../paths.js';
+import { realPathOrSelf } from '../paths.js';
 import { plugins } from '../resources/parse.js';
 import { fleetHomes } from '../fleet-homes.js';
 import { within } from '../workspace/paths.js';
@@ -61,17 +61,17 @@ export async function inventory(o: {
     ...skillsIn(path.join(codex, 'skills'), codex), ...pluginSkills(claude),
     ...[path.join(claude, 'CLAUDE.md'), ...rulesIn(path.join(claude, 'rules')), path.join(codex, 'AGENTS.md')].map(rule),
     ...folders.flatMap((r) => {
-      const inside = realPath(r);
+      const inside = realPathOrSelf(r);
       return [
         ...skillsIn(path.join(r, '.claude/skills'), r), ...skillsIn(path.join(r, '.agents/skills'), r),
         ...[path.join(r, 'CLAUDE.md'), path.join(r, 'AGENTS.md'), ...rulesIn(path.join(r, '.claude/rules'))].map(rule),
-      ].filter((f) => within(realPath(f.path), inside));
+      ].filter((f) => within(realPathOrSelf(f.path), inside));
     }),
   ];
 
   // a local edit to a plugin's or claude.ai's skill is overwritten at the next sync
-  const synced = [path.join(claude, 'plugins'), path.join(claude, 'skills/synced')].map(realPath);
-  const svall = [o.homeCwd, ...fleetHomes(o.homedir)].map(realPath);
+  const synced = [path.join(claude, 'plugins'), path.join(claude, 'skills/synced')].map(realPathOrSelf);
+  const svall = [o.homeCwd, ...fleetHomes(o.homedir)].map(realPathOrSelf);
   const classOf = async (real: string): Promise<TargetClass> =>
     synced.some((d) => within(real, d)) ? 'synced'
     : svall.some((d) => within(real, d)) ? 'svall'
@@ -81,7 +81,7 @@ export async function inventory(o: {
   const review = new Set(o.reviewSkills);
   const reals = new Set<string>();
   const read = found.flatMap((f) => {
-    const real = realPath(f.path);
+    const real = realPathOrSelf(f.path);
     const bytes = reals.has(real) ? undefined : readFile(f.path);
     if (bytes === undefined) return [];
     reals.add(real);

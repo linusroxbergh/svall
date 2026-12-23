@@ -25,7 +25,7 @@ const cpuNs = (time: string): number => {
 };
 
 /** `ps -axww -o pid=,ppid=,lstart=,time=,rss=,args=` in UTC; each `start` counts from `boot`, in epoch seconds. */
-export function parsePs(out: string, boot = 0): LiveProc[] {
+export function parseUsage(out: string, boot = 0): LiveProc[] {
   const procs: LiveProc[] = [];
   for (const line of out.split('\n')) {
     const m = /^\s*(\d+)\s+(\d+)\s+([A-Za-z]{3}\s+[A-Za-z]{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(\S+)\s+(\d+)\s+(.+)$/.exec(line);
@@ -49,5 +49,5 @@ export async function readProcs(helper: string | undefined): Promise<LiveProc[]>
     } catch { /* missing or failing helper: ps */ }
   }
   const { stdout } = await exec('ps', ['-axww', '-o', 'pid=,ppid=,lstart=,time=,rss=,args='], { encoding: 'utf8', maxBuffer: MAX_BUFFER, timeout: 10_000, env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } });
-  return parsePs(stdout, bootTime());
+  return parseUsage(stdout, bootTime());
 }
