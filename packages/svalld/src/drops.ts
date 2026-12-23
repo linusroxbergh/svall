@@ -137,14 +137,17 @@ export class Drops {
       const link = at && this.o.links?.for(at);
       if (!link) throw new ApiError('not_reachable', `${at ? machines?.[at]?.name ?? at : id} is not reachable`);
       const blob = `drop_${crypto.randomUUID()}`;
-      await link.call('drop.blob', { id: blob, sha256: staged.hash.digest('hex'), bytes: staged.bytes, name }, { signal });
-      await link.sendBlob(blob, staged.file);
-      // no page is left to type the path of a drop whose socket closed on the way, so what came is removed
-      if (signal?.aborted) {
-        await link.call('drop.forget', { id: blob });
-        throw new ApiError('aborted', 'the page that sent this drop is gone');
+      try {
+        await link.call('drop.blob', { id: blob, sha256: staged.hash.digest('hex'), bytes: staged.bytes, name }, { signal });
+        await link.sendBlob(blob, staged.file);
+        // no page is left to type the path of a drop whose socket closed on the way, so what came is removed
+        if (signal?.aborted) throw new ApiError('aborted', 'the page that sent this drop is gone');
+        return Landed.parse(await link.call('drop.land', { id: blob }, { timeoutMs: LAND_MS }));
+      } catch (e) {
+        // not awaited: a worker that does not answer would hold the failure back from the page
+        void link.call('drop.forget', { id: blob }).catch(() => {});
+        throw e;
       }
-      return Landed.parse(await link.call('drop.land', { id: blob }, { timeoutMs: LAND_MS }));
     } finally {
       fs.rmSync(staged.file, { force: true });
     }
@@ -174,13 +177,14 @@ const Landed = z.object({ path: z.string() });
  * A worker's side: a drop the home sends lands in a drop folder here, kept only once it arrives as it left and the home
  * says to. One the home forgets, or that it leaves for 15 minutes or across a lost link, is removed.
  */
-export function dropCalls(o: { connection: Pick<HomeConnection, 'receiveBlob'> } & Landing): { calls: Record<string, (raw: unknown) => Promise<unknown>>; linkLost(): void } {
-  const blobs = new Map<string, { dir: string; file: string; sha256: string; got: Promise<{ sha256: string }>; expiry: NodeJS.Timeout }>();
+export function dropCalls(o: { connection: Pick<HomeConnection, 'receiveBlob' | 'cancelBlob'> } & Landing): { calls: Record<string, (raw: unknown) => Promise<unknown>>; linkLost(): void } {
+  const blobs = new Map<string, { dir: string; file: string; sha256: string; got: Promise<{ sha256: string }>; expiry: NodeJS.Timeout; landing?: boolean }>();
   const forget = (id: string): void => {
     const b = blobs.get(id);
     if (!b) return;
     blobs.delete(id);
     clearTimeout(b.expiry);
+    o.connection.cancelBlob(id);
     fs.rmSync(b.dir, { recursive: true, force: true });
   };
   return {
@@ -188,10 +192,11 @@ export function dropCalls(o: { connection: Pick<HomeConnection, 'receiveBlob'> }
     calls: {
       'drop.blob': async (raw) => {
         const { id, sha256, bytes, name } = parse(Offer, raw);
+        if (blobs.has(id)) throw new ApiError('invalid', `drop ${id} is already here`);
         const { dir, file } = landing(name, bytes, o);
         fs.closeSync(fs.openSync(file, 'wx', 0o600));
         const got = o.connection.receiveBlob(id, file);
-        got.catch(() => forget(id));
+        got.catch(() => { if (blobs.get(id)?.got === got) forget(id); });
         blobs.set(id, { dir, file, sha256, got, expiry: setTimeout(() => forget(id), OFFER_MS).unref() });
         return { ready: true };
       },
@@ -202,15 +207,17 @@ export function dropCalls(o: { connection: Pick<HomeConnection, 'receiveBlob'> }
       'drop.land': async (raw) => {
         const { id } = parse(OfferId, raw);
         const b = blobs.get(id);
-        if (!b) throw new ApiError('not_found', `no drop ${id} came here`);
-        blobs.delete(id);
-        clearTimeout(b.expiry);
+        if (!b || b.landing) throw new ApiError('not_found', `no drop ${id} came here`);
+        b.landing = true;
         try {
           if ((await b.got).sha256 !== b.sha256) throw new ApiError('invalid', `${path.basename(b.file)} did not arrive as it left`);
         } catch (e) {
-          fs.rmSync(b.dir, { recursive: true, force: true });
+          if (blobs.get(id) === b) forget(id);
           throw e;
         }
+        if (blobs.get(id) !== b) throw new ApiError('not_found', `no drop ${id} came here`);
+        blobs.delete(id);
+        clearTimeout(b.expiry);
         return { path: b.file };
       },
     },

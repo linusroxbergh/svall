@@ -123,9 +123,21 @@ export class LinkStream {
     if (this.receivers.has(id)) return Promise.reject(new Error(`blob ${id} is already being received`));
     return new Promise((resolve, reject) => {
       const out = fs.createWriteStream(into);
-      out.on('error', (e) => { this.finish(e); this.duplex.destroy(); });
+      out.on('error', (e) => {
+        if (this.receivers.get(id)?.out !== out) return;
+        this.finish(e);
+        this.duplex.destroy();
+      });
       this.receivers.set(id, { out, hash: crypto.createHash('sha256'), next: 0, count: 0, resolve, reject });
     });
+  }
+
+  cancelBlob(id: string): void {
+    const r = this.receivers.get(id);
+    if (!r) return;
+    this.receivers.delete(id);
+    r.out.destroy();
+    r.reject(new ApiError('aborted', `blob ${id} was cancelled`));
   }
 
   close(): void {
@@ -223,11 +235,15 @@ export class LinkStream {
     r.next++;
     const raw = Buffer.from(f.data, 'base64');
     r.hash.update(raw);
-    if (!r.out.write(raw)) await new Promise<void>((resolve) => { r.out.once('drain', () => resolve()); r.out.once('close', () => resolve()); });
-    if (this.closed) return;
+    if (!r.out.write(raw)) await new Promise<void>((resolve) => {
+      const done = () => { r.out.off('drain', done); r.out.off('close', done); resolve(); };
+      r.out.once('drain', done);
+      r.out.once('close', done);
+    });
+    if (this.closed || this.receivers.get(f.id) !== r) return;
     if (r.next < f.count) return;
     r.out.end((e?: Error | null) => {
-      if (e || this.closed) return;
+      if (e || this.closed || this.receivers.get(f.id) !== r) return;
       this.receivers.delete(f.id);
       r.resolve({ sha256: r.hash.digest('hex') });
     });
