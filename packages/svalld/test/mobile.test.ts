@@ -289,6 +289,7 @@ runIf('phone sockets', () => {
     const post = (path: string, body: string, headers: Record<string, string> = me) => fetch(`http://127.0.0.1:${api.port}${path}`, { method: 'POST', body, headers });
     const paired = await post(`/${key}/pair`, pass);
     expect(paired.status).toBe(204);
+    expect(paired.headers.get('svall-pair-cookie')).toBe('fleet');
     expect(paired.headers.get('set-cookie')).toMatch(new RegExp(`^svall-pass-[0-9a-f]{16}=${pass}; Path=/; Max-Age=34560000; Secure; HttpOnly; SameSite=Strict$`));
     for (const wrong of ['not-the-pass', pass.slice(1), '']) {
       const res = await post(`/${key}/pair`, wrong);
@@ -314,6 +315,8 @@ runIf('phone sockets', () => {
     const answer = (port: number, cookie: string) => fetch(`http://127.0.0.1:${port}/${key}/rpc`, {
       method: 'POST', body: JSON.stringify({ id: 1, method: 'robot.answer', params: { id: 'c_none', answer: 'approve' } }), headers: { ...me, cookie },
     });
+    // An older daemon on this host may still overwrite the shared cookie.
+    jar.set('svall-pass', 'legacy-pass');
     const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
     for (const f of fleets) {
       const ws = new WebSocket(`ws://127.0.0.1:${f.port}/${key}/`, { headers: { ...me, cookie } });
