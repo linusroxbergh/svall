@@ -26,7 +26,8 @@ const accessOn = (d: FilesDeps, id: string, path: string, on: string | undefined
   (on ? [readOnlyExtensions(), EditorView.lineWrapping] : editorExtensions(() => { void saveFile(d, id, path); }));
 
 const mutationAccess = new Compartment();
-const lockedExtensions = Prec.highest([EditorState.readOnly.of(true), EditorView.editable.of(false)]);
+// read-only yet still editable to the DOM, which keeps or takes the keyboard while locked
+const lockedExtensions = Prec.highest(EditorState.readOnly.of(true));
 const unlockedExtensions: Extension = [];
 
 function updateMutationAccess(d: FilesDeps, id: string, path: string): void {

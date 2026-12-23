@@ -87,6 +87,7 @@ export async function renameDoc(d: ResourcesDeps, rootId: string, path: string, 
       }
       closeFile(d, rootId, path);
     }
+    unlockTo();
     await reloadResources(d);
     return true;
   } finally { unlockTo(); unlock(); }
