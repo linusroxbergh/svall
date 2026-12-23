@@ -459,7 +459,8 @@ runIf('Fleet revive', () => {
   });
 
   it('lays a revived terminal whose agent never comes up dormant again with its session once the wait for it runs out', async () => {
-    const { fleet, store, tmux } = await boot({ resumeMs: 1000 });
+    const resumeMs = 60_000;
+    const { fleet, store, tmux } = await boot({ resumeMs });
     const c = await fleet.createRobot({ islandId: fleet.createIsland({ name: 'x' }).id, cwd: '/tmp', command: 'sleep 600' });
     await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'SessionStart', sessionId: SID, transcriptPath: '/nope' } });
     await tmux.killWindow(c.tmux!.windowId);
@@ -471,10 +472,17 @@ runIf('Fleet revive', () => {
     await fleet.reviveRobot(c.id);
     await waitForPolls(fleet, 3);
     expect(store.state.robots[c.id]).toMatchObject({ tmux: expect.anything(), agent: { sessionId: SID } });
-    await waitFor(() => store.state.robots[c.id].tmux === undefined, 5000);
+    // Advance the clock past the resume deadline independently of how long the polls took.
+    const now = Date.now.bind(Date);
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + resumeMs);
+    try {
+      await waitFor(() => store.state.robots[c.id].tmux === undefined, 5000);
+    } finally {
+      clock.mockRestore();
+    }
     expect(store.state.robots[c.id]).toMatchObject({
       agent: { sessionId: SID }, revive,
-      resumeError: `${c.name}'s terminal resumed claude session ${SID}, but claude did not come up within 1 s before that session started, so it is dormant again with that session; revive it to see`,
+      resumeError: `${c.name}'s terminal resumed claude session ${SID}, but claude did not come up within 60 s before that session started, so it is dormant again with that session; revive it to see`,
     });
   });
 });
