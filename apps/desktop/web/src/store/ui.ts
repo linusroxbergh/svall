@@ -40,6 +40,7 @@ export type UiState = {
   sideCardOpen: boolean;
   sideCardCollapsed: boolean;
   namingRobot: boolean;
+  namingGeneration: number;
   // the board column New Robot places the robot in, when asked from one other than the first
   namingColumn?: string;
   missionPrompt: boolean;
@@ -92,6 +93,7 @@ export type UiState = {
   feedbackOpen: boolean;
   // what the form holds, kept across the panel closing; a send clears it
   feedbackDraft: FeedbackDraft;
+  feedbackSending: boolean;
   mobile?: MobileStatus;
   // the QR a screenshot's phone panel shows in place of the fleet's, its link and logins hidden
   phoneRedact?: string;
@@ -166,6 +168,8 @@ export type UiActions = {
   toggleLoad(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
   toggleFeedback(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
   setFeedbackDraft(patch?: Partial<FeedbackDraft>): void;
+  beginFeedback(draft: FeedbackDraft): boolean;
+  finishFeedback(draft: FeedbackDraft, sent: boolean): boolean;
   setMobile(status?: MobileStatus): void;
   setPhones(phones: PhoneSession[]): void;
   setPhoneRedact(qr?: string): void;
@@ -202,6 +206,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     sideCardOpen: false,
     sideCardCollapsed: false,
     namingRobot: false,
+    namingGeneration: 0,
     missionPrompt: false,
     palette: false,
     closingRobot: undefined,
@@ -234,6 +239,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     loadOpen: false,
     feedbackOpen: false,
     feedbackDraft: EMPTY_DRAFT,
+    feedbackSending: false,
     mobile: undefined,
     phoneRedact: undefined,
     keepPageFocus: false,
@@ -263,7 +269,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     setStarredRow: (id) => set({ starredRow: id }),
     closeCard: () => set({ card: undefined }),
     toggleCardSize: () => set((s) => ({ cardSize: s.cardSize === 'half' ? 'full' : 'half' })),
-    setNamingRobot: (open, column) => set({ namingRobot: open, namingColumn: column }),
+    setNamingRobot: (open, column) => set((s) => ({ namingRobot: open, namingColumn: column, namingGeneration: s.namingGeneration + 1 })),
     setMissionPrompt: (open) => set({ missionPrompt: open }),
     setPalette: (open) => set({ palette: open }),
     setClosingRobot: (id) => set({ closingRobot: id }),
@@ -342,6 +348,16 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     toggleLoad: (open, opts) => toggleUtility('loadOpen', open, opts),
     toggleFeedback: (open, opts) => toggleUtility('feedbackOpen', open, opts),
     setFeedbackDraft: (patch) => set((s) => ({ feedbackDraft: patch ? { ...s.feedbackDraft, ...patch } : EMPTY_DRAFT })),
+    beginFeedback: (draft) => {
+      if (get().feedbackSending || get().feedbackDraft !== draft) return false;
+      set({ feedbackSending: true });
+      return true;
+    },
+    finishFeedback: (draft, sent) => {
+      const current = get().feedbackDraft === draft;
+      set({ feedbackSending: false, ...(sent && current && { feedbackDraft: EMPTY_DRAFT }) });
+      return current;
+    },
     // the panel carries the switch, so it stays open across turning the link off; only a link that cannot be made at all shuts it
     setMobile: (mobile) => set((s) => ({ mobile, mobileOpen: mobile ? s.mobileOpen : false })),
     // the daemon says who is on the page as they come and go; the rest of the status stands
