@@ -210,7 +210,8 @@ describe('remote connections', () => {
       name: 'mac', platform: 'darwin', arch: 'arm64', home: '/Users/linus',
       svallBase: '/Users/linus/.local/share/svall',
     });
-    await expect(connectRemote({ registry, machine: 'mac', fleetHome: home })).rejects.toThrow(/no ssh destination/);
+    await expect(connectRemote({ registry, machine: 'mac', fleetHome: home })).rejects.toThrow('mac dials in; run svall doctor on it');
+    await expect(connectRemote({ registry, machine: 'local', fleetHome: home })).rejects.toThrow('is this machine; run svall doctor');
   });
 
   it('takes --host local for this machine\'s daemon, and opens no ssh', async () => {

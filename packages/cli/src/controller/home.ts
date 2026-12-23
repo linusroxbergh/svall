@@ -24,7 +24,7 @@ import { Client, withClient } from '../client.js';
 import type { Enrol } from '../commands/worker.js';
 import { PRIVATE } from '@svall/svalld/profile';
 import { workerProfile } from '@svall/svalld/placement/workers';
-import { farProfile, type Target } from '../target.js';
+import { farProfile, svallOf, type Target } from '../target.js';
 import { keepJoined } from './checks.js';
 import { flow, homeProbe, remoteJson, remotePaths, sameRelease, StepError, tailnetHere, unreached, type HostDeps, type HostOutcome, type Runner } from './host.js';
 import type { MachineEntry, MachineRegistry } from './registry.js';
@@ -37,8 +37,6 @@ const TOLD_MS = 60_000;
 
 const ENROLL_TIMEOUT = 30_000;
 const SNAPSHOT_MS = 90_000;
-// a command for this fleet, by the -p that names it
-const svallOf = (t: Target, args: string): string => { const p = farProfile(t); return `svall ${p ? `-p ${p} ` : ''}${args}`; };
 const WORKERS_MS = 60_000;
 const POLL_MS = 500;
 
@@ -107,7 +105,7 @@ function refuseHeld(o: JoinOptions, d: Pick<JoinDeps, 'target' | 'me'>): string 
     return served;
   }
   let held: string | undefined;
-  try { held = heldAsHome(paths, d.me); } catch (e) { throw new StepError(`${paths.workersFile} cannot be read`, `fix ${paths.workersFile}`, undefined, undefined, (e as Error).message); }
+  try { held = heldAsHome(paths, d.me); } catch (e) { throw new StepError((e as Error).message, 'fix the file it names'); }
   if (held) throw new StepError(`this fleet holds ${held}, which the home's first snapshot would erase`, again);
   return '';
 }
@@ -187,7 +185,7 @@ export function joinHome(o: JoinOptions, d: JoinDeps): Promise<HostOutcome> {
         ], { timeoutMs: ENROLL_TIMEOUT });
         // the answer holds the token, so only what ssh said is quoted back
         if (r.code !== 0) {
-          throw new StepError(`${o.ssh} did not take ${thisMachine()} as a worker`, /already in the registry/.test(r.stderr) ? `svall fleet join ${o.ssh} --name <another name>` : undefined,
+          throw new StepError(`${o.ssh} did not take ${thisMachine()} as a worker`, /already in the registry/.test(r.stderr) ? svallOf(farProfile(d.target), `fleet join ${o.ssh}${o.homeProfile ? ` --home-profile ${o.homeProfile}` : ''} --name <another name>`) : undefined,
             undefined, undefined, `svall fleet enroll-worker there exited ${r.code ?? `on ${r.signal}`}: ${r.stderr.trim().replace(/^svall: /, '').slice(0, 400) || 'no output'}`);
         }
         let answer: z.infer<typeof Enrolled>;
@@ -209,7 +207,7 @@ export function joinHome(o: JoinOptions, d: JoinDeps): Promise<HostOutcome> {
             homeSvallBase: enrolled.homeSvallBase, homePlatform: enrolled.homePlatform, homeArch: enrolled.homeArch, homePath: enrolled.homePath, takesFleetId: true, homeProfile: o.homeProfile ?? PRIVATE,
           }, enrolled.token);
         } catch (e) {
-          throw new StepError(`this fleet did not start as a worker of ${enrolled.homeName}`, `${svallOf(d.target, 'doctor')} says why`, undefined, undefined, (e as Error).message);
+          throw new StepError(`this fleet did not start as a worker of ${enrolled.homeName}`, `${svallOf(farProfile(d.target), 'doctor')} says why`, undefined, undefined, (e as Error).message);
         }
         return { value: undefined, detail: `this fleet is a worker of ${enrolled.homeName}` };
       });
@@ -221,7 +219,7 @@ export function joinHome(o: JoinOptions, d: JoinDeps): Promise<HostOutcome> {
             return { value: undefined, detail: `${enrolled.homeName}'s fleet is here` };
           }
         }
-        throw new StepError(`${enrolled.homeName} sent no snapshot in ${SNAPSHOT_MS / 1000} s`, `${svallOf(d.target, 'doctor')}, and ${svallOf(d.target, `host doctor ${enrolled.homeName}`)}`);
+        throw new StepError(`${enrolled.homeName} sent no snapshot in ${SNAPSHOT_MS / 1000} s`, `${svallOf(farProfile(d.target), 'doctor')}, and ${svallOf(farProfile(d.target), `host doctor ${enrolled.homeName}`)}`);
       });
       // a home this Mac never checked is kept as the join found it, so its menu offers no upgrade to the release it runs; one it
       // did check keeps what that check found, and a cache that cannot be written is said, never the join's end
@@ -349,7 +347,6 @@ const waiting = (sheet: HomeSheet, name: string): string => (sheet.waits ?? []).
 // the old home served the phone, as its freeze read its own records, so the new one turns the link on, which a window waits for
 const servesPhone = (run: Runner, name: string): Promise<void> => run.step('phone', async () => ({ value: undefined, detail: `${name} turns the phone link on once it holds the fleet` }));
 
-const CREW_BACK = 'svall fleet home crew-back';
 // what a window says of a move left standing, where a terminal is given the commands that end it; the window's buttons end it
 const NOT_FINISHED = 'The move is not finished';
 const isInterrupt = (action: string): boolean => (Object.values(INTERRUPT_ACTIONS) as string[]).includes(action);
@@ -382,14 +379,14 @@ async function checkCrew(c: Client, id: HomeMoveId, to: MachineId, o: CrewChoice
 
 // mission control's robots go first, each journaled before its move, so a retry sees which landed; the daemon opens the move
 // first, as its id is what lets them move, and only for this caller. `again`: what `svall fleet home set` takes to run it again
-async function moveMission(run: Runner, c: Client, paths: Paths, id: HomeMoveId, to: MachineId, name: string, again: string, o: CrewChoice): Promise<void> {
+async function moveMission(run: Runner, c: Client, paths: Paths, id: HomeMoveId, to: MachineId, name: string, again: string, o: CrewChoice, target: Target): Promise<void> {
   await run.step('mission', async () => {
     await c.call('fleet.homeMove', { op: 'open', id });
     const crew = crewFor(await c.call('state.get', {}), to);
     driverJournal(paths, id, 'mission', { robots: crew.map((r) => r.id) });
     for (const r of crew) {
       const moved = await c.call('robot.moveTo', { id: r.id, machine: to, homeMove: id, ...chosen(o) }).catch((e: Error) => {
-        throw new StepError(`${r.name} did not move to ${name}`, `fix it, and svall fleet home set ${again} again; ${CREW_BACK} brings back the crew that moved`, undefined, 'Fix it and try again; the crew that moved can be brought back', e.message);
+        throw new StepError(`${r.name} did not move to ${name}`, `fix it, and ${svallOf(farProfile(target), `fleet home set ${again}`)} again; ${svallOf(farProfile(target), 'fleet home crew-back')} brings back the crew that moved`, undefined, 'Fix it and try again; the crew that moved can be brought back', e.message);
       });
       driverJournal(paths, id, 'mission.moved', { robot: r.id, move: moved.moveId });
     }
@@ -398,11 +395,11 @@ async function moveMission(run: Runner, c: Client, paths: Paths, id: HomeMoveId,
 }
 
 // a move that stopped before the mark leaves the crew that went ahead on `name`, the machine it went to, which a person may want back
-async function offerCrew(run: Runner, home: Client, name: string): Promise<void> {
+async function offerCrew(run: Runner, home: Client, name: string, target: Target): Promise<void> {
   const away = crewAway(await home.call('state.get', {}));
   const names = away.map((r) => r.name).join(', ');
   const say = `Mission control's ${away.length === 1 ? `robot ${names} is` : `robots ${names} are`} still on ${name}`;
-  if (away.length) await run.step('crew', () => Promise.resolve({ value: undefined, status: 'warn' as const, detail: `Mission control's ${away.length === 1 ? `robot ${names}` : `robots ${names}`} stayed where the move sent ${away.length === 1 ? 'it' : 'them'}`, action: CREW_BACK, say }));
+  if (away.length) await run.step('crew', () => Promise.resolve({ value: undefined, status: 'warn' as const, detail: `Mission control's ${away.length === 1 ? `robot ${names}` : `robots ${names}`} stayed where the move sent ${away.length === 1 ? 'it' : 'them'}`, action: svallOf(farProfile(target), 'fleet home crew-back'), say }));
 }
 
 /** `svall fleet home crew-back`: mission control's robots a move left away from the home go back to it through the move engine; each that cannot says why. */
@@ -437,7 +434,7 @@ export function bringCrewBack(d: MoveDeps, o: CrewChoice = {}): Promise<HostOutc
           });
         }
         if (stuck.length) {
-          throw new StepError(`${stuck.map((s) => s.name).join(', ')} cannot come back`, `try again once what they name is fixed; ${CREW_BACK} --interrupt-after 0 ends what they run`, undefined, asks ?? 'Try again once what they name is fixed',
+          throw new StepError(`${stuck.map((s) => s.name).join(', ')} cannot come back`, `try again once what they name is fixed; ${svallOf(farProfile(d.target), 'fleet home crew-back')} --interrupt-after 0 ends what they run`, undefined, asks ?? 'Try again once what they name is fixed',
             stuck.map((s) => `${s.name}: ${s.why}`).join('\n'));
         }
         return { value: undefined, detail: `${away.map((r) => r.name).join(', ')} came back` };
@@ -454,7 +451,7 @@ export function moveHomeOut(machine: string, d: MoveDeps, o: CrewChoice = {}): P
   return flow(d.emit, async (run) => {
     const paths = resolvePaths(d.target.home);
     const entry = d.registry.get(machine);
-    if (!entry || !entry.record.ssh) return refuse(run, `no machine ${machine} with an ssh destination in the registry`, 'add it under Machines first');
+    if (!entry || !entry.record.ssh) return refuse(run, `no machine ${machine} with an ssh destination in this list`, 'add it under Machines first');
     const name = entry.record.name;
     const to = entry.id;
     const ssh = entry.record.ssh;
@@ -478,11 +475,11 @@ export function moveHomeOut(machine: string, d: MoveDeps, o: CrewChoice = {}): P
         farHome = (await remoteConnectionInfo(master, entry, { ...(there && there !== PRIVATE && { profile: there }) })).fleetHome;
         // by its worker.json: a worker's own fleet.json may go by another id
         await farFleet(master, { svall: ['env', shq(`SVALL_HOME=${farHome}`), shq(svallExe(entry.record.svallBase))], name, ssh, machine: to, fleetId, as: 'worker', timeoutMs: STEP_MS });
-        await checkCrew(client, id, to, o, `svall fleet home set ${name}`);
+        await checkCrew(client, id, to, o, svallOf(farProfile(d.target), `fleet home set ${name}`));
         return { value: undefined, detail: `${c.sheet.here} robots stay here, ${c.sheet.there} on ${name}${lacking(c.sheet, name)}${waiting(c.sheet, name)}` };
       });
       driverJournal(paths, id, 'check');
-      await moveMission(run, client, paths, id, to, name, name, o);
+      await moveMission(run, client, paths, id, to, name, name, o, d.target);
       driverJournal(paths, id, 'pause');
       const { phone } = await run.step('pause', async () => ({ value: await client.call('fleet.freeze', { id, to }), detail: 'paused' }));
       if (phone.serving) await servesPhone(run, name);
@@ -521,7 +518,7 @@ export function moveHomeOut(machine: string, d: MoveDeps, o: CrewChoice = {}): P
         if (master && farHome) await far(['fleet', 'abort', id, ...asking]).catch(() => undefined);
         fs.rmSync(adoptDir(paths, id), { recursive: true, force: true });
         driverJournal(paths, id, 'aborted');
-        await offerCrew(run, client, name).catch(() => undefined);
+        await offerCrew(run, client, name, d.target).catch(() => undefined);
       }
       throw e;
     } finally {
@@ -537,13 +534,13 @@ async function finishOut(run: Runner, d: MoveDeps, client: Client, paths: Paths,
   driverJournal(paths, id, 'adopt');
   const enrol = await run.step('adopt', async () => {
     const key = driverAdoptKey(paths, id);
-    if (!key) throw new StepError(`${thisMachine()}'s journal holds no key of this move, so ${o.name} cannot take the fleet`, 'svall fleet home abort', undefined, o.ends);
+    if (!key) throw new StepError(`${thisMachine()}'s journal holds no key of this move, so ${o.name} cannot take the fleet`, svallOf(farProfile(d.target), 'fleet home abort'), undefined, o.ends);
     // the key on stdin, and only now that this home is marked
-    const answer = await far(['fleet', 'adopt', id, '--home-ssh', o.ssh], key).catch(async (e: Error) => settleAcross(far, id, o, e));
+    const answer = await far(['fleet', 'adopt', id, '--home-ssh', o.ssh], key).catch(async (e: Error) => settleAcross(far, id, o, e, d.target));
     if (answer.status === 'adopted') return { value: answer.enrol, detail: `${o.name} runs the fleet` };
     // a start of this daemon took the outcome first, and has joined
     if (answer.status === 'done') return { value: undefined, detail: `${o.name} runs the fleet` };
-    throw new StepError(standing(answer, o.name), 'svall fleet home abort, or svall fleet home retry', undefined, o.ends, farSaid(answer));
+    throw new StepError(standing(answer, o.name), `${svallOf(farProfile(d.target), 'fleet home abort')}, or ${svallOf(farProfile(d.target), 'fleet home retry')}`, undefined, o.ends, farSaid(answer));
   });
   driverJournal(paths, id, 'join');
   await run.step('join', async () => {
@@ -553,7 +550,7 @@ async function finishOut(run: Runner, d: MoveDeps, client: Client, paths: Paths,
       await client.call('fleet.homeMove', { op: 'join', id, enrol, key }).catch((e: Error) => {
         // only a daemon that answered refuses, and it holds the lock the file waits for; one past the marker has heard
         if (e instanceof ApiError && readMarker(paths)?.id === id) {
-          throw new StepError(`${thisMachine()}'s background service did not take the end of the move`, 'svall fleet home retry', undefined, o.ends, e.message);
+          throw new StepError(`${thisMachine()}'s background service did not take the end of the move`, svallOf(farProfile(d.target), 'fleet home retry'), undefined, o.ends, e.message);
         }
         return writeEnrol(paths, id, enrol, key);
       });
@@ -592,7 +589,7 @@ async function workersJoin(run: Runner, d: Pick<MoveDeps, 'client'>, carried: st
 }
 
 // the far side's word, after a connection that went away during its adopt
-async function settleAcross(far: (args: string[]) => Promise<AdoptAnswer>, id: string, o: { name: string; asking: string[]; ends: string }, first: Error): Promise<AdoptAnswer> {
+async function settleAcross(far: (args: string[]) => Promise<AdoptAnswer>, id: string, o: { name: string; asking: string[]; ends: string }, first: Error, target: Target): Promise<AdoptAnswer> {
   let last = first;
   for (let n = 0; n < SETTLE_TRIES; n++) {
     await new Promise((r) => setTimeout(r, 2000 * (n + 1)));
@@ -601,7 +598,7 @@ async function settleAcross(far: (args: string[]) => Promise<AdoptAnswer>, id: s
       if (a.status !== 'pending' || a.phase !== 'running') return a;
     } catch (e) { last = e as Error; }
   }
-  throw new StepError(`${o.name} does not answer`, 'svall fleet home retry once it does; until then this home stays frozen', undefined, o.ends, last.message);
+  throw new StepError(`${o.name} does not answer`, `${svallOf(farProfile(target), 'fleet home retry')} once it does; until then this home stays frozen`, undefined, o.ends, last.message);
 }
 
 async function firstSnapshot(client: () => Promise<Client>, home: MachineId): Promise<FleetState | undefined> {
@@ -635,11 +632,11 @@ export function moveHomeBack(d: MoveDeps, o: CrewChoice = {}): Promise<HostOutco
         if (!c.ok) throw refusalStep(c.refusal);
         master = await d.openMaster(ssh).catch((e: Error) => { throw unreached(e, name, ssh, thisMachine()); });
         home = await d.farClient(master, entry, fleetHome, worker.fleetId);
-        await checkCrew(home, id, d.me, o, 'svall fleet home set local');
+        await checkCrew(home, id, d.me, o, svallOf(farProfile(d.target), 'fleet home set local'));
         return { value: undefined, detail: `${c.sheet.here} robots stay on ${name}, ${c.sheet.there} here${lacking(c.sheet, thisMachine())}${waiting(c.sheet, thisMachine())}` };
       });
       driverJournal(paths, id, 'check');
-      await moveMission(run, home!, paths, id, d.me, thisMachine(), 'local', o);
+      await moveMission(run, home!, paths, id, d.me, thisMachine(), 'local', o, d.target);
       driverJournal(paths, id, 'pause');
       const { phone } = await run.step('pause', async () => ({ value: await home!.call('fleet.freeze', { id, to: d.me }), detail: 'paused' }));
       if (phone.serving) await servesPhone(run, thisMachine());
@@ -681,7 +678,7 @@ export function moveHomeBack(d: MoveDeps, o: CrewChoice = {}): Promise<HostOutco
         driverJournal(paths, id, 'aborted');
         // a mark that landed with its answer lost ends only by this debt, which a delivery in the mark's flight may have cleared
         if (driverKey(paths, id)) owe(paths, delivery);
-        if (home) await offerCrew(run, home, thisMachine()).catch(() => undefined);
+        if (home) await offerCrew(run, home, thisMachine(), d.target).catch(() => undefined);
       }
       throw e;
     } finally {
@@ -702,7 +699,7 @@ async function finishBack(run: Runner, d: MoveDeps, adoption: AdoptDeps, id: Hom
   await run.step('adopt', async () => {
     const a = await installAdopt(adoption, id, driverAdoptKey(paths, id), enrolmentFor(paths, d.me, { home: d.registry.localMachine(), ...(d.target.managed && { profile: d.target.name }) }));
     if (a.status === 'adopted' || a.status === 'done') return { value: undefined, detail: `${thisMachine()} runs the fleet` };
-    throw new StepError(opening(standing(a, thisMachine())), a.status === 'not-adopted' ? undefined : 'svall fleet home abort, or svall fleet home retry', undefined, a.status === 'not-adopted' ? undefined : o.ends, farSaid(a));
+    throw new StepError(opening(standing(a, thisMachine())), a.status === 'not-adopted' ? undefined : `${svallOf(farProfile(d.target), 'fleet home abort')}, or ${svallOf(farProfile(d.target), 'fleet home retry')}`, undefined, a.status === 'not-adopted' ? undefined : o.ends, farSaid(a));
   });
   driverJournal(paths, id, 'join');
   await run.step('join', async () => {
@@ -715,7 +712,7 @@ async function finishBack(run: Runner, d: MoveDeps, adoption: AdoptDeps, id: Hom
       const state = await withClient(d.client, (c) => c.call('state.get', {})).catch(() => undefined);
       if (state?.machines?.[o.from]?.reachable) return { value: undefined, detail: `The fleet runs on ${thisMachine()}. Open the phone from its new QR code once.` };
     }
-    return { value: undefined, status: 'warn' as const, detail: `the fleet runs on ${thisMachine()}; ${o.name} has not linked yet`, action: svallOf(d.target, `host doctor ${o.name}`), say: `Check ${o.name} under Machines` };
+    return { value: undefined, status: 'warn' as const, detail: `the fleet runs on ${thisMachine()}; ${o.name} has not linked yet`, action: svallOf(farProfile(d.target), `host doctor ${o.name}`), say: `Check ${o.name} under Machines` };
   });
   await workersJoin(run, d, carried, thisMachine());
 }
@@ -754,7 +751,7 @@ export function resumeHome(d: MoveDeps): Promise<HostOutcome> {
       const marked = said || !staged ? true : await run.step('check', async () => {
         const master = await d.openMaster(owed.ssh).catch((e: Error) => {
           const u = unreached(e, staged.record.name, owed.ssh, thisMachine());
-          throw new StepError(u.detail, `${u.action}, then svall fleet home retry`, undefined, 'Finish the move once it answers', u.raw);
+          throw new StepError(u.detail, `${u.action}, then ${svallOf(farProfile(d.target), 'fleet home retry')}`, undefined, 'Finish the move once it answers', u.raw);
         });
         try {
           return { value: await markedThere(master, owed), detail: `asked ${staged.record.name}` };
@@ -763,20 +760,20 @@ export function resumeHome(d: MoveDeps): Promise<HostOutcome> {
       if (!staged || !marked) {
         await abortAdopt(adoption, owed.id, oldHome(owed));
         await told(paths);
-        return refuse(run, `${old} is not frozen for this move and goes on as the home`, 'svall fleet home set local to start again', 'Bring the fleet back again from Machines');
+        return refuse(run, `${old} is not frozen for this move and goes on as the home`, `${svallOf(farProfile(d.target), 'fleet home set local')} to start again`, 'Bring the fleet back again from Machines');
       }
       const { from, record } = staged;
       return finishBack(run, d, adoption, owed.id, { from, name: record.name, ends: NOT_FINISHED });
     }
     const marker = readMarker(paths);
     if (!marker) return refuse(run, `no move of the fleet waits on ${thisMachine()}`);
-    if (!marker.ask) return refuse(run, `${marker.toName} has the only route here, and tells ${thisMachine()} how the move ended`, `svall fleet home retry on ${marker.toName}`, `Finish the move on ${marker.toName}`);
+    if (!marker.ask) return refuse(run, `${marker.toName} has the only route here, and tells ${thisMachine()} how the move ended`, `${svallOf(workerProfile(paths, marker.to) ?? farProfile(d.target), 'fleet home retry')} on ${marker.toName}`, `Finish the move on ${marker.toName}`);
     const { ask, id, to, toName: name } = marker;
     const client = await daemonClient(d);
     const master = await d.openMaster(ask.ssh).catch((e: Error) => {
       client.close();
       const u = unreached(e, name, ask.ssh, thisMachine());
-      const stays = new StepError(u.detail, `${u.action}, then svall fleet home retry; until then this home stays frozen`, undefined, 'Finish the move once it answers; until then this home takes no changes', u.raw);
+      const stays = new StepError(u.detail, `${u.action}, then ${svallOf(farProfile(d.target), 'fleet home retry')}; until then this home stays frozen`, undefined, 'Finish the move once it answers; until then this home takes no changes', u.raw);
       return run.step<never>('check', () => Promise.reject(stays));
     });
     try {
@@ -807,18 +804,18 @@ export function abortHome(d: MoveDeps): Promise<HostOutcome> {
       const old = (owed && oldHomeName(resolvePaths(d.target.home), owed.id)) ?? 'the old home';
       const back = await abortBack(d);
       if (back?.status === 'not-adopted') return { value: undefined, detail: back.told ? `the move is off, and ${old} takes writes again` : `the move is off; ${old} thaws once ${thisMachine()} reaches it` };
-      if (back?.status === 'pending') throw new StepError(`the move is still under way here: ${back.said}`, 'svall fleet home abort again in a moment', undefined, 'Call it off again in a moment', back.raw);
+      if (back?.status === 'pending') throw new StepError(`the move is still under way here: ${back.said}`, `${svallOf(farProfile(d.target), 'fleet home abort')} again in a moment`, undefined, 'Call it off again in a moment', back.raw);
       if (back) throw new StepError('the move has gone through here, so it cannot be called off');
       if (!(await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'status' }))).moving) throw new StepError(`no move of the fleet waits on ${thisMachine()}`, 'one still running stops with the command or sheet that runs it');
       const { moving } = await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'abort' }));
       if (!moving) return { value: undefined, detail: 'the move is off, and this home takes writes again' };
-      if (!moving.asks) throw new StepError(`${moving.name} holds this move, and tells ${thisMachine()} how it ended`, `svall fleet home abort on ${moving.name}`, undefined, `Call it off on ${moving.name}`);
-      if (moving.phase === 'adopted' || moving.phase === 'done') throw new StepError(`${moving.name} has taken the fleet, so the move cannot be called off`, 'svall fleet home retry', undefined, 'Finish the move');
+      if (!moving.asks) throw new StepError(`${moving.name} holds this move, and tells ${thisMachine()} how it ended`, `${svallOf(workerProfile(resolvePaths(d.target.home), moving.to) ?? farProfile(d.target), 'fleet home abort')} on ${moving.name}`, undefined, `Call it off on ${moving.name}`);
+      if (moving.phase === 'adopted' || moving.phase === 'done') throw new StepError(`${moving.name} has taken the fleet, so the move cannot be called off`, svallOf(farProfile(d.target), 'fleet home retry'), undefined, 'Finish the move');
       // the last answer is a word for where the move stands there, or what stopped the asking, which goes behind
       const answer = moving.answer;
       const word = answer !== undefined && /^[a-z-]+$/.test(answer);
       throw new StepError(`${moving.name} has not let go of it: ${word ? homeMoveStands(answer, moving.name).replace(/\.$/, '') : answer ? 'it did not answer' : 'no answer yet'}`,
-        'svall fleet home abort again once it answers, or svall fleet home retry', undefined, 'Call it off again once it answers, or finish the move', word ? undefined : answer);
+        `${svallOf(farProfile(d.target), 'fleet home abort')} again once it answers, or ${svallOf(farProfile(d.target), 'fleet home retry')}`, undefined, 'Call it off again once it answers, or finish the move', word ? undefined : answer);
     });
   });
 }
