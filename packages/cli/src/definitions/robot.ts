@@ -49,10 +49,14 @@ Handing work to a new robot:
     .action(run('move'));
 
   cmd.command('run <id> <text...>').description("type text into a robot's terminal, then Enter; prints delivered or queued, exits 2 when refused").option('--no-enter', 'leave the text in the prompt line, where runs after it queue until it is sent or cleared').option('--term <n>', 'terminal to type into: 1 (default) or 2')
+    .allowUnknownOption()
+    .addHelpText('after', '\nPut -- before text that contains flags, e.g. svall robot run <id> -- use --json.')
     .action(run('run'));
 
   cmd.command('send <id> <text...>').description('message a robot as this one, which can answer the same way; prints delivered, queued or held, exits 2 when refused')
     .option('--report', REPORT_HELP)
+    .allowUnknownOption()
+    .addHelpText('after', '\nPut -- before text that contains flags, e.g. svall robot send <id> -- use --report.')
     .action(run('send'));
 
   cmd.command('read <id>').description("print the end of a robot's screen, or of its transcript, or its agent's last answer").option('--transcript')

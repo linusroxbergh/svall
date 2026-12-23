@@ -240,6 +240,11 @@ export class Scribe {
     if (this.deps.store.state.scribeError) this.deps.store.update((d) => { delete d.scribeError; });
   }
 
+  private sameSession(c: Robot): boolean {
+    const current = this.deps.store.state.robots[c.id]?.agent;
+    return !!current && current.sessionId === c.agent?.sessionId && current.kind === c.agent.kind && current.transcriptPath === c.agent.transcriptPath;
+  }
+
   private failed(id: string, path: string): void {
     const last = this.seen.get(id) ?? { lastPassAt: 0, path, bytes: 0 };
     const failures = (last.failures ?? 0) + 1;
@@ -252,7 +257,7 @@ export class Scribe {
     if (!c?.agent?.transcriptPath) return [];
     const columns = only === 'columns' || placingOn(state) ? state.columns : undefined;
     const pass = this.here(c) ? await this.read(c, only, columns) : await this.readFar(c, only, columns, sweep);
-    if (!pass) return [];
+    if (!pass || !this.sameSession(c)) return [];
     this.answered();
     // a column answered without the board in the prompt places nothing
     return this.writeRobot(c, columns ? pass.answer : { ...pass.answer, column: undefined }, pass.evidence, only);
@@ -279,9 +284,11 @@ export class Scribe {
     try {
       answer = parseAnswer(RobotAnswer, await this.ask(SYSTEM_ROBOT, robotPrompt(c, transcript, others, prLinks, columns)));
     } catch (e) {
+      if (!this.sameSession(c)) return undefined;
       this.failed(c.id, path);
       throw e;
     }
+    if (!this.sameSession(c)) return undefined;
     // a pass that writes only names or columns leaves this transcript's note and links to the next pass
     if (!only) this.seen.set(c.id, { lastPassAt: this.now(), path, bytes });
     return { answer, evidence: [transcript, ...prLinks].join('\n') };
@@ -296,6 +303,7 @@ export class Scribe {
     try {
       pass = await this.deps.far?.(c.id, only, columns, sweep);
     } catch (e) {
+      if (!this.sameSession(c)) return undefined;
       if (!(e instanceof ApiError && e.code === 'not_reachable')) {
         this.failed(c.id, path);
         throw e;
@@ -305,6 +313,7 @@ export class Scribe {
       return undefined;
     }
     if (this.stopped || this.held) throw new Error('the scribe has stopped');
+    if (!this.sameSession(c)) return undefined;
     if (!pass) {
       this.seen.set(c.id, { ...seen(), activityAt });
       this.unmade = true;

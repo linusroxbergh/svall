@@ -102,6 +102,7 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'docs.create': 'mutation',
   'docs.rename': 'mutation',
   'docs.delete': 'mutation',
+  'docs.discard': 'mutation',
   'repo.status': 'read',
   'repo.file': 'read',
   'repo.watch': 'read',

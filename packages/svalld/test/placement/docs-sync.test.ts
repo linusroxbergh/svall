@@ -681,6 +681,58 @@ describe('a path that is a file on one machine and a folder on the other', () =>
     expect(errors).toEqual([]);
   });
 
+  // the worker's docs with no watcher event but those `changed` gives
+  function told() {
+    const watch = fs.watch.bind(fs);
+    let changed!: fs.WatchListener<string>;
+    const spy = vi.spyOn(fs, 'watch').mockImplementationOnce(((dir: string, options: fs.WatchOptionsWithStringEncoding, listener: typeof changed) => {
+      changed = listener;
+      return watch(dir, options);
+    }) as typeof fs.watch);
+    stops.push(() => spy.mockRestore());
+    return { ...tars(), changed: (rel: string) => changed('rename', rel) };
+  }
+
+  it('journals a delete when only the new parent folder was reported by the watcher', async () => {
+    const { journaled, here, there, send, changed } = told();
+    put(there('gone.md'), 'g\n');
+    put(there('stays.md'), 's\n');
+    await send(0);
+    fs.rmSync(here('gone.md'));
+    changed('robots');
+    await until(() => expect(journaled).toEqual([['docs.delete', 'robots/c_1/gone.md']]));
+  });
+
+  it('journals no delete for a doc its folder\'s event finds missing that is back before it rested', async () => {
+    const { journaled, here, there, send, changed } = told();
+    put(there('a.md'), 'a\n');
+    await send(0);
+    const lstat = fs.lstatSync.bind(fs);
+    fs.rmSync(here('a.md'));
+    // back right after the folder's event has settled
+    const spy = vi.spyOn(fs, 'lstatSync').mockImplementation(((file: fs.PathLike) => {
+      if (String(file) === path.dirname(path.dirname(here('a.md')))) setImmediate(() => put(here('a.md'), 'a\n'));
+      return lstat(file);
+    }) as typeof fs.lstatSync);
+    stops.push(() => spy.mockRestore());
+    changed('robots');
+    await until(() => expect(fs.existsSync(here('a.md'))).toBe(true));
+    await nap(200);
+    expect(journaled).toEqual([]);
+  });
+
+  it.skipIf(process.getuid?.() === 0)('journals no delete for the docs of a folder that cannot be read', async () => {
+    const { journaled, errors, here, there, send, changed } = told();
+    put(there('a.md'), 'a\n');
+    await send(0);
+    fs.chmodSync(here(''), 0);
+    stops.push(() => fs.chmodSync(here(''), 0o755));
+    changed('robots');
+    await until(() => expect(errors.some((e) => e.startsWith(`docs: ${path.dirname(here(''))}: EACCES`))).toBe(true));
+    await nap(200);
+    expect(journaled).toEqual([]);
+  });
+
   it('a doc too large to send stays on the worker and holds its place, said once, and a delete the home took is journaled once', async () => {
     const { journaled, errors, infos, here, there, ours, send } = tars();
     put(there('gone.md'), 'g\n');

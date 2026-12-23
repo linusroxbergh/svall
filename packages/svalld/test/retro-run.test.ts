@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -195,6 +196,7 @@ describe('runPlan', () => {
       try { return await runner(system, prompt, call, signal); } catch (e) { limited = true; throw e; } finally { open--; if (pre) before--; }
     };
     await runPlan({ ...slowed.input, runner: () => watched });
+    expect(getEventListeners(slowed.input.signal, 'abort')).toHaveLength(0);
     expect(limited).toBe(true);
     expect(most).toBe(3);
     expect(calls(slowed.seen, 'cards')).toHaveLength(15);

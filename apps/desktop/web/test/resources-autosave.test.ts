@@ -272,3 +272,22 @@ it('reads the listing again after a description saved by Overwrite, once a confl
   await overwriteFile(f.d, ROOT, 'a.md');
   expect(f.reads()).toBe(1);
 });
+
+it('cancels the timer of a disposed doc and still waits for an in-flight write', async () => {
+  const f = fakeDeferred({ 'a.md': { text: 'one', mtimeMs: 1 }, 'b.md': { text: 'two', mtimeMs: 1 } });
+  open(f.d, 'a.md', 'one');
+  type('a.md', 3, '!');
+  await vi.advanceTimersByTimeAsync(theme.docSaveMs);
+  open(f.d, 'b.md', 'two');
+  type('b.md', 3, '!');
+  expect(vi.getTimerCount()).toBe(1);
+  dropBuffers(ROOT);
+  const timers = vi.getTimerCount();
+  let flushed = false;
+  const flush = flushDocs().then(() => { flushed = true; });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(flushed).toBe(false);
+  f.resolveNext();
+  await flush;
+  expect(timers).toBe(0);
+});

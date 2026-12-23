@@ -32,7 +32,7 @@ export function createRepoWatch(api: Pick<Api, 'fire'>): RepoWatch {
       let set = listeners.get(id);
       if (!set) { set = new Set(); listeners.set(id, set); }
       set.add(fn);
-      return () => { set.delete(fn); };
+      return () => { set.delete(fn); if (set.size === 0 && listeners.get(id) === set) listeners.delete(id); };
     },
     emit,
     resend: () => { for (const id of counts.keys()) { api.fire('repo.watch', { id }); emit(id); } },

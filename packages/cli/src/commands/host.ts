@@ -22,7 +22,7 @@ import { forgetCheck, lastChecks, recordCheck, type LastCheck } from '../control
 import { MachineRegistry } from '../controller/registry.js';
 import { closeMastersOnSignal, SshMaster } from '../controller/ssh.js';
 import { ask } from '../prompt.js';
-import { farProfile, type Target } from '../target.js';
+import { farProfile, svallOf, type Target } from '../target.js';
 import { MARK, rawLines, tickMark, type Check } from '../checks-view.js';
 import { askLimits, connectArgs, connectChoice } from './limits.js';
 import { checkLines } from './doctor.js';
@@ -288,7 +288,7 @@ const askable = (json: boolean): boolean => !json && process.stdin.isTTY === tru
 
 /** How the machine `name` in the registry at `dir` is reached from this Mac's terminal, and the svall that names `fleet` there. */
 export const thereOf = (name: string, dir: string, fleet: Target): There =>
-  ({ ssh: MachineRegistry.load(dir).get(name)?.record.ssh ?? name, svall: farProfile(fleet) ? `svall -p ${farProfile(fleet)}` : 'svall' });
+  ({ ssh: MachineRegistry.load(dir).get(name)?.record.ssh ?? name, svall: svallOf(farProfile(fleet)) });
 
 /** Runs a host flow, which ends 1 while it leaves a person something to do; one that leaves the machine `after` in the registry with agent setup left asks to set it up now. */
 async function runFlow(
@@ -324,7 +324,7 @@ export function endsWithConnection(stdin: NodeJS.ReadableStream & { unref?(): vo
 const companionFlags = (o: { release?: string; allowUnsigned?: boolean }): string[] => [...(o.release ? ['--release', o.release] : []), ...(o.allowUnsigned ? ['--allow-unsigned'] : [])];
 
 /** How a line of the list reaches a machine of a far home from this Mac's terminal: by way of that home. */
-const farThere = (home: FarHome, ssh: string, fleet: Target): There => ({ ssh, by: home.ssh, svall: farProfile(fleet) ? `svall -p ${farProfile(fleet)}` : 'svall' });
+const farThere = (home: FarHome, ssh: string, fleet: Target): There => ({ ssh, by: home.ssh, svall: svallOf(farProfile(fleet)) });
 
 const heldHere = (fleet: Target, id: string): boolean => {
   try { return tokenFor(resolvePaths(fleet.home), id as MachineId) !== undefined; } catch { return false; }

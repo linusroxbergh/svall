@@ -72,6 +72,56 @@ describe('files', () => {
     expect(getBuffer('c1', 'a.ts')!.mtimeMs).toBe(2);
   });
 
+  it('keeps edits when two opens of the same file finish separately', async () => {
+    const { api } = fakeApi({ 'a.txt': { text: 'one', mtimeMs: 1 } });
+    const slow = slowReads(api);
+    const d = { api: slow.api, store: createAppStore() };
+    const first = openFile(d, 'c1', 'a.txt');
+    const second = openFile(d, 'c1', 'a.txt');
+    slow.held[0]();
+    await first;
+    const b = getBuffer('c1', 'a.txt');
+    edit('c1', 'a.txt', '!');
+    slow.held[1]();
+    await second;
+    expect(getBuffer('c1', 'a.txt')).toBe(b);
+    expect(b!.state.doc.toString()).toBe('one!');
+  });
+
+  it.each([false, true])('keeps edits during reload (reopened: %s)', async (reopened) => {
+    const { api } = fakeApi({ 'a.txt': { text: 'one', mtimeMs: 1 } });
+    const slow = slowReads(api);
+    const d = { api, store: createAppStore() };
+    await openFile(d, 'c1', 'a.txt');
+    const reloading = reloadFile({ ...d, api: slow.api }, 'c1', 'a.txt');
+    if (reopened) {
+      closeFile(d, 'c1', 'a.txt');
+      await openFile(d, 'c1', 'a.txt');
+    }
+    edit('c1', 'a.txt', '!');
+    d.store.getState().markFile('c1', 'a.txt', { dirty: true });
+    slow.held[0]();
+    await reloading;
+    expect(getBuffer('c1', 'a.txt')!.state.doc.toString()).toBe('one!');
+    expect(d.store.getState().ide.c1.dirty).toEqual(['a.txt']);
+  });
+
+  it('clears a conflict when undo makes the buffer clean and it follows disk', async () => {
+    const disk = { 'a.txt': { text: 'one', mtimeMs: 1 } };
+    const { api } = fakeApi(disk);
+    const d = { api, store: createAppStore() };
+    await openFile(d, 'c1', 'a.txt');
+    const b = getBuffer('c1', 'a.txt')!;
+    edit('c1', 'a.txt', '!');
+    disk['a.txt'] = { text: 'two', mtimeMs: 2 };
+    await checkDisk(d, 'c1');
+    expect(d.store.getState().ide.c1.conflict).toEqual(['a.txt']);
+    setState('c1', 'a.txt', b.state.update({ changes: { from: 3, to: 4 } }).state);
+    await checkDisk(d, 'c1');
+    expect(b.state.doc.toString()).toBe('two');
+    expect(d.store.getState().ide.c1.conflict).toEqual([]);
+  });
+
   it('opens a file of a robot on a worker, and of a worker\'s clone, read-only and wrapped, naming the worker; one here stays editable', async () => {
     const VAULT = '4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a' as MachineId;
     const { api } = fakeApi({ 'a.ts': { text: 'one\n', mtimeMs: 1 } });

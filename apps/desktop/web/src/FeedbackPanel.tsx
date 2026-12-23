@@ -9,14 +9,16 @@ const PLACEHOLDER: Record<FeedbackKind, string> = { bug: 'What happened, and wha
 
 /** The feedback form: Bug or Idea, free text, and the diagnostics it can attach, shown before they go. */
 export function FeedbackPanel({ diagnostics, hint = 'Version, health checks, last 200 log lines.' }: { diagnostics: () => Promise<string>; hint?: string }) {
-  const { kind, text, tick } = useApp((s) => s.feedbackDraft);
+  const draft = useApp((s) => s.feedbackDraft);
+  const { kind, text, tick } = draft;
+  const busy = useApp((s) => s.feedbackSending);
+  const begin = useApp((s) => s.beginFeedback);
+  const finish = useApp((s) => s.finishFeedback);
   const setDraft = useApp((s) => s.setFeedbackDraft);
   const [diag, setDiag] = useState<string | null>();
   const [see, setSee] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string>();
-  const sending = useRef(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const live = useRef(true);
 
@@ -31,20 +33,13 @@ export function FeedbackPanel({ diagnostics, hint = 'Version, health checks, las
   // the box stays unticked while the preview loads, so a Bug sent now would leave diagnostics out
   const gathering = diag === undefined && (tick ?? kind === 'bug');
   const submit = async () => {
-    if (sending.current || !text.trim()) return;
-    sending.current = true;
-    setBusy(true);
+    if (!text.trim() || !begin(draft)) return;
     setError(undefined);
     try {
       await sendFeedback({ kind, text, ...(checked ? { diagnostics: diag } : {}) });
-      setDraft();
-      if (!live.current) return;
-      setSent(true);
+      if (finish(draft, true) && live.current) setSent(true);
     } catch (e) {
-      if (live.current) setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      sending.current = false;
-      if (live.current) setBusy(false);
+      if (finish(draft, false) && live.current) setError(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -53,7 +48,7 @@ export function FeedbackPanel({ diagnostics, hint = 'Version, health checks, las
       <div className="seg" role="group" aria-label="Kind">
         <Glide at={kind} />
         {(['bug', 'idea'] as const).map((k) => (
-          <button key={k} data-testid={`feedback-kind-${k}`} aria-pressed={kind === k} onClick={() => setDraft({ kind: k })}>{k === 'bug' ? 'Bug' : 'Idea'}</button>
+          <button key={k} data-testid={`feedback-kind-${k}`} aria-pressed={kind === k} onClick={() => { if (kind !== k) setDraft({ kind: k }); }}>{k === 'bug' ? 'Bug' : 'Idea'}</button>
         ))}
       </div>
       <textarea ref={area} className="fld" data-testid="feedback-text" value={text} maxLength={FEEDBACK_TEXT_MAX} placeholder={PLACEHOLDER[kind]}

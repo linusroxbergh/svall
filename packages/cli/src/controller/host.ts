@@ -20,7 +20,8 @@ import { shq } from '@svall/svalld/text';
 import { isWorker, readWorkerFile } from '@svall/svalld/worker/mode';
 import type { Verify } from '../../../../scripts/release-manifest.mjs';
 import type { Check } from '../checks-view.js';
-import { connectForwarded, identify, MachineMismatch } from './connection.js';
+import { svallOf } from '../target.js';
+import { connectForwarded, identify, MachineMismatch, noSshHint } from './connection.js';
 import {
   bootstrapSetup, companionAsset, companionCache, currentRelease, downloadCompanion, inspectCompanion, noCompanion, ownCompanion,
   remoteRollback, requireCompatible, rollbackRefusal, uploadArchive, type CompanionArchive, type FetchLike,
@@ -589,9 +590,8 @@ async function mayInstall(master: SshMaster, o: { name: string; ssh: string; sva
   if (o.asHome && far.role === 'worker') {
     const home = far.worker?.homeName ?? 'another home';
     // a worker of another Mac is refused above, so this one serves a fleet here, which a move makes its home once it is listed
-    const p = d.fleet.profile ? ` -p ${d.fleet.profile}` : '';
-    const listed = d.registry.get(far.machineId) ? '' : `svall${p} host add ${o.name} --ssh ${o.ssh} lists it again, then `;
-    throw new StepError(`${o.name} serves ${home} as a worker, so it cannot be a home`, servesUs(far, d) ? `${listed}svall${p} fleet home set ${o.name} makes it this fleet's home` : `remove ${o.name} from the fleet it serves on ${home} first`);
+    const listed = d.registry.get(far.machineId) ? '' : `${svallOf(d.fleet.profile, `host add ${o.name} --ssh ${o.ssh}`)} lists it again, then `;
+    throw new StepError(`${o.name} serves ${home} as a worker, so it cannot be a home`, servesUs(far, d) ? `${listed}${svallOf(d.fleet.profile, `fleet home set ${o.name}`)} makes it this fleet's home` : `remove ${o.name} from the fleet it serves on ${home} first`);
   }
   if (o.adding && !o.asHome && servedHome(far.machineId, d)) throw new StepError(`${o.name} is this fleet's home, so it cannot be added as its worker`, `${hostCmd(d)} upgrade ${o.name} takes it to ${homeWord()}'s release`);
   if (newerRelease(far.release, o.version)) {
@@ -690,7 +690,7 @@ function claimName(registry: MachineRegistry, o: AddOptions): Outcome<Registered
   if (held && held.record.ssh !== o.ssh) {
     throw new StepError(`${o.name} is already the machine at ${held.record.ssh}; remove it first or add this one under another name`);
   }
-  return { value: held as Registered | undefined, detail: held ? `${o.name} is already in the registry; its probes run again` : `${o.name} at ${o.ssh}` };
+  return { value: held as Registered | undefined, detail: held ? `${o.name} is already in this list; its probes run again` : `${o.name} at ${o.ssh}` };
 }
 
 /** What a home with no one at its ssh says of a machine it cannot log in to; the fix is that home's own key, as no key leaves the Mac. */
@@ -857,10 +857,11 @@ async function setupSteps(run: Runner, machine: MachineId, name: string, d: Host
 /** `release`: the one the machine answered it runs. */
 export type HostReport = { machine: string; checks: Check[]; release?: string };
 
-function need(registry: MachineRegistry, name: string): Registered {
+function need(d: Pick<HostDeps, 'registry' | 'fleet'>, name: string): Registered {
+  const registry = d.registry;
   const entry = registry.get(name);
-  if (!entry) throw new StepError(`no machine ${name} in the registry${registry.setAside()}`);
-  if (!entry.record.ssh) throw new StepError(`the machine ${name} has no ssh destination in the registry`);
+  if (!entry) throw new StepError(`no machine ${name} in this list${registry.setAside()}`);
+  if (!entry.record.ssh) throw new StepError(noSshHint(registry, entry, d.fleet.home, d.fleet.profile));
   return entry as Registered;
 }
 
@@ -877,8 +878,8 @@ async function sameMachine(master: SshMaster, entry: Registered, d: Pick<HostDep
   });
 }
 
-const machineOutcome = (registry: MachineRegistry, name: string): Outcome<Registered> => {
-  const entry = need(registry, name);
+const machineOutcome = (d: Pick<HostDeps, 'registry' | 'fleet'>, name: string): Outcome<Registered> => {
+  const entry = need(d, name);
   return { value: entry, detail: `${entry.record.name} at ${entry.record.ssh}` };
 };
 
@@ -886,11 +887,11 @@ const machineOutcome = (registry: MachineRegistry, name: string): Outcome<Regist
 const removable = (name: string, d: HostDeps): Outcome<MachineEntry> => {
   const entry = d.registry.get(name);
   // without its record a fleet cannot upgrade or check the home it serves, and the far uninstall would stop that home and its robots
-  if (entry && servedHome(entry.id, d)) throw new StepError(`${name} is this fleet's home, so it stays listed here`, `bring the fleet back here first: svall${d.fleet.profile ? ` -p ${d.fleet.profile}` : ''} fleet home set local`);
+  if (entry && servedHome(entry.id, d)) throw new StepError(`${name} is this fleet's home, so it stays listed here`, `bring the fleet back here first: ${svallOf(d.fleet.profile, 'fleet home set local')}`);
   const dialing = entry && dialingFleet(entry.id, d.homedir);
   if (dialing?.unreadable) throw new StepError(`cannot read ${resolvePaths(dialing.home).workerFile}, which may name ${name}`, 'fix it');
   if (dialing && dialing.home !== d.fleet.home) throw new StepError(`${name} is the home of the fleet in ${dialing.home}, so it stays listed here and keeps running`, `bring the fleet in ${dialing.home} back here first: SVALL_HOME=${dialing.home} svall fleet home set local`);
-  return entry?.record.dial === 'worker' ? { value: entry, detail: `${name} dials in` } : machineOutcome(d.registry, name);
+  return entry?.record.dial === 'worker' ? { value: entry, detail: `${name} dials in` } : machineOutcome(d, name);
 };
 
 // a step's own words for what stopped a check, or that it could not be made, with what was said behind
@@ -913,7 +914,7 @@ async function joinSettled(machine: MachineId, d: Pick<HostDeps, 'joining'>, sin
 
 /** `svall host doctor`: the companion's own doctor plus what only the controller can check, each emitted as a step once found. */
 export async function doctorHost(name: string, d: HostDeps): Promise<HostReport> {
-  const entry = need(d.registry, name);
+  const entry = need(d, name);
   const since = Date.now();
   // a link that is down is retried now, so the rows read last find it up if the machine answers
   await d.refreshLinks();
@@ -984,7 +985,7 @@ export async function doctorHost(name: string, d: HostDeps): Promise<HostReport>
     try {
       far = await homeProbe(master);
       const n = entry.record.name;
-      found(far.home !== entry.record.home ? { name: 'home', status: 'fail', detail: `${far.home} there, ${entry.record.home} in the list of machines`, action: `${hostCmd(d)} remove ${n}, then ${hostCmd(d)} add again` }
+      found(far.home !== entry.record.home ? { name: 'home', status: 'fail', detail: `${far.home} there, ${entry.record.home} in this list`, action: `${hostCmd(d)} remove ${n}, then ${hostCmd(d)} add again` }
         : { name: 'home', status: 'ok', detail: far.home });
     } catch (err) { found(failed('home', err)); }
     if (far && !checks.some((c) => c.name === 'linger')) {
@@ -1045,7 +1046,7 @@ export function upgradeHost(asked: string, o: { release?: string; allowUnsigned?
   const lock = machineLock();
   return flow(d.emit, async (run) => {
     const entry = await run.step('machine', async () => {
-      const out = machineOutcome(d.registry, asked);
+      const out = machineOutcome(d, asked);
       mayActOn(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;
@@ -1153,7 +1154,7 @@ export function rollbackHost(name: string, o: { to?: string }, d: HostDeps): Pro
   const lock = machineLock();
   return flow(d.emit, async (run) => {
     const entry = await run.step('machine', async () => {
-      const out = machineOutcome(d.registry, name);
+      const out = machineOutcome(d, name);
       servedHome(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;
@@ -1212,15 +1213,15 @@ function fleetHomes(homedir: string): string[] {
 function svallFor(home: string, homedir: string, args: string): string {
   const profile = profileOf(home, homedir);
   if (profile !== PRIVATE && !isProfileName(profile)) return `SVALL_HOME=${shq(home)} svall ${args}`;
-  return `svall ${profile === PRIVATE ? '' : `-p ${profile} `}${args}`;
+  return svallOf(profile === PRIVATE ? undefined : profile, args);
 }
 
 // a host command for this run's fleet, by the -p it was run with
-const hostCmd = (d: Pick<HostDeps, 'fleet'>): string => `svall ${d.fleet.profile ? `-p ${d.fleet.profile} ` : ''}host`;
+const hostCmd = (d: Pick<HostDeps, 'fleet'>): string => svallOf(d.fleet.profile, 'host');
 
 // this run's fleet by the -p it was run with, any other by its home
 const svallAt = (home: string, d: HostDeps, args: string): string =>
-  (home === d.fleet.home ? `svall ${d.fleet.profile ? `-p ${d.fleet.profile} ` : ''}${args}` : svallFor(home, d.homedir, args));
+  (home === d.fleet.home ? svallOf(d.fleet.profile, args) : svallFor(home, d.homedir, args));
 
 /** Refuses while a robot of a fleet here runs on the machine or is moving to it, which an uninstall there would strand. */
 function placedOn(entry: MachineEntry, d: HostDeps): void {
@@ -1248,7 +1249,7 @@ function placedOn(entry: MachineEntry, d: HostDeps): void {
  * unticks every field of it.
  */
 export async function consentHost(name: string, o: { item: string; on: boolean; fields?: string[] }, d: HostDeps): Promise<SetupRow[]> {
-  const entry = need(d.registry, name);
+  const entry = need(d, name);
   if (o.fields && !o.on) throw new StepError('off takes every key of the item; drop --field');
   const listed = (await d.setupRows(entry.id, 0)).find((r) => r.tick?.item === o.item)?.tick?.fields;
   if (!listed) throw new StepError(`${name} has no agent setup item ${o.item}; ${hostCmd(d)} doctor ${name} --all lists them`);
@@ -1338,7 +1339,7 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
         const r = await master.run([shq(exe), 'uninstall'], { timeoutMs: UNINSTALL_TIMEOUT });
         // ssh ended by the timeout exits as one whose connection went away
         if (r.code === 255 || r.code === null) {
-          throw new StepError('did not finish', `it may still finish there: try again in a few minutes; ${hostCmd(d)} remove ${name} --forget drops the route and leaves the machine as it is`,
+          throw new StepError('did not finish', `it may still finish there: try again in a few minutes; ${hostCmd(d)} remove ${name} --forget drops it from this list and leaves the machine as it is`,
             undefined, undefined, `ssh ${ssh} svall uninstall exited ${r.code ?? `on ${r.signal}`}: ${r.stderr.trim().slice(0, 400) || 'no output'}`);
         }
         if (r.code === 126 || r.code === 127) {
@@ -1346,8 +1347,8 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
           if (left.code === 0 && left.stdout.includes(`"${entry.id}"`)) return { value: [], detail: 'Svall was already gone' };
         }
         if (r.code !== 0) {
-          throw new StepError('stopped with an error', `${onThere(ssh, 'svall uninstall')} and see what stops it; ${hostCmd(d)} remove ${name} --forget drops the route and leaves the machine as it is`,
-            undefined, undefined, `svall uninstall exited ${r.code} on ${ssh}: ${r.stderr.trim().slice(0, 400) || 'no output'}`);
+          throw new StepError('stopped with an error', `${onThere(ssh, 'finish the uninstall by hand if Svall is gone, or run svall uninstall again if it is still installed')}; once finished, ${hostCmd(d)} remove ${name} --forget`,
+            undefined, undefined, `svall uninstall exited ${r.code} on ${ssh}: ${r.stderr.trim() || 'no output'}`);
         }
         // its last line can name a command for that machine, such as the rm -rf of the fleets it kept
         const lines = r.stdout.trim().split('\n');

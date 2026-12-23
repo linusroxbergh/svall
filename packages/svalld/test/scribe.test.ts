@@ -653,6 +653,39 @@ describe('Scribe, swept', () => {
   });
 });
 
+describe('a pass over a session that ends', () => {
+  it.each([false, true])('leaves no cache entry after the robot closes (failed: %s)', async (failed) => {
+    let finish!: () => void;
+    const w = world(() => new Promise<string>((resolve, reject) => {
+      finish = () => failed ? reject(new Error('late failure')) : resolve(JSON.stringify({ note: 'late' }));
+    }));
+    w.island('i1');
+    w.robot('a');
+    w.scribe.tick();
+    await settle();
+    w.store.update((d) => { delete d.robots.a; });
+    w.scribe.forget('a');
+    finish();
+    await w.scribe.settled();
+    expect(w.scribe['seen'].has('a')).toBe(false);
+  });
+
+  it('discards the remote answer when the session changes', async () => {
+    const w = world(answer({}));
+    w.island('i1');
+    w.robot('a');
+    let finish!: (p: FarPass) => void;
+    const scribe = new Scribe({ store: w.store, log: silentLogger, brief: renderBrief, run: async () => '{}',
+      runsHere: () => false, far: () => new Promise((r) => { finish = r; }) });
+    const sweeping = scribe.sweep({ names: true });
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    w.store.update((d) => { d.robots.a.agent!.sessionId = 'new'; });
+    finish({ answer: { name: { value: 'old session name', reason: 'generated' } }, evidence: '' });
+    await sweeping;
+    expect(w.store.state.robots.a.name).toBe('golden heron');
+  });
+});
+
 describe('Scribe.stop', () => {
   it('aborts the pass running, writes nothing it answers after, and starts no more', async () => {
     let answer!: (text: string) => void;

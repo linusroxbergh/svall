@@ -67,7 +67,7 @@ beforeEach(() => {
 afterEach(() => { disarmCrash(); cleanHomes(); });
 afterAll(() => { expect(POINTS_OF.driver.filter((p) => !crashesFired().has(p))).toEqual([]); });
 
-function outDeps(far: (line: string, input?: string) => { code: number; stdout: string; stderr?: string } | Promise<{ code: number; stdout: string; stderr?: string }>, o: Parameters<typeof daemon>[0] = {}, serves: object = { role: 'worker', worker: { fleetId: FLEET } }) {
+function outDeps(far: (line: string, input?: string) => { code: number; stdout: string; stderr?: string } | Promise<{ code: number; stdout: string; stderr?: string }>, o: Parameters<typeof daemon>[0] = {}, serves: object = { role: 'worker', worker: { fleetId: FLEET, homeMachineId: machineId() } }) {
   const registry = MachineRegistry.load();
   const entryId = STUDIO;
   registry.put(entryId, STUDIO_RECORD as never);
@@ -234,11 +234,18 @@ describe('fleet home set <machine>: its steps as NDJSON', () => {
     expect(called.some((c) => c.method === 'fleet.thaw')).toBe(false);
   });
 
+  it('names the fleet in the retry and abort hints for a named fleet', async () => {
+    const { deps } = outDeps((line) => answer(line.includes('--stage') ? { status: 'pending', phase: 'staged' } : { status: 'pending', phase: 'rolledback' }));
+    deps.target = { ...deps.target, name: 'work', managed: true };
+    await moveHomeOut('studio', deps);
+    expect(failed()?.action).toBe('svall -p work fleet home abort, or svall -p work fleet home retry');
+  });
+
   it('no machine by that name refuses before anything, as a failure and not a move that went well', async () => {
     const { deps, called } = outDeps(happy);
     const out = await moveHomeOut('nowhere', deps);
     expect(out.result).toBe('actions');
-    expect(failed()).toMatchObject({ step: 'check', detail: 'no machine nowhere with an ssh destination in the registry' });
+    expect(failed()).toMatchObject({ step: 'check', detail: 'no machine nowhere with an ssh destination in this list' });
     expect(called).toEqual([]);
   });
 
@@ -290,6 +297,15 @@ describe('fleet home set <machine>: its steps as NDJSON', () => {
     const { deps, called } = outDeps((line) => { lines.push(line); return happy(line); }, {}, serves);
     await moveHomeOut('studio', deps);
     expect(failed()).toMatchObject({ step: 'check', detail: 'studio does not serve this fleet' });
+    expect(called.some((c) => c.method === 'fleet.freeze')).toBe(false);
+    expect(lines.some((l) => l.includes('--stage'))).toBe(false);
+  });
+
+  it('a folder serving the same fleet under another home stops the move at its check', async () => {
+    const lines: string[] = [];
+    const { deps, called } = outDeps((line) => { lines.push(line); return happy(line); }, {}, { role: 'worker', worker: { fleetId: FLEET, homeMachineId: STUDIO } });
+    await moveHomeOut('studio', deps);
+    expect(failed()).toMatchObject({ step: 'check', detail: 'studio serves this fleet under another home' });
     expect(called.some((c) => c.method === 'fleet.freeze')).toBe(false);
     expect(lines.some((l) => l.includes('--stage'))).toBe(false);
   });
@@ -653,6 +669,16 @@ describe('fleet home retry', () => {
     putMarker(resolvePaths(home), marker(false));
     const out = await resumeHome(deps);
     expect(out.actions).toEqual(['svall fleet home retry on studio']);
+  });
+
+  it('names the destination fleet when the other machine holds the move', async () => {
+    const { deps } = outDeps(() => answer({ status: 'done' }), { abort: { moving: { id: 'hm_abcdefghij', to: STUDIO, name: 'studio', asks: false } } });
+    deps.target = { ...deps.target, name: 'work', managed: true };
+    const paths = resolvePaths(home);
+    fs.writeFileSync(paths.workersFile, JSON.stringify({ [STUDIO]: { token: 'a'.repeat(48), addedAt: 1, profile: 'other' } }));
+    putMarker(paths, marker(false));
+    expect((await resumeHome(deps)).actions).toEqual(['svall -p other fleet home retry on studio']);
+    expect((await abortHome(deps)).actions).toEqual(['svall -p other fleet home abort on studio']);
   });
 
   it('a far machine that does not answer leaves this home frozen, saying so', async () => {

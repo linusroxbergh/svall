@@ -5,7 +5,7 @@ import { lazy } from './lazy.js';
 export function workerCommands(target: () => Target): Command {
   const run = lazy(() => import('../commands/worker.js').then((m) => m.workerActions(target)));
   const cmd = new Command('worker').description('this machine as a worker of a home\'s fleet');
-  cmd.command('link').description('carry the home\'s link to this machine\'s svalld on stdin and stdout; the home runs it over ssh')
+  cmd.command('link', { hidden: true }).description('carry the home\'s link to this machine\'s svalld on stdin and stdout; the home runs it over ssh')
     .action(run('link'));
   cmd.command('enroll').description('serve the fleet of the home named, with the token read from stdin; its daemon restarts as a worker')
     .requiredOption('--home-machine <id>', 'the home\'s machine id')
