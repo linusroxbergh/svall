@@ -203,7 +203,6 @@ textarea.fld { padding-block: var(--sp-md); }
   :focus-visible { animation-name: ring-fade !important; }
   .kb-chip[data-busy="true"] svg, .move-spin { animation-name: spin !important; }
   .kc[data-arrived="true"] { animation-name: kc-arrive !important; }
-  .side .sec[data-lit] { animation-name: sec-lit !important; }
   /* a robot that needs you wears its attention ring still, half grown */
   [data-attention="true"] .sdot::after { transform: scale(calc(1 + var(--sp-sm) / var(--dot))); opacity: .35; }
 }
@@ -271,7 +270,7 @@ button.pill:hover { background: var(--fill-2); color: var(--ink); }
 .dtab > .ib { margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-md)) calc(-1 * var(--sp-sm)) 0; }
 /* a small button; in a settings or detail row it takes the row's control height, as the switches and steppers there do */
 .btn.sm { box-sizing: border-box; height: var(--ctl-md); padding: 0 var(--sp-lg); border-radius: var(--r-sm); font-size: var(--text-sm); font-weight: var(--w-medium); }
-:is(.row, .side-gap, .side-away, .var-field, .machine-acts, .host-step) .btn.sm { height: var(--ctl-sm); }
+:is(.row, .side-away, .var-field, .machine-acts, .host-step) .btn.sm { height: var(--ctl-sm); }
 
 .tour-keys { display: flex; flex-direction: column; gap: var(--sp-sm); margin: var(--sp-2xl) 0; }
 .tour-keys > div { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: var(--sp-2xl); }

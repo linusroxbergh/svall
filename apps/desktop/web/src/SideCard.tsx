@@ -13,7 +13,7 @@ import { MachineLine } from './indicators.js';
 import { Info } from './Info.js';
 import { keyTip } from './keys.js';
 import { ago, hintText } from './map/tokenText.js';
-import { OnMachine, TerminalThere, useCheck } from './OnMachine.js';
+import { SetupLink, TerminalThere, useCheck } from './OnMachine.js';
 import { buttonTry, fieldTry, useRefusal } from './frozen.js';
 import { answers, awayLine, frozenWhy, homeName, machineOf, robotMachine } from './placement.js';
 import { figureOf, figureUrl, stepFigure } from './portraits.js';
@@ -121,7 +121,12 @@ export function SideCard({ id }: { id: string }) {
           <button className="ib side-star" data-testid="side-star" aria-pressed={starred} data-tip={starred ? 'Unstar' : 'Star'}
             aria-label="Star" {...buttonTry(refuse)} onClick={() => setStar(deps(), id, !starred)}><Star on={starred} size="lg" /></button>
         </div>
-        {placed && <MachineLine name={placed} className="side-on" testid="side-machine" />}
+        {placed && (
+          <div className="side-runs">
+            <MachineLine name={placed} className="side-on" testid="side-machine" />
+            {c.machine && !onHome && !c.moving && !away && <SetupLink key={`${id}:${c.machine}:${c.placement?.generation}`} id={id} machine={c.machine} name={placed} />}
+          </div>
+        )}
         {placed && away && <AwayLine name={placed} id={c.machine} line={away} running={hostRunning} readOnly={readOnly} />}
         {c.repo && (
           <div className="side-branch" data-testid="side-branch">
@@ -134,7 +139,6 @@ export function SideCard({ id }: { id: string }) {
         {refuse && <span id={whyId} hidden>{refuse.why}</span>}
       </div>
       <div className="side-secs">
-        {placed && c.machine && !onHome && !c.moving && <OnMachine key={`${id}:${c.machine}:${c.placement?.generation}`} id={id} machine={c.machine} name={placed} away={away} />}
         <Section name="robot.note" title="Note" head={<Info id="robot-note">Sent to the agent when it starts; your change mid-session reaches it with your next prompt. The scribe fills it in until you write one.</Info>}>
           <FollowTextarea className="fld desc" rows={6} placeholder="What this robot is doing" key={`note-${id}`} value={c.note} {...fieldTry(refuse, whyId)} maxLength={ROBOT_NOTE_MAX} data-testid="side-note"
             onSave={(v) => (v !== c.note ? save({ note: v }) : undefined)} />
@@ -182,8 +186,6 @@ export function SideCard({ id }: { id: string }) {
             )}
             <LastActivity at={c.agent ? lastActive(c.agent) : c.shell.lastOutputAt} />
             {failed && <div className="row" data-testid="side-resume-error"><span>resume failed</span><div className="set-said" data-error><Said {...splitRaw(failed)} /></div></div>}
-            {/* the how waits in a tip, so the row stays one line */}
-            {placed && <div className="row" data-testid="side-dev-server"><span>dev server</span><b data-tip="Forward its port by hand to open it here">stays on {placed}</b></div>}
           </div>
         </Section>
       </div>

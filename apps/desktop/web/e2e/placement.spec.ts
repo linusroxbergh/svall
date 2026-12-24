@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { SetupRow } from '@svall/protocol';
-import { expect, nativeShell, receive, rewrite, sent, seed, test, unplace, VAULT, type Svall } from './fixtures.js';
+import { expect, nativeShell, rewrite, sent, seed, test, unplace, VAULT, type Svall } from './fixtures.js';
 
 test.afterEach(async ({ svall }) => { await unplace(svall); });
 
@@ -184,7 +184,7 @@ test('a move runs in its sheet, one line per step as it gets there, and a failur
   await expect(sheet.getByTestId('move-step-carry').locator('details')).toHaveCount(0);
 });
 
-test('a robot that lands on a machine says what of its agent setup is not there yet, and its card lists each with its way on', async ({ page, svall }) => {
+test('a robot that lands on a machine says what of its agent setup is not there yet, and its card counts it and opens the Machines panel on it', async ({ page, svall }) => {
   const rows: SetupRow[] = [
     {
       key: 'claude:mcp:linear', status: 'warn', detail: 'copied without its keys (env.LINEAR_API_KEY lin…90)', action: "copy linear's keys to linus-vault",
@@ -215,38 +215,19 @@ test('a robot that lands on a machine says what of its agent setup is not there 
   const toast = page.getByTestId('toast');
   await expect(toast).toContainText('ada is on linus-vault. 2 parts of its agent setup are not there yet.', { timeout: 15_000 });
   expect(asked).toContainEqual({ machine: VAULT, robot: id });
-  await toast.getByTestId('toast-action').click();
+  await page.getByTestId(`sb-robot-${id}`).click();
   const card = page.getByTestId('side-card');
-  // Show unfolds the section
-  await expect(card.getByTestId('sec-fold-robot.machine')).toHaveText('On linus-vault');
-  await expect(card.getByTestId('side-gap-claude:mcp:linear')).toHaveText("linear's LINEAR_API_KEY not copiedCopy key");
-  // with room, every row is whole: the other sections give way first
-  const body = card.locator('[data-section="robot.machine"] .sec-body');
-  const under = () => body.evaluate((el) => {
-    const edge = el.getBoundingClientRect().bottom;
-    return Math.max(...[...el.querySelectorAll('.side-gap')].map((r) => r.getBoundingClientRect().bottom - edge));
-  });
-  await expect.poll(under).toBeLessThanOrEqual(0.5);
-  await expect(body).not.toHaveAttribute('data-more', 'true');
-  // squeezed into its rows' words, it scrolls inside under a fade from the row its edge cuts, and the sections below it stay in the card;
-  // the details give way first, so it takes a shorter window than they need
-  await page.setViewportSize({ width: 1280, height: 560 });
-  await expect.poll(under).toBeGreaterThan(0.5);
-  await expect(body).toHaveAttribute('data-more', 'true');
-  await expect(body).toHaveAttribute('data-whole', 'cut');
-  expect(await body.evaluate((el) => getComputedStyle(el).maskImage)).toContain('gradient');
-  await expect(card.getByTestId('sec-fold-robot.details')).toBeInViewport({ ratio: 1 });
-  const secs = (await card.locator('.side-secs').boundingBox())!;
-  const details = (await card.locator('[data-section="robot.details"]').boundingBox())!;
-  expect(details.y + details.height).toBeLessThanOrEqual(secs.y + secs.height + 0.5);
-  await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  await expect(body).not.toHaveAttribute('data-more', 'true');
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await card.getByTestId('side-gap-terminal-oauth:claude:mcp:notion').click();
-  await expect.poll(async () => (await sent(page)).some((m) => m.type === 'host.list')).toBe(true);
-  await receive(page, { type: 'host.machines', machines: [{ name: 'linus-vault', id: VAULT, ssh: 'linus@vault', platform: 'linux' }] });
-  await expect.poll(async () => (await sent(page)).find((m) => m.type === 'term.show' && m.id === 'machine:linus-vault'))
-    .toMatchObject({ machine: { ssh: 'linus@vault', type: 'MCP_OAUTH_CALLBACK_PORT=3118 claude', forward: 3118 } });
+  await expect(card.locator('[data-section="robot.machine"]')).toHaveCount(0);
+  // the count ends the machine's line, on one row with it
+  const link = card.getByTestId('side-setup');
+  await expect(link).toHaveText('Agent setup · 2 missing');
+  const [line, count] = [(await card.getByTestId('side-machine').boundingBox())!, (await link.boundingBox())!];
+  expect(Math.abs((line.y + line.height / 2) - (count.y + count.height / 2))).toBeLessThanOrEqual(1);
+  expect(count.x).toBeGreaterThan(line.x + line.width);
+  await link.click();
+  await expect(page.getByTestId('host-machine')).toHaveText('Agent setup on linus-vault');
+  await expect(page.getByTestId('host-step-mirror:claude:mcp:linear')).toBeVisible();
+  expect((await sent(page)).some((m) => m.type === 'host.start')).toBe(false);
 });
 
 test('a placed robot keeps its Resources button', async ({ page, svall }) => {

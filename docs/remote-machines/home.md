@@ -51,7 +51,7 @@ file of studio's on the Resources shelf, Finder cannot reach the path, and a pat
 - **Finder**, **Show in Finder**, and opening a picture or PDF from a terminal are not offered. The card, the pane and the shelf say
   "on studio", and **Shell on studio** (on the shelf's foot, **Open terminal**) opens a terminal on that machine with a `cd` to the folder typed at the prompt. A file or folder in the
   robot's context does the same when you click it. A machine this Mac has no ssh to, such as another Mac, offers no terminal and says so.
-- **A dev server** the robot runs stays on its machine, as its card says. Forward the port by hand to open it in the app's browser.
+- **A dev server** the robot runs stays on its machine. Forward the port by hand to open it in the app's browser.
 - **Fleet config** in Settings opens studio's `fleet.json` in the shelf's editor, written on studio, through a link if the file is one. A file
   its daemon could not start on is refused, saying what in it is wrong, and so is another `id`, which would leave this window taking studio for
   a stranger. A save says that most of it takes effect when studio's daemon next starts. While studio does not answer the button is off, as

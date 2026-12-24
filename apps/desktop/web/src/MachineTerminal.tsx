@@ -10,9 +10,9 @@ const SHORT = 48;
 
 /** A terminal on the machine over its own ssh, `run` typed at its prompt and `forward` the port its login waits on there;
  * `asked` the command as asked for, before a far home wraps it in its own ssh, `why` what it is for, and `on` the machine it runs on;
- * `onEnd` once the user is done with it or its shell exits, `back` when that goes back to the machine's checks. */
+ * `onEnd` once the user is done with it or its shell exits, `back` what that goes back to do, when it goes back to the panel. */
 export function MachineTerminal({ name, on = name, ssh, run, asked, why, forward: port, back, onEnd }: {
-  name: string; on?: string; ssh: string; run?: string; asked?: string; why?: string; forward?: number; back: boolean; onEnd: () => void;
+  name: string; on?: string; ssh: string; run?: string; asked?: string; why?: string; forward?: number; back?: string; onEnd: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState<string>();
@@ -85,7 +85,7 @@ export function MachineTerminal({ name, on = name, ssh, run, asked, why, forward
       )}
       <div ref={ref} className="host-term-surface" data-testid="host-terminal-surface" />
       <div className="acts">
-        <button className="btn" data-testid="host-terminal-done" data-tip={back ? 'Close the terminal and check the machine again' : 'Close the terminal'} onClick={onEnd}>{failed ? 'Close' : 'Done'}</button>
+        <button className="btn" data-testid="host-terminal-done" data-tip={back ? `Close the terminal and ${back}` : 'Close the terminal'} onClick={onEnd}>{failed ? 'Close' : 'Done'}</button>
       </div>
     </div>
   );

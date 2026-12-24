@@ -136,7 +136,7 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
   );
 }
 
-/** The foot of a run: Stop while it runs; then its verdict, the way on first and the way out after it. `edit`: an add not made, asked again. */
+/** The foot of a run: Stop while it runs; then its verdict, the way on first and the way out after it; an agent setup read with no check has no verdict. `edit`: an add not made, asked again. */
 function Outcome({ run, edit, asking }: { run: HostRun; edit(): void; asking?: boolean }) {
   const fleet = useApp((s) => s.fleet);
   if (run.running) {
@@ -149,8 +149,18 @@ function Outcome({ run, edit, asking }: { run: HostRun; edit(): void; asking?: b
       </div>
     );
   }
-  const told = outcomeOf(run, fleet);
   const name = run.args.name;
+  if (run.setup) {
+    return (
+      <div className="host-foot" data-testid="host-outcome">
+        <div className="acts">
+          <button className="btn" data-testid="machine-doctor" onClick={() => startHost('doctor', { name, ...farId(run.args) })}>Check again</button>
+          <button className="btn pri" data-testid="host-done" onClick={() => app.store.getState().toggleHost(false)}>Done</button>
+        </div>
+      </div>
+    );
+  }
+  const told = outcomeOf(run, fleet);
   // an add that went through while its limits are asked above is added, not yet done
   const waiting = asking && told.done;
   const o = waiting ? { text: `${name} is added` } : told;
@@ -192,7 +202,7 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
   const terminal = useLoginTerminal(row.step, opener);
   const name = run.args.name;
   // the run's own far id, as this Mac's registry may give its name to another machine
-  const id = useApp((s) => run.args.id ?? s.machines?.find((m) => m.name === name)?.id);
+  const id = useApp((s) => run.setup ?? run.args.id ?? s.machines?.find((m) => m.name === name)?.id);
   const home = useApp(homeOf);
   // the tick asked for while svalld pushes it, and the agent update under way, as which agents on which machine
   const [asked, setAsked] = useState<boolean>();
@@ -392,7 +402,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   const unchecked = fine.filter((s) => s.status === 'skip' && s.detail === 'not checked').length;
   // rows that act on the machine wait for this Mac's list to name it, as an add's do until the list is read again
   const waits = (s: HostStep) => !!s.tick || !!(s.run && updatesIn(s.run)) || !!updatesHere(`${s.detail ?? ''}; ${s.action ?? ''}`);
-  const unlisted = useApp((s) => !run.running && !run.args.id && !s.machines?.some((m) => m.name === name)) && run.steps.some(waits);
+  const unlisted = useApp((s) => !run.running && !run.setup && !run.args.id && !s.machines?.some((m) => m.name === name)) && run.steps.some(waits);
   const setup = run.steps.filter(isSetup);
   // a row set up from here stays in sight until the machine is checked again: a run's args stay with it as its rows change
   const listed = useRef<{ of?: HostArgs; steps: Set<string> }>({ steps: new Set() });
@@ -403,11 +413,69 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   const rest = setup.filter((s) => !there.includes(s));
   const left = [...rest.filter((s) => !asideStep(s)), ...rest.filter(asideStep)];
   const gaps = setup.filter((s) => s.gap && !asideStep(s)).length;
+  // opened on a robot's agent setup: the rows its agents and folders read lead, under its name
+  const robot = useApp((s) => (s.hostRobot && Object.hasOwn(s.fleet.robots, s.hostRobot) ? s.fleet.robots[s.hostRobot] : undefined));
+  const [own, setOwn] = useState<Set<string>>();
+  useEffect(() => {
+    setOwn(undefined);
+    if (!robot?.machine) return;
+    let live = true;
+    app.api().call('machines.setup', { machine: robot.machine, robot: robot.id })
+      .then(({ rows }) => { if (live) setOwn(new Set(rows.map((r) => rowToStep(r).step))); }, () => {});
+    return () => { live = false; };
+  }, [robot?.id, robot?.machine]);
+  // read again each time the list shows, as after a terminal there, and once more when a change answered meanwhile
+  const [failed, setFailed] = useState<string>();
+  const [read, setRead] = useState(false);
+  useEffect(() => {
+    setFailed(undefined);
+    setRead(false);
+    if (!run.setup) return;
+    const machine = run.setup;
+    let live = true;
+    const read = () => {
+      const { host } = app.store.getState();
+      app.api().call('machines.setup', { machine }).then(({ rows }) => {
+        if (!live) return;
+        if (app.store.getState().host === host) { app.store.getState().hostRows(rows.map(rowToStep)); setRead(true); } else read();
+      }, (e: Error) => { if (live) setFailed(plainStep(e.message, machineNames(app.store.getState().machines))); });
+    };
+    read();
+    return () => { live = false; };
+  }, [run.setup, run.args]);
+  const mine = robot && own ? left.filter((s) => own.has(s.step)) : [];
+  const others = left.filter((s) => !mine.includes(s));
+  const forRobot = robot && own && ` · ${mine.filter((s) => s.gap && !asideStep(s)).length || 'none'} for ${robot.name}`;
   // keyed by its place in the run, so a row keeps its update under way as the folds open and shut
   const row = (r: HostStep) => <Row key={`${r.step}-${run.steps.indexOf(r)}`} row={r} run={run} terminal={terminal} />;
   const flip = (k: keyof Open) => () => unfold({ ...open, [k]: !open[k] });
+  const setupRows = setup.length > 0 && (
+    <div className="host-phase host-setup-rows">
+      <div className="host-fold">
+        <Fold open={open.setup} testid="host-setup-fold" flip={flip('setup')}>Your agent setup · {gaps ? `${gaps} not on ${name} yet` : 'all there'}{forRobot}</Fold>
+        <Info id="host-setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
+      </div>
+      {open.setup && (
+        <div className="host-folded">
+          {mine.length > 0 ? (
+            <>
+              <div className="host-phase"><div className="kicker" data-testid="host-setup-for">For {robot?.name}</div>{mine.map(row)}</div>
+              {others.length > 0 && <div className="host-phase"><div className="kicker" data-testid="host-setup-rest">Other agents and projects</div>{others.map(row)}</div>}
+            </>
+          ) : left.map(row)}
+          {/* what is there folds under its own line only below what is not */}
+          {left.length > 0 && there.length > 0 && <Fold open={open.there} testid="host-setup-there" flip={flip('there')}>{there.length} already there</Fold>}
+          {(open.there || !left.length) && there.map(row)}
+        </div>
+      )}
+    </div>
+  );
   return (
     <div className="host-steps" data-testid="host-steps">
+      {failed ? <div role="alert" data-testid="host-setup-failed"><Said {...splitRaw(failed)} /></div>
+        : run.setup && !setup.length && (read ? <div className="set-note" data-testid="host-setup-none">None of your agent setup is listed for {name}.</div>
+          : <div className="set-note" data-testid="host-setup-reading"><span className="move-spin" />Reading {name}&apos;s agent setup…</div>)}
+      {robot && setupRows}
       {unlisted && <span className="modal-sub" data-testid="host-unlisted">Check again to list {name} here; Update and the copy boxes work after that.</span>}
       {todo.length > 0 && <div className="host-phase">{todo.map(row)}</div>}
       {now && (
@@ -434,22 +502,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
           )}
         </div>
       )}
-      {setup.length > 0 && (
-        <div className="host-phase host-setup-rows">
-          <div className="host-fold">
-            <Fold open={open.setup} testid="host-setup-fold" flip={flip('setup')}>Your agent setup · {gaps ? `${gaps} not on ${name} yet` : 'all there'}</Fold>
-            <Info id="host-setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
-          </div>
-          {open.setup && (
-            <div className="host-folded">
-              {left.map(row)}
-              {/* what is there folds under its own line only below what is not */}
-              {left.length > 0 && there.length > 0 && <Fold open={open.there} testid="host-setup-there" flip={flip('there')}>{there.length} already there</Fold>}
-              {(open.there || !left.length) && there.map(row)}
-            </div>
-          )}
-        </div>
-      )}
+      {!robot && setupRows}
     </div>
   );
 }
@@ -553,6 +606,7 @@ export function HostSetup() {
 
   useEffect(() => {
     if (!open) { unfold(SHUT); edit(undefined); setLimitsSet(undefined); return; }
+    if (app.store.getState().hostRobot) unfold({ ...SHUT, setup: true });
     // a terminal there holds the keys, and a focused button would take its Return
     if (!app.store.getState().hostTerminal) shut.current?.focus();
     const key = (e: KeyboardEvent) => {
@@ -564,6 +618,8 @@ export function HostSetup() {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [open]);
+  // opened on an agent setup over the open panel too
+  useEffect(() => { if (host?.setup) unfold({ ...SHUT, setup: true }); }, [host?.setup, host?.args]);
 
   if (!open) return null;
   const running = run?.running ?? false;
@@ -576,12 +632,12 @@ export function HostSetup() {
   const term = terminal && machine && ssh;
   // the machine the terminal's command runs on: the home for its own login's fix, else the machine the sheet is about
   const at = homeSsh && terminal?.bare ? homeLabel ?? machine : machine;
-  // a terminal opened from the panel goes back to its checks, which look again at the logins and fixes made there; one
+  // a terminal opened from the panel goes back to its checks or its agent setup, which look again at the logins and fixes made there; one
   // opened from elsewhere closes the panel, back to where it was opened
   const ended = () => {
     if (!terminal?.fromPanel) { app.store.getState().toggleHost(false); return; }
     app.store.getState().closeHostTerminal();
-    if (known && machine && !running) startHost('doctor', { name: machine, ...(shown && farId(shown.args)) });
+    if (known && machine && !running && !shown?.setup) startHost('doctor', { name: machine, ...(shown && farId(shown.args)) });
   };
   const close = () => {
     if (term) ended();
@@ -595,6 +651,7 @@ export function HostSetup() {
     : confirm ? `${confirm.forget ? 'Forget' : 'Remove'} ${confirm.name}`
     : !shown ? machine
     : adding ? `Add ${name}`
+    : shown.setup ? `Agent setup on ${name}`
     : TITLED.has(shown.op) ? `${shown.args.forget ? 'Forget' : OP_TITLE[shown.op]} ${name}`
     : name;
   const menu = !!machine && !term && !form && !confirm && !adding && !gone && (!shown || shown.args.name === machine);
@@ -611,7 +668,7 @@ export function HostSetup() {
         </div>
         {term ? (
           <div className="host-body">
-            <MachineTerminal name={machine} on={at} ssh={homeSsh ?? ssh} run={typed} asked={terminal.run} why={terminal.why} forward={forward} back={!!terminal.fromPanel && known} onEnd={ended} />
+            <MachineTerminal name={machine} on={at} ssh={homeSsh ?? ssh} run={typed} asked={terminal.run} why={terminal.why} forward={forward} back={!terminal.fromPanel ? undefined : shown?.setup ? 'read the agent setup again' : known ? 'check the machine again' : undefined} onEnd={ended} />
           </div>
         ) : form ? <AddForm key={machine ?? ''} from={editing?.args} /> : confirm ? (
           <>

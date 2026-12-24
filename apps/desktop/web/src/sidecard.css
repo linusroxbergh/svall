@@ -14,13 +14,8 @@
 /* one that holds only a one-line note is as tall as the note, at the gap every section keeps */
 .side .sec:has(> .sec-body > .set-note:only-child) { min-height: auto; }
 .side .sec[data-fit="true"] { flex-shrink: 1000; }
-/* a placed robot's gaps each carry their way on, so the other fitted sections give way before it; the details the card ends on
-   give way after the rest */
-.side .sec[data-section="robot.machine"][data-fit="true"] { flex-shrink: 1; }
+/* the details the card ends on give way after the rest */
 .side .sec[data-section="robot.details"][data-fit="true"] { flex-shrink: 100; }
-/* the section the window leads the eye to glows once, as a robot arriving on the board does */
-.side .sec[data-lit] { border-radius: var(--r-sm); animation: sec-lit var(--dur-arrive) var(--ease-out); }
-@keyframes sec-lit { 0%, 35% { background: color-mix(in srgb, var(--sand) 22%, transparent); box-shadow: 0 0 0 var(--sp-sm) color-mix(in srgb, var(--sand) 22%, transparent); } }
 .sec-body:empty { display: none; }
 .sec-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: var(--sp-sm); }
 /* a squeezed section's cut edge fades while more of it lies below */
@@ -57,9 +52,11 @@
 .side-link { cursor: pointer; color: var(--ink); }
 .side-started-status { display: inline-flex; align-items: center; gap: var(--sp-sm); }
 .side-held-acts { display: flex; flex: none; gap: var(--sp-xs); }
-/* a robot on a worker: the machine it runs on */
+/* a robot on a worker: the machine it runs on, and at the line's end how much of its agent setup is not there */
+.side-runs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--sp-md); }
 .side-on { gap: var(--sp-sm); font-size: var(--text-sm); }
 .side-on b { font-weight: var(--w-semibold); }
+.side-setup { display: inline-flex; flex: none; align-items: center; gap: var(--sp-xs); min-height: var(--ctl-sm); color: var(--ink-3); font-size: var(--text-sm); }
 /* a robot whose worker this Mac has lost: why, and the run that tells more */
 .side-away { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-sm); color: var(--ink-3); font-size: var(--text-sm); }
 .side-away small { display: block; font-size: inherit; }
@@ -129,15 +126,6 @@
 .side .row b.mono { font-size: var(--text-xs); }
 .side .row .meter { flex: 1; margin: 0; }
 .side .row .meter > b { color: var(--ink); font-weight: var(--w-medium); }
-/* what will not work on a placed robot's machine: its words wrap beside the one button that sets it up */
-.side-gap { display: flex; align-items: center; gap: var(--sp-md); padding: var(--sp-xs) 0; font-size: var(--text-sm); color: var(--ink-3); }
-.side-gap > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.side-gap b { font-weight: var(--w-medium); color: var(--ink); }
-.side-gap em { display: block; color: var(--ink-2); }
-.side-gap .btn { flex: none; white-space: nowrap; }
-.side-gap { flex-wrap: wrap; }
-.side-gap .var-field { flex-basis: 100%; }
-.side-gap .var-field .fld { flex: 1; width: auto; min-width: 0; }
 .side-docs-new { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-xs); padding: 0; border: 0; background: none;
   font-size: var(--text-sm); font-weight: var(--w-medium); color: var(--ink-cool); cursor: pointer; }
 .side-docs-new:hover { background: none; color: var(--ink); }

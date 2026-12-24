@@ -1,6 +1,6 @@
-import { aside, MachineRecord, notNeeded, tierOf, type FleetAgents, type SetupRow, type Tier } from '@svall/protocol';
-import type { HostArgs, HostOp, HostStep, MachineRow } from './bridge.js';
-import type { AppState } from './store/index.js';
+import { aside, MachineRecord, notNeeded, tierOf, type FleetAgents, type MachineId, type SetupRow, type Tier } from '@svall/protocol';
+import type { Bridge, HostArgs, HostOp, HostStep, MachineRow } from './bridge.js';
+import type { AppState, AppStore } from './store/index.js';
 
 export { keyLabel, keyMask } from '@svall/protocol';
 
@@ -117,9 +117,10 @@ export function groupSteps(steps: HostStep[], machine: string): PhaseRows[] {
 
 /**
  * One `svall host <op>` the page is watching: its steps so far, and the code it ended with. `panel`: the machines panel started
- * it, so no sheet or banner says how it ends; `stopped`: Stop was pressed while it ran.
+ * it, so no sheet or banner says how it ends; `stopped`: Stop was pressed while it ran; `setup`: no check was made, its steps
+ * are that machine's agent setup as svalld answers it.
  */
-export type HostRun = { op: HostOp; args: HostArgs; steps: HostStep[]; running: boolean; code?: number; panel?: true; stopped?: true };
+export type HostRun = { op: HostOp; args: HostArgs; steps: HostStep[]; running: boolean; code?: number; panel?: true; stopped?: true; setup?: MachineId };
 
 export const beginRun = (op: HostOp, args: HostArgs): HostRun => ({ op, args, steps: [], running: true });
 
@@ -261,6 +262,20 @@ export const busyLine = ({ host, machines }: Pick<AppState, 'host' | 'machines'>
   const doing = runningLine({ op: host.op, args: { ...host.args, name } }).slice(0, -1);
   return `${doing}; wait for it to end${STOPPABLE.has(host.op) ? ', or stop it' : ''}`;
 };
+
+/** Runs one `svall host …` in the shell, and has the panel follow it; none while another runs, as the shell runs one at a time. */
+export function runHost(o: { store: AppStore; bridge: Pick<Bridge, 'send'> }, op: HostOp, args: HostArgs): boolean {
+  const s = o.store.getState();
+  const busy = busyLine(s);
+  if (busy) {
+    s.showToast(busy);
+    return false;
+  }
+  s.hostStarted(op, args);
+  const { id, ...named } = args;
+  o.bridge.send({ type: 'host.start', op, args: id ? { ...named, name: id } : named });
+  return true;
+}
 
 /** `done`: the run did what it was for and left nothing to fix; `failed`: it did not finish; `next`: the one step the sheet offers; `raw`: what the line rests on, behind details. */
 export type RunOutcome = { text: string; raw?: string; done?: true; failed?: true; next?: 'rollback' };

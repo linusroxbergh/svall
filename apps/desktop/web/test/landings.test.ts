@@ -20,24 +20,37 @@ describe('a robot landing on a worker', () => {
   const setup = (rows: SetupRow[]) => {
     const store = createAppStore();
     const call = vi.fn((_method: string, _params: unknown) => Promise.resolve({ rows }));
-    followLandings({ store, api: () => ({ call }) as never });
+    const send = vi.fn();
+    followLandings({ store, api: () => ({ call }) as never, bridge: { send } });
     store.getState().setFleet(moving);
-    return { store, call };
+    return { store, call, send };
   };
 
-  it('says how many parts of its agent setup are not there yet, and Show opens its card', async () => {
+  it('says how many parts of its agent setup are not there yet, and Show opens the Machines panel on them', async () => {
     const chrome: SetupRow = { key: 'maconly:claude:chrome', status: 'skip', detail: 'd', gap: { name: 'chrome', what: 'runs only on a Mac' } };
-    const { store, call } = setup([linear, notion, { key: 'var:X', status: 'ok', detail: 'X is set on vault' }, chrome]);
+    const { store, call, send } = setup([linear, notion, { key: 'var:X', status: 'ok', detail: 'X is set on vault' }, chrome]);
     store.getState().setFleet(landed);
     await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
     expect(call).toHaveBeenCalledWith('machines.setup', { machine: VAULT, robot: 'c1' });
     expect(store.getState().toast).toMatchObject({ text: 'c1 is on vault. 2 parts of its agent setup are not there yet.', tone: 'ok', action: { label: 'Show' } });
-    // the card out though it was put away, its section unfolded and lit
-    store.getState().toggleSideCard(false);
+    // the agent setup as svalld holds it, with no check of the machine
     store.getState().toast!.action!.run();
-    expect([store.getState().selectedId, store.getState().sideCardOpen]).toEqual(['c1', true]);
-    expect(store.getState().sections['robot.machine']).toMatchObject({ shut: false });
-    expect(store.getState().lit).toBe('robot.machine');
+    expect(send.mock.calls).toEqual([[{ type: 'host.list' }]]);
+    expect(store.getState().host).toEqual({ op: 'doctor', args: { name: 'vault' }, steps: [], running: false, setup: VAULT });
+    expect([store.getState().hostOpen, store.getState().hostMachine, store.getState().hostRobot]).toEqual([true, 'vault', 'c1']);
+    // with the robot that landed selected under it
+    expect(store.getState().selectedId).toBe('c1');
+  });
+
+  it('Show opens nothing while another machine run holds the panel, and says which', async () => {
+    const { store, send } = setup([linear]);
+    store.getState().setFleet(landed);
+    await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
+    store.getState().hostStarted('upgrade', { name: 'studio' });
+    store.getState().toast!.action!.run();
+    expect(send).not.toHaveBeenCalled();
+    expect(store.getState().hostOpen).toBe(false);
+    expect(store.getState().toast?.text).toContain('wait for it to end');
   });
 
   it('says this Mac for one landing on the worker the window is on', async () => {
@@ -46,6 +59,18 @@ describe('a robot landing on a worker', () => {
     store.getState().setFleet(landed);
     await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
     expect(store.getState().toast?.text).toBe('c1 is on this Mac. 1 part of its agent setup is not there yet.');
+    // which has no panel of its own to show
+    expect(store.getState().toast?.action).toBeUndefined();
+  });
+
+  it('Show leaves a terminal open in the Machines panel alone, and says to close it', async () => {
+    const { store } = setup([linear]);
+    store.getState().setFleet(landed);
+    await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
+    store.getState().openHostTerminal('studio', 'claude');
+    store.getState().toast!.action!.run();
+    expect([store.getState().hostMachine, store.getState().hostTerminal, store.getState().hostRobot]).toEqual(['studio', { run: 'claude' }, undefined]);
+    expect(store.getState().toast?.text).toBe('Close the terminal on studio first');
   });
 
   it("says nothing while that robot's move sheet is open, whose done line says it", async () => {

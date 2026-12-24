@@ -19,6 +19,8 @@ export type HostState = {
   hostOpen: boolean;
   // the machine the panel opens on, when what opened it named one
   hostMachine?: string;
+  // the robot whose agent setup the panel opens on: unfolded and first, its own rows leading
+  hostRobot?: string;
   // the removal the user is being asked about before it runs: uninstalling there, or only forgetting the route
   hostConfirm?: HostConfirm;
   // the move of the fleet's home the sheet is asking about: to a worker, or back to this Mac
@@ -41,10 +43,12 @@ export type HostState = {
 export type HomeSheetAsk = { to: MachineId; name: string; back: boolean };
 
 export type HostActions = {
-  toggleHost(open?: boolean, machine?: string): void;
+  toggleHost(open?: boolean, machine?: string, robot?: string): void;
   openHostTerminal(machine: string, run?: string, forward?: number, bare?: boolean, why?: string): void;
   closeHostTerminal(): void;
   hostStarted(op: HostOp, args: HostArgs): void;
+  // the panel follows a machine's agent setup, read from svalld with no run
+  hostSetup(args: HostArgs, machine: MachineId): void;
   hostStep(op: HostOp, event: HostStep): void;
   hostStopping(): void;
   // a run of the panel's that ends with the panel shut, on another machine or on a terminal, says so in a toast
@@ -65,15 +69,16 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
   host: undefined,
   hostOpen: false,
   hostMachine: undefined,
+  hostRobot: undefined,
   hostConfirm: undefined,
   homeSheet: undefined,
   homeMove: undefined,
   hostTerminal: undefined,
   machines: undefined,
   machinesError: undefined,
-  toggleHost: (open, machine) => set((s) => {
+  toggleHost: (open, machine, robot) => set((s) => {
     const next = open ?? !s.hostOpen;
-    return { hostOpen: next, hostConfirm: next ? s.hostConfirm : undefined, hostMachine: next ? machine : undefined, hostTerminal: undefined };
+    return { hostOpen: next, hostConfirm: next ? s.hostConfirm : undefined, hostMachine: next ? machine : undefined, hostRobot: next ? robot : undefined, hostTerminal: undefined };
   }),
   openHostTerminal: (machine, run, forward, bare, why) => set((s) => ({
     hostOpen: true, hostMachine: machine, hostConfirm: undefined,
@@ -95,6 +100,7 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
   setHomeMove: (homeMove) => set({ homeMove }),
   // the panel follows the machine its run is about, an add's included
   hostStarted: (op, args) => set((s) => ({ host: { ...beginRun(op, args), ...(s.hostOpen && { panel: true as const }) }, hostConfirm: undefined, hostMachine: args.name })),
+  hostSetup: (args, machine) => set({ host: { op: 'doctor', args, steps: [], running: false, setup: machine }, hostConfirm: undefined }),
   // a step from an operation the page is no longer watching belongs to a run it has forgotten, as does one after its run ended:
   // a start refused while a run the page lost at a reload goes on in the shell
   hostStep: (op, event) => set((s) => (s.host?.op === op && s.host.running ? { host: applyStep(s.host, event, machineNames(s.machines)) } : {})),
@@ -111,5 +117,9 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
   },
   hostRows: (rows) => set((s) => (s.host ? { host: replaceRows(s.host, rows, machineNames(s.machines)) } : {})),
   confirmHost: (hostConfirm) => set({ hostConfirm }),
-  setMachines: (machines, machinesError) => set({ machines, machinesError }),
+  setMachines: (machines, machinesError) => set((s) => {
+    // an agent setup opened before the registry was read learns here that its machine is a far home's, which goes by its id
+    const far = s.host?.setup && !s.host.args.id && machines.find((m) => m.id === s.host!.setup)?.far;
+    return { machines, machinesError, ...(far && { host: { ...s.host!, args: { ...s.host!.args, id: s.host!.setup } } }) };
+  }),
 });
