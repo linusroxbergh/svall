@@ -1,6 +1,6 @@
 import os from 'node:os';
 import { z } from 'zod';
-import { AGENT_LABEL, AGENT_UPDATE, AGENT_UPDATE_MS, AgentKind, ApiError, Column, ContextItem, farRootOf, methods, serverWait, type MachineId, type MethodName, type Params, type ParsedParams, type ResourceSource, type Result, type Robot } from '@svall/protocol';
+import { AGENT_LABEL, AGENT_UPDATE, AGENT_UPDATE_MS, AgentKind, ApiError, Column, ContextItem, farRootOf, methods, serverWait, MachineId, type MethodName, type Params, type ParsedParams, type ResourceSource, type Result, type Robot } from '@svall/protocol';
 import { loseSecond, markDormant } from '../dormancy.js';
 import type { Fleet } from '../fleet.js';
 import type { HomeLinks } from '../link/home.js';
@@ -14,6 +14,7 @@ import { FarPass, type Only } from '../scribe/scribe.js';
 import type { Store } from '../store.js';
 import type { TerminalHub } from '../terminals.js';
 import { applyReport, type Inventory } from '../worker/snapshot.js';
+import { startFolders } from '../workspace/clones.js';
 import type { Workspace } from '../workspace/workspace.js';
 import { probeRepo, RepoProbeParams } from './checks.js';
 import type { FarViewers } from './far-viewers.js';
@@ -223,6 +224,7 @@ const FarOpen = methods['term.open'].params.extend({ viewer: FarViewer });
 const FarResize = methods['term.resize'].params.extend({ viewer: z.string() });
 const FarClose = z.object({ id: z.string(), viewer: z.string() });
 const AgentsUpdate = z.object({ kinds: z.array(AgentKind).min(1) });
+const Clones = z.object({ islandId: z.string().optional(), beside: z.string().optional(), offers: z.array(z.object({ path: z.string(), remote: z.string(), from: MachineId })).optional() });
 
 /**
  * What a worker answers the home's calls about its robots with: each runs here, and what it changes goes home as any change
@@ -271,6 +273,12 @@ export function workerCalls(o: {
       const v = viewers.find(p.viewer);
       if (v) terminals.close(p.id, v);
       return {};
+    },
+    // a robot the home starts here: it is this machine's from its first write, and goes home by the journal as one a pane starts does
+    'robot.create': on('robot.create', (p) => fleet.createRobot(p)),
+    'workspace.clones': async (raw) => {
+      const p = parse(Clones, raw);
+      return { machine: o.me, ...await startFolders(o.store.state, (c) => c.machine === o.me, p) };
     },
     'robot.close': forget,
     'robot.forget': forget,

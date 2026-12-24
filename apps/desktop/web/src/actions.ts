@@ -4,7 +4,7 @@ import { shim, type Bridge } from './bridge.js';
 import type { DropTarget } from './drop.js';
 import { withoutSecond } from './panes.js';
 import { phoneProblem, phoneSaid } from './phoneText.js';
-import { myMachine } from './placement.js';
+import { myMachine, startMachines } from './placement.js';
 import type { FieldRef } from './resources/model.js';
 import { robotsOf, islandsSorted, mapIslandsSorted, panesOf, selectedOf, startCwds, startOf } from './selectors.js';
 import type { AppState, AppStore } from './store/index.js';
@@ -50,13 +50,15 @@ function warnUnfound(d: ActionDeps, command: string): boolean {
 }
 
 // the new robot's id, or nothing when the fleet refused, the reason already on a toast, or when New Robot asks first: a
-// window through a worker with no folder of the island's on the machine the robot starts on asks for one there
+// window through a worker with no folder of the island's on the machine the robot starts on asks for one there, and a
+// fleet with a worker that answers asks which machine
 export async function newRobotOn(d: ActionDeps, islandId: string, column?: string): Promise<string | undefined> {
   closeSettings(d);
   const { fleet: f, via } = d.store.getState();
   const ask = () => { d.store.getState().selectIsland(islandId); d.store.getState().setNamingRobot(true, column); return undefined; };
   const [dir, ...rest] = startCwds(f, islandId, via);
-  if (dir === undefined) return ask();
+  // a worker that answers is a choice to make, but for mission control, which stays on the home
+  if (dir === undefined || (f.islands[islandId]?.kind !== 'home' && startMachines(f, via).length > 1)) return ask();
   const start = startOf(f, islandId);
   if (start.command) warnUnfound(d, start.command);
   try {
@@ -258,14 +260,14 @@ export async function newRobotTarget(d: ActionDeps, folder?: string): Promise<{ 
 
 // the caller reports a refusal, so the dialog can stay open on one; a folder it names is the one meant, with nothing to give way
 // to, and an island made for it goes if the folder is refused. Any other refusal keeps it, as the next try may need it
-// remote: what the machine the robot starts on clones into `cwd` first
-export async function newNamedRobot(d: ActionDeps, p: { name: string; note: string; refs: string[]; cwd?: string; remote?: string }): Promise<string> {
+// remote: what the machine the robot starts on clones into `cwd` first; machine: a worker it starts on in place of the home
+export async function newNamedRobot(d: ActionDeps, p: { name: string; note: string; refs: string[]; cwd?: string; remote?: string; machine?: MachineId }): Promise<string> {
   closeSettings(d);
   const { islandId, cwd, made } = await newRobotTarget(d, p.cwd);
   const f = d.store.getState().fleet;
   const start = startOf(f, islandId);
   if (start.command) warnUnfound(d, start.command);
-  const params = { islandId, cwd: p.cwd ?? cwd, ...(p.name ? { name: p.name } : {}), ...start, ...(p.remote && { remote: p.remote }) };
+  const params = { islandId, cwd: p.cwd ?? cwd, ...(p.name ? { name: p.name } : {}), ...start, ...(p.remote && { remote: p.remote }), ...(p.machine && { machine: p.machine }) };
   const fallbacks = startCwds(f, islandId, d.store.getState().via, besideOf(d.store.getState()).base);
   const c = await (p.cwd === undefined ? createRobot(d.api, params, fallbacks) : d.api.call('robot.create', params).catch(async (e: unknown) => {
     if (made && (e as { code?: string }).code === 'not_a_folder') await d.api.call('island.delete', { id: islandId }).catch(() => {});

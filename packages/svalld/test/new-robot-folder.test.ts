@@ -14,7 +14,7 @@ import { cloneGit, resolveRepo, type GitRunner } from '../src/links/git.js';
 import { workspaceRoot } from '../src/resources/scan.js';
 import { Store } from '../src/store.js';
 import type { Tmux } from '../src/tmux/tmux.js';
-import { cloneHere, isFolder, startFolders } from '../src/workspace/clones.js';
+import { cloneHere, cloneOffers, isFolder, startFolders } from '../src/workspace/clones.js';
 import { fleetConfigFile } from '../src/workspace/fleet-config.js';
 import { Workspace } from '../src/workspace/workspace.js';
 import { cleanHomes, makeHome } from './helpers.js';
@@ -453,5 +453,37 @@ describe('fleet.json in the editor', () => {
 describe('a worker away from its home', () => {
   it('reads no repository in a folder that is not there, the answer its clone rule turns into words', async () => {
     expect(await resolveRepo(path.join(makeHome(), 'no-such'))).toBeUndefined();
+  });
+});
+
+describe('what the home finds for a worker to clone', () => {
+  const vault = { [OTHER]: { name: 'vault', reachable: true, since: 0, home: '/home/a' } };
+  const here = (id: string, mainRoot: string): Robot => robot(id, { islandId: 'i1', cwd: mainRoot, repo: { root: mainRoot, mainRoot, branch: 'main', isWorktree: false } });
+
+  it('is the island\'s folder and its robots\' folders on the other machines, the home among them, at their place there', async () => {
+    const f = { ...state(makeHome(), [here('c1', '/Users/me/x'), onMac('c2', '/home/a/y')]), islands: { i1: isl('i1', { folder: '~/app' }) }, machines: vault };
+    const probe = vi.fn(async (_m: MachineId, p: string) => `https://tok@github.com/a/${path.basename(p)}.git`);
+    expect(await cloneOffers(f, 'i1', OTHER, { me: ME, homedir: '/Users/me', probe })).toEqual([
+      { path: '/home/a/app', from: ME, remote: 'https://github.com/a/app.git' }, { path: '/home/a/x', from: ME, remote: 'https://github.com/a/x.git' },
+    ]);
+    expect(probe.mock.calls).toEqual([[ME, '/Users/me/app'], [ME, '/Users/me/x']]);
+  });
+
+  it('is nothing where no clone is found, for mission control, or for a machine whose home is not known', async () => {
+    const f = { ...state(makeHome(), [here('c1', '/Users/me/x')]), islands: { i1: isl('i1'), home: isl('home', { kind: 'home' }) }, machines: vault };
+    const found = async () => 'git@github.com:a/x.git';
+    expect(await cloneOffers(f, 'i1', OTHER, { me: ME, homedir: '/Users/me', probe: async () => undefined })).toEqual([]);
+    expect(await cloneOffers(f, 'home', OTHER, { me: ME, homedir: '/Users/me', probe: found })).toEqual([]);
+    expect(await cloneOffers({ ...f, machines: { [OTHER]: { name: 'vault', reachable: true, since: 0 } } }, 'i1', OTHER, { me: ME, homedir: '/Users/me', probe: found })).toEqual([]);
+  });
+
+  it('the home asks the worker for its folders with them, and answers as the worker did', async () => {
+    const f = { ...state(makeHome(), [here('c1', path.join(os.homedir(), 'nowhere-x'))]), islands: { i1: isl('i1') }, machines: vault };
+    const listed = { machine: OTHER, folders: [], defaults: { cwd: '/home/a', home: '/home/a/.svall/home' } };
+    const call = vi.fn(async (_m: MachineId, method: string) => (method === 'workspace.clones' ? listed : { state: 'none', refs: [] }));
+    const home = { viewer: { kind: 'app' }, store: { state: f }, fleetHome: () => ({ machine: ME, name: 'mac', mine: true, me: ME }), links: { call } } as unknown as Ctx;
+    expect(await dispatch({ id: 1, method: 'workspace.clones', params: { islandId: 'i1', beside: 'c1', machine: OTHER } }, home)).toEqual({ id: 1, result: listed });
+    expect(call).toHaveBeenCalledWith(OTHER, 'workspace.clones', { islandId: 'i1', beside: 'c1', offers: [] }, { timeoutMs: 10_000 });
+    expect(await dispatch({ id: 1, method: 'workspace.clones', params: { machine: OTHER } }, { ...home, links: undefined } as unknown as Ctx)).toMatchObject({ error: { code: 'not_found' } });
   });
 });

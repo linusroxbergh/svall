@@ -10,18 +10,18 @@ const STUDIO = '22222222-2222-4222-8222-222222222222';
 const ISLAND = { id: 'i_a', name: 'app', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1 };
 const fleet = { ...emptyState(), scribeAsk: undefined, placingAsk: undefined, islands: { ...emptyState().islands, i_a: ISLAND }, machines: {} };
 
-type Calls = { method: string; params: { cwd?: string } }[];
+type Calls = { method: string; params: { cwd?: string; machine?: string } }[];
 
 // a daemon as the page meets it: it greets a token and answers each method by `answer`, or with nothing to say
-async function daemon(answer: (method: string, params: { cwd?: string }) => unknown) {
+async function daemon(answer: (method: string, params: { cwd?: string; machine?: string }) => unknown, state: object = fleet) {
   const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' });
   await new Promise((r) => wss.once('listening', r));
   const calls: Calls = [];
   wss.on('connection', (ws) => ws.on('message', async (raw) => {
-    const msg = JSON.parse(raw.toString()) as { id?: number; method?: string; params?: { cwd?: string }; token?: string };
+    const msg = JSON.parse(raw.toString()) as { id?: number; method?: string; params?: { cwd?: string; machine?: string }; token?: string };
     if (msg.token !== undefined) { ws.send(JSON.stringify({ id: 0, result: { ok: true, protocol: PROTOCOL_VERSION } })); return; }
     calls.push({ method: msg.method!, params: msg.params ?? {} });
-    const said = msg.method === 'state.get' ? fleet : await answer(msg.method!, msg.params ?? {});
+    const said = msg.method === 'state.get' ? state : await answer(msg.method!, msg.params ?? {});
     const data = (said as { data?: unknown } | undefined)?.data;
     ws.send(JSON.stringify({ id: msg.id, ...(said instanceof Error ? { error: { code: said.name, message: said.message, ...(data !== undefined && { data }) } } : { result: said ?? {} }) }));
   }));
@@ -56,8 +56,10 @@ async function open(page: Page, port: number): Promise<void> {
 }
 
 const picks = (page: Page) => page.getByTestId('new-robot-folders').locator('[data-testid^="new-robot-pick-"]');
+// the list opens under the folder the dialog stands on
+const openList = (page: Page) => page.getByTestId('new-robot-at').click();
 
-test('a window on a far home starts a robot in one of the home\'s folders, its list inside the dialog, and hears a typed path refused', async ({ page }) => {
+test('a window on a far home starts a robot in one of the home\'s folders, its list opened inside the dialog, and hears a typed path refused', async ({ page }) => {
   let read = () => {};
   const { home, local } = await farHome(new Promise((r) => { read = r; }));
   try {
@@ -65,15 +67,17 @@ test('a window on a far home starts a robot in one of the home\'s folders, its l
     await expect.poll(() => home.calls.some((c) => c.method === 'state.get')).toBe(true);
     await page.keyboard.press('Meta+t');
     await expect(page.getByTestId('new-robot-where')).toHaveText('folder on studio');
-    // the list holds its place while it is read, so the buttons under it stay where they are
-    await expect(page.getByTestId('new-robot-folders')).toHaveText('Reading studio\'s folders…');
+    // one line stands where the folder will while the list is read, so the buttons under it stay where they are
+    await expect(page.getByTestId('new-robot-reading')).toHaveText('Reading studio\'s folders…');
     // measured once the dialog has risen into place
     await page.locator('.modal.dialog').evaluate(async (e) => { await Promise.all(e.getAnimations().map((a) => a.finished)); });
     const create = async () => (await page.getByTestId('new-robot-create').boundingBox())!.y;
     const before = await create();
     read();
-    await expect(picks(page)).toHaveCount(24);
+    await expect(page.getByTestId('new-robot-at')).toHaveText('~/code/a-rather-long-clone-name-0');
     expect(await create()).toBe(before);
+    await openList(page);
+    await expect(picks(page)).toHaveCount(24);
     await expect(page.getByTestId('new-robot-folder')).toBeHidden();
     expect(local.calls.filter((c) => c.method === 'workspace.clones')).toEqual([]);
 
@@ -117,6 +121,7 @@ test('the + beside an island with no robot there asks for the folder before anyt
     await page.getByTestId(`col-new-${column}`).click();
     await expect(page.getByTestId('new-robot-where')).toHaveText('folder on studio');
     expect(home.made()).toEqual([]);
+    await openList(page);
     await page.getByTestId('new-robot-pick-/home/linus/code/a-rather-long-clone-name-1').click();
     await page.getByTestId('new-robot-create').click();
     await expect(page.getByTestId('new-robot')).toBeHidden();
@@ -139,6 +144,7 @@ test('when the home goes the open dialog lists this Mac\'s clones, and says whos
     await home.close();
     await expect(page.getByTestId('new-robot-where')).toHaveText('folder on this Mac');
     await expect(page.getByTestId('new-robot-away')).toHaveText('studio is not reachableThis robot starts on this Mac.');
+    await openList(page);
     await expect(picks(page)).toHaveText(['/Users/ada/app'].map((p) => p.replace('/Users/ada', '~')));
     await expect(page.getByTestId('new-robot-pick-/Users/ada/app')).toHaveAttribute('aria-selected', 'true');
   } finally {
@@ -152,6 +158,7 @@ test('the arrow keys never leave the chosen folder under the pinned Other folder
     await open(page, local.port);
     await expect.poll(() => home.calls.some((c) => c.method === 'state.get')).toBe(true);
     await page.keyboard.press('Meta+t');
+    await openList(page);
     await expect(picks(page)).toHaveCount(many.length);
     await picks(page).first().focus();
     const other = page.getByTestId('new-robot-other');
@@ -166,5 +173,36 @@ test('the arrow keys never leave the chosen folder under the pinned Other folder
   } finally {
     await home.close();
     await local.close();
+  }
+});
+
+test('a Mac home with a worker that answers asks which machine, keeps its size between them, and starts the robot on the one chosen', async ({ page }) => {
+  const VAULT = '33333333-3333-4333-8333-333333333333';
+  const there = { path: '/home/linus/app', clone: true, remote: 'git@github.com:a/app.git', from: ME };
+  const home = await daemon((m, p) => (m === 'fleet.home' ? { machine: ME, name: 'mac', mine: true, me: ME }
+    : m === 'workspace.clones' ? (p.machine ? { machine: VAULT, folders: [there], defaults, start: there.path } : { machine: ME, folders: [{ path: '/Users/ada/app', clone: true }], defaults, start: '/Users/ada/app' })
+    : m === 'robot.create' ? { id: 'c_new' } : undefined), { ...fleet, machines: { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 } } });
+  try {
+    await open(page, home.port);
+    await page.keyboard.press('Meta+t');
+    await expect(page.getByTestId('new-robot-machine-home')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('new-robot-at')).toHaveText('~/app');
+    await page.locator('.modal.dialog').evaluate(async (e) => { await Promise.all(e.getAnimations().map((a) => a.finished)); });
+    const size = async () => JSON.stringify(await page.locator('.modal.dialog').boundingBox());
+    const before = await size();
+    await page.keyboard.type('far');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByTestId(`new-robot-machine-${VAULT}`)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('new-robot-where')).toHaveText('folder on linus-vault');
+    await expect(page.getByTestId('new-robot-at')).toHaveText('~/app will clone (first time)');
+    expect(await size()).toBe(before);
+    // a machine's name and the folder under it start on one edge
+    const edge = (testid: string) => page.getByTestId(testid).evaluate((e) => { const c = getComputedStyle(e); return e.getBoundingClientRect().left + parseFloat(c.borderLeftWidth) + parseFloat(c.paddingLeft); });
+    expect(Math.abs(await edge('new-robot-at') - await edge('new-robot-machine-home'))).toBeLessThan(0.5);
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('new-robot')).toBeHidden();
+    expect(home.calls.filter((c) => c.method === 'robot.create').map((c) => c.params)).toEqual([expect.objectContaining({ name: 'far', cwd: there.path, remote: there.remote, machine: VAULT })]);
+  } finally {
+    await home.close();
   }
 });

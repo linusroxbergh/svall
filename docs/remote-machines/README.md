@@ -24,6 +24,7 @@ the fleet's islands, cards and map.
    "studio is ready", or with what is left to do.
 3. **Move to studio** on a robot's card moves it there, and **Move to this Mac** brings it back. Or
    `svall robot move <id> --machine studio` and `--machine local`.
+4. **New robot** starts a robot on studio when you choose it under **runs on** ([how](home.md#what-the-window-shows)).
 
 ## How it is distributed
 

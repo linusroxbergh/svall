@@ -51,13 +51,21 @@
 .said-run { display: inline-block; max-width: 100%; vertical-align: bottom; font-family: var(--mono); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 /* a command that ends what to do stands on its own line under it */
 .said-run[data-own-line] { display: block; width: fit-content; }
-/* New Robot on a home elsewhere: that machine's folders, at one height while they are read, fading at the foot while more lie below, and a field for any other path there */
+/* New Robot where it asks: the machines a robot can start on, the folder it starts in there, and under that folder, once opened, that machine's folders,
+   fading at the foot while more lie below */
+.new-machine { display: flex; flex-direction: column; gap: var(--sp-xs); min-width: 0; }
+.new-machine-list { display: flex; flex-direction: column; }
+.new-machine-list .n { margin-left: auto; color: var(--ink-3); font-size: var(--text-sm); }
 .new-folder { --folder-rows: calc(4 * (var(--lh) * var(--text-md) + 2 * var(--sp-xs))); display: flex; flex-direction: column; gap: var(--sp-xs); min-width: 0; }
-/* the list and the field for a path hold the list's height whatever the home answers */
-.new-folder-pick { display: flex; flex-direction: column; gap: var(--sp-xs); min-height: var(--folder-rows); }
-/* four whole rows, the last of them Other folder… */
-.new-folder-list { display: flex; flex-direction: column; height: var(--folder-rows); overflow: hidden auto; scroll-padding-block-end: calc(var(--folder-rows) / 4 + var(--sp-sm)); }
-.new-folder-list[data-empty] { height: auto; }
+/* the chosen folder, the field for a path and the line said while the list is read hold one height, their text on the rows' edge */
+.new-folder .fld { height: calc(var(--lh) * var(--text-md) + 2 * var(--sp-sm) + var(--sp-2xs)); padding-inline: calc(var(--sp-md) - 1px); }
+.new-folder-at { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-md); min-width: 0; font-weight: var(--w-regular); text-align: start; cursor: default; }
+button.new-folder-at:hover { background: var(--fill-2); }
+.new-folder-at > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.new-folder-at > svg { flex: none; color: var(--ink-3); }
+.new-folder-at .new-folder-quiet { padding: 0; }
+/* at most four whole rows, the last of them Other folder… */
+.new-folder-list { display: flex; flex-direction: column; max-height: var(--folder-rows); overflow: hidden auto; scroll-padding-block-end: calc(var(--folder-rows) / 4 + var(--sp-sm)); }
 .new-folder-list .list-row { flex: none; display: block; overflow: hidden; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
 /* the way to any other folder stays in view at the list's foot, the folders scrolling under it */
 .new-folder-list .new-folder-other { position: sticky; bottom: 0; background: var(--surface-2); }
@@ -67,4 +75,4 @@
 .new-folder-list[data-more] .new-folder-other { box-shadow: 0 -6px 6px -4px var(--shade-2); }
 .new-folder-quiet { display: flex; align-items: center; gap: var(--sp-sm); padding: var(--sp-xs) var(--sp-md); color: var(--ink-3); font-size: var(--text-sm); }
 .new-folder-clone { color: var(--ink-3); font-family: var(--sans); white-space: nowrap; }
-.new-folder-list[data-empty] .new-folder-quiet { padding-inline: 0; }
+.new-folder > .new-folder-quiet { padding-inline: 0; }

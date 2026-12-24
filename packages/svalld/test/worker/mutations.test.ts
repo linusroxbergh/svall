@@ -398,3 +398,45 @@ describe('a worker serving its robots while the home is away', () => {
     expect(await brief()).not.toContain('is not reachable');
   });
 });
+
+describe('a robot the home starts on a worker', () => {
+  const onWorker = (w: ReturnType<typeof setup>['w'], p: Record<string, unknown>) => dispatch({ id: 1, method: 'robot.create', params: { islandId: 'i_1', machine: W, ...p } }, w.home.ctx);
+
+  it('is made there, journaled home, and answered as the home holds it', async () => {
+    const { w, clone, opened } = setup();
+    await w.link();
+    const made = madeIn(await onWorker(w, { cwd: clone, name: 'far' }));
+    expect(made).toMatchObject({ name: 'far', machine: W, cwd: clone, islandId: 'i_1' });
+    expect(opened).toEqual([made.id]);
+    expect(w.home.store.state.robots[made.id]).toEqual(made);
+    expect(w.worker.store.state.robots[made.id]).toMatchObject({ machine: W, placement: { generation: 0 } });
+    await drained(w);
+  });
+
+  it('is refused in the worker\'s own words for a folder it lacks, and for mission control before the worker is asked', async () => {
+    const { w, clone, opened } = setup({ home: { islands: { i_1: island, [HOME_ISLAND]: { ...island, id: HOME_ISLAND, kind: 'home', name: 'mission control', position: { x: 20, y: 0 } } } } });
+    await w.link();
+    expect(await onWorker(w, { cwd: path.join(clone, 'gone') })).toMatchObject({ error: { code: 'not_a_folder', data: { kind: 'missing' } } });
+    expect(await onWorker(w, { cwd: clone, islandId: HOME_ISLAND })).toMatchObject({ error: { code: 'invalid', message: 'mission control stays on its home; start it on another island' } });
+    expect(opened).toEqual([]);
+  });
+
+  it('a worker makes one named for itself and sends one named for another machine home', async () => {
+    const { w, clone, create, opened } = setup();
+    expect([w.worker.mutations.serves('robot.create', { machine: W }), w.worker.mutations.serves('robot.create', { machine: H }), w.worker.mutations.serves('robot.create', {})]).toEqual([true, false, true]);
+    await w.link();
+    expect(madeIn(await create({ cwd: clone, machine: W }))).toMatchObject({ machine: W });
+    expect(opened).toHaveLength(1);
+  });
+
+  it('lists its folders for the home, with what the home found for it to clone', async () => {
+    const { w, clone } = setup();
+    await w.link();
+    const offer = { path: path.join(w.worker.paths.home, 'absent'), remote: 'git@github.com:a/absent.git', from: H };
+    const listed = await w.home.links.call<{ machine: string; folders: { path: string; remote?: string }[]; start?: string }>(W, 'workspace.clones', { islandId: 'i_1', offers: [offer, { ...offer, path: clone }] });
+    expect(listed.machine).toBe(W);
+    // a place it holds is listed as it is, and one it lacks as a clone to make
+    expect(listed.folders.slice(0, 2)).toEqual([{ ...offer, clone: true }, { path: clone, clone: true }]);
+    expect(listed.start).toBe(offer.path);
+  });
+});

@@ -6,7 +6,7 @@ import type { Fleet } from '../fleet.js';
 import type { Fleets } from '../fleets.js';
 import type { HomeFreeze } from '../fleet/home-freeze.js';
 import { owedWhy, type WorkersOwed } from '../fleet/home-move.js';
-import { gitVersion } from '../links/git.js';
+import { gitVersion, hooklessGit } from '../links/git.js';
 import type { HomeApi } from '../link/home-api.js';
 import { askWorkers, type HomeLinks } from '../link/home.js';
 import { inFull } from '../link/ssh.js';
@@ -15,11 +15,11 @@ import type { Mobile } from '../mobile.js';
 import type { PushStore } from '../push/store.js';
 import type { CodexPaths } from '../codex/install.js';
 import { envValueFault } from '../env-file.js';
-import { errorFrame } from '../errors.js';
+import { Invalid, errorFrame } from '../errors.js';
 import type { ClaudePaths } from '../paths.js';
 import { mergeSources } from '../resources/merge.js';
 import { listsDeletable, rootHere, rootIdOf, scanResources } from '../resources/scan.js';
-import type { RepoProbe } from '../placement/checks.js';
+import { probeRepo, type RepoProbe } from '../placement/checks.js';
 import type { RemoteWatches } from '../placement/far-viewers.js';
 import type { Mirror } from '../placement/mirror.js';
 import type { SetupCopy, WorkerSetup } from '../placement/mirror-copy.js';
@@ -34,9 +34,9 @@ import { elsewhere, type TerminalHub, type Viewer } from '../terminals.js';
 import { mergeSpend, mergeUsage } from '../usage/merge.js';
 import { localSpan, type FetchSpend } from '../usage/spend.js';
 import type { FetchUsage } from '../usage/usage.js';
-import type { WorkerMutations } from '../worker/mutations.js';
+import { notHome, type WorkerMutations } from '../worker/mutations.js';
 import type { Drops } from '../drops.js';
-import { startFolders, type Probe } from '../workspace/clones.js';
+import { cloneOffers, startFolders, type Probe } from '../workspace/clones.js';
 import type { fleetConfigFile } from '../workspace/fleet-config.js';
 import { WorkspaceError } from '../workspace/errors.js';
 import type { Workspace } from '../workspace/workspace.js';
@@ -60,6 +60,9 @@ export type AppWindows = { show(p: AppShow): number };
 
 // how long New robot waits on a machine to name an island repo's remote
 const PROBE_MS = 5_000;
+// how long the home waits on a worker to list its folders, and on a robot a worker made to come home by its journal
+const LIST_MS = 10_000;
+const LANDS_MS = 10_000;
 const SPEND_ASK_MS = 30_000;
 
 // what starts launchd agents and names fleets stays with the Mac, and so does what its window shows
@@ -153,7 +156,7 @@ const handlers: Handlers = {
   'island.arrange': (p, { fleet }) => { fleet.arrangeIslands(p.aspect, p.homeRoom); return {}; },
   'island.show': (p, { fleet }) => ({ text: fleet.islandBrief(p.id) }),
   'island.reorder': (p, { fleet }) => fleet.reorderIsland(p.id, p.targetId, p.after),
-  'robot.create': (p, { fleet }) => fleet.createRobot(p),
+  'robot.create': ({ machine, ...p }, ctx) => (machine && machine !== ctx.fleetHome?.().me ? startOn(ctx, machine, p) : ctx.fleet.createRobot(p)),
   'robot.update': async (p, { fleet, router }) => fleet.updateRobot(p.id, p, p.context && await router?.settleContext(p.id, p.context, fleet.robot(p.id).context)),
   'robot.move': (p, { fleet }) => fleet.moveRobot(p.id, p.islandId, p.cell),
   'robot.reorder': (p, { fleet }) => fleet.reorderRobot(p.id, p.targetId, p.after),
@@ -338,9 +341,17 @@ const handlers: Handlers = {
   // the home asks the machine an island's repo is on for its remote, so that a clone of it can be offered here
   'workspace.clones': async (p, { store, router, fleetHome, links }) => {
     if (!fleetHome) throw new ApiError('not_found', 'this daemon names no home');
-    const probe: Probe | undefined = links && ((m, path) => links.call<RepoProbe>(m, 'repo.probe', { path }, { timeoutMs: PROBE_MS })
-      .then((r) => (r.state === 'clone' ? r.remote : undefined), () => undefined));
-    return { machine: fleetHome().me, ...await startFolders(store.state, (c) => router?.runsHere(c) ?? c.machine === undefined, { islandId: p.islandId, beside: p.beside, probe }) };
+    const { me } = fleetHome();
+    const remote = (r: RepoProbe) => (r.state === 'clone' ? r.remote : undefined);
+    const probe: Probe | undefined = links && ((m, path) => links.call<RepoProbe>(m, 'repo.probe', { path }, { timeoutMs: PROBE_MS }).then(remote, () => undefined));
+    if (p.machine && p.machine !== me) {
+      if (!links || !probe) throw new ApiError('not_found', 'only the home lists another machine\'s folders');
+      const offers = await cloneOffers(store.state, p.islandId, p.machine, {
+        me, homedir: os.homedir(), probe: (m, path) => (m === me ? probeRepo({ path }, hooklessGit).then(remote, () => undefined) : probe(m, path)),
+      });
+      return links.call<Result<'workspace.clones'>>(p.machine, 'workspace.clones', { islandId: p.islandId, beside: p.beside, offers }, { timeoutMs: LIST_MS });
+    }
+    return { machine: me, ...await startFolders(store.state, (c) => router?.runsHere(c) ?? c.machine === undefined, { islandId: p.islandId, beside: p.beside, probe }) };
   },
   // each worker reads its own robots' usage, where their transcripts are
   'usage.get': async (_p, { usage, links }) => {
@@ -471,6 +482,30 @@ async function limitsOf(ctx: Ctx, machine: MachineId | undefined, call: 'limits.
     if (e instanceof ApiError && e.code === 'unknown_method') throw new ApiError('not_supported', `${name}'s release has no limits yet; upgrade it from its ⋯ menu`);
     throw e;
   }));
+}
+
+// a worker's robot reaches this store by its journal, a moment after the worker's answer
+function landed(store: Store, id: string): Promise<void> {
+  return new Promise((resolve) => {
+    const here = () => Object.hasOwn(store.state.robots, id);
+    if (here()) { resolve(); return; }
+    const done = () => { stop(); clearTimeout(timer); resolve(); };
+    const stop = store.subscribe(() => { if (here()) done(); });
+    const timer = setTimeout(done, LANDS_MS);
+  });
+}
+
+/** Starts a robot on worker `machine`, which makes it and journals it home; the answer is the robot as this store holds it. */
+async function startOn(ctx: Ctx, machine: MachineId, p: Omit<ParsedParams<'robot.create'>, 'machine'>): Promise<Result<'robot.create'>> {
+  if (!ctx.links) throw new ApiError('not_found', 'only the home starts a robot on another machine');
+  if (ctx.fleet.island(p.islandId).kind === 'home') throw new Invalid(notHome(ctx.fleetHome?.().name ?? 'its home'));
+  const made = await ctx.links.call<Result<'robot.create'>>(machine, 'robot.create', p, { timeoutMs: 30_000 + serverWait('robot.create', p) }).catch((e: Error) => {
+    if (e instanceof ApiError && e.code === 'unknown_method') throw new ApiError('not_supported', `${ctx.store.state.machines?.[machine]?.name ?? machine}'s release starts no robot for its home yet; upgrade it from its ⋯ menu`);
+    throw e;
+  });
+  await landed(ctx.store, made.id);
+  const { robots } = ctx.store.state;
+  return { ...(Object.hasOwn(robots, made.id) ? robots[made.id] : made), ...(made.runSent !== undefined && { runSent: made.runSent }) };
 }
 
 /** What this machine is and runs, as system.info answers here and a worker answers its home. */
