@@ -1,0 +1,26 @@
+--- a/input.c
++++ b/input.c
+@@ -2650,0 +2651,21 @@
++#ifdef __linux__
++	/* Codex falls back to a tmux-wrapped OSC 52 when its system tmux
++	 * cannot talk to this server. Accept only a single clipboard write;
++	 * keep queries and every other passthrough sequence blocked. */
++	if (!allow_passthrough) {
++		const char copy_prefix[] = "tmux;\033]52;c;";
++		size_t start = sizeof copy_prefix - 1, i;
++
++		if (ictx->interm_len != 0 || ictx->param_len != 0 ||
++		    len <= start + 1 ||
++		    memcmp(buf, copy_prefix, start) != 0 || buf[len - 1] != '\007')
++			return (0);
++		for (i = start; i < len - 1; i++) {
++			if (strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=", buf[i]) == NULL || buf[i] == '\0')
++				return (0);
++		}
++		buf[len - 1] = '\0';
++		input_osc_52(ictx, (const char *)buf + start - 2);
++		return (0);
++	}
++#else
+@@ -2652,0 +2674 @@
++#endif

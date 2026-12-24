@@ -29,6 +29,9 @@ fetch() { # url sha256 file
 # leaves the binary and the licences of all three in $TMP/out
 build() { # jobs, libevent's extra configure arguments
   fetch "https://github.com/tmux/tmux/releases/download/$TMUX/tmux-$TMUX.tar.gz" "$TMUX_SHA256" tmux.tar.gz
+  if [ -n "${SVALL_TMUX_PATCH:-}" ]; then
+    (cd "$TMP/tmux-$TMUX" && patch -p1 < "$SVALL_TMUX_PATCH" >&2)
+  fi
   fetch "https://github.com/libevent/libevent/releases/download/release-$LIBEVENT/libevent-$LIBEVENT.tar.gz" "$LIBEVENT_SHA256" libevent.tar.gz
   fetch "https://github.com/JuliaStrings/utf8proc/archive/refs/tags/v$UTF8PROC.tar.gz" "$UTF8PROC_SHA256" utf8proc.tar.gz
   JOBS=$1
@@ -72,7 +75,7 @@ unset CPPFLAGS LDFLAGS LIBS PKG_CONFIG_PATH
 if [ "${1:-}" = --in-container ]; then
   apt-get update -qq >&2
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-    ca-certificates curl gcc libc6-dev make pkg-config bison >&2
+    ca-certificates curl gcc libc6-dev make pkg-config bison patch >&2
   export CFLAGS=-O2
   ncurses "$(nproc)" >&2
   build "$(nproc)" >&2
@@ -92,9 +95,11 @@ if [ "${1:-}" = --linux ]; then
     arm64) PLATFORM=linux/arm64 ;;
     *) echo "usage: tmux-build.sh [--linux x64|arm64]" >&2; exit 2 ;;
   esac
-  OUT="$OUT-ncurses-$NCURSES-linux-$2"
+  PATCH="$ROOT/scripts/tmux-patches/clipboard-write.patch"
+  PATCH_HASH="$(if command -v sha256sum >/dev/null; then sha256sum "$PATCH"; else shasum -a 256 "$PATCH"; fi | cut -c1-16)"
+  OUT="$OUT-ncurses-$NCURSES-linux-$2-svall-$PATCH_HASH"
   [ -x "$OUT/tmux" ] && { echo "$OUT/tmux"; exit 0; }
-  docker run --rm --platform "$PLATFORM" "$UBUNTU" sh -c "$(cat "$0")" tmux-build.sh --in-container >"$TMP/tmux.tar"
+  docker run --rm --platform "$PLATFORM" -v "$PATCH:/svall-tmux.patch:ro" -e SVALL_TMUX_PATCH=/svall-tmux.patch "$UBUNTU" sh -c "$(cat "$0")" tmux-build.sh --in-container >"$TMP/tmux.tar"
   mkdir "$TMP/out"
   tar -xf "$TMP/tmux.tar" -C "$TMP/out"
 else
