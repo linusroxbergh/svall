@@ -12,3 +12,10 @@ it('allows a draft with a scrolled banner, hidden placeholder and wrapped cursor
   expect(onWelcome({ ...screen, rows: ['› Earlier', ...screen.rows] })).toBe(false);
   expect(onWelcome({ ...screen, shown: false })).toBe(false);
 });
+
+it('does not mistake working screens or scrolled conversations for a welcome', () => {
+  const screen = { command: 'codex', shown: true, cursor: 3, rows: ['Working on the task', 'More output', '', ''] };
+  expect(onWelcome(screen)).toBe(false);
+  expect(onWelcome({ ...screen, rows: ['Earlier assistant response', '', '› ', '  model'] })).toBe(false);
+  expect(onWelcome({ ...screen, rows: [] })).toBe(false);
+});
