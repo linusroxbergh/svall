@@ -18,8 +18,6 @@ import { int, interruptChoice, point } from './parse.js';
 import { robotId, islandId, machineId, NoMatch } from './resolve.js';
 import { withClient, withFleet } from '../client.js';
 
-const MODEL_ONLY = /^(claude|codex|opencode) (--model|-m) \w[\w.:/-]*$/;
-
 // Codex's newest Terra, first in the model list Codex refreshes as models ship; Codex has no alias that follows it
 function newestTerra(): string | undefined {
   try {
@@ -116,10 +114,6 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       if (o.report && process.env.SVALL_TERM === '2') throw new Error("start it from the robot's first terminal, where the report comes back");
       const cell = point(o.cell, '--cell');
       await withFleet(connect, async (c, state) => {
-        // with svallPermissions on, an agent's svall calls skip the permission prompt, so a command it starts may only pick a model
-        if (o.command && state.svallPermissions && by && !MODEL_ONLY.test(o.command.trim())) {
-          throw new Error('in a robot, --command only picks an agent\'s model ("claude --model sonnet") while robots run svall without asking; run it outside Svall, or turn that off in Settings');
-        }
         const agent = agentFor(o, state.mainAgent ?? 'claude');
         if (o.report && !Object.hasOwn(state.robots, by!)) throw new Error(`robot ${by} is no longer in the fleet, so --report has nobody to report to`);
         // the daemon would give a taken name a number, and the name would go on reaching the robot that has it
