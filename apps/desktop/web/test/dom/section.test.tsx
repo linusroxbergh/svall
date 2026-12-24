@@ -85,3 +85,12 @@ test('a section the window leads the eye to is lit until its glow has run, whate
   ended(sec);
   expect([sec.dataset.lit, store.getState().lit]).toEqual([undefined, undefined]);
 });
+
+test('a glow asked of a section that never showed goes with the selection, so no later card wears it', () => {
+  const lit = () => store.getState().lit;
+  const light = () => act(() => store.getState().light('robot.machine'));
+  light(); act(() => store.getState().select('c1')); expect(lit()).toBeUndefined();
+  light(); act(() => store.getState().selectIsland('i_a')); expect(lit()).toBeUndefined();
+  light(); act(() => store.getState().focus('c1')); expect(lit()).toBeUndefined();
+  light(); act(() => store.getState().toggleSideCard(false)); expect(lit()).toBeUndefined();
+});

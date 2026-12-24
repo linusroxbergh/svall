@@ -611,6 +611,41 @@ test('unticking its own worktree asks again without it and leaves the box where 
   expect((screen.getByTestId('move-go') as HTMLButtonElement).disabled).toBe(false);
 });
 
+test('a box stays where it is while the check it changed is asked, and Move waits for the answer', async () => {
+  const shared: Refusal = { reason: "two robots share svall's main checkout", action: WORKTREE_ACTION, details: [] };
+  const working: Refusal = { reason: 'ada is working', action: INTERRUPT_ACTIONS.agent, details: [] };
+  const both = { ok: true as const, sheet: sheet({ interrupts: true }) };
+  answers = [{ ok: false, refusal: { ...working, more: [shared] } }, { ok: false, refusal: working }, both];
+  await open(VAULT);
+  const box = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElement;
+  const go = () => screen.getByTestId('move-go') as HTMLButtonElement;
+  // each answer held until asked for
+  let answer!: (a: unknown) => void;
+  const hold = () => { answers = [new Promise((r) => { answer = r; }) as never]; };
+
+  hold();
+  await act(async () => fireEvent.click(box(/^Give it its own worktree/)));
+  expect([box(/^Give it its own worktree/).checked, go().disabled, go().getAttribute('data-tip')]).toEqual([false, true, 'Waits for the check']);
+  await act(async () => answer({ ok: false, refusal: shared }));
+  hold();
+  await act(async () => fireEvent.click(box(/^Interrupt it now/)));
+  expect([box(/^Interrupt it now/).checked, box(/^Give it its own worktree/).checked, go().disabled]).toEqual([false, false, true]);
+  await act(async () => answer({ ok: false, refusal: { ...working, more: [shared] } }));
+  expect(go().getAttribute('data-tip')).toBe("ada is working; two robots share svall's main checkout");
+
+  // one ticked again leaves the other unticked, and the move not ready
+  hold();
+  await act(async () => fireEvent.click(box(/^Give it its own worktree/)));
+  expect([box(/^Give it its own worktree/).checked, box(/^Interrupt it now/).checked, go().disabled]).toEqual([true, false, true]);
+  expect(screen.queryByTestId('move-ready')).toBeNull();
+  expect(screen.queryByTestId('move-refusal')).toBeNull();
+  await act(async () => answer({ ok: false, refusal: working }));
+  expect([box(/^Give it its own worktree/).checked, box(/^Interrupt it now/).checked, go().disabled]).toEqual([true, false, true]);
+  answers = [both];
+  await act(async () => fireEvent.click(box(/^Interrupt it now/)));
+  expect([screen.getByTestId('move-ready').textContent, go().disabled]).toEqual(['Ready to move', false]);
+});
+
 test('an unticked box beside a check it does not answer shows every check, the box as its button', async () => {
   const shared: Refusal = { reason: "two robots share svall's main checkout", action: WORKTREE_ACTION, details: [] };
   answers = [{ ok: false, refusal: shared }, { ok: true, sheet: sheet() }, { ok: false, refusal: { reason: 'linus-vault is not reachable', action: 'Check it under Machines', details: [], more: [shared] } }];

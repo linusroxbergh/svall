@@ -83,6 +83,8 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
   const [working, setWorking] = useState<string>();
   const [own, setOwn] = useState<boolean>();
   const [shared, setShared] = useState<string>();
+  // one of those boxes was pressed, and the check has not answered for it yet
+  const [pending, setPending] = useState(false);
   const [fix, setFix] = useState<Fix>();
   const [asked, setAsked] = useState(0);
   const [answer, setAnswer] = useState<Answer>();
@@ -109,6 +111,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
   const shown = useRef(true);
   const reached = useRef<Step>(undefined);
   const ready = useRef<What>(undefined);
+  const kind = useRef<Interrupt>(undefined);
   const shut = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const steps = back ? BACK : OUT;
@@ -133,6 +136,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
     let live = true;
     app.api().call('robot.moveCheck', params).then((a) => {
       if (!live) return;
+      setPending(false);
       // a fix that failed is told until the check says something new
       setFix((f) => (f && 'failed' in f ? undefined : f));
       // a blocker the sheet answers itself, wherever it stands in the list, is ticked and the rest asked about again
@@ -146,7 +150,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
         setWorking(busy.reason);
         setInterrupt(interruptOf(busy.action)!);
       } else setAnswer(a);
-    }, (e: Error) => { if (live) setAnswer({ error: e.message }); });
+    }, (e: Error) => { if (live) { setPending(false); setAnswer({ error: e.message }); } });
     return () => { live = false; };
   }, [machine, carry.join('\n'), interrupt, own, asked]);
   // a fix's end or a press checks again from scratch
@@ -202,14 +206,15 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
   };
   const farId = back ? c.machine : to;
   const blockers = refusal ? blockersOf(refusal) : [];
-  // a box the user unticked stays in the sheet it was ticked in, while what it answers is all that stops the move
+  // a box the user pressed stays in the sheet it was ticked in: while the check is asked, and while what it answers is all that stops the move
   if (sheet) ready.current = sheet;
-  const unshared = own === false ? blockers.find((b) => b.action === WORKTREE_ACTION) : undefined;
-  const busy = interrupt === false ? blockers.find((b) => interruptOf(b.action)) : undefined;
-  const laid = sheet ?? (blockers.length > 0 && blockers.every((b) => b === unshared || b === busy) ? ready.current : undefined);
-  const kept = interrupt || (busy && interruptOf(busy.action));
-  // ticked again, the sheet it was unticked in stands until the check answers
-  const reticked = () => { if (ready.current) setAnswer({ ok: true, sheet: ready.current }); };
+  if (interrupt) kind.current = interrupt;
+  const unshared = (b: Blocker) => b.action === WORKTREE_ACTION;
+  const busy = blockers.find((b) => interruptOf(b.action));
+  const pressed = (choice: unknown) => choice === false || (!!choice && pending);
+  const laid = sheet ?? (blockers.length > 0 && blockers.every((b) => (unshared(b) ? pressed(own) : interruptOf(b.action) !== undefined && pressed(interrupt))) ? ready.current : undefined);
+  const owned = own || (own === false && (pending || blockers.some(unshared)));
+  const kept = interrupt || (interrupt === false && (pending || busy) ? (busy && interruptOf(busy.action)) ?? kind.current : undefined);
   const upgrade = () => { setFix({ doing: `Upgrading ${far}`, upgrade: true }); startHost('upgrade', { name: far, ...(farRow && { id: farRow }) }); };
   const update = (kinds: AgentKind[], machine: MachineId) => {
     const names = kinds.map((k) => AGENT_LABEL[k]).join(' and ');
@@ -272,9 +277,9 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
             {laid.credentialFiles.map((f) => (
               <label key={f} className="move-pick"><input type="checkbox" checked={carry.includes(f)} onChange={() => pick(f)} />copy {f} to {where}</label>
             ))}
-            {(own || unshared) && <label className="move-pick"><input type="checkbox" checked={!!own} onChange={() => { if (!own) reticked(); setOwn(!own); }} /><span>{WORKTREE_ACTION}{shared && <span className="modal-sub">{shared}</span>}</span></label>}
-            {kept && <label className="move-pick"><input type="checkbox" checked={!!interrupt} onChange={() => { if (!interrupt) reticked(); setInterrupt(interrupt ? false : kept); }} /><span>{KEPT[kept]}{working && <span className="modal-sub">{working}</span>}</span></label>}
-            <div className="acts"><button className="btn pri" data-testid="move-go" disabled={!sheet} data-tip={sheet ? undefined : blockers.map((b) => b.reason).join('; ')} onClick={go}>Move</button></div>
+            {owned && <label className="move-pick"><input type="checkbox" checked={!!own} onChange={() => { setPending(true); setOwn(!own); }} /><span>{WORKTREE_ACTION}{shared && <span className="modal-sub">{shared}</span>}</span></label>}
+            {kept && <label className="move-pick"><input type="checkbox" checked={!!interrupt} onChange={() => { setPending(true); setInterrupt(interrupt ? false : kept); }} /><span>{KEPT[kept]}{working && <span className="modal-sub">{working}</span>}</span></label>}
+            <div className="acts"><button className="btn pri" data-testid="move-go" disabled={!sheet || pending} data-tip={pending ? 'Waits for the check' : sheet ? undefined : blockers.map((b) => b.reason).join('; ')} onClick={go}>Move</button></div>
           </>
         )}
         {!run && doing && <div className="modal-note" data-testid="move-fixing"><span className="move-spin" />{doing.doing}{step && `: ${stepLabel(step)}`}…</div>}
