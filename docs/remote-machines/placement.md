@@ -1,6 +1,7 @@
 # Moving a robot
 
-Each robot runs on one machine: the fleet's home, or a Linux machine [added as a worker](setup.md) of the fleet. The home is this Mac unless the fleet has
+Each robot runs on one machine: the fleet's home, or a Linux machine [added as a worker](setup.md) of the fleet. A new robot starts on the home, or on a
+worker you choose in **New robot** ([what the window shows](home.md#what-the-window-shows)). The home is this Mac unless the fleet has
 [a home on a server](home.md); sentences quoted here are as a Mac home shows them. A robot you
 move to a worker keeps its conversation, its branch, its commits and its uncommitted changes, and keeps working while
 the home is away. The fleet stays on the home: its islands, map, notes, phone and mission control. A worker runs robots

@@ -35,11 +35,14 @@ async function open(via?: Via) {
   act(() => { store.getState().setVia(via); store.getState().setNamingRobot(true); });
   await act(async () => { render(<NewRobot />); });
 }
-const shown = () => [...document.querySelectorAll('[data-testid="new-robot-folders"] [role="option"]:not([data-testid="new-robot-other"])')].map((b) => b.textContent);
+// the list opens under the folder the dialog stands on
+const openList = () => { const at = screen.queryByTestId('new-robot-at'); if (at?.getAttribute('aria-expanded') === 'false') fireEvent.click(at); };
+const shown = () => { openList(); return [...document.querySelectorAll('[data-testid="new-robot-folders"] [role="option"]:not([data-testid="new-robot-other"])')].map((b) => b.textContent); };
 const folder = () => screen.getByTestId<HTMLInputElement>('new-robot-folder');
 // the listed folder the dialog stands on, none while the field holds the folder
-const picked = () => document.querySelector('[data-testid="new-robot-folders"] [aria-selected="true"]')?.getAttribute('data-tip') ?? undefined;
-const typeOther = () => fireEvent.click(screen.getByTestId('new-robot-other'));
+const picked = () => screen.queryByTestId('new-robot-at')?.getAttribute('data-tip') ?? undefined;
+const pick = (path: string) => { openList(); fireEvent.click(screen.getByTestId(`new-robot-pick-${path}`)); };
+const typeOther = () => { openList(); fireEvent.click(screen.getByTestId('new-robot-other')); };
 const create = async () => { await act(async () => { fireEvent.click(screen.getByTestId('new-robot-create')); }); };
 
 beforeEach(() => {
@@ -77,7 +80,7 @@ test('the + beside an island whose robot works on this Mac opens the dialog, and
   await act(async () => { await newRobotOn(deps(), 'i_e', 'k_review'); render(<NewRobot />); });
   expect(creates()).toEqual([]);
   expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on studio');
-  fireEvent.click(screen.getByTestId('new-robot-pick-/home/linus/notes'));
+  pick('/home/linus/notes');
   await create();
   expect(creates()).toEqual([expect.objectContaining({ islandId: 'i_e', cwd: '/home/linus/notes' })]);
   expect(call.mock.calls.filter(([m]) => m === 'robot.place').map(([, p]) => p)).toEqual([{ id: 'c_new', columnId: 'k_review' }]);
@@ -89,8 +92,11 @@ test('on a far home it lists the home\'s folders and starts in the one chosen, n
   await open(far);
   expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on studio');
   expect(shown()).toEqual(['~/app', '~/notes']);
-  fireEvent.click(screen.getByTestId('new-robot-pick-/home/linus/notes'));
+  pick('/home/linus/notes');
   expect(picked()).toBe('/home/linus/notes');
+  // a pick puts the list away, the focus back on the folder
+  expect(screen.queryByTestId('new-robot-folders')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByTestId('new-robot-at'));
   expect(screen.queryByTestId('new-robot-folder')).toBeNull();
   await create();
   expect(creates()).toHaveLength(1);
@@ -185,8 +191,7 @@ test('with no folder there is nothing to create until one is typed, and the list
   answers(STUDIO, []);
   await open(far);
   expect(screen.getByTestId('new-robot-none').textContent).toBe('No clone or robot folder on studio yet.');
-  // an empty list gives up the height its rows would take, so the field sits under its line
-  expect(screen.getByTestId('new-robot-folders').hasAttribute('data-empty')).toBe(true);
+  expect(screen.queryByTestId('new-robot-folders')).toBeNull();
   expect(screen.queryByTestId('new-robot-other')).toBeNull();
   expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(true);
   expect(screen.getByTestId('new-robot-create').dataset.tip).toBe('Choose a folder on studio');
@@ -262,7 +267,7 @@ test('a list that cannot be read leaves the field to type in', async () => {
   call.mockImplementation((() => Promise.reject(new Error('svalld connection closed'))) as never);
   await open(far);
   expect(shown()).toEqual([]);
-  expect(screen.getByTestId('new-robot-folders').textContent).toBe('studio did not list its folders');
+  expect(screen.getByText('studio did not list its folders')).toBeTruthy();
   expect(screen.queryByTestId('new-robot-none')).toBeNull();
   expect(folder().value).toBe('');
 });
@@ -371,23 +376,30 @@ test('a robot\'s folder gone gives way to the fleet\'s default, not to the first
   expect(picked()).toBe(DEFAULTS.cwd);
 });
 
-test('while the list is read it holds its place with one line, and nothing can be created', async () => {
+test('while the list is read one line stands where the folder will, and a Create asked for then starts once it is read', async () => {
   let answer: (r: unknown) => void = () => {};
+  answers(STUDIO, FOLDERS);
   call.mockImplementationOnce((() => new Promise((r) => { answer = r; })) as never);
   await open(far);
-  expect(screen.getByTestId('new-robot-folders').textContent).toBe('Reading studio\'s folders…');
-  expect(screen.getByTestId('new-robot-folders').getAttribute('aria-busy')).toBe('true');
+  expect(screen.getByTestId('new-robot-reading').textContent).toBe('Reading studio\'s folders…');
+  expect(screen.getByTestId('new-robot-reading').getAttribute('aria-busy')).toBe('true');
   expect(screen.queryByTestId('new-robot-folder')).toBeNull();
-  expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(true);
+  expect(screen.queryByTestId('new-robot-at')).toBeNull();
+  fireEvent.keyDown(screen.getByTestId('new-robot-name'), { key: 'Enter' });
+  await act(async () => {});
+  expect(creates()).toEqual([]);
   await act(async () => { answer({ machine: STUDIO, folders: FOLDERS, defaults: DEFAULTS }); });
-  expect(shown()).toEqual(['~/app', '~/notes']);
-  expect(screen.getByTestId('new-robot-folders').hasAttribute('aria-busy')).toBe(false);
+  expect(creates()).toEqual([{ islandId: 'i_b', cwd: '/home/linus/app' }]);
+  expect(store.getState().namingRobot).toBe(false);
 });
 
 test('Other folder… brings the field, which takes the keys; a listed folder puts it away', async () => {
   answers(STUDIO, FOLDERS);
   await open(far);
   expect(screen.queryByTestId('new-robot-folder')).toBeNull();
+  // the list is put away until the folder is pressed
+  expect(screen.queryByTestId('new-robot-folders')).toBeNull();
+  openList();
   expect(screen.getByTestId('new-robot-other').getAttribute('aria-selected')).toBe('false');
   typeOther();
   expect(document.activeElement).toBe(folder());
@@ -405,6 +417,7 @@ test('the arrow keys walk the list, choosing as they go, and leave the focus the
   answers(STUDIO, FOLDERS);
   await open(far);
   expect(picked()).toBe('/home/linus/app');
+  openList();
   const list = screen.getByTestId('new-robot-folders');
   const tabbable = () => [...list.querySelectorAll('[role="option"]')].filter((o) => o.getAttribute('tabindex') === '0').map((o) => o.textContent);
   expect(tabbable()).toEqual(['~/app']);
@@ -434,6 +447,7 @@ test('a row the arrow keys reach is brought clear of the pinned Other folder…'
   try {
     answers(STUDIO, FOLDERS);
     await open(far);
+    openList();
     screen.getByTestId('new-robot-pick-/home/linus/app').focus();
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
     expect(seen).toHaveBeenLastCalledWith('new-robot-pick-/home/linus/notes', { block: 'nearest' });
@@ -449,9 +463,9 @@ test('folders past the list\'s foot are said by a fade over it, gone once the li
   try {
     answers(STUDIO, FOLDERS);
     await open(far);
+    openList();
     const list = screen.getByTestId('new-robot-folders');
     expect(list.hasAttribute('data-more')).toBe(true);
-    expect(list.hasAttribute('data-empty')).toBe(false);
     list.scrollTop = 221;
     fireEvent.scroll(list);
     expect(list.hasAttribute('data-more')).toBe(false);
@@ -474,7 +488,7 @@ test('a listed folder chosen after Other folder… is the one created in', async
 test('a folder chosen from a list a new source no longer holds shows in the field, not nowhere', async () => {
   answers(STUDIO, FOLDERS);
   await open(far);
-  fireEvent.click(screen.getByTestId('new-robot-pick-/home/linus/notes'));
+  pick('/home/linus/notes');
   answers(MAC, [{ path: '/Users/ada/app', clone: true }]);
   await act(async () => { store.getState().setVia(apart); });
   expect(picked()).toBeUndefined();
@@ -497,4 +511,198 @@ test('a cancelled creation places its robot in the original column without closi
   expect(screen.getByTestId<HTMLInputElement>('new-robot-name').value).toBe('next');
   expect(store.getState().focusedId).not.toBe('c_new');
   expect(call.mock.calls.filter(([m]) => m === 'robot.place').map(([, p]) => p)).toEqual([{ id: 'c_new', columnId: 'k_review' }]);
+});
+
+describe('a fleet with a worker that answers', () => {
+  const VAULT = '33333333-3333-4333-8333-333333333333' as MachineId;
+  const ASLEEP = '44444444-4444-4444-8444-444444444444' as MachineId;
+  const STALE = '55555555-5555-4555-8555-555555555555' as MachineId;
+  const link = (name: string, o: object = {}) => ({ name, reachable: true, since: 0, ...o });
+  const HERE: Folders = [{ path: '/Users/ada/app', clone: true }, { path: '/Users/ada/notes', clone: false }];
+  const THERE: Folders = [{ path: '/home/linus/app', clone: true, remote: 'git@github.com:a/app.git', from: MAC }, { path: '/home/linus/code', clone: false }];
+  const workers = (machines: object) => act(() => { const f = store.getState().fleet; store.getState().setFleet({ ...f, machines } as typeof f); });
+  const rows = () => [...screen.getByTestId('new-robot-machines').querySelectorAll('[role="option"]')].map((b) => `${b.textContent}${b.getAttribute('aria-selected') === 'true' ? ' *' : ''}`);
+  const lists = () => call.mock.calls.filter(([m]) => m === 'workspace.clones').map(([, p]) => p);
+  // each machine answers with its own folders
+  const machines = (create: () => Promise<unknown> = () => Promise.resolve({ id: 'c_new' })) => call.mockImplementation(((m: string, p: { machine?: MachineId }) => {
+    if (m === 'workspace.clones') return Promise.resolve(p.machine ? { machine: p.machine, folders: THERE, defaults: DEFAULTS, start: THERE[0].path } : { machine: MAC, folders: HERE, defaults: DEFAULTS, start: HERE[0].path });
+    return m === 'robot.create' ? create() : Promise.resolve({});
+  }) as never);
+  const name = () => screen.getByTestId('new-robot-name');
+
+  test('a Mac home lists itself, chosen, and each worker that answers, and Return starts the robot here', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault'), [ASLEEP]: link('asleep', { reachable: false }), [STALE]: link('stale', { mismatch: true }) });
+    await open();
+    expect(rows()).toEqual(['this Machome *', 'linus-vault']);
+    expect(lists()).toEqual([{ islandId: 'i_b', beside: 'c0' }]);
+    expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on this Mac');
+    expect(picked()).toBe('/Users/ada/app');
+    fireEvent.keyDown(name(), { key: 'Enter' });
+    await act(async () => {});
+    expect(creates()).toEqual([{ islandId: 'i_b', cwd: '/Users/ada/app' }]);
+  });
+
+  test('the arrow keys in the name choose a worker, whose folders are read and where the robot then starts', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault') });
+    await open();
+    pick('/Users/ada/notes');
+    await act(async () => { fireEvent.keyDown(name(), { key: 'ArrowDown' }); });
+    expect(rows()).toEqual(['this Machome', 'linus-vault *']);
+    expect(lists().at(-1)).toEqual({ islandId: 'i_b', beside: 'c0', machine: VAULT });
+    expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on linus-vault');
+    // a folder chosen on one machine is not another's
+    expect(picked()).toBe('/home/linus/app');
+    expect(screen.getByTestId('new-robot-at').textContent).toBe('~/app will clone (first time)');
+    // past the last machine the choice stays
+    await act(async () => { fireEvent.keyDown(name(), { key: 'ArrowDown' }); });
+    expect(lists()).toHaveLength(2);
+    fireEvent.keyDown(name(), { key: 'Enter' });
+    await act(async () => {});
+    expect(creates()).toEqual([{ islandId: 'i_b', cwd: '/home/linus/app', remote: 'git@github.com:a/app.git', machine: VAULT }]);
+  });
+
+  test('the arrow keys walk the machine list too, the focus following, and Return there creates', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault') });
+    await open();
+    screen.getByTestId('new-robot-machine-home').focus();
+    await act(async () => { fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' }); });
+    expect(document.activeElement).toBe(screen.getByTestId(`new-robot-machine-${VAULT}`));
+    await act(async () => { fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' }); });
+    expect(rows()).toEqual(['this Machome *', 'linus-vault']);
+    expect(picked()).toBe('/Users/ada/app');
+    fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+    await act(async () => {});
+    expect(creates()).toEqual([{ islandId: 'i_b', cwd: '/Users/ada/app' }]);
+  });
+
+  test('a Return before a worker has listed its folders starts the robot once it has', async () => {
+    let answer: (r: unknown) => void = () => {};
+    machines();
+    workers({ [VAULT]: link('linus-vault') });
+    await open();
+    call.mockImplementationOnce((() => new Promise((r) => { answer = r; })) as never);
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    expect(screen.getByTestId('new-robot-reading').textContent).toBe('Reading linus-vault\'s folders…');
+    fireEvent.keyDown(name(), { key: 'Enter' });
+    await act(async () => {});
+    expect(creates()).toEqual([]);
+    await act(async () => { answer({ machine: VAULT, folders: THERE, defaults: DEFAULTS, start: '/home/linus/code' }); });
+    expect(creates()).toEqual([{ islandId: 'i_b', cwd: '/home/linus/code', machine: VAULT }]);
+  });
+
+  test('a worker with no folder to start in waits for one to be typed', async () => {
+    call.mockImplementation(((m: string, p: { machine?: MachineId }) => (m === 'workspace.clones'
+      ? Promise.resolve({ machine: p.machine ?? MAC, folders: p.machine ? [] : HERE, defaults: DEFAULTS }) : Promise.resolve({ id: 'c_new' }))) as never);
+    workers({ [VAULT]: link('linus-vault') });
+    await open();
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    expect(screen.getByTestId('new-robot-none').textContent).toBe('No clone or robot folder on linus-vault yet.');
+    expect([screen.getByTestId('new-robot-create').hasAttribute('disabled'), screen.getByTestId('new-robot-create').dataset.tip]).toEqual([true, 'Choose a folder on linus-vault']);
+  });
+
+  test('a far home is listed first by its name, and this Mac as what it is', async () => {
+    machines();
+    workers({ [MAC]: link('ada-mac'), [VAULT]: link('linus-vault') });
+    await open(far);
+    expect(rows()).toEqual(['studiohome *', 'this Mac', 'linus-vault']);
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${MAC}`)); });
+    expect(lists().at(-1)).toEqual({ islandId: 'i_b', beside: 'c0', machine: MAC });
+    expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on this Mac');
+  });
+
+  test('a worker that stops answering gives the choice back to the home', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault') });
+    await open();
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    await act(async () => { workers({ [VAULT]: link('linus-vault', { reachable: false }) }); });
+    expect(screen.queryByTestId('new-robot-machines')).toBeNull();
+    expect(screen.queryByTestId('new-robot-where')).toBeNull();
+    await create();
+    expect(creates()).toEqual([expect.objectContaining({ islandId: 'i_b', cwd: '/tmp' })]);
+    expect(creates()[0]).not.toHaveProperty('machine');
+  });
+
+  test('a Create waiting on a worker\'s folders starts nothing on the home when that worker stops answering', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault'), [STALE]: link('other') });
+    await open();
+    call.mockImplementationOnce((() => new Promise(() => {})) as never);
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    fireEvent.keyDown(name(), { key: 'Enter' });
+    await act(async () => { workers({ [VAULT]: link('linus-vault', { reachable: false }), [STALE]: link('other') }); });
+    expect(picked()).toBe('/Users/ada/app');
+    expect(creates()).toEqual([]);
+  });
+
+  test('a worker that comes back is not chosen again, and its folder does not stay for the home', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault'), [STALE]: link('other') });
+    await open();
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    pick('/home/linus/code');
+    await act(async () => { workers({ [VAULT]: link('linus-vault', { reachable: false }), [STALE]: link('other') }); });
+    expect(picked()).toBe('/Users/ada/app');
+    await act(async () => { workers({ [VAULT]: link('linus-vault'), [STALE]: link('other') }); });
+    expect(rows()).toEqual(['this Machome *', 'linus-vault', 'other']);
+  });
+
+  test('a folder a worker refused does not hold Create once that worker stops answering', async () => {
+    machines(() => Promise.reject(new ApiError('not_a_folder', 'cwd /home/linus/app is not a directory', { kind: 'missing' })));
+    workers({ [VAULT]: link('linus-vault') });
+    await open();
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    await create();
+    expect(screen.getByTestId('new-robot-refused').textContent).toBe('No such folder on linus-vault');
+    await act(async () => { workers({}); });
+    expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(false);
+  });
+
+  test('the machine stays as it is while the robot is being made', async () => {
+    machines(() => new Promise(() => {}));
+    workers({ [VAULT]: link('linus-vault') });
+    await open();
+    await create();
+    await act(async () => { fireEvent.keyDown(name(), { key: 'ArrowDown' }); fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    expect(rows()).toEqual(['this Machome *', 'linus-vault']);
+  });
+
+  test('an agent the home does not find raises no word of it for a robot on a worker', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault') });
+    act(() => { const f = store.getState().fleet; store.getState().setFleet({ ...f, newRobotStart: 'agent', mainAgent: 'claude', agentsFound: [] }); });
+    await open();
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    await create();
+    expect(creates()).toHaveLength(1);
+    expect(store.getState().toast).toBeFalsy();
+  });
+
+  test('no machine is asked for mission control, off the home, or in a window its own daemon serves', async () => {
+    machines();
+    workers({ [MAC]: link('ada-mac'), [VAULT]: link('linus-vault') });
+    act(() => store.getState().selectIsland('home'));
+    await open(far);
+    expect(screen.queryByTestId('new-robot-machines')).toBeNull();
+    act(() => store.getState().selectIsland('i_b'));
+    expect(screen.getByTestId('new-robot-machines')).toBeTruthy();
+    await act(async () => { store.getState().setVia(apart); });
+    expect(screen.queryByTestId('new-robot-machines')).toBeNull();
+    await act(async () => { store.getState().setVia({ ...far, served: true }); });
+    expect(screen.queryByTestId('new-robot-machines')).toBeNull();
+  });
+
+  test('the + beside an island asks first, but for mission control', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault') });
+    await act(async () => { await newRobotOn(deps(), 'i_b'); });
+    expect(creates()).toEqual([]);
+    expect(store.getState()).toMatchObject({ namingRobot: true, selectedIslandId: 'i_b' });
+    act(() => store.getState().setNamingRobot(false));
+    await act(async () => { await newRobotOn(deps(), 'home'); });
+    expect(creates()).toEqual([expect.objectContaining({ islandId: 'home' })]);
+  });
 });

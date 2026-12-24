@@ -222,6 +222,8 @@ export const methods = {
       startedBy: z.string().optional(), report: z.boolean().optional(),
       // what to clone into cwd when nothing is there, as workspace.clones names it
       remote: z.string().regex(/^[^-]/).optional(),
+      // the machine it starts on, the home when none is named; cwd and remote are that machine's
+      machine: MachineId.optional(),
     }),
     result: Robot.extend({ runSent: z.boolean().optional() }),
   },
@@ -417,9 +419,9 @@ export const methods = {
   'fleet.config': { params: z.object({}), result: z.object({ rootId: z.string(), path: z.string() }) },
   // the folders a new robot can start in on the machine that answers: where its robots work and the clones it holds. `clone`: a worker away from its home starts only in one. `defaults`: the fleet's default and mission control folders there, as state holds them with `~`
   // islandId puts that island's folders first, beside's before its other robots'; start: the one a new robot there starts in;
-  // remote: a folder another machine holds as a clone of it, which robot.create makes here
+  // remote: a folder another machine holds as a clone of it, which robot.create makes here; machine: the worker the home asks in its place
   'workspace.clones': {
-    params: z.object({ islandId: z.string().optional(), beside: z.string().optional() }),
+    params: z.object({ islandId: z.string().optional(), beside: z.string().optional(), machine: MachineId.optional() }),
     result: z.object({
       machine: MachineId, folders: z.array(z.object({ path: z.string(), clone: z.boolean(), remote: z.string().optional(), from: MachineId.optional() })),
       defaults: z.object({ cwd: z.string(), home: z.string() }), start: z.string().optional(),

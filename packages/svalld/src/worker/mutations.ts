@@ -20,7 +20,7 @@ const OFFLINE_QUOTA = 5;
 const quotaLine = (worker: string, n: number, home: string) => `${worker} has started ${n} robots since ${home} last answered; wait for it`;
 const outsideClones = (worker: string, cwd: string, home: string) => `${cwd} is not in a clone on ${worker}; while ${home} is away a new robot starts in one`;
 export const SLEPT_NOTE = (worker: string, home: string) => `started on ${worker} while ${home} was away`;
-const notHome = (home: string) => `mission control stays on ${home}; start it on another island`;
+export const notHome = (home: string) => `mission control stays on ${home}; start it on another island`;
 
 // the acknowledged mutations applied.ndjson keeps
 const APPLIED_KEPT = 500;
@@ -85,13 +85,13 @@ export class WorkerMutations {
   }
 
   /**
-   * Whether this worker answers the call itself: a new robot always, and while the home is away or has yet to take a mutation,
+   * Whether this worker answers the call itself: a new robot always but one for another machine, and while the home is away or has yet to take a mutation,
    * a change to one of its robots, a new island, or a change to an island other than mission control. A change of those from
    * a phone, or a window standing in for its home, never waits on a link that may be half open, but for one the journal cannot
    * carry. A close of a robot moving away is the home's, which holds the move.
    */
   serves(method: MethodName, params: unknown, phone = false): boolean {
-    if (method === 'robot.create') return true;
+    if (method === 'robot.create') return ((params as ParsedParams<'robot.create'>).machine ?? this.o.me) === this.o.me;
     if (method === 'island.create') return this.away() || (phone && !(params as ParsedParams<'island.create'>).context?.length);
     const id = (params as { id?: unknown }).id;
     const { robots, islands } = this.o.store.state;

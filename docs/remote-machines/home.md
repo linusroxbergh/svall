@@ -14,7 +14,7 @@ with no server reads as it always has.
 ## What the window shows
 
 The window works through the home while it answers. Everything you do in it, a note, a new island, a new robot, goes
-to studio, and a new robot starts there; **Move to this Mac** brings it here. Robots run where they run: a robot on this Mac
+to studio, and a new robot starts there unless you choose another machine for it; **Move to this Mac** brings it here. Robots run where they run: a robot on this Mac
 stays in this Mac's tmux, its Files edit in place as ever, and its card reads as here. **Move to studio** sends it back.
 Mission control runs on the home and has no move button.
 
@@ -22,17 +22,21 @@ An island has a folder, which you set under **Folder** in its card and the scrib
 is kept under `~` (`~/code/app`), so it names the same place on each machine: `/Users/linus/code/app` on the Mac,
 `/home/linus/code/app` on studio.
 
-**New robot** asks for a folder, since the window's own mean nothing on studio. It lists the island's folder and its robots' folders first, then
+**New robot** shows the folder the robot starts in, since the window's own mean nothing on studio. It stands on the island's folder when studio has it, else on the folder of a robot of the
+island working there, else on the first of the island's folders listed, which may be one **Create** clones first. Press the folder for the list: the island's folder and its robots' folders first, then
 the folders on studio where its robots work, the clones in its default folder, dot folders aside, and the fleet's default and mission control folders;
-**Other folder…** takes any path there, and `~` is studio's. It stands on the island's folder when studio has it, else on the folder of a robot of the
-island working there, else on the first of the island's folders listed, which may be one **Create** clones first. The island's folder and the folders of its robots on other machines are listed at the same place under studio's home, and
+**Other folder…** takes any path there, and `~` is studio's. The island's folder and the folders of its robots on other machines are listed at the same place under studio's home, and
 when studio has nothing there and another machine holds it as a clone, as "will clone (first time)": **Create** clones it there from that clone's
 remote, with studio's own credentials, then starts the robot in it. studio checks
 a typed path before the robot starts: "studio has no folder /home/linus/x", or "~/notes.txt is a file, not a folder". A link to a folder counts, as it does for
 `svall robot new --cwd`. The **+** beside an island starts in the island's folder on studio, else in the folder of a robot working on studio there;
 with neither it opens **New robot** for that island while the island has a folder or a robot of it works on another machine, and otherwise
-starts in the fleet's default folder. A Mac home has no such field: a new robot starts in the island's folder, else beside the robot or island you selected, else in
+starts in the fleet's default folder. A Mac home with no worker has no such field: a new robot starts in the island's folder, else beside the robot or island you selected, else in
 the fleet's default folder, the first this Mac has.
+
+While a worker of the fleet answers, **New robot** lists the machines under **runs on**, on a Mac home too: the home first and chosen, then each worker that answers. Return
+starts the robot on the home; ↑ and ↓ in the name choose another machine, and the folder under the list is then that machine's, chosen and listed as above. A
+worker that does not answer is left out. The **+** beside an island opens **New robot** then, for the machine to be chosen. Mission control's robots start on the home, unasked.
 
 Settings → Machines lists the fleet's machines, the home first, each with its role, its robots and a dot that says whether it answers. A worker that dials in is listed
 too, as "connects out to studio". Each machine's ⋯ holds what it does for you, and Add machine adds another. On a far home these run on the home:

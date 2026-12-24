@@ -37,6 +37,16 @@ export const rootAway = (f: Machines, id: string, w: Seat): string | undefined =
 /** The machine a new robot starts on: the home the window follows, else this one, which also serves a window its home dials. */
 export const startsOn = (via: Via): MachineId => (via.online && !via.served ? via.home : via.machine);
 
+/**
+ * The machines a new robot can start on: first the one it starts on unasked, which names no id, then each worker that answers.
+ * None for a window whose calls its home does not take, which starts a robot on this machine alone.
+ */
+export const startMachines = (f: Machines, via?: Via): { machine?: MachineId; name: string }[] => {
+  if (via && (!via.online || via.served)) return [];
+  const workers = Object.entries(f.machines ?? {}).filter(([id, m]) => id !== via?.home && m.reachable && !m.mismatch);
+  return [{ name: via ? homeName(f, via) : 'this Mac' }, ...workers.map(([id, m]) => ({ machine: id as MachineId, name: id === via?.machine ? 'this Mac' : m.name }))];
+};
+
 /** Whether a robot works on the machine a new one starts on, so that its folder is there. */
 export const startsBeside = (c: Pick<Robot, 'machine'>, via: Via): boolean => (c.machine ?? via.home) === startsOn(via);
 
