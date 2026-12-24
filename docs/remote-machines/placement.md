@@ -68,10 +68,13 @@ takes a credential file such as `.env` along, `--own-worktree` gives a robot on 
 (check 3), and `--retry` runs the robot's current move again from the step it stopped at.
 
 In the app, once the robot lands with one of them to do, the move sheet's done line says "kanban runs on linus-vault.
-2 parts of its agent setup are not there yet.", and its **Show** opens the card on them. With the sheet closed, or for a
-move from elsewhere, a toast says "kanban is on linus-vault. 2 parts of its agent setup are not there yet.", and **Show**
-opens its card. The card's **On linus-vault** section, folded until you or **Show** open it, lists them while it runs there, each with
-**Copy key**, **Open terminal**, a field for a variable, or **Not needed** for a program.
+2 parts of its agent setup are not there yet.", and its **Show** checks linus-vault in the Machines panel, which leads with
+**Your agent setup** unfolded: kanban's rows first under **For kanban**, the rest of the machine's under **Other agents and
+projects**. With the sheet closed, or for a move from elsewhere, a toast says "kanban is on linus-vault. 2 parts of its agent
+setup are not there yet.", and **Show** does the same. While it runs there, the card's machine line ends in
+**Agent setup · 2 missing**, which opens the same list: each row with its copy box, its terminal, a field for a variable, or
+a box that says the machine does not need a program. The card counts what kanban's own agent and folders read; the panel's
+fold counts the whole machine's and says how many are kanban's.
 
 While it moves the card says "moving" and its terminal "moving to linus-vault…", or "The move to linus-vault stopped"
 with **Try again**; opening a terminal, a revive, `svall robot run` and closing the robot are refused with "moving to
@@ -371,7 +374,7 @@ Once the home answers, what the worker did lands here once each, in the order it
 - While the home is off, the phone reaches only the robots of a worker with **Phone while this Mac is off** ticked, one
   worker at a time.
 - Robots move one at a time; an island does not move as a whole.
-- A dev server a robot runs on a worker is not forwarded to this Mac; its card says so. Forward the port by hand to open it in the app's browser.
+- A dev server a robot runs on a worker is not forwarded to this Mac. Forward the port by hand to open it in the app's browser.
 - A worker that disappears for good: its robots stay unknown until you close them.
 - The scribe passes a robot on a worker only while the home is awake to ask for it.
 - A restart of the home's daemon forgets the last screen a worker sent until the worker is back.

@@ -91,7 +91,7 @@ function createApp(): AppContext {
   }
 
   installDropHandlers({ bridge, store, api: () => api });
-  followLandings({ store, api: () => api });
+  followLandings({ store, api: () => api, bridge });
   logToasts({ store, bridge });
   followLimitsAsk(store);
   applyZoom(bridge, store.getState().settings.zoom);

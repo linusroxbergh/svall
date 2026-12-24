@@ -19,6 +19,8 @@ export type HostState = {
   hostOpen: boolean;
   // the machine the panel opens on, when what opened it named one
   hostMachine?: string;
+  // the robot whose agent setup the panel opens on: unfolded and first, its own rows leading
+  hostRobot?: string;
   // the removal the user is being asked about before it runs: uninstalling there, or only forgetting the route
   hostConfirm?: HostConfirm;
   // the move of the fleet's home the sheet is asking about: to a worker, or back to this Mac
@@ -41,7 +43,7 @@ export type HostState = {
 export type HomeSheetAsk = { to: MachineId; name: string; back: boolean };
 
 export type HostActions = {
-  toggleHost(open?: boolean, machine?: string): void;
+  toggleHost(open?: boolean, machine?: string, robot?: string): void;
   openHostTerminal(machine: string, run?: string, forward?: number, bare?: boolean, why?: string): void;
   closeHostTerminal(): void;
   hostStarted(op: HostOp, args: HostArgs): void;
@@ -65,15 +67,16 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
   host: undefined,
   hostOpen: false,
   hostMachine: undefined,
+  hostRobot: undefined,
   hostConfirm: undefined,
   homeSheet: undefined,
   homeMove: undefined,
   hostTerminal: undefined,
   machines: undefined,
   machinesError: undefined,
-  toggleHost: (open, machine) => set((s) => {
+  toggleHost: (open, machine, robot) => set((s) => {
     const next = open ?? !s.hostOpen;
-    return { hostOpen: next, hostConfirm: next ? s.hostConfirm : undefined, hostMachine: next ? machine : undefined, hostTerminal: undefined };
+    return { hostOpen: next, hostConfirm: next ? s.hostConfirm : undefined, hostMachine: next ? machine : undefined, hostRobot: next ? robot : undefined, hostTerminal: undefined };
   }),
   openHostTerminal: (machine, run, forward, bare, why) => set((s) => ({
     hostOpen: true, hostMachine: machine, hostConfirm: undefined,

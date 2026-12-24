@@ -1,12 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { aside, asideLine, keyLabel, notNeeded, toTick, type MachineId, type SetupRow } from '@svall/protocol';
+import { useEffect, useState } from 'react';
+import type { MachineId } from '@svall/protocol';
 import { app } from './boot.js';
 import { useApp } from './hooks.js';
 import { cdLine, hasRoute } from './host.js';
 import { startHost, terminalOn } from './hostRun.js';
+import { Caret } from './icons.js';
+import { gapCount, showGaps } from './landings.js';
 import { copiedAt, machineOf } from './placement.js';
-import { Section } from './Section.js';
-import { VarField } from './VarField.js';
 
 export { cdLine };
 
@@ -68,60 +68,15 @@ export function Away({ id, line, testid }: { id: string; line: string; testid?: 
   );
 }
 
-// a row by what it is, in the window's words: a key to copy, a login, a variable or a program; any other in the machine's own
-function gapWords(r: SetupRow): ReactNode {
-  const name = r.gap!.name;
-  if (toTick(r) && !notNeeded(r)) return <><b>{keyLabel(r)}</b> not copied</>;
-  if (r.key.startsWith('oauth:') && r.status === 'warn') return <><b>{name}</b> not logged in</>;
-  if (r.key.startsWith('var:') && r.action) return <><b>{name}</b> not set</>;
-  if (r.key.startsWith('runtime:') && toTick(r)) return <><b>{name}</b> not installed</>;
-  return <><b>{name}</b> {r.gap!.what}{!r.run && r.action && <em>{r.action}</em>}</>;
-}
-
-// a gap's terminal on the card, named apart from the robot's own: what it is opened to do
-const TERMINAL_FOR: [string, string][] = [['oauth:', 'Log in'], ['runtime:', 'Install']];
-
-/**
- * What of a placed robot's agent setup will not work on its machine, each with its one way on: copy its keys, a terminal
- * there, or what to do; what runs only on a Mac, or you ticked as not needed there, in one line under them. `away`: why
- * the machine is out of reach, which holds a terminal or a variable there; a tick is saved for when it answers.
- */
-export function OnMachine({ id, machine, name, away }: { id: string; machine: MachineId; name: string; away?: string }) {
-  const [rows, setRows] = useState<SetupRow[]>([]);
-  const read = () => app.api().call('machines.setup', { machine, robot: id }).then((r) => setRows(r.rows.filter((x) => x.gap)), () => {});
-  // read again once the Machines panel closes, as a login in a terminal there changes the rows
+/** How much of a placed robot's agent setup is not on its machine, which opens the Machines panel on that setup. */
+export function SetupLink({ id, machine, name }: { id: string; machine: MachineId; name: string }) {
+  const [n, setN] = useState(0);
+  // read again once the Machines panel closes, as what was set up there changes the count
   const hostOpen = useApp((s) => s.hostOpen);
-  useEffect(() => { if (!hostOpen) void read(); }, [id, machine, hostOpen]);
-  const tick = ({ item, fields }: NonNullable<SetupRow['tick']>) => app.api().call('machines.consent', { machine, item, fields, on: true })
-    .then(read, (e: Error) => { app.store.getState().showToast(e, 'error'); return read(); });
-  if (!rows.length) return null;
-  const apart = asideLine(rows.filter(aside), true);
+  useEffect(() => { if (!hostOpen) app.api().call('machines.setup', { machine, robot: id }).then((r) => setN(gapCount(r.rows)), () => {}); }, [id, machine, hostOpen]);
+  if (!n) return null;
   return (
-    <Section name="robot.machine" title={`On ${name}`} shut>
-      <div className="rows">
-        {rows.filter((r) => !aside(r)).map((r) => (
-          <div key={r.key} className="side-gap" data-testid={`side-gap-${r.key}`}>
-            <span>{gapWords(r)}</span>
-            {toTick(r) && !notNeeded(r) ? (
-              <button className="btn sm" data-testid={`side-gap-copy-${r.key}`} data-tip={away && `Applies when ${name} answers`} onClick={() => void tick(r.tick!)}>Copy key</button>
-            ) : r.key.startsWith('var:') && r.action ? (
-              <VarField machine={machine} name={name} varName={r.key.slice('var:'.length)} here={r.here} testid={`side-gap-var-${r.key}`} away={away}
-                take={() => () => void read()} failed={(m) => app.store.getState().showToast(m, 'error')} />
-            ) : (
-              <>
-                {r.run && (
-                  <button className="btn sm" data-testid={`side-gap-terminal-${r.key}`} disabled={!!away} data-tip={away ?? `Opens a terminal on ${name} with ${r.run} typed, for you to run`}
-                    onClick={() => terminalOn(name, r.run, r.forward)}>{TERMINAL_FOR.find(([k]) => r.key.startsWith(k))?.[1] ?? 'Open terminal'}</button>
-                )}
-                {toTick(r) && (
-                  <button className="btn sm" data-testid={`side-gap-skip-${r.key}`} data-tip={`${name} does not need it; the row then stands aside`} onClick={() => void tick(r.tick!)}>Not needed</button>
-                )}
-              </>
-            )}
-          </div>
-        ))}
-        {apart && <div className="side-gap" data-testid="side-gap-aside"><span>{apart}.</span></div>}
-      </div>
-    </Section>
+    <button className="copy side-link side-setup" data-testid="side-setup" data-tip={`Opens Machines on what of this robot's agent setup is missing on ${name}`} aria-haspopup="dialog"
+      onClick={() => showGaps(app, machine, id)}>Agent setup · {n} missing<Caret dir="right" /></button>
   );
 }

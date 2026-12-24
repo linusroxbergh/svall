@@ -20,24 +20,36 @@ describe('a robot landing on a worker', () => {
   const setup = (rows: SetupRow[]) => {
     const store = createAppStore();
     const call = vi.fn((_method: string, _params: unknown) => Promise.resolve({ rows }));
-    followLandings({ store, api: () => ({ call }) as never });
+    const send = vi.fn();
+    followLandings({ store, api: () => ({ call }) as never, bridge: { send } });
     store.getState().setFleet(moving);
-    return { store, call };
+    return { store, call, send };
   };
 
-  it('says how many parts of its agent setup are not there yet, and Show opens its card', async () => {
+  it('says how many parts of its agent setup are not there yet, and Show opens the Machines panel on them', async () => {
     const chrome: SetupRow = { key: 'maconly:claude:chrome', status: 'skip', detail: 'd', gap: { name: 'chrome', what: 'runs only on a Mac' } };
-    const { store, call } = setup([linear, notion, { key: 'var:X', status: 'ok', detail: 'X is set on vault' }, chrome]);
+    const { store, call, send } = setup([linear, notion, { key: 'var:X', status: 'ok', detail: 'X is set on vault' }, chrome]);
     store.getState().setFleet(landed);
     await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
     expect(call).toHaveBeenCalledWith('machines.setup', { machine: VAULT, robot: 'c1' });
     expect(store.getState().toast).toMatchObject({ text: 'c1 is on vault. 2 parts of its agent setup are not there yet.', tone: 'ok', action: { label: 'Show' } });
-    // the card out though it was put away, its section unfolded and lit
-    store.getState().toggleSideCard(false);
+    // a check of the machine, its agent setup unfolded
     store.getState().toast!.action!.run();
-    expect([store.getState().selectedId, store.getState().sideCardOpen]).toEqual(['c1', true]);
-    expect(store.getState().sections['robot.machine']).toMatchObject({ shut: false });
-    expect(store.getState().lit).toBe('robot.machine');
+    expect(send).toHaveBeenCalledWith({ type: 'host.start', op: 'doctor', args: { name: 'vault' } });
+    expect([store.getState().hostOpen, store.getState().hostMachine, store.getState().hostRobot]).toEqual([true, 'vault', 'c1']);
+    // with the robot that landed selected under it
+    expect(store.getState().selectedId).toBe('c1');
+  });
+
+  it('Show opens nothing while another machine run holds the panel, and says which', async () => {
+    const { store, send } = setup([linear]);
+    store.getState().setFleet(landed);
+    await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
+    store.getState().hostStarted('upgrade', { name: 'studio' });
+    store.getState().toast!.action!.run();
+    expect(send).not.toHaveBeenCalled();
+    expect(store.getState().hostOpen).toBe(false);
+    expect(store.getState().toast?.text).toContain('wait for it to end');
   });
 
   it('says this Mac for one landing on the worker the window is on', async () => {

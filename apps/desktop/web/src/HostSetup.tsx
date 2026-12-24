@@ -403,11 +403,47 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   const rest = setup.filter((s) => !there.includes(s));
   const left = [...rest.filter((s) => !asideStep(s)), ...rest.filter(asideStep)];
   const gaps = setup.filter((s) => s.gap && !asideStep(s)).length;
+  // opened on a robot's agent setup: the rows its agents and folders read lead, under its name
+  const robot = useApp((s) => (s.hostRobot && Object.hasOwn(s.fleet.robots, s.hostRobot) ? s.fleet.robots[s.hostRobot] : undefined));
+  const [own, setOwn] = useState<Set<string>>();
+  useEffect(() => {
+    setOwn(undefined);
+    if (!robot?.machine) return;
+    let live = true;
+    app.api().call('machines.setup', { machine: robot.machine, robot: robot.id })
+      .then(({ rows }) => { if (live) setOwn(new Set(rows.map((r) => rowToStep(r).step))); }, () => {});
+    return () => { live = false; };
+  }, [robot?.id, robot?.machine]);
+  const mine = own ? left.filter((s) => own.has(s.step)) : [];
+  const others = left.filter((s) => !mine.includes(s));
+  const forRobot = robot && own && ` · ${mine.filter((s) => s.gap && !asideStep(s)).length || 'none'} for ${robot.name}`;
   // keyed by its place in the run, so a row keeps its update under way as the folds open and shut
   const row = (r: HostStep) => <Row key={`${r.step}-${run.steps.indexOf(r)}`} row={r} run={run} terminal={terminal} />;
   const flip = (k: keyof Open) => () => unfold({ ...open, [k]: !open[k] });
+  const setupRows = setup.length > 0 && (
+    <div className="host-phase host-setup-rows">
+      <div className="host-fold">
+        <Fold open={open.setup} testid="host-setup-fold" flip={flip('setup')}>Your agent setup · {gaps ? `${gaps} not on ${name} yet` : 'all there'}{forRobot}</Fold>
+        <Info id="host-setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
+      </div>
+      {open.setup && (
+        <div className="host-folded">
+          {mine.length > 0 ? (
+            <>
+              <div className="host-phase"><div className="kicker" data-testid="host-setup-for">For {robot!.name}</div>{mine.map(row)}</div>
+              {others.length > 0 && <div className="host-phase"><div className="kicker" data-testid="host-setup-rest">Other agents and projects</div>{others.map(row)}</div>}
+            </>
+          ) : left.map(row)}
+          {/* what is there folds under its own line only below what is not */}
+          {left.length > 0 && there.length > 0 && <Fold open={open.there} testid="host-setup-there" flip={flip('there')}>{there.length} already there</Fold>}
+          {(open.there || !left.length) && there.map(row)}
+        </div>
+      )}
+    </div>
+  );
   return (
     <div className="host-steps" data-testid="host-steps">
+      {robot && setupRows}
       {unlisted && <span className="modal-sub" data-testid="host-unlisted">Check again to list {name} here; Update and the copy boxes work after that.</span>}
       {todo.length > 0 && <div className="host-phase">{todo.map(row)}</div>}
       {now && (
@@ -434,22 +470,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
           )}
         </div>
       )}
-      {setup.length > 0 && (
-        <div className="host-phase host-setup-rows">
-          <div className="host-fold">
-            <Fold open={open.setup} testid="host-setup-fold" flip={flip('setup')}>Your agent setup · {gaps ? `${gaps} not on ${name} yet` : 'all there'}</Fold>
-            <Info id="host-setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
-          </div>
-          {open.setup && (
-            <div className="host-folded">
-              {left.map(row)}
-              {/* what is there folds under its own line only below what is not */}
-              {left.length > 0 && there.length > 0 && <Fold open={open.there} testid="host-setup-there" flip={flip('there')}>{there.length} already there</Fold>}
-              {(open.there || !left.length) && there.map(row)}
-            </div>
-          )}
-        </div>
-      )}
+      {!robot && setupRows}
     </div>
   );
 }
@@ -553,6 +574,7 @@ export function HostSetup() {
 
   useEffect(() => {
     if (!open) { unfold(SHUT); edit(undefined); setLimitsSet(undefined); return; }
+    if (app.store.getState().hostRobot) unfold({ ...SHUT, setup: true });
     // a terminal there holds the keys, and a focused button would take its Return
     if (!app.store.getState().hostTerminal) shut.current?.focus();
     const key = (e: KeyboardEvent) => {

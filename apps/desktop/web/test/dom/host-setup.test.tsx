@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ApiError } from '../../src/api.js';
+import type { MachineId } from '@svall/protocol';
 import type { HostStep } from '../../src/bridge.js';
 import { fleet } from '../fixtures.js';
 import { call, freshStore, sent, shell, store } from './harness.js';
@@ -471,6 +472,34 @@ function checked(machines = [{ name: 'trift', id: MACHINE, ssh: 'ada@trift', pla
   // the agent setup is folded until opened
   fireEvent.click(screen.getByTestId('host-setup-fold'));
 }
+
+test('opened on a robot\'s agent setup, the panel leads with that setup unfolded, the robot\'s rows first under its name; closed, it folds again', async () => {
+  const f = fleet();
+  f.machines = { [MACHINE as MachineId]: { name: 'trift', reachable: true, since: 0 } };
+  f.robots.c1.machine = MACHINE as MachineId;
+  act(() => store.getState().setFleet({ ...f, mainAgent: 'claude', scribeAgent: 'claude' }));
+  // of the machine's two gaps, the robot's agent reads the variable alone
+  call.mockImplementation(async (method: string) => (method === 'machines.setup' ? { rows: [{ key: 'var:X', status: 'warn', detail: 'd' }] } : {}));
+  render(<HostSetup />);
+  const check = (robot?: string) => act(async () => {
+    store.getState().toggleHost(true, 'trift', robot);
+    store.getState().hostStarted('doctor', { name: 'trift' });
+    store.getState().hostStep('doctor', { step: 'linger', status: 'warn', detail: 'off: the fleet stops when you log out', run: 'sudo loginctl enable-linger ada' });
+    store.getState().hostStep('doctor', unticked);
+    store.getState().hostStep('doctor', { step: 'mirror:var:X', status: 'warn', detail: 'd', action: 'set X on trift', run: 'svall worker env X', gap: { name: 'X', what: 'not set' } });
+    store.getState().hostDone('doctor', 0);
+  });
+  await check('c1');
+  expect(call).toHaveBeenCalledWith('machines.setup', { machine: MACHINE, robot: 'c1' });
+  const fold = screen.getByTestId('host-setup-fold');
+  expect([fold.textContent, fold.getAttribute('aria-expanded')]).toEqual(['Your agent setup · 2 not on trift yet · 1 for c1', 'true']);
+  const steps = () => [...document.querySelectorAll('[data-testid="host-steps"] :is([data-testid^="host-step-"], .kicker)')].map((e) => e.getAttribute('data-testid') === 'host-setup-for' || e.getAttribute('data-testid') === 'host-setup-rest' ? e.textContent : e.getAttribute('data-testid'));
+  expect(steps()).toEqual(['For c1', 'host-step-mirror:var:X', 'Other agents and projects', 'host-step-mirror:claude:mcp:linear', 'host-step-linger']);
+  await act(async () => store.getState().toggleHost(false));
+  await check();
+  expect([screen.getByTestId('host-setup-fold').textContent, screen.getByTestId('host-setup-fold').getAttribute('aria-expanded')]).toEqual(['Your agent setup · 2 not on trift yet', 'false']);
+  expect(steps()).toEqual(['host-step-linger']);
+});
 
 test('a key row is named by its key, says how it stands, its box labelled copy; the tick asks svalld and the rows it answers stand in place', async () => {
   call.mockImplementation(async (method: string) => (method === 'machines.consent'

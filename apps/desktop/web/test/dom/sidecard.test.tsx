@@ -555,7 +555,7 @@ test('a placed robot wears its machine, moves back to this Mac, and its folder b
   expect(foot()).toEqual(['Move to this Mac', 'Shell on linus-vault', 'Resources', 'Open terminal', 'Delete robot']);
   // what of its agent setup will not work there, which here is nothing
   expect(calls()).toContainEqual(['machines.setup', { machine: VAULT, robot: 'c0' }]);
-  expect(document.querySelector('[data-section="robot.machine"]')).toBeNull();
+  expect(screen.queryByTestId('side-setup')).toBeNull();
   // this Mac has a clone at the same path, and the button opens the worker's
   const repo = (rootId: string): ResourceSource => ({ rootId, root: '/home/ada/svall', name: 'svall', tier: 'repo', islandIds: [], robotIds: ['c0'], groups: [] });
   act(() => store.getState().setResources([repo('r:/home/ada/svall'), repo(farRootId(VAULT, '/home/ada/svall'))]));
@@ -607,16 +607,19 @@ test('a robot on a worker this Mac cannot reach says so under its machine line, 
   expect(screen.queryByTestId('side-away')).toBeNull();
 });
 
-test('a placed robot\'s login on the card is named for what it opens a terminal to do, and waits while its machine is not reachable', async () => {
+test('a placed robot\'s machine line ends in how much of its agent setup is not there, and the card has no section for it', async () => {
   const login = { key: 'oauth:claude:mcp:notion', status: 'warn', detail: 'not logged in', run: 'claude', gap: { name: 'notion', what: 'not logged in' } };
   const was = call.getMockImplementation()!;
   call.mockImplementation((method: string, params?: unknown) => (method === 'machines.setup' ? Promise.resolve({ rows: [login] }) : was(method, params)));
   try {
-    withVault(false, { machine: VAULT, cwd: '/home/ada/svall' });
+    withVault(true, { machine: VAULT, cwd: '/home/ada/svall' });
     await act(async () => { render(<Side />); });
-    fireEvent.click(screen.getByTestId('sec-fold-robot.machine'));
-    const button = screen.getByTestId('side-gap-terminal-oauth:claude:mcp:notion') as HTMLButtonElement;
-    expect([button.textContent, button.disabled, button.dataset.tip]).toEqual(['Log in', true, 'linus-vault is not reachable']);
+    expect(screen.getByTestId('side-machine').parentElement!.textContent).toBe('Runs on linus-vaultAgent setup · 1 missing');
+    expect(document.querySelector('[data-section="robot.machine"]')).toBeNull();
+    // out of reach, the machine's own check stands alone
+    withVault(false, { machine: VAULT, cwd: '/home/ada/svall' });
+    expect(screen.queryByTestId('side-setup')).toBeNull();
+    expect(screen.getByTestId('side-away-run')).toBeTruthy();
   } finally { call.mockImplementation(was); }
 });
 
@@ -673,7 +676,7 @@ test('a placed robot that is moving asks nothing of its machine and shows no sec
   withVault(true, { machine: VAULT, moving: { id: 'mv_0123456789', to: 'aaaaaaaa-0000-4000-8000-000000000000' as MachineId, phase: 'bundle' } });
   await act(async () => { render(<Side />); });
   expect(calls().some(([m]) => m === 'machines.setup')).toBe(false);
-  expect(document.querySelector('[data-section="robot.machine"]')).toBeNull();
+  expect(screen.queryByTestId('side-setup')).toBeNull();
 });
 
 test('mission control and a robot already moving offer no move', () => {
@@ -724,14 +727,13 @@ describe('what a robot offers by where it runs', () => {
   };
   const shownInFinder = () => sent.filter((m) => m.type === 'openFolder' || m.type === 'reveal' || m.type === 'openFile');
 
-  test('on a Mac home a robot here opens in Finder, naming this machine, with no line about a dev server', async () => {
+  test('on a Mac home a robot here opens in Finder, naming this machine', async () => {
     withVault(true);
     act(() => store.getState().setShell({ home: '/h', log: [], op: false, machine: MAC }));
     await act(async () => { render(<Side />); });
     expect(screen.getByTestId('side-finder').textContent).toBe('Finder');
     await finder();
     expect(shownInFinder()).toEqual([{ type: 'openFolder', path: '/tmp', machine: MAC }]);
-    expect(screen.queryByTestId('side-dev-server')).toBeNull();
     expect(screen.queryByTestId('side-machine')).toBeNull();
   });
 
@@ -740,8 +742,6 @@ describe('what a robot offers by where it runs', () => {
     await act(async () => { render(<Side />); });
     expect(screen.getByTestId('side-machine').textContent).toBe('Runs on studio');
     expect(screen.getByTestId('side-finder').textContent).toBe('Shell on studio');
-    expect(screen.getByTestId('side-dev-server').textContent).toBe('dev serverstays on studio');
-    expect(screen.getByTestId('side-dev-server').querySelector('b')!.dataset.tip).toBe('Forward its port by hand to open it here');
     await finder();
     expect(shownInFinder()).toEqual([]);
     expect(store.getState().hostMachine).toBe('studio');
@@ -754,7 +754,6 @@ describe('what a robot offers by where it runs', () => {
     expect(screen.getByTestId('side-finder').textContent).toBe('Finder');
     await finder();
     expect(shownInFinder()).toEqual([{ type: 'openFolder', path: '/Users/ada/app', machine: MAC }]);
-    expect(screen.queryByTestId('side-dev-server')).toBeNull();
   });
 
   test('another Mac, which this one has no ssh to, offers no terminal once the registry says so', async () => {

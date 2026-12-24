@@ -243,7 +243,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
         <div className="kicker"><span data-testid="move-title">Move {c.name} to {where}</span><CloseX ref={shut} onClose={close} testid="move-close" /></div>
         {run && (
           <Progress stand={stand(run, c.moving, retried, reached.current, steps, landed)} words={said(c.name, where, c.repo ? 'branch and session' : 'session')}
-            robot={c.name} where={where} here={here} setup={setup} close={close} show={() => { close(); showGaps(app.store, id); }}
+            robot={c.name} where={where} here={here} setup={setup} close={close} show={() => { close(); app.store.getState().select(id); if (to) showGaps(app, to, id); }}
             again={(s) => {
               if (s.failed?.landed && s.failed.moveId) return retry(s.failed.moveId);
               if (!s.failed?.refused) return go();
