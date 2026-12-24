@@ -10,7 +10,7 @@ import { condenseTurns, lastMessage, readTail, recordedCwd, userPrompts } from '
 import { addColumn, checkCell, deleteColumn, moveRobot, placeOn, placeRobot, releaseRobot, renameColumn, reorderColumn, reorderRobot, starRobot, unstarRobot } from './arrange.js';
 import { robotKeyEnv, rendererEnv } from './claude.js';
 import { codexModelList, codexPaths } from './codex/install.js';
-import { codexZshEnv } from './codex/zsh.js';
+import { codexBashEnv, codexZshEnv } from './codex/zsh.js';
 import { initConfig, modelPicks, patchFleetConfig, readFleetConfig, saveConfig, saveMainAgent, type Config } from './config.js';
 import { renderBrief } from './context/brief.js';
 import { expandTranscript, isAgentCommand, promptText, withAddDirs, withoutV1Flags, withPromptFile, withStandalone } from './context/launch.js';
@@ -679,7 +679,7 @@ export class Fleet extends EventEmitter<Events> {
   private codexEnv(): Record<string, string> {
     if (!(this.deps.config.integrations?.includes('codex') ?? true) || !(this.deps.agentsFound?.includes('codex') || fs.existsSync(codexPaths().dir))) return {};
     try {
-      return codexZshEnv(this.deps.paths.zdotdir);
+      return { ...codexBashEnv, ...codexZshEnv(this.deps.paths.zdotdir) };
     } catch (e) {
       this.deps.log.error(`codex zsh: ${(e as Error).message}`);
       return {};

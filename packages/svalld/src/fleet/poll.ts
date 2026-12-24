@@ -43,12 +43,19 @@ async function stoppedPids(pids: number[]): Promise<Set<number>> {
   return new Set(out.split('\n').flatMap((line) => { const m = /^\s*(\d+)\s+\S*T/.exec(line); return m ? [Number(m[1])] : []; }));
 }
 
-// Codex 0.166 delays SessionStart until the first prompt. Its untouched welcome screen is not a failed hook.
-export const onWelcome = (screen: Screen | undefined): boolean => !!screen && screen.command === 'codex' && screen.shown &&
-  (screen.rows.some((r) => /Ask Codex to do anything/i.test(r)) ||
-    (screen.rows.some((r) => r.includes('OpenAI Codex')) &&
-      /^\s*›/.test((screen.rows[screen.cursor] ?? '').replace(/\x1b\[[0-9;:]*m/g, '')))) &&
-  screen.rows.filter((r) => /^\s*›/.test(r.replace(/\x1b\[[0-9;:]*m/g, ''))).length === 1;
+// Codex delays SessionStart until the first prompt. A scrolled welcome can have a draft but no banner.
+export const onWelcome = (screen: Screen | undefined): boolean => {
+  if (!screen || screen.command !== 'codex' || !screen.shown) return false;
+  const rows = screen.rows.map((row) => row.replace(/\x1b\[[0-9;:]*m/g, ''));
+  const markers = rows.flatMap((row, i) => /^\s*›/.test(row) ? [i] : []);
+  if (markers.length !== 1) return false;
+  const marker = markers[0];
+  // A lone marker under visible conversation output is not evidence of a fresh screen: earlier prompts can scroll away.
+  // The cursor may be on a wrapped draft or elsewhere while the placeholder is showing.
+  if (rows.slice(0, marker).every((row) => !row.trim())) return screen.cursor >= marker;
+  return rows.some((row) => row.includes('OpenAI Codex')) && screen.cursor >= marker ||
+    rows[marker].includes('Ask Codex to do anything') && rows.slice(0, marker).every((row) => !row.trim() || /^\s*(?:>_\s*)?(?:OpenAI )?Codex\b/.test(row));
+};
 
 type Deps = {
   refreshModels?: () => void;

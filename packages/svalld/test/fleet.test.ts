@@ -98,6 +98,14 @@ runIf('Fleet', () => {
     expect(open.mock.calls[1][2]).not.toHaveProperty('CLAUDE_CODE_NO_FLICKER');
   });
 
+  it('gives Bash robots a private Codex session through tmux', async () => {
+    const { fleet, store, tmux } = await boot({ agentsFound: ['codex'], shell: '/bin/bash' });
+    const c = await fleet.createRobot({ islandId: fleet.createIsland({ name: 'bash' }).id, cwd: '/tmp' });
+    const pane = store.state.robots[c.id].tmux!.paneId;
+    await tmux.sendLine(pane, 'declare -f codex', true);
+    await waitFor(async () => (await tmux.capture(pane, 30)).toString().includes('command codex --no-daemon'));
+  });
+
   it("starts a robot's zsh from Svall's ZDOTDIR where Codex is, so a typed codex stays off the shared server", async () => {
     const { fleet, store, tmux, home } = await boot({ agentsFound: ['codex'] });
     const c = await fleet.createRobot({ islandId: fleet.createIsland({ name: 'zsh' }).id, cwd: '/tmp' });

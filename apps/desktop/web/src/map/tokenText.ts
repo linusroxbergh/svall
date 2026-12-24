@@ -25,8 +25,8 @@ export function linkText(l: ContextItem): string {
 
 // Silence can mean an untrusted hook, a missing receiver, or another delivery failure.
 export const hintText = (c: Robot): string | undefined =>
-  c.hint && c.codexDaemon ? "This codex runs on Codex's shared background server, whose hooks can't tell terminals apart. Quit it and run codex --no-daemon."
-  : c.hint === 'codex-silent' ? 'No updates from Codex. Run svall doctor and check /hooks in Codex.' : undefined;
+  c.hint && c.codexDaemon ? "Svall can’t track this robot because Codex shares a server across terminals. Exit Codex, then run codex --no-daemon resume to reopen your conversation."
+  : c.hint === 'codex-silent' ? 'Svall hasn’t received this robot’s status. Check /hooks in Codex and run svall doctor on the machine running the robot.' : undefined;
 
 export const hintLabel = (c: Robot): string => (c.codexDaemon ? '--no-daemon' : '/hooks');
 

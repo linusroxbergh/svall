@@ -502,6 +502,10 @@ runIf('Fleet agents', () => {
     await waitFor(() => fleet.robot(c.id).hint === undefined);
     submitted = true;
     await waitFor(() => fleet.robot(c.id).hint === 'codex-silent');
+    // Output can scroll the submitted prompt off screen; a lone composer must not clear the warning.
+    tmux.screen = async () => ({ command: 'codex', shown: true, cursor: 2, rows: ['Assistant response', '', '› '] });
+    await waitForPolls(fleet, 4);
+    expect(fleet.robot(c.id).hint).toBe('codex-silent');
     await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'codex', name: 'SessionStart', sessionId: '019eefb3-8d5c-7b00-ad02-80c4930f7426' } });
     expect(fleet.robot(c.id).hint).toBeUndefined();
   });

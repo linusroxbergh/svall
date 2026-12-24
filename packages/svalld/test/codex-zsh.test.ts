@@ -3,9 +3,26 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { codexZshEnv } from '../src/codex/zsh.js';
+import { codexBashEnv, codexZshEnv } from '../src/codex/zsh.js';
 
 const runIf = fs.existsSync('/bin/zsh') ? describe : describe.skip;
+
+it('imports the Codex wrapper in interactive Bash and leaves scripts alone', () => {
+  const bash = (flags: string[]) => execFileSync('/bin/bash', ['--noprofile', '--norc', ...flags, '-c',
+    'codex; codex resume "a b"; codex --remote host; codex queue; codex --no-daemon'], {
+    env: { ...codexBashEnv, PATH: `${dir}:/usr/bin:/bin` },
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  // Use a stand-in executable to observe arguments without launching Codex.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'svall-bash-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'codex'), '#!/bin/sh\necho "$#:$*"\n', { mode: 0o755 });
+    expect(bash(['-i'])).toBe('1:--no-daemon\n3:--no-daemon resume a b\n2:--remote host\n1:queue\n1:--no-daemon\n');
+    expect(bash([])).toBe('0:\n2:resume a b\n2:--remote host\n1:queue\n1:--no-daemon\n');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 runIf('codexZshEnv', () => {
   const homes: string[] = [];
