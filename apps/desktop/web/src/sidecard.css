@@ -18,6 +18,9 @@
    give way after the rest */
 .side .sec[data-section="robot.machine"][data-fit="true"] { flex-shrink: 1; }
 .side .sec[data-section="robot.details"][data-fit="true"] { flex-shrink: 100; }
+/* the section the window leads the eye to glows once, as a robot arriving on the board does */
+.side .sec[data-lit] { border-radius: var(--r-sm); animation: sec-lit var(--dur-arrive) var(--ease-out); }
+@keyframes sec-lit { 0%, 35% { background: color-mix(in srgb, var(--sand) 22%, transparent); box-shadow: 0 0 0 var(--sp-sm) color-mix(in srgb, var(--sand) 22%, transparent); } }
 .sec-body:empty { display: none; }
 .sec-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: var(--sp-sm); }
 /* a squeezed section's cut edge fades while more of it lies below */

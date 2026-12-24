@@ -32,8 +32,12 @@ describe('a robot landing on a worker', () => {
     await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
     expect(call).toHaveBeenCalledWith('machines.setup', { machine: VAULT, robot: 'c1' });
     expect(store.getState().toast).toMatchObject({ text: 'c1 is on vault. 2 parts of its agent setup are not there yet.', tone: 'ok', action: { label: 'Show' } });
+    // the card out though it was put away, its section unfolded and lit
+    store.getState().toggleSideCard(false);
     store.getState().toast!.action!.run();
     expect([store.getState().selectedId, store.getState().sideCardOpen]).toEqual(['c1', true]);
+    expect(store.getState().sections['robot.machine']).toMatchObject({ shut: false });
+    expect(store.getState().lit).toBe('robot.machine');
   });
 
   it('says this Mac for one landing on the worker the window is on', async () => {

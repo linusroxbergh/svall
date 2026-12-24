@@ -105,6 +105,8 @@ export type UiState = {
   sideWidths: SideWidths;
   filesTree: FilesTree;
   sections: Sections;
+  // the side card's section that glows for a moment, as the window leads the eye to it
+  lit?: string;
   // what the user is writing in each robot's Asks box, kept across a restart
   askDrafts: Record<string, string>;
   dropHover?: DropTarget;
@@ -181,6 +183,7 @@ export type UiActions = {
   toggleFilesTree(open?: boolean): void;
   setFilesTreeWidth(width: number, persist?: boolean): void;
   setSection(name: string, section: Section, persist?: boolean): void;
+  light(name?: string): void;
   setAskDraft(id: string, text: string): void;
   setDropHover(t?: DropTarget): void;
 };
@@ -380,6 +383,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
       if (persist) storage?.setSections(sections);
       return { sections };
     }),
+    light: (name) => set({ lit: name }),
     // a Finder drag fires this on every mouse move; skip the render when the target has not changed
     setDropHover: (t) => set((s) => (s.dropHover?.kind === t?.kind && s.dropHover?.id === t?.id && s.dropHover?.after === t?.after ? s : { dropHover: t })),
   };

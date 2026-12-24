@@ -62,6 +62,7 @@ function Body({ opened, children }: { opened?: true; children: ReactNode }) {
  */
 export function Section({ name, title, head, testid, shut, children }: { name: string; title: string; head?: ReactNode; testid?: string; shut?: boolean; children: ReactNode }) {
   const fold = useApp((s) => s.sections[name]) ?? (shut ? SHUT : OPEN);
+  const lit = useApp((s) => s.lit === name);
   const range = useRef({ min: 0, max: 0 });
   const set = (f: Fold, persist?: boolean) => app.store.getState().setSection(name, f, persist);
   const now = () => app.store.getState().sections[name] ?? (shut ? SHUT : OPEN);
@@ -80,8 +81,9 @@ export function Section({ name, title, head, testid, shut, children }: { name: s
   const wasShut = useRef(!open);
   if (!open) wasShut.current = true;
   return (
-    <section className="sec" data-testid={testid} data-section={name} data-open={open} data-fit={open && fold.height === undefined}
-      style={open && fold.height !== undefined ? { flexBasis: fold.height } : undefined}>
+    <section className="sec" data-testid={testid} data-section={name} data-open={open} data-fit={open && fold.height === undefined} data-lit={lit || undefined}
+      style={open && fold.height !== undefined ? { flexBasis: fold.height } : undefined}
+      onAnimationEnd={(e) => { if (lit && e.target === e.currentTarget) app.store.getState().light(); }}>
       <div className="kicker">
         <button type="button" className="sec-fold" data-testid={`sec-fold-${name}`} aria-expanded={open}
           onClick={() => { commitFocused(); set({ ...fold, shut: open }); }}><Caret dir={open ? 'down' : 'right'} />{title}</button>

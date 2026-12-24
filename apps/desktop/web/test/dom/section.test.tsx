@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { freshStore } from './harness.js';
+import { freshStore, store } from './harness.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
@@ -70,4 +70,18 @@ test('a section that goes stops watching its rows', () => {
   expect([...watching].some((o) => o.targets.has(row))).toBe(true);
   body.unmount();
   expect([...watching].some((o) => o.targets.has(row) || o.targets.has(body))).toBe(false);
+});
+
+test('a section the window leads the eye to is lit until its glow has run, whatever its rows animate', () => {
+  const view = render(<Section name="robot.machine" title="On vault"><div className="rows"><div className="row" /></div></Section>);
+  const sec = view.container.querySelector<HTMLElement>('.sec')!;
+  expect(sec.dataset.lit).toBeUndefined();
+  act(() => store.getState().light('robot.machine'));
+  expect(sec.dataset.lit).toBe('true');
+  // jsdom has no AnimationEvent, so React listens for the prefixed name there
+  const ended = (el: Element) => fireEvent(el, new Event('webkitAnimationEnd', { bubbles: true }));
+  ended(sec.querySelector('.row')!);
+  expect(sec.dataset.lit).toBe('true');
+  ended(sec);
+  expect([sec.dataset.lit, store.getState().lit]).toEqual([undefined, undefined]);
 });

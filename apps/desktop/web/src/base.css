@@ -203,6 +203,7 @@ textarea.fld { padding-block: var(--sp-md); }
   :focus-visible { animation-name: ring-fade !important; }
   .kb-chip[data-busy="true"] svg, .move-spin { animation-name: spin !important; }
   .kc[data-arrived="true"] { animation-name: kc-arrive !important; }
+  .side .sec[data-lit] { animation-name: sec-lit !important; }
   /* a robot that needs you wears its attention ring still, half grown */
   [data-attention="true"] .sdot::after { transform: scale(calc(1 + var(--sp-sm) / var(--dot))); opacity: .35; }
 }
