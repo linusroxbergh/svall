@@ -57,8 +57,9 @@
 .new-machine-list { display: flex; flex-direction: column; }
 .new-machine-list .n { margin-left: auto; color: var(--ink-3); font-size: var(--text-sm); }
 .new-folder { --folder-rows: calc(4 * (var(--lh) * var(--text-md) + 2 * var(--sp-xs))); display: flex; flex-direction: column; gap: var(--sp-xs); min-width: 0; }
-/* the chosen folder, the field for a path and the line said while the list is read hold one height, their text on the rows' edge */
-.new-folder .fld { height: calc(var(--lh) * var(--text-md) + 2 * var(--sp-sm) + var(--sp-2xs)); padding-inline: calc(var(--sp-md) - 1px); }
+/* the chosen folder, the field for a path and the line said while the list is read hold one height, their text on the rows' edge:
+   --sp-2xs is the field's two hairline borders */
+.new-folder .fld { height: calc(var(--lh) * var(--text-md) + 2 * var(--sp-sm) + var(--sp-2xs)); padding-inline: calc(var(--sp-md) - var(--sp-2xs) / 2); }
 .new-folder-at { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-md); min-width: 0; font-weight: var(--w-regular); text-align: start; cursor: default; }
 button.new-folder-at:hover { background: var(--fill-2); }
 .new-folder-at > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
