@@ -6,16 +6,9 @@ const CONTROL = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
 const NAME_MAX = 200;
 const oneLine = (s: string, max = Infinity) => s.replace(/\s+/g, ' ').replace(CONTROL, '').slice(0, max);
 
-// Claude Code attaches a file outside its project unasked when a prompt names it after an @; without the @ it asks to read it
-const MENTION = /(^|[\s。、？！])@+(?=\/|~[/#]|"[\s@]*(?:\/|~[/"#\s])|"(?:[\s@]*|[^"]*\/)\.\.[/"#\s])/g;
-/** `text` naming the files it would attach by path alone. */
-export const unattached = (text: string): string => text.replace(MENTION, '$1')
-  // a path that climbs out, looked for once a word, as a look from each @ is quadratic
-  .replace(/\S+/g, (w) => (/[/@]\.\.[/#]/.test(w) ? w.replace(/(^|[。、？！])@+/g, '$1') : w));
-
 /** `text` as robot `from`'s message, after a line naming the sender and how to answer it. */
 export const robotMessage = (from: { name: string; id: string }, text: string): string =>
-  unattached(`[from robot ${oneLine(from.name, NAME_MAX)} (${from.id}); reply with svall robot send ${from.id}]\n${text.replace(/\r\n?/g, '\n').replace(CONTROL, '')}`);
+  `[from robot ${oneLine(from.name, NAME_MAX)} (${from.id}); reply with svall robot send ${from.id}]\n${text.replace(/\r\n?/g, '\n').replace(CONTROL, '')}`;
 
 // Claude Code keeps a paste it shows collapsed inside <pasted_content id="…">
 const WRAPPED = String.raw`^\s*(?:<pasted_content id="[^"]*">\n)?`;
@@ -27,7 +20,7 @@ const NOTICE = new RegExp(String.raw`${WRAPPED}\[svall\] [^\n]* \(c_[a-z0-9]{6}\
 export const robotSender = (prompt: string): string | undefined => HEADER.exec(prompt)?.[1];
 
 /** svalld's line about robot `c`, one line whatever `rest` holds. */
-export const robotNotice = (c: { name: string; id: string }, rest: string): string => unattached(`[svall] ${oneLine(c.name, NAME_MAX)} (${c.id}) ${oneLine(rest)}`);
+export const robotNotice = (c: { name: string; id: string }, rest: string): string => `[svall] ${oneLine(c.name, NAME_MAX)} (${c.id}) ${oneLine(rest)}`;
 
 /** Whether a robot or svalld typed `prompt`, rather than the user. */
 export const isRobotSaid = (prompt: string): boolean => HEADER.test(prompt) || NOTICE.test(prompt);
@@ -35,14 +28,14 @@ export const isRobotSaid = (prompt: string): boolean => HEADER.test(prompt) || N
 /** The robot messages one robot takes with no prompt of the user's between them, past which the next waits on the user. */
 export const RELAY_LIMIT = 200;
 
-// text as a hook hands a prompt on, control bytes, whitespace and attachments aside
-const plain = (s: string) => unattached(s.replace(/\r\n?/g, '\n').replace(CONTROL, '').replace(/\s+/g, ' ').trim());
+// text as a hook hands a prompt on, control bytes and whitespace aside
+const plain = (s: string) => s.replace(/\r\n?/g, '\n').replace(CONTROL, '').replace(/\s+/g, ' ').trim();
 
 /** The head of a request's text, which a report on it knows the request by. */
 export const says = (text: string): string => plain(text).slice(0, 80);
 
 /** Whether `text` is the request a report knows by its head. */
-export const saysIn = (r: { says?: string }, text: string): boolean => !r.says || plain(text).includes(unattached(r.says));
+export const saysIn = (r: { says?: string }, text: string): boolean => !r.says || plain(text).includes(r.says);
 
 /** Whether `c`'s newest prompt is the request a report is owed on. An agent takes a prompt sent mid-turn into that turn,
  *  Claude Code and Codex under the turn's id, OpenCode under one of its own; a robot's message or svalld's line so taken
