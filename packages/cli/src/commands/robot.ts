@@ -2,11 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { homeWord } from '@svall/svalld/machine';
 import { codexPaths } from '@svall/svalld/codex/install';
-import { claudePaths, expandHome } from '@svall/svalld/paths';
-import { svallUnprompted } from '@svall/svalld/svall-permissions';
-import type { AgentStatus, Blocker, FleetState, MoveSheet, Robot, SendDelivery } from '@svall/protocol';
+import { expandHome } from '@svall/svalld/paths';
+import type { AgentStatus, Blocker, MoveSheet, Robot, SendDelivery } from '@svall/protocol';
 import { Refusal, WORKTREE_ACTION, convertLine, moveSummary } from '@svall/protocol/placement';
-import { RELAY_LIMIT, unattached } from '@svall/protocol/robot-message';
+import { RELAY_LIMIT } from '@svall/protocol/robot-message';
 import { AgentKind, keptSession } from '@svall/protocol/state';
 import { ApiError } from '@svall/protocol/wire';
 import type { Client } from '../client.js';
@@ -19,8 +18,7 @@ import { int, interruptChoice, point } from './parse.js';
 import { robotId, islandId, machineId, NoMatch } from './resolve.js';
 import { withClient, withFleet } from '../client.js';
 
-// an agent on a model, or resuming a session by its id
-const AGENT_ONLY = /^((claude|codex|opencode) (--model|-m) \w[\w.:/-]*|(claude --resume|codex resume|opencode -s) \w[\w-]*)$/;
+const MODEL_ONLY = /^(claude|codex|opencode) (--model|-m) \w[\w.:/-]*$/;
 
 // Codex's newest Terra, first in the model list Codex refreshes as models ship; Codex has no alias that follows it
 function newestTerra(): string | undefined {
@@ -39,20 +37,6 @@ function robotStart(agent: string): string | undefined {
 
 // the robot this CLI runs in; a session an older svalld started carries SVALL_CHAR_ID
 const callerRobot = (): string | undefined => process.env.SVALL_ROBOT_ID ?? process.env.SVALL_CHAR_ID;
-
-// what Claude Code, Codex and OpenCode set in the shells their tools run
-const AGENT_ENV = ['CLAUDECODE', 'CODEX_THREAD_ID', 'OPENCODE', 'AI_AGENT'];
-
-/** Refuses `what` to any caller but a person at a terminal while allow rules may let agents run svall without asking. */
-function personOnly(what: string, state: FleetState, verb: 'new' | 'update' | 'move'): void {
-  const agent = !!callerRobot() || AGENT_ENV.some((k) => process.env[k]);
-  if (process.stdin.isTTY === true && !agent) return;
-  // mission control's folder allows its agents these two, whatever the setting, the fleet they name or the folder they are in
-  const always = agent && verb !== 'new';
-  // the rules hold for every fleet on this machine, so one with the setting off does not lift them
-  if (!(always || state.svallPermissions || svallUnprompted(path.join(claudePaths().dir, 'settings.json'), codexPaths().dir, verb))) return;
-  throw new Error(`${what} ${always ? 'for an agent' : 'while agents run svall without asking'}; run it in a terminal of your own outside Svall${state.svallPermissions && !always ? ', or turn that off in Settings' : ''}`);
-}
 
 function askingRobot(): string {
   const id = callerRobot();
@@ -132,9 +116,10 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       if (o.report && process.env.SVALL_TERM === '2') throw new Error("start it from the robot's first terminal, where the report comes back");
       const cell = point(o.cell, '--cell');
       await withFleet(connect, async (c, state) => {
-        if (o.command && !AGENT_ONLY.test(o.command.trim())) personOnly('--command only picks an agent\'s model ("claude --model sonnet") or resumes its session ("claude --resume <id>")', state, 'new');
-        // any other prompt reaches the agent as a file to read, whose mentions attach nothing
-        if (o.run && /^\s*\//.test(o.run) && unattached(o.run) !== o.run) personOnly('a /command in --run cannot attach a file with @', state, 'new');
+        // with svallPermissions on, an agent's svall calls skip the permission prompt, so a command it starts may only pick a model
+        if (o.command && state.svallPermissions && by && !MODEL_ONLY.test(o.command.trim())) {
+          throw new Error('in a robot, --command only picks an agent\'s model ("claude --model sonnet") while robots run svall without asking; run it outside Svall, or turn that off in Settings');
+        }
         const agent = agentFor(o, state.mainAgent ?? 'claude');
         if (o.report && !Object.hasOwn(state.robots, by!)) throw new Error(`robot ${by} is no longer in the fleet, so --report has nobody to report to`);
         // the daemon would give a taken name a number, and the name would go on reaching the robot that has it
@@ -174,7 +159,6 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       }
       const interrupt = interruptChoice(interruptAfter);
       await withFleet(connect, async (c, state) => {
-        if (carry) personOnly('--carry is not available', state, 'move');
         const robot = state.robots[robotId(state, id)];
         // this machine is the home, whose id its own system.info answers; a worker's daemon answers its own, which the fleet lists
         const machine = to === LOCAL ? (await c.call('system.info', {})).machineId : machineId(state, to!);
@@ -242,8 +226,6 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     update: async (id: string, o: { name?: string; note?: string; noteFile?: string; island?: string; agentProfile?: string } & ContextFlags & { instructions?: string }) => {
       if (o.note !== undefined && o.noteFile) throw new Error('use --note or --note-file, not both');
       await withFleet(connect, async (c, state) => {
-        // the caller's own shell feeds stdin, so svall opens no file for it
-        if (o.noteFile && o.noteFile !== '/dev/stdin') personOnly('--note-file only reads /dev/stdin', state, 'update');
         const current = state.robots[robotId(state, id)];
         const ch = await c.call('robot.update', {
           id: current.id, name: o.name,

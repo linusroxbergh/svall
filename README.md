@@ -421,13 +421,8 @@ one you turn off it takes them out:
   fleet's status, robots and islands, save and resolve questions, start,
   message, wait for, change and move robots (to another machine too), create,
   change and arrange islands, run a scribe sweep, and plan, run and mark a
-  retro. While the rules are in place, only a person at a terminal outside
-  Svall may give `svall robot new --command` anything but an agent and its
-  model or the session it resumes, attach a file with `@` to a `/command` in
-  its `--run`, give `svall robot update --note-file` a file other than
-  `/dev/stdin`, or give `svall robot move` a `--carry`. Turning it off in
-  Settings takes the rules out; the last two stay refused to agents, as
-  mission control's folder has rules of its own.
+  retro. A robot's `svall robot new --command` may then only pick an agent's
+  model. Turning it off in Settings takes the rules out.
 
 A change to the Claude Code or Codex file keeps a `.bak-<time>` copy, the
 newest three per file. Setup and uninstall rewrite the file only when its
