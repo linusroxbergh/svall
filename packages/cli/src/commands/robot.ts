@@ -267,7 +267,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       const text = o.recommendation?.trim() ? `${question}\nRecommendation: ${o.recommendation.trim()}` : question;
       return withClient(connect, async (c) => {
         const result = await c.call('robot.asks.add', { id, label: o.title, text });
-        printResult(result, json(), () => `Saved ask ${result.n}. Ask the user in chat too.`);
+        printResult(result, json(), () => `Saved ask ${result.n}. Write it in chat now too, and in this turn's final message.`);
       });
     },
 

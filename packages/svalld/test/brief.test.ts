@@ -8,7 +8,7 @@ const island = (extra: Partial<Island> = {}): Island =>
 const robot = (extra: Partial<Robot> = {}): Robot =>
   ({ id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'Blog writer', portrait: 'fox', note: '', instructions: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false, ...extra });
 const ASKS = [
-  '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Use no $, backticks, backslashes or double quotes in the text: the shell changes them. Always ask in chat too, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
+  '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Use no $, backticks, backslashes or double quotes in the text: the shell changes them. Also write each ask in chat, when you save it and in that turn\'s final message, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
   '- Run `svall robot resolve <number>` only once the user answers that ask or it no longer applies. Without a number it lists your open asks.',
 ];
 const CREW = [
@@ -138,7 +138,7 @@ describe('renderBrief', () => {
     for (const place of [island(), island({ kind: 'home' })]) {
       const brief = renderBrief(place, robot({ note: 'x' }));
       expect(brief.match(/svall robot ask --title/g)).toHaveLength(1);
-      expect(brief).toContain('Always ask in chat too');
+      expect(brief).toContain('Also write each ask in chat');
       expect(brief).toContain('svall robot resolve <number>');
       expect(renderBrief(place)).not.toContain('svall robot ask');
     }
@@ -479,7 +479,7 @@ describe('renderBrief with docs', () => {
     );
     const lines = text.split('\n');
     expect(text.length).toBeLessThanOrEqual(9_000);
-    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 20 more island links', '- …and 20 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
+    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 21 more island links', '- …and 20 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
     expect(lines.find((l) => l.startsWith('Island instructions: '))).toHaveLength('Island instructions: '.length + 2000);
     expect(text).toContain(`/${'p'.repeat(150)}/0 (pinned)`);
     expect(text).toContain(`/${'p'.repeat(150)}/1\n`);

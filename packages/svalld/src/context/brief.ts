@@ -97,7 +97,7 @@ const profileLines = (p: AgentProfile): string[] =>
   [`Agent profile: ${p.name} — follow this role.`, ...p.body.split('\n').filter((l) => l.trim() !== '' && l !== PROFILE_END), PROFILE_END];
 
 const ASKS = [
-  '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Use no $, backticks, backslashes or double quotes in the text: the shell changes them. Always ask in chat too, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
+  '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Use no $, backticks, backslashes or double quotes in the text: the shell changes them. Also write each ask in chat, when you save it and in that turn\'s final message, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
   '- Run `svall robot resolve <number>` only once the user answers that ask or it no longer applies. Without a number it lists your open asks.',
 ];
 // the second terminal's agent saves none, as the user's reply on an ask goes to the first

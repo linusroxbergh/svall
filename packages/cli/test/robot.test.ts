@@ -784,7 +784,7 @@ describe('robot ask and resolve', () => {
     vi.stubEnv('SVALL_TERM', '1');
     expect(await run([...question, '--recommendation', 'Wait.'])).toEqual({
       calls: [['robot.asks.add', { id: 'c_a', label: 'Deploy', text: 'Deploy early?\nThis needs your login.\nRecommendation: Wait.' }]],
-      out: 'Saved ask 7. Ask the user in chat too.\n',
+      out: "Saved ask 7. Write it in chat now too, and in this turn's final message.\n",
     });
     expect(JSON.parse((await run(question, true)).out)).toEqual({ n: 7 });
     expect(await run(['resolve', '7'])).toEqual({ calls: [['robot.asks.resolve', { id: 'c_a', n: 7 }]], out: 'Resolved ask 7.\n' });
