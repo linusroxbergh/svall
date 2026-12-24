@@ -117,5 +117,9 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
   },
   hostRows: (rows) => set((s) => (s.host ? { host: replaceRows(s.host, rows, machineNames(s.machines)) } : {})),
   confirmHost: (hostConfirm) => set({ hostConfirm }),
-  setMachines: (machines, machinesError) => set({ machines, machinesError }),
+  setMachines: (machines, machinesError) => set((s) => {
+    // an agent setup opened before the registry was read learns here that its machine is a far home's, which goes by its id
+    const far = s.host?.setup && !s.host.args.id && machines.find((m) => m.id === s.host!.setup)?.far;
+    return { machines, machinesError, ...(far && { host: { ...s.host!, args: { ...s.host!.args, id: s.host!.setup } } }) };
+  }),
 });

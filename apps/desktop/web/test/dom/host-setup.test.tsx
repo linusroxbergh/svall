@@ -550,6 +550,27 @@ describe("a robot's agent setup, opened from the robot", () => {
     expect(screen.getByTestId('host-setup-failed').textContent).toBe('trift is gone');
   });
 
+  test('no rows read says so in place of reading on, and a robot that leaves the fleet takes its name off the list', async () => {
+    await show();
+    expect(screen.getByTestId('host-setup-for').textContent).toBe('For c1');
+    const f = store.getState().fleet;
+    await act(async () => store.getState().setFleet({ ...f, robots: Object.fromEntries(Object.entries(f.robots).filter(([id]) => id !== 'c1')) }));
+    expect(screen.queryByTestId('host-setup-for')).toBeNull();
+    expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · 3 not on trift yet');
+    rows = [];
+    await show();
+    expect(screen.queryByTestId('host-setup-reading')).toBeNull();
+    expect(screen.getByTestId('host-setup-none').textContent).toBe('None of your agent setup is listed for trift.');
+  });
+
+  test('a far home\'s machine learnt from the registry after the list opened is checked by its id', async () => {
+    await show([]);
+    await act(async () => store.getState().setMachines([{ name: 'trift', id: MACHINE, ssh: 'ada@trift', platform: 'linux-x64', far: true }]));
+    sent.length = 0;
+    fireEvent.click(screen.getByTestId('machine-doctor'));
+    expect(sent).toContainEqual({ type: 'host.start', op: 'doctor', args: { name: MACHINE } });
+  });
+
   test('a tick and a variable work before the registry is read, and the rows they answer stand in place', async () => {
     await show([]);
     expect(screen.queryByTestId('host-unlisted')).toBeNull();

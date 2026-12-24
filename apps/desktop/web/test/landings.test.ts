@@ -59,6 +59,18 @@ describe('a robot landing on a worker', () => {
     store.getState().setFleet(landed);
     await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
     expect(store.getState().toast?.text).toBe('c1 is on this Mac. 1 part of its agent setup is not there yet.');
+    // which has no panel of its own to show
+    expect(store.getState().toast?.action).toBeUndefined();
+  });
+
+  it('Show leaves a terminal open in the Machines panel alone, and says to close it', async () => {
+    const { store } = setup([linear]);
+    store.getState().setFleet(landed);
+    await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
+    store.getState().openHostTerminal('studio', 'claude');
+    store.getState().toast!.action!.run();
+    expect([store.getState().hostMachine, store.getState().hostTerminal, store.getState().hostRobot]).toEqual(['studio', { run: 'claude' }, undefined]);
+    expect(store.getState().toast?.text).toBe('Close the terminal on studio first');
   });
 
   it("says nothing while that robot's move sheet is open, whose done line says it", async () => {

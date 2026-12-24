@@ -28,6 +28,8 @@ export function showGaps(o: Shell, machine: MachineId, robot: string): void {
   // another run would hold the panel on its own machine
   const busy = busyLine(s);
   if (busy) { s.showToast(busy); return; }
+  // a terminal in the panel hangs up what runs in it when the panel turns elsewhere
+  if (s.hostTerminal) { s.showToast(`Close the terminal on ${s.hostMachine} first`); return; }
   s.toggleHost(true, name, robot);
   s.hostSetup({ name, ...(far && { id: machine }) }, machine);
   // the registry names the way to a terminal there
@@ -45,8 +47,9 @@ export function followLandings(o: Shell & { api: () => Pick<Api, 'call'> | undef
       o.api()?.call('machines.setup', { machine: to, robot: id }).then(({ rows }) => {
         const note = setupNote(rows);
         if (!note || o.store.getState().moveSheet?.id === id) return;
+        // the window's own machine has no panel of its own to show
         o.store.getState().showToast(`${c.name} is on ${destinationName(s.fleet, to, s.via)}. ${note}`, 'ok',
-          { label: 'Show', run: () => { o.store.getState().select(id); showGaps(o, to, id); } });
+          to === s.via?.machine ? undefined : { label: 'Show', run: () => { o.store.getState().select(id); showGaps(o, to, id); } });
       }, () => {});
     }
   });

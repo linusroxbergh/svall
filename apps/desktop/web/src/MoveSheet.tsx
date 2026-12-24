@@ -243,7 +243,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
         <div className="kicker"><span data-testid="move-title">Move {c.name} to {where}</span><CloseX ref={shut} onClose={close} testid="move-close" /></div>
         {run && (
           <Progress stand={stand(run, c.moving, retried, reached.current, steps, landed)} words={said(c.name, where, c.repo ? 'branch and session' : 'session')}
-            robot={c.name} where={where} here={here} setup={setup} close={close} show={() => { close(); app.store.getState().select(id); if (to) showGaps(app, to, id); }}
+            robot={c.name} where={where} here={here} setup={setup} close={close} show={to && !atMe ? () => { close(); app.store.getState().select(id); showGaps(app, to, id); } : undefined}
             again={(s) => {
               if (s.failed?.landed && s.failed.moveId) return retry(s.failed.moveId);
               if (!s.failed?.refused) return go();
@@ -338,7 +338,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
  * checks again. Through, the result is the body and the steps fold behind one line.
  */
 function Progress({ stand: st, words, robot, where, here, setup, close, show, again }: {
-  stand: Stand; words: Record<Step, Words>; robot: string; where: string; here: string; setup?: string; close(): void; show(): void; again(s: Stand): void;
+  stand: Stand; words: Record<Step, Words>; robot: string; where: string; here: string; setup?: string; close(): void; show?: () => void; again(s: Stand): void;
 }) {
   const [unfolded, setUnfolded] = useState(false);
   const at = STEPS.indexOf(st.step);
@@ -379,7 +379,7 @@ function Progress({ stand: st, words, robot, where, here, setup, close, show, ag
           {setup && (
             <div className="move-blocker">
               <span className="modal-sub" data-testid="move-through-setup">{setup}</span>
-              <button className="btn sm" data-testid="move-through-show" onClick={show}>Show</button>
+              {show && <button className="btn sm" data-testid="move-through-show" onClick={show}>Show</button>}
             </div>
           )}
           <button type="button" className="sec-fold host-fine" data-testid="move-steps-fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>

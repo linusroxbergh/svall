@@ -426,8 +426,10 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   }, [robot?.id, robot?.machine]);
   // read again each time the list shows, as after a terminal there, and once more when a change answered meanwhile
   const [failed, setFailed] = useState<string>();
+  const [read, setRead] = useState(false);
   useEffect(() => {
     setFailed(undefined);
+    setRead(false);
     if (!run.setup) return;
     const machine = run.setup;
     let live = true;
@@ -435,13 +437,13 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
       const { host } = app.store.getState();
       app.api().call('machines.setup', { machine }).then(({ rows }) => {
         if (!live) return;
-        if (app.store.getState().host === host) app.store.getState().hostRows(rows.map(rowToStep)); else read();
+        if (app.store.getState().host === host) { app.store.getState().hostRows(rows.map(rowToStep)); setRead(true); } else read();
       }, (e: Error) => { if (live) setFailed(plainStep(e.message, machineNames(app.store.getState().machines))); });
     };
     read();
     return () => { live = false; };
   }, [run.setup, run.args]);
-  const mine = own ? left.filter((s) => own.has(s.step)) : [];
+  const mine = robot && own ? left.filter((s) => own.has(s.step)) : [];
   const others = left.filter((s) => !mine.includes(s));
   const forRobot = robot && own && ` · ${mine.filter((s) => s.gap && !asideStep(s)).length || 'none'} for ${robot.name}`;
   // keyed by its place in the run, so a row keeps its update under way as the folds open and shut
@@ -457,7 +459,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
         <div className="host-folded">
           {mine.length > 0 ? (
             <>
-              <div className="host-phase"><div className="kicker" data-testid="host-setup-for">For {robot!.name}</div>{mine.map(row)}</div>
+              <div className="host-phase"><div className="kicker" data-testid="host-setup-for">For {robot?.name}</div>{mine.map(row)}</div>
               {others.length > 0 && <div className="host-phase"><div className="kicker" data-testid="host-setup-rest">Other agents and projects</div>{others.map(row)}</div>}
             </>
           ) : left.map(row)}
@@ -471,7 +473,8 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   return (
     <div className="host-steps" data-testid="host-steps">
       {failed ? <div role="alert" data-testid="host-setup-failed"><Said {...splitRaw(failed)} /></div>
-        : run.setup && !setup.length && <div className="set-note" data-testid="host-setup-reading"><span className="move-spin" />Reading {name}&apos;s agent setup…</div>}
+        : run.setup && !setup.length && (read ? <div className="set-note" data-testid="host-setup-none">None of your agent setup is listed for {name}.</div>
+          : <div className="set-note" data-testid="host-setup-reading"><span className="move-spin" />Reading {name}&apos;s agent setup…</div>)}
       {robot && setupRows}
       {unlisted && <span className="modal-sub" data-testid="host-unlisted">Check again to list {name} here; Update and the copy boxes work after that.</span>}
       {todo.length > 0 && <div className="host-phase">{todo.map(row)}</div>}
