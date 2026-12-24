@@ -1,0 +1,5 @@
+- New robot asks which machine the robot runs on, and which folder it starts in there.
+- A robot's card counts what is missing of its agent setup on another machine, and opens the list with no check to wait for.
+- Robots may start robots on any command, and attach or carry files with svall. This lifts limits added in 0.36.0.
+- Robots write their questions in chat as well as in the Asks pane.
+- Codex: Shift+Enter and copying work again on Linux machines, and Codex started in a Bash robot keeps its card up to date. If you run robots on another machine, update both.
