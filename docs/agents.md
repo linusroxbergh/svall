@@ -21,11 +21,11 @@ so again whenever it changes. Until then the robot stays a plain shell with
 a warning. `svall doctor` says whether the hook is trusted.
 
 A plain `codex` runs on Codex's shared background server, whose hooks carry the
-terminal that started that server, so Svall ignores them. A robot's zsh
-starts from `~/.svall/zsh`, which hands startup back to your own files and makes
-`codex` mean `codex --no-daemon`; the agents Svall starts and revives get the
-flag too. In bash, fish, or a zsh started inside the robot, type
-`codex --no-daemon` yourself, or the card asks for it.
+terminal that started that server, so Svall ignores them. Svall adds `--no-daemon` when it starts or revives Codex and
+when you type `codex` in a new Bash or Zsh robot. Bash imports a shell function
+and Zsh reads it from `~/.svall/zsh/.zshenv` before continuing your startup files.
+In other shells or older terminals, use `codex --no-daemon`. To return to an
+existing conversation, exit Codex and run `codex --no-daemon resume`.
 
 ## OpenCode
 

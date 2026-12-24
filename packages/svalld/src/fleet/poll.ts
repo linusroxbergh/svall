@@ -45,10 +45,8 @@ async function stoppedPids(pids: number[]): Promise<Set<number>> {
 
 // Codex 0.166 delays SessionStart until the first prompt. Its untouched welcome screen is not a failed hook.
 export const onWelcome = (screen: Screen | undefined): boolean => !!screen && screen.command === 'codex' && screen.shown &&
-  (screen.rows.some((r) => /Ask Codex to do anything/i.test(r)) ||
-    (screen.rows.some((r) => r.includes('OpenAI Codex')) &&
-      /^\s*›/.test((screen.rows[screen.cursor] ?? '').replace(/\x1b\[[0-9;:]*m/g, '')))) &&
-  screen.rows.filter((r) => /^\s*›/.test(r.replace(/\x1b\[[0-9;:]*m/g, ''))).length === 1;
+  // The banner can scroll away and the placeholder varies. A submitted prompt adds a second marker above the composer.
+  screen.rows.filter((row) => /^\s*›/.test(row.replace(/\x1b\[[0-9;:]*m/g, ''))).length <= 1;
 
 type Deps = {
   refreshModels?: () => void;
