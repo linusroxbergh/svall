@@ -396,7 +396,9 @@ reset and kill a move, a worker or an install makes, with what authorises it:
 - **A program in a robot's pane on a worker can set the Mac's clipboard.** The worker's tmux passes a pane's OSC 52 on
   to the Mac's terminal (`set-clipboard on`), as Claude Code copies its own selection that way, and Ghostty writes it
   under the user's `clipboard-write`, `allow` unless their config says otherwise, as over a plain ssh. Each copy also
-  stays one of tmux's paste buffers there, at most 50, while the server runs.
+  stays one of tmux's paste buffers there, at most 50, while the server runs. Svall's bundled Linux tmux also handles
+  Codex's tmux-wrapped OSC 52 clipboard writes through the same path; it does not forward wrapped reads or other DCS
+  sequences when passthrough is off. `scripts/test-tmux-clipboard.py` tests these boundaries against a linked viewer.
 - **A worker can drive the home.** The link passes on any change a `svall` on the worker asks for, so a process
   running as the user there can do on the Mac what the API lets it. Both accounts are the user's.
 - **Another account can squat Svall's lock names on Linux.** Each lock in `kernel-lock.ts` is an abstract socket named

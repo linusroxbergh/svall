@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -469,9 +470,10 @@ const companionArch = process.arch === 'arm64' ? 'arm64' : 'x64';
 const tmuxCached = (): string | undefined => {
   const pins = JSON.parse(fs.readFileSync(path.join(checkout, 'scripts/release/pins.json'), 'utf8'));
   const node = path.join(checkout, 'vendor/node', `node-${pins.node.version}-linux-${companionArch}.tar.xz`);
-  const tmux = fs.existsSync(path.join(checkout, 'vendor/tmux')) && fs.readdirSync(path.join(checkout, 'vendor/tmux')).find((d) => d.endsWith(`-linux-${companionArch}`));
+  const patch = crypto.createHash('sha256').update(fs.readFileSync(path.join(checkout, 'scripts/tmux-patches/clipboard-write.patch'))).digest('hex').slice(0, 16);
+  const tmux = fs.existsSync(path.join(checkout, 'vendor/tmux')) && fs.readdirSync(path.join(checkout, 'vendor/tmux')).find((d) => d.endsWith(`-linux-${companionArch}-svall-${patch}`));
   return why ?? (!fs.existsSync(node) ? `no cached ${path.relative(checkout, node)}`
-    : !tmux ? `no vendor/tmux/*-linux-${companionArch}: scripts/tmux-build.sh --linux ${companionArch}` : undefined);
+    : !tmux ? `no patched vendor/tmux for linux-${companionArch}: scripts/tmux-build.sh --linux ${companionArch}` : undefined);
 };
 
 const whyTmux = tmuxCached();

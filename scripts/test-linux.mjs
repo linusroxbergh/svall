@@ -24,7 +24,8 @@ const platform = execFileSync('docker', ['info', '--format', '{{.Architecture}}'
 const arch = { aarch64: 'arm64', arm64: 'arm64', x86_64: 'x64', amd64: 'x64' }[platform] ?? fail(`no tmux build for ${platform}`);
 // the folder scripts/tmux-build.sh names for the versions it pins
 const v = Object.fromEntries([...fs.readFileSync(path.join(HERE, 'tmux-build.sh'), 'utf8').matchAll(/^(TMUX|LIBEVENT|UTF8PROC|NCURSES)=(\S+)$/gm)].map((m) => [m[1], m[2]]));
-const build = `${v.TMUX}-libevent-${v.LIBEVENT}-utf8proc-${v.UTF8PROC}-ncurses-${v.NCURSES}-linux-${arch}`;
+const patch = crypto.createHash('sha256').update(fs.readFileSync(path.join(HERE, 'tmux-patches/clipboard-write.patch'))).digest('hex').slice(0, 16);
+const build = `${v.TMUX}-libevent-${v.LIBEVENT}-utf8proc-${v.UTF8PROC}-ncurses-${v.NCURSES}-linux-${arch}-svall-${patch}`;
 const vendor = [checkout, main].map((c) => path.join(c, 'vendor')).find((d) => fs.existsSync(path.join(d, 'tmux', build, 'tmux')))
   ?? fail(`no vendor/tmux/${build} here or in ${main}; build it with scripts/tmux-build.sh --linux ${arch} in ${main}`);
 const node = await nodeRuntime(`linux-${arch}`, { vendor });

@@ -20,8 +20,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** The tmux the units start, as Ubuntu 24.04's is too old for Shift+Enter, and the licences of what is linked into it. */
 function stageTmux(stage, arch) {
   const binary = execFileSync(path.join(REPO, 'scripts/tmux-build.sh'), ['--linux', arch], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
-  // the folder is named for the versions it was built from: <tmux>-libevent-<version>-utf8proc-<version>-ncurses-<version>-linux-<arch>
-  const [, tmux, libevent, utf8proc, ncurses] = /^(.+)-libevent-(.+)-utf8proc-(.+)-ncurses-(.+)-linux-[^-]+$/.exec(path.basename(path.dirname(binary)));
+  // the folder names its dependency versions, architecture and the patch that was applied
+  const [, tmux, libevent, utf8proc, ncurses] = /^(.+)-libevent-(.+)-utf8proc-(.+)-ncurses-(.+)-linux-[^-]+-svall-[a-f0-9]{16}$/.exec(path.basename(path.dirname(binary)));
   fs.copyFileSync(binary, path.join(stage, 'bin', 'tmux'));
   fs.chmodSync(path.join(stage, 'bin', 'tmux'), 0o755);
   for (const name of ['tmux', 'libevent', 'utf8proc', 'ncurses']) {
