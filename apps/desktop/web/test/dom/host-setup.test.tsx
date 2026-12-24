@@ -571,6 +571,17 @@ describe("a robot's agent setup, opened from the robot", () => {
     expect(sent).toContainEqual({ type: 'host.start', op: 'doctor', args: { name: MACHINE } });
   });
 
+  test('rows svalld could not check are counted as not checked, not as there', async () => {
+    const unread: SetupRow = { key: 'var:X', status: 'warn', action: 'Check again', detail: 'not checked: trift is not reachable' };
+    rows = [unread, { ...setKey, key: 'var:Y' }];
+    call.mockImplementation(async (_m: string, p?: unknown) => ({ rows: (p as { robot?: string }).robot ? [unread] : rows }));
+    await show();
+    expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · 1 not checked');
+    rows = [linear, unread];
+    await show();
+    expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · 1 not on trift yet · 1 not checked');
+  });
+
   test('a tick and a variable work before the registry is read, and the rows they answer stand in place', async () => {
     await show([]);
     expect(screen.queryByTestId('host-unlisted')).toBeNull();
