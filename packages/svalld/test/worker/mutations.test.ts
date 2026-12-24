@@ -429,6 +429,14 @@ describe('a robot the home starts on a worker', () => {
     expect(opened).toHaveLength(1);
   });
 
+  it('is made on an island the home has only just made', async () => {
+    const { w, clone } = setup();
+    await w.link();
+    const { id } = (await dispatch({ id: 1, method: 'island.create', params: { name: 'fresh' } }, w.home.ctx) as { result: Island }).result;
+    expect(madeIn(await onWorker(w, { cwd: clone, islandId: id }))).toMatchObject({ machine: W, islandId: id });
+    await drained(w);
+  });
+
   it('lists its folders for the home, with what the home found for it to clone', async () => {
     const { w, clone } = setup();
     await w.link();
@@ -438,5 +446,8 @@ describe('a robot the home starts on a worker', () => {
     // a place it holds is listed as it is, and one it lacks as a clone to make
     expect(listed.folders.slice(0, 2)).toEqual([{ ...offer, clone: true }, { path: clone, clone: true }]);
     expect(listed.start).toBe(offer.path);
+    // a place with no clone to make is listed only where it is
+    const plain = await w.home.links.call<typeof listed>(W, 'workspace.clones', { islandId: 'i_1', offers: [{ path: offer.path, from: H }, { path: clone, from: H }] });
+    expect(plain.start).toBe(clone);
   });
 });

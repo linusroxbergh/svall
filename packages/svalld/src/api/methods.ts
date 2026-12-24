@@ -29,7 +29,7 @@ import { updateAgents, type Router } from '../placement/router.js';
 import { releaseVersion } from '../release.js';
 import type { Retro } from '../retro/service.js';
 import { agentAdapters, type AgentProber } from '../sessions/registry.js';
-import type { Store } from '../store.js';
+import { awaits, type Store } from '../store.js';
 import { elsewhere, type TerminalHub, type Viewer } from '../terminals.js';
 import { mergeSpend, mergeUsage } from '../usage/merge.js';
 import { localSpan, type FetchSpend } from '../usage/spend.js';
@@ -346,9 +346,11 @@ const handlers: Handlers = {
     const probe: Probe | undefined = links && ((m, path) => links.call<RepoProbe>(m, 'repo.probe', { path }, { timeoutMs: PROBE_MS }).then(remote, () => undefined));
     if (p.machine && p.machine !== me) {
       if (!links || !probe) throw new ApiError('not_found', 'only the home lists another machine\'s folders');
-      const offers = await cloneOffers(store.state, p.islandId, p.machine, {
-        me, homedir: os.homedir(), probe: (m, path) => (m === me ? probeRepo({ path }, hooklessGit).then(remote, () => undefined) : probe(m, path)),
-      });
+      const local = (path: string) => {
+        const late = new Promise<undefined>((r) => { setTimeout(() => r(undefined), PROBE_MS).unref(); });
+        return Promise.race([probeRepo({ path }, hooklessGit).then(remote, () => undefined), late]);
+      };
+      const offers = await cloneOffers(store.state, p.islandId, p.machine, { me, homedir: os.homedir(), beside: p.beside, probe: (m, path) => (m === me ? local(path) : probe(m, path)) });
       return links.call<Result<'workspace.clones'>>(p.machine, 'workspace.clones', { islandId: p.islandId, beside: p.beside, offers }, { timeoutMs: LIST_MS });
     }
     return { machine: me, ...await startFolders(store.state, (c) => router?.runsHere(c) ?? c.machine === undefined, { islandId: p.islandId, beside: p.beside, probe }) };
@@ -484,26 +486,13 @@ async function limitsOf(ctx: Ctx, machine: MachineId | undefined, call: 'limits.
   }));
 }
 
-// a worker's robot reaches this store by its journal, a moment after the worker's answer
-function landed(store: Store, id: string): Promise<void> {
-  return new Promise((resolve) => {
-    const here = () => Object.hasOwn(store.state.robots, id);
-    if (here()) { resolve(); return; }
-    const done = () => { stop(); clearTimeout(timer); resolve(); };
-    const stop = store.subscribe(() => { if (here()) done(); });
-    const timer = setTimeout(done, LANDS_MS);
-  });
-}
-
 /** Starts a robot on worker `machine`, which makes it and journals it home; the answer is the robot as this store holds it. */
 async function startOn(ctx: Ctx, machine: MachineId, p: Omit<ParsedParams<'robot.create'>, 'machine'>): Promise<Result<'robot.create'>> {
   if (!ctx.links) throw new ApiError('not_found', 'only the home starts a robot on another machine');
   if (ctx.fleet.island(p.islandId).kind === 'home') throw new Invalid(notHome(ctx.fleetHome?.().name ?? 'its home'));
-  const made = await ctx.links.call<Result<'robot.create'>>(machine, 'robot.create', p, { timeoutMs: 30_000 + serverWait('robot.create', p) }).catch((e: Error) => {
-    if (e instanceof ApiError && e.code === 'unknown_method') throw new ApiError('not_supported', `${ctx.store.state.machines?.[machine]?.name ?? machine}'s release starts no robot for its home yet; upgrade it from its ⋯ menu`);
-    throw e;
-  });
-  await landed(ctx.store, made.id);
+  const made = await ctx.links.call<Result<'robot.create'>>(machine, 'robot.create', p, { timeoutMs: 30_000 + serverWait('robot.create', p) });
+  // it reaches this store by the worker's journal, a moment after the worker's answer
+  await awaits(ctx.store, (s) => Object.hasOwn(s.robots, made.id), LANDS_MS);
   const { robots } = ctx.store.state;
   return { ...(Object.hasOwn(robots, made.id) ? robots[made.id] : made), ...(made.runSent !== undefined && { runSent: made.runSent }) };
 }

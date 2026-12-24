@@ -469,10 +469,19 @@ describe('what the home finds for a worker to clone', () => {
     expect(probe.mock.calls).toEqual([[ME, '/Users/me/app'], [ME, '/Users/me/x']]);
   });
 
-  it('is nothing where no clone is found, for mission control, or for a machine whose home is not known', async () => {
+  it('puts the folder of the robot it starts beside first, and takes the clone of any machine that holds one', async () => {
+    const C = '99999999-9999-4999-8999-999999999999' as MachineId;
+    const f = { ...state(makeHome(), [here('c1', '/Users/me/x'), here('c2', '/Users/me/y')]), islands: { i1: isl('i1', { folder: '~/app' }) }, machines: { ...vault, [C]: { name: 'c', reachable: true, since: 0, home: '/home/c' } } };
+    const probe = async (m: MachineId, p: string) => (m === C && p === '/home/c/app' ? 'git@github.com:a/app.git' : undefined);
+    expect(await cloneOffers(f, 'i1', OTHER, { me: ME, homedir: '/Users/me', beside: 'c2', probe })).toEqual([
+      { path: '/home/a/app', from: C, remote: 'git@github.com:a/app.git' }, { path: '/home/a/y', from: ME }, { path: '/home/a/x', from: ME },
+    ]);
+  });
+
+  it('is a place with no remote where no clone is found, and nothing for mission control, or for a machine whose home is not known', async () => {
     const f = { ...state(makeHome(), [here('c1', '/Users/me/x')]), islands: { i1: isl('i1'), home: isl('home', { kind: 'home' }) }, machines: vault };
     const found = async () => 'git@github.com:a/x.git';
-    expect(await cloneOffers(f, 'i1', OTHER, { me: ME, homedir: '/Users/me', probe: async () => undefined })).toEqual([]);
+    expect(await cloneOffers(f, 'i1', OTHER, { me: ME, homedir: '/Users/me', probe: async () => undefined })).toEqual([{ path: '/home/a/x', from: ME }]);
     expect(await cloneOffers(f, 'home', OTHER, { me: ME, homedir: '/Users/me', probe: found })).toEqual([]);
     expect(await cloneOffers({ ...f, machines: { [OTHER]: { name: 'vault', reachable: true, since: 0 } } }, 'i1', OTHER, { me: ME, homedir: '/Users/me', probe: found })).toEqual([]);
   });
@@ -483,7 +492,7 @@ describe('what the home finds for a worker to clone', () => {
     const call = vi.fn(async (_m: MachineId, method: string) => (method === 'workspace.clones' ? listed : { state: 'none', refs: [] }));
     const home = { viewer: { kind: 'app' }, store: { state: f }, fleetHome: () => ({ machine: ME, name: 'mac', mine: true, me: ME }), links: { call } } as unknown as Ctx;
     expect(await dispatch({ id: 1, method: 'workspace.clones', params: { islandId: 'i1', beside: 'c1', machine: OTHER } }, home)).toEqual({ id: 1, result: listed });
-    expect(call).toHaveBeenCalledWith(OTHER, 'workspace.clones', { islandId: 'i1', beside: 'c1', offers: [] }, { timeoutMs: 10_000 });
+    expect(call).toHaveBeenCalledWith(OTHER, 'workspace.clones', { islandId: 'i1', beside: 'c1', offers: [{ path: '/home/a/nowhere-x', from: ME }] }, { timeoutMs: 10_000 });
     expect(await dispatch({ id: 1, method: 'workspace.clones', params: { machine: OTHER } }, { ...home, links: undefined } as unknown as Ctx)).toMatchObject({ error: { code: 'not_found' } });
   });
 });

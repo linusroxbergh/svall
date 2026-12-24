@@ -626,6 +626,61 @@ describe('a fleet with a worker that answers', () => {
     expect(creates()[0]).not.toHaveProperty('machine');
   });
 
+  test('a Create waiting on a worker\'s folders starts nothing on the home when that worker stops answering', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault'), [STALE]: link('other') });
+    await open();
+    call.mockImplementationOnce((() => new Promise(() => {})) as never);
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    fireEvent.keyDown(name(), { key: 'Enter' });
+    await act(async () => { workers({ [VAULT]: link('linus-vault', { reachable: false }), [STALE]: link('other') }); });
+    expect(picked()).toBe('/Users/ada/app');
+    expect(creates()).toEqual([]);
+  });
+
+  test('a worker that comes back is not chosen again, and its folder does not stay for the home', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault'), [STALE]: link('other') });
+    await open();
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    pick('/home/linus/code');
+    await act(async () => { workers({ [VAULT]: link('linus-vault', { reachable: false }), [STALE]: link('other') }); });
+    expect(picked()).toBe('/Users/ada/app');
+    await act(async () => { workers({ [VAULT]: link('linus-vault'), [STALE]: link('other') }); });
+    expect(rows()).toEqual(['this Machome *', 'linus-vault', 'other']);
+  });
+
+  test('a folder a worker refused does not hold Create once that worker stops answering', async () => {
+    machines(() => Promise.reject(new ApiError('not_a_folder', 'cwd /home/linus/app is not a directory', { kind: 'missing' })));
+    workers({ [VAULT]: link('linus-vault') });
+    await open();
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    await create();
+    expect(screen.getByTestId('new-robot-refused').textContent).toBe('No such folder on linus-vault');
+    await act(async () => { workers({}); });
+    expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(false);
+  });
+
+  test('the machine stays as it is while the robot is being made', async () => {
+    machines(() => new Promise(() => {}));
+    workers({ [VAULT]: link('linus-vault') });
+    await open();
+    await create();
+    await act(async () => { fireEvent.keyDown(name(), { key: 'ArrowDown' }); fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    expect(rows()).toEqual(['this Machome *', 'linus-vault']);
+  });
+
+  test('an agent the home does not find raises no word of it for a robot on a worker', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault') });
+    act(() => { const f = store.getState().fleet; store.getState().setFleet({ ...f, newRobotStart: 'agent', mainAgent: 'claude', agentsFound: [] }); });
+    await open();
+    await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
+    await create();
+    expect(creates()).toHaveLength(1);
+    expect(store.getState().toast).toBeFalsy();
+  });
+
   test('no machine is asked for mission control, off the home, or in a window its own daemon serves', async () => {
     machines();
     workers({ [MAC]: link('ada-mac'), [VAULT]: link('linus-vault') });

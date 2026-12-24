@@ -41,8 +41,8 @@ function clonesIn(dir: string): string[] {
 export type StartFolder = { path: string; clone: boolean; remote?: string; from?: MachineId };
 /** The origin of the clone at `path` on `machine`, when one is there. */
 export type Probe = (machine: MachineId, path: string) => Promise<string | undefined>;
-/** A folder another machine holds as a clone, at its place under the home of the machine it is offered to. */
-export type Offer = { path: string; remote: string; from: MachineId };
+/** A folder of an island's on another machine, at its place under the home of the machine it is offered to; `remote` when a clone is there. */
+export type Offer = { path: string; remote?: string; from: MachineId };
 
 // the island's folder and its robots' folders: here when they are, else at the same place under this home, to clone from the
 // machine that holds them, any machine for the island's folder
@@ -75,16 +75,16 @@ async function islandRows(state: FleetState, island: Island, runsHere: (c: Robot
   asks.forEach((a, n) => { const remote = remotes[n]; if (remote) rows.push({ path: a.path, clone: true, remote: withoutToken(remote), from: a.from }); });
   for (const f of offers) {
     add(f.path);
-    if (!held(f.path) && absent(f.path)) rows.push({ path: f.path, clone: true, remote: f.remote, from: f.from });
+    if (f.remote && !held(f.path) && absent(f.path)) rows.push({ path: f.path, clone: true, remote: f.remote, from: f.from });
   }
   return rows;
 }
 
 /**
- * What machine `to` could clone of an island's, which only the home can tell: the island's folder and its robots' folders on
- * every other machine, the home `me` included, each at its place under `to`'s home with the remote of the clone found there.
+ * An island's folders for machine `to`, which only the home can tell: the island's folder and its robots' folders on every other
+ * machine, `beside`'s first and the home `me` included, each at its place under `to`'s home with the remote of the first clone found there.
  */
-export async function cloneOffers(state: FleetState, islandId: string | undefined, to: MachineId, o: { me: MachineId; homedir: string; probe: Probe }): Promise<Offer[]> {
+export async function cloneOffers(state: FleetState, islandId: string | undefined, to: MachineId, o: { me: MachineId; homedir: string; beside?: string; probe: Probe }): Promise<Offer[]> {
   const island = islandId !== undefined && Object.hasOwn(state.islands, islandId) ? state.islands[islandId] : undefined;
   const homes = new Map<MachineId, string>([[o.me, o.homedir]]);
   for (const [id, m] of Object.entries(state.machines ?? {})) if (m.home) homes.set(id as MachineId, m.home);
@@ -92,16 +92,21 @@ export async function cloneOffers(state: FleetState, islandId: string | undefine
   if (!island || island.kind === 'home' || !there) return [];
   const sources: { from: MachineId; src: string }[] = [];
   if (island.folder) for (const [from, home] of homes) sources.push({ from, src: expandHome(island.folder, home) });
-  for (const c of Object.values(state.robots)) if (c.islandId === island.id) sources.push({ from: c.machine ?? o.me, src: startOf(c) });
-  const asks = new Map<string, { from: MachineId; src: string }>();
+  const crew = Object.values(state.robots).filter((c) => c.islandId === island.id).sort((a, b) => Number(b.id === o.beside) - Number(a.id === o.beside));
+  for (const c of crew) sources.push({ from: c.machine ?? o.me, src: startOf(c) });
+  const asks = new Map<string, { from: MachineId; src: string }[]>();
   for (const { from, src } of sources) {
     const home = homes.get(from);
     if (from === to || !home) continue;
     const at = relocate(src, { from: home, to: there });
-    if (!asks.has(at)) asks.set(at, { from, src });
+    const held = asks.get(at) ?? [];
+    if (!held.some((h) => h.from === from)) asks.set(at, [...held, { from, src }]);
   }
-  const found = await Promise.all([...asks].map(async ([at, a]) => ({ path: at, from: a.from, remote: await o.probe(a.from, a.src) })));
-  return found.flatMap((f) => (f.remote ? [{ path: f.path, from: f.from, remote: withoutToken(f.remote) }] : []));
+  return Promise.all([...asks].map(async ([at, held]) => {
+    const remotes = await Promise.all(held.map((h) => o.probe(h.from, h.src)));
+    const n = remotes.findIndex(Boolean);
+    return n < 0 ? { path: at, from: held[0].from } : { path: at, from: held[n].from, remote: withoutToken(remotes[n]!) };
+  }));
 }
 
 /** Where a new robot can start on this machine: an island's own folders first, `start` the first of them; then each robot's here,

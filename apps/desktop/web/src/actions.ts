@@ -266,7 +266,8 @@ export async function newNamedRobot(d: ActionDeps, p: { name: string; note: stri
   const { islandId, cwd, made } = await newRobotTarget(d, p.cwd);
   const f = d.store.getState().fleet;
   const start = startOf(f, islandId);
-  if (start.command) warnUnfound(d, start.command);
+  // the fleet knows only the agents its home finds
+  if (start.command && !p.machine) warnUnfound(d, start.command);
   const params = { islandId, cwd: p.cwd ?? cwd, ...(p.name ? { name: p.name } : {}), ...start, ...(p.remote && { remote: p.remote }), ...(p.machine && { machine: p.machine }) };
   const fallbacks = startCwds(f, islandId, d.store.getState().via, besideOf(d.store.getState()).base);
   const c = await (p.cwd === undefined ? createRobot(d.api, params, fallbacks) : d.api.call('robot.create', params).catch(async (e: unknown) => {

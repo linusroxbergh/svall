@@ -71,11 +71,12 @@ function NamingDialog({ generation }: { generation: number }) {
   // answered by whichever machine a robot would start on now, so a window that changes source reads the list again
   const startsAt = via && startsOn(via);
   useEffect(() => {
+    // a refusal, and a Create still waiting, were for the machine the list came from
+    setRefused(undefined);
+    setWaiting(false);
     if (!asks) return;
     let left = false;
     setListed(undefined);
-    // a refusal was of a folder on the machine the list came from
-    setRefused(undefined);
     app.api().call('workspace.clones', { ...newRobotAsk(app.store.getState()), ...(worker && { machine: worker }) }).then((r) => {
       if (left) return;
       setListed(r);
@@ -152,16 +153,20 @@ function NamingDialog({ generation }: { generation: number }) {
   };
   // a folder is one machine's, so another machine starts from its own
   const runOn = (to?: MachineId) => {
-    if (to === worker) return;
+    if (to === machine) return;
     picked.current = false;
-    setOther(false); setOpen(false); setCwd(''); setListed(undefined); setWaiting(false);
+    setOther(false); setOpen(false); setCwd(''); setListed(undefined);
     setMachine(to);
   };
+  // the home stays chosen when a worker that stopped answering is back
+  const lost = !!machine && !worker;
+  useEffect(() => { if (lost) runOn(); }, [lost]);
   // the arrow keys walk the machines from the name too, so the name and Return are all a robot elsewhere takes
   const step = (e: React.KeyboardEvent, focus = false) => {
     const by = ({ ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[e.key];
     if (by === undefined || choices.length < 2) return;
     e.preventDefault();
+    if (busy) return;
     const to = Math.max(0, Math.min(choices.length - 1, choices.findIndex((c) => c.machine === worker) + by));
     runOn(choices[to].machine);
     if (focus) (machineList.current?.children[to] as HTMLElement | undefined)?.focus();
@@ -188,7 +193,7 @@ function NamingDialog({ generation }: { generation: number }) {
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } else step(e, true); }}>
               {choices.map((c, n) => (
                 <button key={c.machine ?? 'home'} className="list-row sm" role="option" aria-selected={c.machine === worker} tabIndex={c.machine === worker ? 0 : -1}
-                  data-testid={`new-robot-machine-${c.machine ?? 'home'}`} onClick={() => runOn(c.machine)}>{c.name}{n === 0 && <span className="n">home</span>}</button>
+                  data-testid={`new-robot-machine-${c.machine ?? 'home'}`} onClick={() => { if (!busy) runOn(c.machine); }}>{c.name}{n === 0 && <span className="n">home</span>}</button>
               ))}
             </div>
           </div>

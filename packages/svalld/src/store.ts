@@ -26,6 +26,16 @@ function keptCopy(file: string): string | undefined {
   return copies.length ? path.join(path.dirname(file), copies[copies.length - 1]) : undefined;
 }
 
+/** Resolves once the store holds what `has` asks, or after `ms` without it. */
+export function awaits(store: Store, has: (state: FleetState) => boolean, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (has(store.state)) { resolve(); return; }
+    const done = () => { stop(); clearTimeout(timer); resolve(); };
+    const stop = store.subscribe(() => { if (has(store.state)) done(); });
+    const timer = setTimeout(done, ms);
+  });
+}
+
 export class Store {
   private listeners = new Set<Listener>();
   private writing?: NodeJS.Timeout;

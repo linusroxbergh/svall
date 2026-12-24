@@ -11,7 +11,7 @@ import type { Logger } from '../log.js';
 import { cliRunner } from '../sessions/registry.js';
 import type { CliRun } from '../sessions/types.js';
 import { FarPass, type Only } from '../scribe/scribe.js';
-import type { Store } from '../store.js';
+import { awaits, type Store } from '../store.js';
 import type { TerminalHub } from '../terminals.js';
 import { applyReport, type Inventory } from '../worker/snapshot.js';
 import { startFolders } from '../workspace/clones.js';
@@ -23,6 +23,7 @@ import { sharedBranch, withLine, type Replay } from './replay.js';
 // a call over the link waits as a client's call to the daemon does: the call's own wait, and 30 s beside it
 const callMs = (method: MethodName, params: unknown): number => 30_000 + serverWait(method, params);
 const SCRIBE_MS = 10 * 60_000;
+const ISLAND_MS = 10_000;
 const ScribeRun = z.object({ id: z.string(), only: z.enum(['names', 'columns']).optional(), columns: z.array(Column).optional(), sweep: z.literal(true).optional() });
 
 type Options = {
@@ -224,7 +225,7 @@ const FarOpen = methods['term.open'].params.extend({ viewer: FarViewer });
 const FarResize = methods['term.resize'].params.extend({ viewer: z.string() });
 const FarClose = z.object({ id: z.string(), viewer: z.string() });
 const AgentsUpdate = z.object({ kinds: z.array(AgentKind).min(1) });
-const Clones = z.object({ islandId: z.string().optional(), beside: z.string().optional(), offers: z.array(z.object({ path: z.string(), remote: z.string(), from: MachineId })).optional() });
+const Clones = z.object({ islandId: z.string().optional(), beside: z.string().optional(), offers: z.array(z.object({ path: z.string(), remote: z.string().optional(), from: MachineId })).optional() });
 
 /**
  * What a worker answers the home's calls about its robots with: each runs here, and what it changes goes home as any change
@@ -275,7 +276,11 @@ export function workerCalls(o: {
       return {};
     },
     // a robot the home starts here: it is this machine's from its first write, and goes home by the journal as one a pane starts does
-    'robot.create': on('robot.create', (p) => fleet.createRobot(p)),
+    'robot.create': on('robot.create', async (p) => {
+      // an island the home has just made comes with its next snapshot
+      await awaits(o.store, (s) => Object.hasOwn(s.islands, p.islandId), ISLAND_MS);
+      return fleet.createRobot(p);
+    }),
     'workspace.clones': async (raw) => {
       const p = parse(Clones, raw);
       return { machine: o.me, ...await startFolders(o.store.state, (c) => c.machine === o.me, p) };
