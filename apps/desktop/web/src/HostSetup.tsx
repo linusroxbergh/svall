@@ -413,6 +413,10 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   const rest = setup.filter((s) => !there.includes(s));
   const left = [...rest.filter((s) => !asideStep(s)), ...rest.filter(asideStep)];
   const gaps = setup.filter((s) => s.gap && !asideStep(s)).length;
+  // a row svalld could not ask the machine about names no gap, and is not there for all it knows
+  const unread = (s: HostStep) => !s.gap && !asideStep(s) && !!s.detail?.startsWith('not checked');
+  const unasked = setup.filter(unread).length;
+  const stand = [gaps && `${gaps} not on ${name} yet`, unasked && `${unasked} not checked`].filter(Boolean).join(' · ') || 'all there';
   // opened on a robot's agent setup: the rows its agents and folders read lead, under its name
   const robot = useApp((s) => (s.hostRobot && Object.hasOwn(s.fleet.robots, s.hostRobot) ? s.fleet.robots[s.hostRobot] : undefined));
   const [own, setOwn] = useState<Set<string>>();
@@ -445,14 +449,15 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   }, [run.setup, run.args]);
   const mine = robot && own ? left.filter((s) => own.has(s.step)) : [];
   const others = left.filter((s) => !mine.includes(s));
-  const forRobot = robot && own && ` · ${mine.filter((s) => s.gap && !asideStep(s)).length || 'none'} for ${robot.name}`;
+  const ours = mine.filter((s) => s.gap && !asideStep(s)).length;
+  const forRobot = robot && own && (ours > 0 || !mine.some(unread)) && ` · ${ours || 'none'} for ${robot.name}`;
   // keyed by its place in the run, so a row keeps its update under way as the folds open and shut
   const row = (r: HostStep) => <Row key={`${r.step}-${run.steps.indexOf(r)}`} row={r} run={run} terminal={terminal} />;
   const flip = (k: keyof Open) => () => unfold({ ...open, [k]: !open[k] });
   const setupRows = setup.length > 0 && (
     <div className="host-phase host-setup-rows">
       <div className="host-fold">
-        <Fold open={open.setup} testid="host-setup-fold" flip={flip('setup')}>Your agent setup · {gaps ? `${gaps} not on ${name} yet` : 'all there'}{forRobot}</Fold>
+        <Fold open={open.setup} testid="host-setup-fold" flip={flip('setup')}>Your agent setup · {stand}{forRobot}</Fold>
         <Info id="host-setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
       </div>
       {open.setup && (
