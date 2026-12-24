@@ -174,11 +174,13 @@ test("once through on a worker the sheet says how much of the robot's agent setu
   expect(call).toHaveBeenCalledWith('machines.setup', { machine: VAULT, robot: 'c0' });
   expect(screen.getByTestId('move-through').textContent).toBe('ada runs on linus-vault');
   expect(screen.getByTestId('move-through-setup').textContent).toBe('2 parts of its agent setup are not there yet.');
-  // Show takes the person to the card's section that lists them
+  // Show takes the person to the card's section that lists them: the card out though it was put away, the section unfolded and lit
+  act(() => store.getState().toggleSideCard(false));
   fireEvent.click(screen.getByTestId('move-through-show'));
   expect(store.getState().moveSheet).toBeUndefined();
   expect([store.getState().selectedId, store.getState().sideCardOpen]).toEqual(['c0', true]);
   expect(store.getState().sections['robot.machine']).toMatchObject({ shut: false });
+  expect(store.getState().lit).toBe('robot.machine');
 });
 
 test('a move that failed closes from its foot', async () => {
@@ -530,21 +532,37 @@ test('a shared main checkout second in the list still takes its own worktree in 
   expect(screen.getByLabelText(/^Give it its own worktree/).closest('label')!.querySelector('.modal-sub')!.textContent).toBe("two robots share svall's main checkout");
 });
 
-test('a working robot is interrupted at once from the one sheet, whose box says why; unticked, the move refuses with the interrupt as its button', async () => {
+test('a working robot is interrupted at once from the one sheet, whose box says why; unticked, the box stays where it is and the move waits for it', async () => {
   const working: Refusal = { reason: 'ada is working', action: INTERRUPT_ACTIONS.agent, details: [] };
   answers = [{ ok: false, refusal: working }, { ok: true, sheet: sheet({ interrupts: true }) }, { ok: false, refusal: working }];
   await open(VAULT);
   expect(checks()).toEqual([{ id: 'c0', machine: VAULT }, { id: 'c0', machine: VAULT, interruptAfterMs: 0 }]);
   expect(screen.queryByTestId('move-refusal')).toBeNull();
+  const summary = rows(screen.getByTestId('move-summary'));
   await act(async () => fireEvent.click(screen.getByLabelText(/^Interrupt it now/)));
   expect(checks().at(-1)).toEqual({ id: 'c0', machine: VAULT });
-  // the button says what to do, so no line does
-  expect(screen.getByTestId('move-refusal').textContent).toBe('ada is working');
-  expect(screen.getByTestId('move-action').textContent).toBe('Interrupt it now');
+  expect(screen.queryByTestId('move-refusal')).toBeNull();
+  expect(screen.getByTestId('move-blocked').textContent).toBe('Not ready to move yet');
+  expect(rows(screen.getByTestId('move-summary'))).toEqual(summary);
+  expect((screen.getByLabelText(/^Interrupt it now/) as HTMLInputElement).checked).toBe(false);
+  expect(screen.getByLabelText(/^Interrupt it now/).closest('label')!.querySelector('.modal-sub')!.textContent).toBe('ada is working');
+  expect((screen.getByTestId('move-go') as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByTestId('move-go').getAttribute('data-tip')).toBe('ada is working');
   answers = [{ ok: true, sheet: sheet({ interrupts: true }) }];
-  await act(async () => fireEvent.click(screen.getByTestId('move-action')));
+  await act(async () => fireEvent.click(screen.getByLabelText(/^Interrupt it now/)));
+  expect(screen.getByTestId('move-ready').textContent).toBe('Ready to move');
   await act(async () => fireEvent.click(screen.getByTestId('move-go')));
   expect(call).toHaveBeenCalledWith('robot.moveTo', { id: 'c0', machine: VAULT, interruptAfterMs: 0 });
+});
+
+test('a robot that stopped working since its box was unticked moves without the interrupt, its box gone', async () => {
+  const working: Refusal = { reason: 'ada is working', action: INTERRUPT_ACTIONS.agent, details: [] };
+  answers = [{ ok: false, refusal: working }, { ok: true, sheet: sheet({ interrupts: true }) }, { ok: true, sheet: sheet() }];
+  await open(VAULT);
+  await act(async () => fireEvent.click(screen.getByLabelText(/^Interrupt it now/)));
+  expect(screen.queryByLabelText(/^Interrupt it now/)).toBeNull();
+  await act(async () => fireEvent.click(screen.getByTestId('move-go')));
+  expect(call).toHaveBeenCalledWith('robot.moveTo', { id: 'c0', machine: VAULT });
 });
 
 test('a command running in its shell is ended by the move, as its box says', async () => {
@@ -569,16 +587,73 @@ test('a robot sharing a main checkout gets its own worktree in the one sheet, wh
   expect(call).toHaveBeenCalledWith('robot.moveTo', { id: 'c0', machine: VAULT, ownWorktree: true });
 });
 
-test('unticking its own worktree asks again without it', async () => {
-  answers = [
-    { ok: false, refusal: { reason: "two robots share svall's main checkout", action: WORKTREE_ACTION, details: [] } },
-    { ok: true, sheet: sheet({ converts: { main: '/Users/ada/svall', branch: 'ada', changed: 0, keep: true } }) },
-    { ok: false, refusal: { reason: "two robots share svall's main checkout", action: WORKTREE_ACTION, details: [] } },
-  ];
+test('unticking its own worktree asks again without it and leaves the box where it is, to tick again', async () => {
+  const shared: Refusal = { reason: "two robots share svall's main checkout", action: WORKTREE_ACTION, details: [] };
+  const own = { ok: true as const, sheet: sheet({ converts: { main: '/Users/ada/svall', branch: 'ada', changed: 0, keep: true } }) };
+  answers = [{ ok: false, refusal: shared }, own, { ok: false, refusal: shared }];
   await open(VAULT);
   await act(async () => fireEvent.click(screen.getByLabelText(/^Give it its own worktree/)));
   expect(checks().at(-1)).toEqual({ id: 'c0', machine: VAULT });
-  expect(screen.getByTestId('move-action').textContent).toBe('Give it its own worktree');
+  expect(screen.queryByTestId('move-refusal')).toBeNull();
+  expect(screen.getByTestId('move-blocked').textContent).toBe('Not ready to move yet');
+  expect((screen.getByLabelText(/^Give it its own worktree/) as HTMLInputElement).checked).toBe(false);
+  expect((screen.getByTestId('move-go') as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByTestId('move-go').getAttribute('data-tip')).toBe("two robots share svall's main checkout");
+  // ticked again, it stays while the check is asked
+  let answer!: (a: typeof own) => void;
+  answers = [new Promise((r) => { answer = r; }) as never];
+  await act(async () => fireEvent.click(screen.getByLabelText(/^Give it its own worktree/)));
+  expect(checks().at(-1)).toEqual({ id: 'c0', machine: VAULT, ownWorktree: true });
+  expect(screen.queryByTestId('move-refusal')).toBeNull();
+  expect((screen.getByLabelText(/^Give it its own worktree/) as HTMLInputElement).checked).toBe(true);
+  await act(async () => answer(own));
+  expect(screen.getByTestId('move-ready').textContent).toBe('Ready to move');
+  expect((screen.getByTestId('move-go') as HTMLButtonElement).disabled).toBe(false);
+});
+
+test('a box stays where it is while the check it changed is asked, and Move waits for the answer', async () => {
+  const shared: Refusal = { reason: "two robots share svall's main checkout", action: WORKTREE_ACTION, details: [] };
+  const working: Refusal = { reason: 'ada is working', action: INTERRUPT_ACTIONS.agent, details: [] };
+  const both = { ok: true as const, sheet: sheet({ interrupts: true }) };
+  answers = [{ ok: false, refusal: { ...working, more: [shared] } }, { ok: false, refusal: working }, both];
+  await open(VAULT);
+  const box = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElement;
+  const go = () => screen.getByTestId('move-go') as HTMLButtonElement;
+  // each answer held until asked for
+  let answer!: (a: unknown) => void;
+  const hold = () => { answers = [new Promise((r) => { answer = r; }) as never]; };
+
+  hold();
+  await act(async () => fireEvent.click(box(/^Give it its own worktree/)));
+  expect([box(/^Give it its own worktree/).checked, go().disabled, go().getAttribute('data-tip')]).toEqual([false, true, 'Waits for the check']);
+  await act(async () => answer({ ok: false, refusal: shared }));
+  hold();
+  await act(async () => fireEvent.click(box(/^Interrupt it now/)));
+  expect([box(/^Interrupt it now/).checked, box(/^Give it its own worktree/).checked, go().disabled]).toEqual([false, false, true]);
+  await act(async () => answer({ ok: false, refusal: { ...working, more: [shared] } }));
+  expect(go().getAttribute('data-tip')).toBe("ada is working; two robots share svall's main checkout");
+
+  // one ticked again leaves the other unticked, and the move not ready
+  hold();
+  await act(async () => fireEvent.click(box(/^Give it its own worktree/)));
+  expect([box(/^Give it its own worktree/).checked, box(/^Interrupt it now/).checked, go().disabled]).toEqual([true, false, true]);
+  expect(screen.queryByTestId('move-ready')).toBeNull();
+  expect(screen.queryByTestId('move-refusal')).toBeNull();
+  await act(async () => answer({ ok: false, refusal: working }));
+  expect([box(/^Give it its own worktree/).checked, box(/^Interrupt it now/).checked, go().disabled]).toEqual([true, false, true]);
+  answers = [both];
+  await act(async () => fireEvent.click(box(/^Interrupt it now/)));
+  expect([screen.getByTestId('move-ready').textContent, go().disabled]).toEqual(['Ready to move', false]);
+});
+
+test('an unticked box beside a check it does not answer shows every check, the box as its button', async () => {
+  const shared: Refusal = { reason: "two robots share svall's main checkout", action: WORKTREE_ACTION, details: [] };
+  answers = [{ ok: false, refusal: shared }, { ok: true, sheet: sheet() }, { ok: false, refusal: { reason: 'linus-vault is not reachable', action: 'Check it under Machines', details: [], more: [shared] } }];
+  await open(VAULT);
+  await act(async () => fireEvent.click(screen.getByLabelText(/^Give it its own worktree/)));
+  expect(screen.queryByTestId('move-go')).toBeNull();
+  expect(screen.getByTestId('move-refusal').textContent).toContain('linus-vault is not reachable');
+  expect(screen.getByTestId('move-action-1').textContent).toBe('Give it its own worktree');
 });
 
 test('a refusal with a command to run opens a terminal there with it typed, over the sheet, which checks again once it closes', async () => {

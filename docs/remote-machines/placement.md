@@ -70,7 +70,7 @@ takes a credential file such as `.env` along, `--own-worktree` gives a robot on 
 In the app, once the robot lands with one of them to do, the move sheet's done line says "kanban runs on linus-vault.
 2 parts of its agent setup are not there yet.", and its **Show** opens the card on them. With the sheet closed, or for a
 move from elsewhere, a toast says "kanban is on linus-vault. 2 parts of its agent setup are not there yet.", and **Show**
-opens its card. The card's **On linus-vault** section, folded until you open it, lists them while it runs there, each with
+opens its card. The card's **On linus-vault** section, folded until you or **Show** open it, lists them while it runs there, each with
 **Copy key**, **Open terminal**, a field for a variable, or **Not needed** for a program.
 
 While it moves the card says "moving" and its terminal "moving to linus-vault…", or "The move to linus-vault stopped"
@@ -105,7 +105,8 @@ and its own button or action, the first with its details behind it; `svall robot
    with another gets its own worktree at main's HEAD instead, which leaves main as it is, since neither robot alone
    can claim its changes: the sheet ticks **Give it its own worktree: two robots share svall's main checkout** and
    says so ("it leaves svall's main checkout for a new branch kanban; the checkout keeps its 3 changed files").
-   Unticked, the move refuses with "Two robots share svall's main checkout; give it its own worktree". The worktree starts at
+   Unticked, the box stays where it is and **Move** waits for it, as the move refuses without it: "Two robots share svall's
+   main checkout; give it its own worktree". The worktree starts at
    the commit the check found, whatever the robot that stays commits meanwhile; the offer is refused while another
    robot moves out of that checkout ("board is moving out of svall's main checkout; wait for the move to finish") or
    for a robot whose folder that commit lacks ("web/new is not in svall's last commit; commit it first"). "kanban is
@@ -136,8 +137,8 @@ and its own button or action, the first with its details behind it; `svall robot
    holding one refuses, and the sheet names main's credential files: ".env stays in svall's main checkout".
 7. **The agent is idle, or you choose Interrupt it now.** "kanban is working; interrupt it now". "A command is
    running; move anyway and it ends". In the app the sheet ticks the box for it, **Interrupt it now: kanban is
-   working** or **Move anyway and end it: a command is running**, and **Move** takes it; unticked, the move refuses as
-   above. A robot waiting on a question moves too: it resumes idle, and asks again when prompted.
+   working** or **Move anyway and end it: a command is running**, and **Move** takes it; unticked, the box stays where it is and
+   **Move** waits for it. A robot waiting on a question moves too: it resumes idle, and asks again when prompted.
 
 Mission control's robots stay on the home and have no move button.
 

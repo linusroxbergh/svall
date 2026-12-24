@@ -11,6 +11,15 @@ export function setupNote(rows: SetupRow[]): string | undefined {
   return gaps.some(wayOn) ? `${n === 1 ? '1 part of its agent setup is' : `${n} parts of its agent setup are`} not there yet.` : undefined;
 }
 
+/** Shows what of a robot's agent setup is not on its machine: its card out, that section unfolded and lit. */
+export function showGaps(store: AppStore, id: string): void {
+  const s = store.getState();
+  s.select(id);
+  s.toggleSideCard(true);
+  s.setSection('robot.machine', { ...s.sections['robot.machine'], shut: false });
+  s.light('robot.machine');
+}
+
 /** A robot landing on a worker toasts how much of its agent setup will not work there, with Show to open its card;
  * an open move sheet says it in its done line instead. */
 export function followLandings(o: { store: AppStore; api: () => Pick<Api, 'call'> | undefined }): () => void {
@@ -23,7 +32,7 @@ export function followLandings(o: { store: AppStore; api: () => Pick<Api, 'call'
         const note = setupNote(rows);
         if (!note || o.store.getState().moveSheet?.id === id) return;
         o.store.getState().showToast(`${c.name} is on ${destinationName(s.fleet, to, s.via)}. ${note}`, 'ok',
-          { label: 'Show', run: () => o.store.getState().select(id, true) });
+          { label: 'Show', run: () => showGaps(o.store, id) });
       }, () => {});
     }
   });

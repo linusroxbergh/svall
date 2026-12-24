@@ -11,7 +11,7 @@ import { machineNames, plainStep, plural, splitRaw, stepLabel } from './host.js'
 import { Caret, Mark } from './icons.js';
 import { startHost, terminalOn } from './hostRun.js';
 import { dialogKeys, useApp } from './hooks.js';
-import { setupNote } from './landings.js';
+import { setupNote, showGaps } from './landings.js';
 import { destinationName, homeName } from './placement.js';
 import { Said } from './Said.js';
 
@@ -83,6 +83,8 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
   const [working, setWorking] = useState<string>();
   const [own, setOwn] = useState<boolean>();
   const [shared, setShared] = useState<string>();
+  // one of those boxes was pressed, and the check has not answered for it yet
+  const [pending, setPending] = useState(false);
   const [fix, setFix] = useState<Fix>();
   const [asked, setAsked] = useState(0);
   const [answer, setAnswer] = useState<Answer>();
@@ -108,6 +110,8 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
   // a move that fails once the sheet is closed says so in a toast
   const shown = useRef(true);
   const reached = useRef<Step>(undefined);
+  const ready = useRef<What>(undefined);
+  const kind = useRef<Interrupt>(undefined);
   const shut = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const steps = back ? BACK : OUT;
@@ -132,6 +136,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
     let live = true;
     app.api().call('robot.moveCheck', params).then((a) => {
       if (!live) return;
+      setPending(false);
       // a fix that failed is told until the check says something new
       setFix((f) => (f && 'failed' in f ? undefined : f));
       // a blocker the sheet answers itself, wherever it stands in the list, is ticked and the rest asked about again
@@ -145,7 +150,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
         setWorking(busy.reason);
         setInterrupt(interruptOf(busy.action)!);
       } else setAnswer(a);
-    }, (e: Error) => { if (live) setAnswer({ error: e.message }); });
+    }, (e: Error) => { if (live) { setPending(false); setAnswer({ error: e.message }); } });
     return () => { live = false; };
   }, [machine, carry.join('\n'), interrupt, own, asked]);
   // a fix's end or a press checks again from scratch
@@ -201,6 +206,15 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
   };
   const farId = back ? c.machine : to;
   const blockers = refusal ? blockersOf(refusal) : [];
+  // a box the user pressed stays in the sheet it was ticked in: while the check is asked, and while what it answers is all that stops the move
+  if (sheet) ready.current = sheet;
+  if (interrupt) kind.current = interrupt;
+  const unshared = (b: Blocker) => b.action === WORKTREE_ACTION;
+  const busy = blockers.find((b) => interruptOf(b.action));
+  const pressed = (choice: unknown) => choice === false || (!!choice && pending);
+  const laid = sheet ?? (blockers.length > 0 && blockers.every((b) => (unshared(b) ? pressed(own) : interruptOf(b.action) !== undefined && pressed(interrupt))) ? ready.current : undefined);
+  const owned = own || (own === false && (pending || blockers.some(unshared)));
+  const kept = interrupt || (interrupt === false && (pending || busy) ? (busy && interruptOf(busy.action)) ?? kind.current : undefined);
   const upgrade = () => { setFix({ doing: `Upgrading ${far}`, upgrade: true }); startHost('upgrade', { name: far, ...(farRow && { id: farRow }) }); };
   const update = (kinds: AgentKind[], machine: MachineId) => {
     const names = kinds.map((k) => AGENT_LABEL[k]).join(' and ');
@@ -229,7 +243,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
         <div className="kicker"><span data-testid="move-title">Move {c.name} to {where}</span><CloseX ref={shut} onClose={close} testid="move-close" /></div>
         {run && (
           <Progress stand={stand(run, c.moving, retried, reached.current, steps, landed)} words={said(c.name, where, c.repo ? 'branch and session' : 'session')}
-            robot={c.name} where={where} here={here} setup={setup} close={close} show={() => { close(); store().select(id, true); store().setSection('robot.machine', { ...store().sections['robot.machine'], shut: false }); }}
+            robot={c.name} where={where} here={here} setup={setup} close={close} show={() => { close(); showGaps(app.store, id); }}
             again={(s) => {
               if (s.failed?.landed && s.failed.moveId) return retry(s.failed.moveId);
               if (!s.failed?.refused) return go();
@@ -247,28 +261,29 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
             <div className="acts"><button className="btn pri" data-testid="move-go-checking" disabled data-tip="Waits for the check">Move</button></div>
           </>
         )}
-        {!run && sheet && (
+        {!run && laid && (
           <>
-            <span className="move-state" data-state="ready" data-testid="move-ready"><span className="move-mark"><Mark status="ok" /></span>Ready to move</span>
+            {sheet ? <span className="move-state" data-state="ready" data-testid="move-ready"><span className="move-mark"><Mark status="ok" /></span>Ready to move</span>
+              : <span className="move-state" data-state="blocked" data-testid="move-blocked"><span className="move-mark"><Mark status="blocked" /></span>Not ready to move yet</span>}
             <div className="rows" data-testid="move-summary">
-              {moveRows(staying(sheet), c.repo && c.repo.mainRoot.split('/').pop(), where).map(([label, value]) => <div key={label} className="row"><span>{label}</span><b>{value}</b></div>)}
+              {moveRows(staying(laid), c.repo && c.repo.mainRoot.split('/').pop(), where).map(([label, value]) => <div key={label} className="row"><span>{label}</span><b>{value}</b></div>)}
             </div>
-            {(sheet.converts || sheet.question) && (
+            {(laid.converts || laid.question) && (
               <div className="host-note" data-testid="move-notes">
-                {sheet.converts && <span className="modal-sub" data-testid="move-converts">{convertLine(sheet.converts)}</span>}
-                {sheet.question && <span className="modal-sub" data-testid="move-question">its open question is dropped; it asks again</span>}
+                {laid.converts && <span className="modal-sub" data-testid="move-converts">{convertLine(laid.converts)}</span>}
+                {laid.question && <span className="modal-sub" data-testid="move-question">its open question is dropped; it asks again</span>}
               </div>
             )}
-            {sheet.credentialFiles.map((f) => (
+            {laid.credentialFiles.map((f) => (
               <label key={f} className="move-pick"><input type="checkbox" checked={carry.includes(f)} onChange={() => pick(f)} />copy {f} to {where}</label>
             ))}
-            {own && <label className="move-pick"><input type="checkbox" checked onChange={() => setOwn(false)} /><span>{WORKTREE_ACTION}{shared && <span className="modal-sub">{shared}</span>}</span></label>}
-            {interrupt && <label className="move-pick"><input type="checkbox" checked onChange={() => setInterrupt(false)} /><span>{KEPT[interrupt]}{working && <span className="modal-sub">{working}</span>}</span></label>}
-            <div className="acts"><button className="btn pri" data-testid="move-go" onClick={go}>Move</button></div>
+            {owned && <label className="move-pick"><input type="checkbox" checked={!!own} onChange={() => { setPending(true); setOwn(!own); }} /><span>{WORKTREE_ACTION}{shared && <span className="modal-sub">{shared}</span>}</span></label>}
+            {kept && <label className="move-pick"><input type="checkbox" checked={!!interrupt} onChange={() => { setPending(true); setInterrupt(interrupt ? false : kept); }} /><span>{KEPT[kept]}{working && <span className="modal-sub">{working}</span>}</span></label>}
+            <div className="acts"><button className="btn pri" data-testid="move-go" disabled={!sheet || pending} data-tip={pending ? 'Waits for the check' : sheet ? undefined : blockers.map((b) => b.reason).join('; ')} onClick={go}>Move</button></div>
           </>
         )}
         {!run && doing && <div className="modal-note" data-testid="move-fixing"><span className="move-spin" />{doing.doing}{step && `: ${stepLabel(step)}`}…</div>}
-        {!run && !doing && refusal && (
+        {!run && !doing && refusal && !laid && (
           <>
             <span className="move-state" data-state="blocked" data-testid="move-blocked"><span className="move-mark"><Mark status="blocked" /></span>Not ready to move yet</span>
             {blockers.map((b, i) => {

@@ -105,6 +105,8 @@ export type UiState = {
   sideWidths: SideWidths;
   filesTree: FilesTree;
   sections: Sections;
+  // the side card's section that glows for a moment, as the window leads the eye to it; a card that changes or goes takes it along
+  lit?: string;
   // what the user is writing in each robot's Asks box, kept across a restart
   askDrafts: Record<string, string>;
   dropHover?: DropTarget;
@@ -181,6 +183,7 @@ export type UiActions = {
   toggleFilesTree(open?: boolean): void;
   setFilesTreeWidth(width: number, persist?: boolean): void;
   setSection(name: string, section: Section, persist?: boolean): void;
+  light(name?: string): void;
   setAskDraft(id: string, text: string): void;
   setDropHover(t?: DropTarget): void;
 };
@@ -259,12 +262,12 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
       set({ view: v, resourcesOpen: v === 'map' && s.resourcesOpen,
         ...(v === 'map' && s.view === 'board' && s.settings.autoArrange && { arrangeAsk: 'auto' as const }) });
     },
-    select: (id, card) => set((s) => ({ selectedId: id, selectedIslandId: undefined, sideCardOpen: (card ?? id !== undefined) && !s.sideCardCollapsed })),
-    selectIsland: (id) => set((s) => ({ selectedIslandId: id, selectedId: undefined, sideCardOpen: id !== undefined && !s.sideCardCollapsed })),
+    select: (id, card) => set((s) => ({ selectedId: id, selectedIslandId: undefined, sideCardOpen: (card ?? id !== undefined) && !s.sideCardCollapsed, lit: undefined })),
+    selectIsland: (id) => set((s) => ({ selectedIslandId: id, selectedId: undefined, sideCardOpen: id !== undefined && !s.sideCardCollapsed, lit: undefined })),
     // a robot's terminal is its card
     focus: (id) => {
       storage?.setFocus(id);
-      set((s) => ({ card: id, cardWalked: s.card === id ? s.cardWalked : s.card !== undefined, focusedId: id, selectedId: id, selectedIslandId: undefined }));
+      set((s) => ({ card: id, cardWalked: s.card === id ? s.cardWalked : s.card !== undefined, focusedId: id, selectedId: id, selectedIslandId: undefined, lit: undefined }));
     },
     setStarredRow: (id) => set({ starredRow: id }),
     closeCard: () => set({ card: undefined }),
@@ -278,7 +281,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     setDeletingIsland: (id) => set({ deletingIsland: id }),
     setDeletingColumn: (id) => set({ deletingColumn: id }),
     setFleetPicker: (mode) => set({ fleetPicker: mode }),
-    toggleSideCard: (open) => set((s) => { const next = open ?? !s.sideCardOpen; return { sideCardOpen: next, sideCardCollapsed: !next }; }),
+    toggleSideCard: (open) => set((s) => { const next = open ?? !s.sideCardOpen; return { sideCardOpen: next, sideCardCollapsed: !next, ...(!next && { lit: undefined }) }; }),
     termOpened: (id, rect) => set((s) => ({ terminals: { ...s.terminals, [id]: { id, rect } } })),
     termMoved: (id, rect) => set((s) => (s.terminals[id] && !sameRect(s.terminals[id].rect, rect) ? { terminals: { ...s.terminals, [id]: { ...s.terminals[id], rect } } } : s)),
     termGone: (id) => set((s) => { const terminals = { ...s.terminals }; delete terminals[id]; return { terminals }; }),
@@ -380,6 +383,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
       if (persist) storage?.setSections(sections);
       return { sections };
     }),
+    light: (name) => set({ lit: name }),
     // a Finder drag fires this on every mouse move; skip the render when the target has not changed
     setDropHover: (t) => set((s) => (s.dropHover?.kind === t?.kind && s.dropHover?.id === t?.id && s.dropHover?.after === t?.after ? s : { dropHover: t })),
   };

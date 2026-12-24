@@ -217,10 +217,8 @@ test('a robot that lands on a machine says what of its agent setup is not there 
   expect(asked).toContainEqual({ machine: VAULT, robot: id });
   await toast.getByTestId('toast-action').click();
   const card = page.getByTestId('side-card');
+  // Show unfolds the section
   await expect(card.getByTestId('sec-fold-robot.machine')).toHaveText('On linus-vault');
-  // folded until opened
-  await expect(card.getByTestId('side-gap-claude:mcp:linear')).toHaveCount(0);
-  await card.getByTestId('sec-fold-robot.machine').click();
   await expect(card.getByTestId('side-gap-claude:mcp:linear')).toHaveText("linear's LINEAR_API_KEY not copiedCopy key");
   // with room, every row is whole: the other sections give way first
   const body = card.locator('[data-section="robot.machine"] .sec-body');
