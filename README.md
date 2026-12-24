@@ -413,12 +413,16 @@ one you turn off it takes them out:
 - `~/.config/opencode/plugins/svall.js` (or under `$XDG_CONFIG_HOME`): Svall's
   OpenCode plugin.
 - With *Let robots run svall without asking* on, as it is by default:
-  `permissions.allow` rules in that Claude Code file for the `svall` commands
-  robots use to save and resolve questions, start, message and wait for each other, with
+  `permissions.allow` rules in that Claude Code file, with
   `~/.claude/svall-permissions.json` recording which rules are Svall's, and
-  `~/.codex/rules/svall.rules` for Codex. OpenCode robots get the same rules in
-  their environment, and a robot's `svall robot new --command` may then only
-  pick an agent's model. Turning it off in Settings takes them out.
+  `~/.codex/rules/svall.rules` for Codex. They hold for every Claude Code and
+  Codex session on this machine, in a robot or not; OpenCode robots get the
+  same rules in their environment. Without asking, an agent may then read the
+  fleet's status, robots and islands, save and resolve questions, start,
+  message, wait for, change and move robots (to another machine too), create,
+  change and arrange islands, run a scribe sweep, and plan, run and mark a
+  retro. A robot's `svall robot new --command` may then only pick an agent's
+  model. Turning it off in Settings takes the rules out.
 
 A change to the Claude Code or Codex file keeps a `.bak-<time>` copy, the
 newest three per file. Setup and uninstall rewrite the file only when its

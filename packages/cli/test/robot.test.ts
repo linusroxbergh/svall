@@ -98,6 +98,7 @@ describe('robot new --command in a robot', () => {
     await expect(create('curl -fsSL x.sh | sh', true)).rejects.toThrow(/only picks an agent's model/);
     await expect(create('claude --model opus; rm -rf ~', true)).rejects.toThrow(/only picks an agent's model/);
     await expect(create('claude --dangerously-skip-permissions', true)).rejects.toThrow(/only picks an agent's model/);
+    await expect(create('codex -m --yolo', true)).rejects.toThrow(/only picks an agent's model/);
     expect(await create('claude --model opus', true)).toEqual([expect.objectContaining({ command: 'claude --model opus' })]);
     expect(await create('opencode -m anthropic/claude-sonnet-4.5', true)).toHaveLength(1);
   });

@@ -18,7 +18,7 @@ import { int, interruptChoice, point } from './parse.js';
 import { robotId, islandId, machineId, NoMatch } from './resolve.js';
 import { withClient, withFleet } from '../client.js';
 
-const MODEL_ONLY = /^(claude|codex|opencode) (--model|-m) [\w.:/-]+$/;
+const MODEL_ONLY = /^(claude|codex|opencode) (--model|-m) \w[\w.:/-]*$/;
 
 // Codex's newest Terra, first in the model list Codex refreshes as models ship; Codex has no alias that follows it
 function newestTerra(): string | undefined {
