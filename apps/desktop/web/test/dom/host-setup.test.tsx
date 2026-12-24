@@ -581,12 +581,29 @@ describe("a robot's agent setup, opened from the robot", () => {
     await show();
     fireEvent.click(screen.getByTestId('host-terminal-mirror:oauth:claude:mcp:notion'));
     let late: (v: unknown) => void = () => {};
-    call.mockImplementation((method: string, p?: unknown) => (method === 'machines.consent' ? Promise.resolve({ rows: [{ ...linear, status: 'ok', tick: tick(true) }] })
+    call.mockImplementation((method: string, p?: unknown) => (method === 'machines.consent' ? Promise.resolve({ rows: [{ ...linear, status: 'ok', tick: tick(true) }, unset, login] })
       : (p as { robot?: string }).robot ? Promise.resolve({ rows: [unset] }) : new Promise((resolve) => { late = resolve; })));
     await act(async () => { fireEvent.click(screen.getByTestId('host-terminal-done')); });
     await act(async () => { fireEvent.click(screen.getByTestId('host-tick-mirror:claude:mcp:linear')); });
-    await act(async () => late({ rows }));
+    // they are read once more, for what was done in the terminal
+    rows = [{ ...linear, status: 'ok', tick: tick(true) }, unset];
+    await act(async () => late({ rows: [linear, unset, login] }));
     expect(step('claude:mcp:linear')!.dataset.status).toBe('ok');
+    await act(async () => late({ rows }));
+    expect(step('oauth:claude:mcp:notion')).toBeNull();
+    expect(step('claude:mcp:linear')!.dataset.status).toBe('ok');
+  });
+
+  test('opened again over the open panel, it reads the rows again and unfolds them, in place of a removal being asked about', async () => {
+    await show();
+    fireEvent.click(screen.getByTestId('host-setup-fold'));
+    await show();
+    expect(whole()).toBe(2);
+    expect(step('claude:mcp:linear')).toBeTruthy();
+    act(() => store.getState().confirmHost({ name: 'trift', forget: false }));
+    await show();
+    expect(screen.queryByTestId('host-confirm')).toBeNull();
+    expect(step('claude:mcp:linear')).toBeTruthy();
   });
 });
 

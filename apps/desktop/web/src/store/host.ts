@@ -100,7 +100,7 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
   setHomeMove: (homeMove) => set({ homeMove }),
   // the panel follows the machine its run is about, an add's included
   hostStarted: (op, args) => set((s) => ({ host: { ...beginRun(op, args), ...(s.hostOpen && { panel: true as const }) }, hostConfirm: undefined, hostMachine: args.name })),
-  hostSetup: (args, machine) => set({ host: { op: 'doctor', args, steps: [], running: false, setup: machine } }),
+  hostSetup: (args, machine) => set({ host: { op: 'doctor', args, steps: [], running: false, setup: machine }, hostConfirm: undefined }),
   // a step from an operation the page is no longer watching belongs to a run it has forgotten, as does one after its run ended:
   // a start refused while a run the page lost at a reload goes on in the shell
   hostStep: (op, event) => set((s) => (s.host?.op === op && s.host.running ? { host: applyStep(s.host, event, machineNames(s.machines)) } : {})),

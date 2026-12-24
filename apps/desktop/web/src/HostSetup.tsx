@@ -424,19 +424,23 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
       .then(({ rows }) => { if (live) setOwn(new Set(rows.map((r) => rowToStep(r).step))); }, () => {});
     return () => { live = false; };
   }, [robot?.id, robot?.machine]);
-  // read again each time the list shows, as after a terminal there; rows a change answered since stand over what was read before it
+  // read again each time the list shows, as after a terminal there, and once more when a change answered meanwhile
   const [failed, setFailed] = useState<string>();
   useEffect(() => {
     setFailed(undefined);
     if (!run.setup) return;
-    const { host } = app.store.getState();
+    const machine = run.setup;
     let live = true;
-    const stands = () => live && app.store.getState().host === host;
-    app.api().call('machines.setup', { machine: run.setup })
-      .then(({ rows }) => { if (stands()) app.store.getState().hostRows(rows.map(rowToStep)); },
-        (e: Error) => { if (stands()) setFailed(plainStep(e.message, machineNames(app.store.getState().machines))); });
+    const read = () => {
+      const { host } = app.store.getState();
+      app.api().call('machines.setup', { machine }).then(({ rows }) => {
+        if (!live) return;
+        if (app.store.getState().host === host) app.store.getState().hostRows(rows.map(rowToStep)); else read();
+      }, (e: Error) => { if (live) setFailed(plainStep(e.message, machineNames(app.store.getState().machines))); });
+    };
+    read();
     return () => { live = false; };
-  }, [run.setup]);
+  }, [run.setup, run.args]);
   const mine = own ? left.filter((s) => own.has(s.step)) : [];
   const others = left.filter((s) => !mine.includes(s));
   const forRobot = robot && own && ` · ${mine.filter((s) => s.gap && !asideStep(s)).length || 'none'} for ${robot.name}`;
@@ -611,6 +615,8 @@ export function HostSetup() {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [open]);
+  // opened on an agent setup over the open panel too
+  useEffect(() => { if (host?.setup) unfold({ ...SHUT, setup: true }); }, [host?.setup, host?.args]);
 
   if (!open) return null;
   const running = run?.running ?? false;
