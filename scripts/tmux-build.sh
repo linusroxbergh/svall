@@ -13,8 +13,9 @@ UTF8PROC=2.11.3
 UTF8PROC_SHA256=abfed50b6d4da51345713661370290f4f4747263ee73dc90356299dfc7990c78
 NCURSES=6.6
 NCURSES_SHA256=355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11
-# the Linux build's image, by its multi-arch index digest
-UBUNTU=ubuntu:22.04@sha256:0a9887931b0e38af2e3487ed39e29436b0535c4f3f52e57745baaf79d1898956
+# the Linux build's image, by each architecture's own digest: docker's classic image store holds one architecture per digest
+UBUNTU_X64=ubuntu:22.04@sha256:98510ac07bb4545e389be502a8918b385c018bfe4ceeb5ac7e0375c782268b04
+UBUNTU_ARM64=ubuntu:22.04@sha256:88881eb36da489f9ff8746ece8048ca16cc94f80e8cd3ae7e8335d8822631591
 OUT="$ROOT/vendor/tmux/$TMUX-libevent-$LIBEVENT-utf8proc-$UTF8PROC"
 
 TMP="$(mktemp -d)"
@@ -91,8 +92,8 @@ fi
 
 if [ "${1:-}" = --linux ]; then
   case "${2:-}" in
-    x64) PLATFORM=linux/amd64 ;;
-    arm64) PLATFORM=linux/arm64 ;;
+    x64) PLATFORM=linux/amd64 UBUNTU=$UBUNTU_X64 ;;
+    arm64) PLATFORM=linux/arm64 UBUNTU=$UBUNTU_ARM64 ;;
     *) echo "usage: tmux-build.sh [--linux x64|arm64]" >&2; exit 2 ;;
   esac
   PATCH="$ROOT/scripts/tmux-patches/clipboard-write.patch"
