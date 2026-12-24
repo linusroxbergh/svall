@@ -33,9 +33,10 @@ describe('a robot landing on a worker', () => {
     await vi.waitFor(() => expect(store.getState().toast).toBeDefined());
     expect(call).toHaveBeenCalledWith('machines.setup', { machine: VAULT, robot: 'c1' });
     expect(store.getState().toast).toMatchObject({ text: 'c1 is on vault. 2 parts of its agent setup are not there yet.', tone: 'ok', action: { label: 'Show' } });
-    // a check of the machine, its agent setup unfolded
+    // the agent setup as svalld holds it, with no check of the machine
     store.getState().toast!.action!.run();
-    expect(send).toHaveBeenCalledWith({ type: 'host.start', op: 'doctor', args: { name: 'vault' } });
+    expect(send.mock.calls).toEqual([[{ type: 'host.list' }]]);
+    expect(store.getState().host).toEqual({ op: 'doctor', args: { name: 'vault' }, steps: [], running: false, setup: VAULT });
     expect([store.getState().hostOpen, store.getState().hostMachine, store.getState().hostRobot]).toEqual([true, 'vault', 'c1']);
     // with the robot that landed selected under it
     expect(store.getState().selectedId).toBe('c1');

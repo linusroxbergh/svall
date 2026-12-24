@@ -2,8 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ApiError } from '../../src/api.js';
-import type { MachineId } from '@svall/protocol';
-import type { HostStep } from '../../src/bridge.js';
+import type { MachineId, SetupRow } from '@svall/protocol';
+import type { HostStep, MachineRow } from '../../src/bridge.js';
 import { fleet } from '../fixtures.js';
 import { call, freshStore, sent, shell, store } from './harness.js';
 
@@ -11,6 +11,8 @@ vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModu
 
 const { HostSetup, MachineActions } = await import('../../src/HostSetup.js');
 const { terminalOn } = await import('../../src/hostRun.js');
+const { showGaps } = await import('../../src/landings.js');
+const { app } = await import('../../src/boot.js');
 
 beforeEach(() => {
   freshStore();
@@ -499,6 +501,93 @@ test('opened on a robot\'s agent setup, the panel leads with that setup unfolded
   await check();
   expect([screen.getByTestId('host-setup-fold').textContent, screen.getByTestId('host-setup-fold').getAttribute('aria-expanded')]).toEqual(['Your agent setup · 2 not on trift yet', 'false']);
   expect(steps()).toEqual(['host-step-linger']);
+});
+
+describe("a robot's agent setup, opened from the robot", () => {
+  const linear: SetupRow = { key: 'claude:mcp:linear', status: 'warn', detail: 'not copied', action: unticked.action, tick: tick(false), gap: unticked.gap };
+  const unset: SetupRow = { key: 'var:X', status: 'warn', detail: 'd', action: 'set X on trift', run: 'svall worker env X', gap: { name: 'X', what: 'not set' } };
+  const login: SetupRow = { key: 'oauth:claude:mcp:notion', status: 'warn', detail: 'then /mcp', action: 'log in once on trift', run: 'claude', forward: 3118, gap: { name: 'notion', what: 'not logged in' } };
+  const setKey: SetupRow = { key: 'var:X', status: 'ok', detail: 'X is set on trift' };
+  let rows: SetupRow[];
+  const whole = () => call.mock.calls.filter(([m, p]) => m === 'machines.setup' && !(p as { robot?: string }).robot).length;
+  const step = (key: string) => screen.queryByTestId(`host-step-mirror:${key}`);
+  const show = (machines: MachineRow[] | undefined = [{ name: 'trift', id: MACHINE, ssh: 'ada@trift', platform: 'linux-x64' }]) => act(async () => {
+    if (machines.length) store.getState().setMachines(machines);
+    showGaps(app, MACHINE as MachineId, 'c1');
+  });
+
+  beforeEach(() => {
+    const f = fleet();
+    f.machines = { [MACHINE as MachineId]: { name: 'trift', reachable: true, since: 0 } };
+    f.robots.c1.machine = MACHINE as MachineId;
+    store.getState().setFleet({ ...f, mainAgent: 'claude', scribeAgent: 'claude' });
+    rows = [linear, unset, login];
+    call.mockImplementation(async (method: string, p?: unknown) => (method === 'machines.setup' ? { rows: (p as { robot?: string }).robot ? [unset] : rows } : {}));
+    render(<HostSetup />);
+  });
+
+  test('lists the rows svalld has with no check of the machine, under a title that names both; Check again runs the full check', async () => {
+    await show();
+    expect(sent.some((m) => m.type === 'host.start')).toBe(false);
+    expect(screen.getByTestId('host-machine').textContent).toBe('Agent setup on trift');
+    expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · 3 not on trift yet · 1 for c1');
+    expect([...document.querySelectorAll('[data-testid="host-steps"] :is([data-testid^="host-step-"], .kicker)')].map((e) => (e.className === 'kicker' ? e.textContent : e.getAttribute('data-testid'))))
+      .toEqual(['For c1', 'host-step-mirror:var:X', 'Other agents and projects', 'host-step-mirror:claude:mcp:linear', 'host-step-mirror:oauth:claude:mcp:notion']);
+    // no verdict on a machine that was not checked
+    expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
+    fireEvent.click(screen.getByTestId('machine-doctor'));
+    expect(sent).toContainEqual({ type: 'host.start', op: 'doctor', args: { name: 'trift' } });
+    expect(screen.getByTestId('host-machine').textContent).toBe('Check trift');
+  });
+
+  test('says it is reading until the rows are in, and why when they do not come', async () => {
+    let fail: (e: Error) => void = () => {};
+    call.mockImplementation((method: string, p?: unknown) => (method === 'machines.setup' && !(p as { robot?: string }).robot ? new Promise((_, reject) => { fail = reject; }) : Promise.resolve({ rows: [] })));
+    await show();
+    expect(screen.getByTestId('host-setup-reading').textContent).toBe("Reading trift's agent setup…");
+    await act(async () => fail(new Error(`machine ${MACHINE} is gone`)));
+    expect(screen.queryByTestId('host-setup-reading')).toBeNull();
+    expect(screen.getByTestId('host-setup-failed').textContent).toBe('trift is gone');
+  });
+
+  test('a tick and a variable work before the registry is read, and the rows they answer stand in place', async () => {
+    await show([]);
+    expect(screen.queryByTestId('host-unlisted')).toBeNull();
+    call.mockImplementation(async () => ({ rows: [{ ...linear, status: 'ok', tick: tick(true) }, unset, login] }));
+    await act(async () => { fireEvent.click(screen.getByTestId('host-tick-mirror:claude:mcp:linear')); });
+    expect(call).toHaveBeenCalledWith('machines.consent', { machine: MACHINE, item: 'claude:mcp:linear', fields: ['env.LINEAR_API_KEY'], on: true });
+    expect(step('claude:mcp:linear')!.dataset.status).toBe('ok');
+    call.mockImplementation(async () => ({ rows: [linear, setKey, login] }));
+    fireEvent.change(screen.getByTestId('host-var-mirror:var:X-value'), { target: { value: 'v' } });
+    await act(async () => { fireEvent.click(screen.getByTestId('host-var-mirror:var:X-set')); });
+    expect(call).toHaveBeenCalledWith('machines.setVar', { machine: MACHINE, name: 'X', value: 'v' });
+    expect(step('var:X')!.dataset.status).toBe('ok');
+    expect(screen.getByTestId('host-machine').textContent).toBe('Agent setup on trift');
+  });
+
+  test('Done in a row\'s terminal goes back to the rows, read again with no check', async () => {
+    await show();
+    fireEvent.click(screen.getByTestId('host-terminal-mirror:oauth:claude:mcp:notion'));
+    expect(screen.getByTestId('host-terminal-done').getAttribute('data-tip')).toBe('Close the terminal and read the agent setup again');
+    rows = [linear, unset];
+    await act(async () => { fireEvent.click(screen.getByTestId('host-terminal-done')); });
+    expect(whole()).toBe(2);
+    expect(step('oauth:claude:mcp:notion')).toBeNull();
+    expect(step('claude:mcp:linear')).toBeTruthy();
+    expect(sent.some((m) => m.type === 'host.start')).toBe(false);
+  });
+
+  test('rows read before a tick answered do not go over what it answered', async () => {
+    await show();
+    fireEvent.click(screen.getByTestId('host-terminal-mirror:oauth:claude:mcp:notion'));
+    let late: (v: unknown) => void = () => {};
+    call.mockImplementation((method: string, p?: unknown) => (method === 'machines.consent' ? Promise.resolve({ rows: [{ ...linear, status: 'ok', tick: tick(true) }] })
+      : (p as { robot?: string }).robot ? Promise.resolve({ rows: [unset] }) : new Promise((resolve) => { late = resolve; })));
+    await act(async () => { fireEvent.click(screen.getByTestId('host-terminal-done')); });
+    await act(async () => { fireEvent.click(screen.getByTestId('host-tick-mirror:claude:mcp:linear')); });
+    await act(async () => late({ rows }));
+    expect(step('claude:mcp:linear')!.dataset.status).toBe('ok');
+  });
 });
 
 test('a key row is named by its key, says how it stands, its box labelled copy; the tick asks svalld and the rows it answers stand in place', async () => {

@@ -1,7 +1,7 @@
 import { aside, wayOn, type MachineId, type SetupRow } from '@svall/protocol';
 import type { Api } from './api.js';
 import type { Bridge } from './bridge.js';
-import { busyLine, runHost } from './host.js';
+import { busyLine } from './host.js';
 import { destinationName, homeName, machineName } from './placement.js';
 import type { AppStore } from './store/index.js';
 
@@ -19,7 +19,7 @@ export function setupNote(rows: SetupRow[]): string | undefined {
   return n ? `${n === 1 ? '1 part of its agent setup is' : `${n} parts of its agent setup are`} not there yet.` : undefined;
 }
 
-/** Shows what of `robot`'s agent setup is not on `machine`: the Machines panel on a check of it, its agent setup unfolded on that robot's rows. */
+/** Shows what of `robot`'s agent setup is not on `machine`: the Machines panel on its agent setup, unfolded on that robot's rows. */
 export function showGaps(o: Shell, machine: MachineId, robot: string): void {
   const s = o.store.getState();
   const name = s.via && machine === s.via.home ? homeName(s.fleet, s.via) : machineName(s.fleet, machine);
@@ -29,7 +29,9 @@ export function showGaps(o: Shell, machine: MachineId, robot: string): void {
   const busy = busyLine(s);
   if (busy) { s.showToast(busy); return; }
   s.toggleHost(true, name, robot);
-  runHost(o, 'doctor', { name, ...(far && { id: machine }) });
+  s.hostSetup({ name, ...(far && { id: machine }) }, machine);
+  // the registry names the way to a terminal there
+  o.bridge.send({ type: 'host.list' });
 }
 
 /** A robot landing on a worker toasts how much of its agent setup will not work there, with Show to open the Machines panel on it;

@@ -47,6 +47,8 @@ export type HostActions = {
   openHostTerminal(machine: string, run?: string, forward?: number, bare?: boolean, why?: string): void;
   closeHostTerminal(): void;
   hostStarted(op: HostOp, args: HostArgs): void;
+  // the panel follows a machine's agent setup, read from svalld with no run
+  hostSetup(args: HostArgs, machine: MachineId): void;
   hostStep(op: HostOp, event: HostStep): void;
   hostStopping(): void;
   // a run of the panel's that ends with the panel shut, on another machine or on a terminal, says so in a toast
@@ -98,6 +100,7 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
   setHomeMove: (homeMove) => set({ homeMove }),
   // the panel follows the machine its run is about, an add's included
   hostStarted: (op, args) => set((s) => ({ host: { ...beginRun(op, args), ...(s.hostOpen && { panel: true as const }) }, hostConfirm: undefined, hostMachine: args.name })),
+  hostSetup: (args, machine) => set({ host: { op: 'doctor', args, steps: [], running: false, setup: machine } }),
   // a step from an operation the page is no longer watching belongs to a run it has forgotten, as does one after its run ended:
   // a start refused while a run the page lost at a reload goes on in the shell
   hostStep: (op, event) => set((s) => (s.host?.op === op && s.host.running ? { host: applyStep(s.host, event, machineNames(s.machines)) } : {})),

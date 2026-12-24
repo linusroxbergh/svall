@@ -225,8 +225,9 @@ test('a robot that lands on a machine says what of its agent setup is not there 
   expect(Math.abs((line.y + line.height / 2) - (count.y + count.height / 2))).toBeLessThanOrEqual(1);
   expect(count.x).toBeGreaterThan(line.x + line.width);
   await link.click();
-  await expect.poll(async () => (await sent(page)).find((m) => m.type === 'host.start')).toMatchObject({ op: 'doctor', args: { name: 'linus-vault' } });
-  await expect(page.getByTestId('host-machine')).toHaveText('Check linus-vault');
+  await expect(page.getByTestId('host-machine')).toHaveText('Agent setup on linus-vault');
+  await expect(page.getByTestId('host-step-mirror:claude:mcp:linear')).toBeVisible();
+  expect((await sent(page)).some((m) => m.type === 'host.start')).toBe(false);
 });
 
 test('a placed robot keeps its Resources button', async ({ page, svall }) => {

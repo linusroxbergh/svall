@@ -174,11 +174,11 @@ test("once through on a worker the sheet says how much of the robot's agent setu
   expect(call).toHaveBeenCalledWith('machines.setup', { machine: VAULT, robot: 'c0' });
   expect(screen.getByTestId('move-through').textContent).toBe('ada runs on linus-vault');
   expect(screen.getByTestId('move-through-setup').textContent).toBe('2 parts of its agent setup are not there yet.');
-  // Show takes the person to the Machines panel on a check of the machine, its agent setup unfolded
+  // Show takes the person to the Machines panel on the machine's agent setup, without checking the machine
   sent.length = 0;
   fireEvent.click(screen.getByTestId('move-through-show'));
   expect(store.getState().moveSheet).toBeUndefined();
-  expect(sent).toContainEqual({ type: 'host.start', op: 'doctor', args: { name: 'linus-vault' } });
+  expect(sent.some((m) => m.type === 'host.start')).toBe(false);
   expect([store.getState().hostOpen, store.getState().hostMachine, store.getState().hostRobot]).toEqual([true, 'linus-vault', 'c0']);
   expect(store.getState().selectedId).toBe('c0');
 });

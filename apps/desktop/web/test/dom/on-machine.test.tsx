@@ -40,7 +40,7 @@ test('a placed robot\'s card counts what of its agent setup is not on its machin
 
   sent.length = 0;
   fireEvent.click(screen.getByTestId('side-setup'));
-  expect(sent).toEqual([{ type: 'host.start', op: 'doctor', args: { name: 'vault' } }]);
+  expect(sent).toEqual([{ type: 'host.list' }]);
   expect([store.getState().hostOpen, store.getState().hostMachine, store.getState().hostRobot]).toEqual([true, 'vault', 'c1']);
   // what was set up in the panel shows once it closes
   rows = [notion, chrome];

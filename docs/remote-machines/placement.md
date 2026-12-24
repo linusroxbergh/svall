@@ -68,10 +68,11 @@ takes a credential file such as `.env` along, `--own-worktree` gives a robot on 
 (check 3), and `--retry` runs the robot's current move again from the step it stopped at.
 
 In the app, once the robot lands with one of them to do, the move sheet's done line says "kanban runs on linus-vault.
-2 parts of its agent setup are not there yet.", and its **Show** checks linus-vault in the Machines panel, which leads with
-**Your agent setup** unfolded: kanban's rows first under **For kanban**, the rest of the machine's under **Other agents and
-projects**. With the sheet closed, or for a move from elsewhere, a toast says "kanban is on linus-vault. 2 parts of its agent
-setup are not there yet.", and **Show** does the same. While it runs there, the card's machine line ends in
+2 parts of its agent setup are not there yet.", and its **Show** opens the Machines panel on **Agent setup on
+linus-vault**: kanban's rows first under **For kanban**, the rest of the machine's under **Other agents and projects**. The
+home reads them over its link, without a check of the machine, which **Check again** runs. With the sheet closed, or for a
+move from elsewhere, a toast says "kanban is on linus-vault. 2 parts of its agent setup are not there yet.", and **Show**
+does the same. While it runs there, the card's machine line ends in
 **Agent setup · 2 missing**, which opens the same list: each row with its copy box, its terminal, a field for a variable, or
 a box that says the machine does not need a program. The card counts what kanban's own agent and folders read; the panel's
 fold counts the whole machine's and says how many are kanban's.

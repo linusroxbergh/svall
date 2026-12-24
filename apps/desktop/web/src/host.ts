@@ -1,4 +1,4 @@
-import { aside, MachineRecord, notNeeded, tierOf, type FleetAgents, type SetupRow, type Tier } from '@svall/protocol';
+import { aside, MachineRecord, notNeeded, tierOf, type FleetAgents, type MachineId, type SetupRow, type Tier } from '@svall/protocol';
 import type { Bridge, HostArgs, HostOp, HostStep, MachineRow } from './bridge.js';
 import type { AppState, AppStore } from './store/index.js';
 
@@ -117,9 +117,10 @@ export function groupSteps(steps: HostStep[], machine: string): PhaseRows[] {
 
 /**
  * One `svall host <op>` the page is watching: its steps so far, and the code it ended with. `panel`: the machines panel started
- * it, so no sheet or banner says how it ends; `stopped`: Stop was pressed while it ran.
+ * it, so no sheet or banner says how it ends; `stopped`: Stop was pressed while it ran; `setup`: no check was made, its steps
+ * are that machine's agent setup as svalld answers it.
  */
-export type HostRun = { op: HostOp; args: HostArgs; steps: HostStep[]; running: boolean; code?: number; panel?: true; stopped?: true };
+export type HostRun = { op: HostOp; args: HostArgs; steps: HostStep[]; running: boolean; code?: number; panel?: true; stopped?: true; setup?: MachineId };
 
 export const beginRun = (op: HostOp, args: HostArgs): HostRun => ({ op, args, steps: [], running: true });
 
