@@ -45,6 +45,8 @@ export function tmuxConfText(config: Config, env: TmuxEnv = {}): string {
     'set -s extended-keys on',
     // tmux before 3.5 does not know this option and fails source-file on it; only Shift+Enter is lost
     env.tmuxVersion && tmuxTooOld(env.tmuxVersion) ? undefined : 'set -s extended-keys-format csi-u',
+    // Codex on Linux can leave modified keys disabled. Send CSI u directly there so Enter alone submits.
+    'bind-key -n S-Enter if-shell -F "#{==:#{pane_current_command},codex}" "send-keys -H 1b 5b 31 33 3b 32 75" "send-keys S-Enter"',
   ];
   if (config.shell) lines.push(`set -g default-shell "${config.shell}"`);
   return lines.filter((l) => l !== undefined).join('\n') + '\n';

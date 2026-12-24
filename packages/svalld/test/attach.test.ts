@@ -124,22 +124,30 @@ runIf('desktop terminal attach', () => {
     await waitFor(async () => !(await tmux.hasSession(`v-${c.id}`)), 5000);
   });
 
-  it.skipIf(!ghostty)('relays Shift+Enter as CSI u to a pane that asked for modified keys', async () => {
+  it.each(['codex', 'node'])('relays Shift+Enter as CSI u to %s', async (command) => {
     const { tmux, hub, c, paths } = await boot();
     const log = path.join(paths.home, 'keys.log');
     const fixtures = path.join(import.meta.dirname, 'fixtures');
-    await tmux.run('send-keys', '-t', c.tmux!.paneId, `${process.execPath} ${fixtures}/kitty-keys.cjs ${log}`, 'Enter');
+    if (command === 'codex') {
+      // A foreground process named codex that never requests modified keys.
+      const codex = path.join(paths.home, 'codex');
+      fs.copyFileSync('/bin/cat', codex);
+      await tmux.run('respawn-pane', '-k', '-t', c.tmux!.paneId, `stty raw -echo && exec ${codex} > ${log}`);
+    } else {
+      await tmux.run('send-keys', '-t', c.tmux!.paneId, `${process.execPath} ${fixtures}/kitty-keys.cjs ${log}`, 'Enter');
+    }
     const r = await hub.attach(c.id);
-    // a desktop client: tmux attached on a pty, TERM as Ghostty sets it
+    const terminal = ghostty ?? { TERM: 'xterm-256color' };
     const client = spawn('python3', [path.join(fixtures, 'on-pty.py'), tmux.binary, '-S', r.socket, 'attach', '-t', `=${r.session}`], {
-      env: { ...process.env, ...ghostty }, stdio: ['pipe', 'ignore', 'inherit'],
+      env: { ...process.env, ...terminal }, stdio: ['pipe', 'ignore', 'inherit'],
     });
     cleanup.push(async () => { client.kill(); });
-    await waitFor(async () => (await tmux.run('list-clients', '-F', '#{client_termname}')).includes('xterm-ghostty'));
-    await waitFor(async () => (await tmux.run('display', '-p', '-t', c.tmux!.paneId, '#{pane_current_command}')).trim() === 'node');
+    await waitFor(async () => (await tmux.run('list-clients', '-F', '#{client_termname}')).includes(terminal.TERM));
+    await waitFor(async () => (await tmux.run('display', '-p', '-t', c.tmux!.paneId, '#{pane_current_command}')).trim() === command);
     // Ghostty encodes Shift+Enter as CSI 27;2;13~ whatever mode is active
     client.stdin.write('\x1b[27;2;13~');
-    await waitFor(() => fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes('1b5b31333b3275'));
+    const expected = command === 'codex' ? '\x1b[13;2u' : '1b5b31333b3275';
+    await waitFor(() => fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes(expected));
   });
 
   // codex marks a link with OSC 8 over text it wraps itself, often a label with no url in it; without the
