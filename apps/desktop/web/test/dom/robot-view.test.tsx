@@ -555,6 +555,23 @@ test('through a worker, a robot of the home is sent no prompt and marked seen no
   expect((screen.getByPlaceholderText('prompt…') as HTMLTextAreaElement).value).toBe('hello');
 });
 
+test('a turn that ends while its robot is open is read, and one that ended with the page out of view is read on the return', () => {
+  store.getState().setFleet(fleet());
+  store.getState().setStatus('online');
+  render(<RobotView id="c0" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
+  fire.mockClear();
+  act(() => { store.getState().applyPatch([{ op: 'replace', path: '/robots/c0/unread', value: true }]); });
+  expect(fire.mock.calls).toEqual([['robot.seen', { id: 'c0' }]]);
+  act(() => { store.getState().applyPatch([{ op: 'replace', path: '/robots/c0/unread', value: false }]); });
+  fire.mockClear();
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  act(() => { store.getState().applyPatch([{ op: 'replace', path: '/robots/c0/unread', value: true }]); });
+  expect(fire).not.toHaveBeenCalled();
+  hidden.mockRestore();
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(fire.mock.calls).toEqual([['robot.seen', { id: 'c0' }]]);
+});
+
 test('a robot running on the worker answers and streams there, whatever the stale fleet says of its link', async () => {
   throughVault();
   const f = store.getState().fleet;

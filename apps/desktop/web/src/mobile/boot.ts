@@ -174,10 +174,16 @@ function createPhone(): PhoneContext {
   addEventListener('online', probe);
   document.addEventListener('visibilitychange', probe);
 
-  // iOS leaves the page full height under the keyboard, so it takes its height from what is visible, at any zoom
+  // iOS leaves the page full height under the keyboard and slides it up to show the field, so the page takes its height
+  // from what is visible, at any zoom, and starts where the slide left the screen; pinched in, the finger slides it
   const vv = window.visualViewport;
-  const fit = () => { if (vv) document.documentElement.style.setProperty('--vvh', `${vv.height * vv.scale}px`); };
+  const fit = () => {
+    if (!vv) return;
+    document.documentElement.style.setProperty('--vvh', `${vv.height * vv.scale}px`);
+    document.documentElement.style.setProperty('--vvt', `${vv.scale === 1 ? vv.offsetTop : 0}px`);
+  };
   vv?.addEventListener('resize', fit);
+  vv?.addEventListener('scroll', fit);
   fit();
 
   return {

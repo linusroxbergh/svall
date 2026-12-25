@@ -202,6 +202,16 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
     return () => { left = true; };
   }, [id, online, attempt, away, via?.machine]);
 
+  // a turn that ends on screen is read as it ends, as on the desktop, and one that ended with the page out of view on the return
+  const unread = !!robot?.unread;
+  useEffect(() => {
+    if (!unread || !online || !here) return;
+    const read = () => { if (!document.hidden) phone.api().fire('robot.seen', { id }); };
+    read();
+    document.addEventListener('visibilitychange', read);
+    return () => document.removeEventListener('visibilitychange', read);
+  }, [id, unread, online, here]);
+
   // a window lost while the view is open waits for revive, as on the desktop; one that comes back clears it, and one on
   // another machine, as a move lands, is opened there
   const windowId = robot?.tmux?.windowId;

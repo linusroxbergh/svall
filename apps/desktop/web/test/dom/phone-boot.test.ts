@@ -429,3 +429,18 @@ test('the page takes its height from the part of the screen the keyboard leaves'
   vv.dispatchEvent(new Event('resize'));
   expect(vvh()).toBe('800px');
 });
+
+test('the page starts where the keyboard has slid the screen to', async () => {
+  const vv = Object.assign(new EventTarget(), { height: 800, scale: 1, offsetTop: 0 });
+  vi.stubGlobal('visualViewport', vv);
+  await boot();
+  const vvt = () => document.documentElement.style.getPropertyValue('--vvt');
+  expect(vvt()).toBe('0px');
+  Object.assign(vv, { height: 460, offsetTop: 340 });
+  vv.dispatchEvent(new Event('scroll'));
+  expect(vvt()).toBe('340px');
+  // pinched in, the slide is the finger's, across a page that stays
+  Object.assign(vv, { height: 400, scale: 2, offsetTop: 120 });
+  vv.dispatchEvent(new Event('scroll'));
+  expect(vvt()).toBe('0px');
+});
