@@ -15,7 +15,7 @@ body {
   overscroll-behavior: none;
 }
 
-#root { height: var(--vvh, 100dvh); display: flex; flex-direction: column; }
+#root { position: fixed; inset: var(--vvt, 0) 0 auto; height: var(--vvh, 100dvh); display: flex; flex-direction: column; }
 
 button { font: inherit; color: inherit; background: none; border: 0; }
 
@@ -171,8 +171,9 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 }
 
 /* under the terminal, on its ground: the ask, the keys and the composer */
+/* where the keyboard leaves less room than it needs, it scrolls */
 .dock {
-  display: flex; flex-direction: column; gap: var(--sp-md);
+  display: flex; flex-direction: column; gap: var(--sp-md); min-height: 0; overflow-y: auto;
   padding: var(--sp-sm) calc(var(--sp-lg) + var(--safe-r)) calc(var(--sp-md) + var(--safe-b)) calc(var(--sp-lg) + var(--safe-l));
   background: var(--surface-0);
 }
@@ -227,7 +228,7 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 
 /* ---- sheets */
 
-.sheet-back { position: fixed; inset: 0 0 auto; height: var(--vvh, 100dvh); z-index: 5; display: flex; align-items: flex-end; background: var(--shade-3); }
+.sheet-back { position: fixed; inset: var(--vvt, 0) 0 auto; height: var(--vvh, 100dvh); z-index: 5; display: flex; align-items: flex-end; background: var(--shade-3); }
 .sheet {
   width: 100%; max-height: 85%; overflow-y: auto;
   padding: var(--sp-xl) calc(var(--sp-2xl) + var(--safe-r)) calc(var(--sp-2xl) + var(--safe-b)) calc(var(--sp-2xl) + var(--safe-l));
