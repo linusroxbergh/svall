@@ -572,6 +572,18 @@ test('a turn that ends while its robot is open is read, and one that ended with 
   expect(fire.mock.calls).toEqual([['robot.seen', { id: 'c0' }]]);
 });
 
+test('a turn that ends under the robot\'s card is read once the card is closed', async () => {
+  store.getState().setFleet(fleet());
+  store.getState().setStatus('online');
+  render(<RobotView id="c0" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: 'context' }));
+  fire.mockClear();
+  act(() => { store.getState().applyPatch([{ op: 'replace', path: '/robots/c0/unread', value: true }]); });
+  expect(fire).not.toHaveBeenCalledWith('robot.seen', expect.anything());
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close' })); });
+  expect(fire.mock.calls).toEqual([['robot.seen', { id: 'c0' }]]);
+});
+
 test('a robot running on the worker answers and streams there, whatever the stale fleet says of its link', async () => {
   throughVault();
   const f = store.getState().fleet;

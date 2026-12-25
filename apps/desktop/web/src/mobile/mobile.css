@@ -171,8 +171,9 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 }
 
 /* under the terminal, on its ground: the ask, the keys and the composer */
+/* where the keyboard leaves less room than it needs, it scrolls */
 .dock {
-  display: flex; flex-direction: column; gap: var(--sp-md);
+  display: flex; flex-direction: column; gap: var(--sp-md); min-height: 0; overflow-y: auto;
   padding: var(--sp-sm) calc(var(--sp-lg) + var(--safe-r)) calc(var(--sp-md) + var(--safe-b)) calc(var(--sp-lg) + var(--safe-l));
   background: var(--surface-0);
 }
