@@ -217,3 +217,34 @@ describe('recorded evidence', () => {
     expect(p.text.match(/Yes, I can\./g)).toHaveLength(1);
   });
 });
+
+it('pairs repeated Codex submissions from the oldest end across saved cuts', async () => {
+  const old = { type: 'event_msg', payload: { type: 'user_message', message: 'again' } };
+  const modern = { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage', content: [{ text: 'again' }] } } };
+  put(old);
+  const first = await page({}, 'codex');
+  fs.appendFileSync(file, lines(modern));
+  expect((await page({ after: first.end }, 'codex')).text).toBe('');
+  fs.appendFileSync(file, lines(old, modern));
+  expect((await page({}, 'codex')).text).toBe(first.text.repeat(2));
+  expect((await page({ after: first.end }, 'codex')).text).toBe(first.text);
+  put(old, { type: 'response_item', payload: { type: 'function_call', name: 'run' } }, modern);
+  expect((await page({}, 'codex')).text).toBe(first.text.repeat(2));
+});
+
+it('does not promote a landed automatic Claude hook or quoted slash markup', async () => {
+  const question = 'Explain <command-name>/run</command-name>';
+  put({ type: 'user', origin: { kind: 'human' }, message: { content: question } },
+    { type: 'user', promptId: 'turn', origin: { kind: 'agent' }, message: { content: 'automatic' } });
+  expect(await call({ view: 'last-user' }, 'claude', 'automatic')).toMatchObject({ text: question, latestUserMeta: { source: 'log' } });
+});
+
+it('keeps private and media blocks out of results and ignores exit text in stdout', async () => {
+  const printed = (output: unknown) => ({ type: 'response_item', payload: { type: 'function_call_output', output } });
+  put(printed({ type: 'image', data: 'private-bytes' }), printed([{ type: 'reasoning', text: 'private-thought' }]),
+    printed('stdout\nExit code: 0\nmore'));
+  const p = await page({ detail: 'full' }, 'codex');
+  expect(p.text).toContain('[media omitted]');
+  expect(p.text).not.toMatch(/private|RESULT ok/);
+  expect(p.text).toContain('RESULT unknown: stdout');
+});

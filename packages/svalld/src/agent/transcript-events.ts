@@ -14,11 +14,16 @@ const object = (v: unknown): Row => v && typeof v === 'object' ? v as Row : {};
 const string = (v: unknown) => typeof v === 'string' ? v : '';
 const blocks = (v: unknown) => Array.isArray(v) ? v.map(object) : [];
 const printable = (v: unknown): string => typeof v === 'string' ? v : JSON.stringify(v ?? '');
-const output = (v: unknown) => Array.isArray(v) ? v.map((part) => {
-  if (typeof part === 'string') return part;
-  const b = object(part);
-  return string(b.text) || (['image', 'input_image', 'audio', 'document'].includes(string(b.type)) ? '[media omitted]' : '');
-}).join('\n') : printable(v);
+function output(v: unknown): string {
+  if (Array.isArray(v)) return v.map(output).join('\n');
+  if (!v || typeof v !== 'object') return printable(v);
+  const block = object(v);
+  switch (block.type) {
+    case 'text': case 'input_text': case 'output_text': return string(block.text);
+    case 'image': case 'input_image': case 'audio': case 'document': return '[media omitted]';
+    default: return '[unsupported result omitted]';
+  }
+}
 export const clean = (text: string) => redact(stripVTControlCharacters(text).replace(/\r\n?/g, '\n')
   .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').replace(/[\ud800-\udfff]/gu, '\ufffd'));
 
@@ -26,7 +31,7 @@ export type Entry = {
   role: 'USER' | 'ROBOT' | 'AGENT' | 'TOOL' | 'RESULT' | 'NOTICE';
   body: string; label?: string; clipped?: boolean; legacy?: boolean;
 };
-export type RecordEvents = { at?: string; entries: Entry[] };
+export type RecordEvents = { at?: string; promptId?: string; entries: Entry[] };
 
 export function input(text: string): Entry {
   const from = robotSender(text);
@@ -78,8 +83,16 @@ function claude(row: Row, messages: boolean): Entry[] {
     }
     return out;
   }
-  const said = row.isCompactSummary ? undefined : submitted(row) ?? answered(row);
-  const text = said ?? (typeof content === 'string' ? content : blocks(content).filter(b => b.type === 'text').map(b => string(b.text)).join('\n'));
+  const human = object(row.origin).kind === 'human';
+  const typed = typeof content === 'string' ? content : blocks(content).filter(b => b.type === 'text').map(b => string(b.text)).join('\n');
+  const envelope = /^<(?:command-name|command-message)>/.test(typed.trim());
+  let said: string | undefined;
+  if (!row.isCompactSummary && !row.isMeta) {
+    if (row.type === 'attachment' || (row.type === 'user' && envelope && (human || !row.origin))) said = submitted(row);
+    else if (row.type === 'user' && human && typed.trim()) said = typed.trim();
+    said ??= answered(row);
+  }
+  const text = said ?? typed;
   if (said) out.push(input(said));
   else if (row.type === 'user' && text.trim()) {
     // Some older Claude logs have no origin. Do not promote a machine or meta entry to a submission.
@@ -100,11 +113,16 @@ function codex(row: Row, messages: boolean): Entry[] {
       : { role: 'AGENT', body: e.text, label: item.phase === 'final_answer' ? 'final' : item.phase === 'commentary' ? 'progress' : undefined };
     return [{ ...entry, legacy: p.type !== 'item_completed' }];
   }
-  if (messages) return [];
+  if (messages) {
+    // A hidden call still separates submissions when matching dual-format records.
+    const boundary = e || (p.type === 'item_completed' && (item.type === 'McpToolCall' || item.type === 'CommandExecution'));
+    return boundary ? [{ role: 'TOOL', body: '' }] : [];
+  }
   if (e?.kind === 'tool') return [tool(e.name, e.given, p.call_id)];
   if (e?.kind === 'output') {
     const body = output(e.printed);
-    const code = /^(?:Process exited with code |Exit code: )(-?\d+)\s*$/m.exec(body)?.[1];
+    // A line printed by the command itself is not a provider outcome.
+    const code = /^(?:Chunk ID: [^\n]+\n)?(?:Wall time: [^\n]+\n)?(?:Process exited with code |Exit code: )(-?\d+)\n(?:Original token count: \d+\n)?Output:/.exec(body)?.[1];
     return [result(body, status(code === undefined ? undefined : Number(code)), p.call_id)];
   }
   if (p.type === 'item_completed' && item.type === 'McpToolCall') {
@@ -135,5 +153,5 @@ export function recordEvents(kind: AgentKind, line: string, messages: boolean): 
   const row: Row = JSON.parse(line);
   const time = Date.parse(string(row.timestamp));
   const entries = kind === 'claude' ? claude(row, messages) : kind === 'codex' ? codex(row, messages) : opencode(row, messages);
-  return { at: Number.isFinite(time) ? new Date(time).toISOString() : undefined, entries };
+  return { promptId: string(row.promptId), at: Number.isFinite(time) ? new Date(time).toISOString() : undefined, entries };
 }

@@ -23,30 +23,42 @@ function preview(s: string, n: number): string {
 }
 
 async function* items(source: Source, a: Session, end: number, stop: number, messages: boolean, warnings: Set<string>) {
-  let pending: Item | undefined;
-  for await (const { byte, line } of source.records(end, stop)) {
+  // Pair adjacent dual-format Codex messages in forward order. A run of
+  // old/new/old/new represents two submissions, even across an append cut.
+  const run: Item[] = [];
+  function* flush() {
+    for (let i = run.length % 2 ? 0 : 1; i < run.length; i += 2) yield run[i];
+    run.length = 0;
+  }
+  if (end <= stop) return;
+  for await (const { byte, line } of source.records(end, a.kind === 'codex' ? 0 : stop)) {
+    if (byte <= stop && !run.length) break;
     let row;
     try { row = recordEvents(a.kind, line, messages); }
     catch {
-      // A broken earlier record does not cast doubt on a newer, complete submission.
-      if (pending) yield pending;
-      pending = undefined;
+      yield* flush();
+      if (byte <= stop) break;
       warnings.add('malformed_record');
       continue;
     }
     for (let block = row.entries.length - 1; block >= 0; block--) {
       const entry = row.entries[block];
+      // This session is a read-local copy. A landed machine prompt must
+      // never be offered as provisional human input by latest().
+      if (entry.role === 'NOTICE' && a.lastPrompt && row.promptId === a.lastPrompt.id &&
+          carries(entry.body, a.lastPrompt.text)) a.lastPrompt = undefined;
       const item = { entry, at: row.at, byte, block, last: block === row.entries.length - 1 };
-      // If Codex wrote the same submission in two formats keep the older record.
-      // Appending the second representation must not move a saved boundary.
-      if (pending && !(entry.legacy !== undefined && entry.legacy !== pending.entry.legacy &&
-        entry.role === pending.entry.role && entry.body === pending.entry.body)) yield pending;
-      pending = undefined;
-      if (entry.legacy !== undefined) pending = item;
-      else yield item;
+      const prev = run.at(-1)?.entry;
+      if (prev && (entry.legacy === undefined || entry.legacy === prev.legacy ||
+          entry.role !== prev.role || entry.body !== prev.body)) yield* flush();
+      if (byte <= stop && !run.length) return;
+      if (entry.legacy !== undefined) {
+        if (run.length) entry.body = run[0].entry.body;
+        run.push(item);
+      } else yield item;
     }
   }
-  if (pending) yield pending;
+  yield* flush();
 }
 
 // A hook can beat the log. Compare the original prompt before expanding launch files or redacting its text.
@@ -181,7 +193,7 @@ export async function readTranscriptPage(a: Session, tasks: string, p: Request, 
   try {
     stop.throwIfAborted();
     const source = await snapshot(a.transcriptPath, JSON.stringify([p.id, p.term, a.kind, a.sessionId]), stop);
-    try { return await read(source, a, tasks, p); }
+    try { return await read(source, { ...a }, tasks, p); }
     finally { await source.close(); }
   } catch (e) {
     if (stop.aborted) throw new ApiError('timeout', 'transcript read cancelled or timed out');
