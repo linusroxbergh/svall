@@ -1,0 +1,1 @@
+- Fixed an issue that could leave Codex robots at a shell or dormant after an update when their context included a file or folder.
