@@ -1,0 +1,3 @@
+- Check a robot’s status or latest user request without reading its whole conversation.
+- Read the latest 10,000 characters of messages, with optional command details and earlier history.
+- Improved mobile keyboard behavior and automatic read status.
