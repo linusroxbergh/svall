@@ -343,6 +343,8 @@ function moveDirty(ids, fx) {
   check('hook reached home', a?.prompt === 'a turn on remote' && ['done', 'idle'].includes(a.status) && a.contextPct === t.lines, () => `${brief(a)}, ${t.lines} records`);
   const read = sh(L, `svall robot read ${id} --transcript --lines 1`).stdout;
   check('transcript read', read.includes('did: a turn on remote'), () => read.slice(-300));
+  const page = JSON.parse(sh(L, `svall --json robot read ${id} --transcript --chars 1000`).stdout);
+  check('bounded remote messages', page.end && page.text.includes('did: a turn on remote') && page.text.length <= 1000, () => page.text.slice(-300));
   originUntouched();
 }
 

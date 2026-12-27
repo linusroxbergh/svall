@@ -61,6 +61,18 @@ describe('routing calls for placed robots', () => {
       .toEqual({ id: 1, error: { code: 'not_reachable', message: 'w1 is not reachable' } });
   });
 
+  it('forwards a bounded read to the owner with the same result as a local read', async () => {
+    const target = { ...onW1, agent: { kind: 'codex' as const, sessionId: 's', status: 'idle' as const, lastActivityAt: 1,
+      transcriptPath: import.meta.dirname + '/../fixtures/rollout-0.155.jsonl' } };
+    const w = world({ home: { robots: { c_1: target } }, worker: { robots: { c_1: target } } });
+    await w.link();
+    const request = { id: 1, method: 'robot.transcript', params: { id: 'c_1', chars: 1000, includeLatestUser: true } };
+    const remote = await dispatch(request, w.home.ctx);
+    expect(remote).toMatchObject({ result: { text: expect.stringContaining('Yes, I can.'), latestUser: 'can you add an island?' } });
+    expect(await dispatch(request, w.worker.ctx)).toEqual(remote);
+    expect(await dispatch({ ...request, params: { ...request.params, before: 'bad' } }, w.home.ctx)).toMatchObject({ error: { code: 'invalid' } });
+  });
+
   it("on the worker, robot.read of a robot's last answer is read there with the home down", async () => {
     const idle = { ...onW1, agent: { kind: 'claude' as const, sessionId: 's', status: 'idle' as const, lastActivityAt: 1 } };
     const w = world({ worker: { robots: { c_1: idle }, machines: { [W]: { name: 'w1', reachable: true, since: 1 } } } });

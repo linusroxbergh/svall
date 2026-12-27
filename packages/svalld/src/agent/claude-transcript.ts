@@ -60,7 +60,7 @@ export function submitted(e: Entry): string | undefined {
 }
 
 // the questions AskUserQuestion put to the person, each over what they picked or wrote; a declined one has no answers
-function answered(e: Entry): string | undefined {
+export function answered(e: Entry): string | undefined {
   const r = e.toolUseResult;
   if (e.type !== 'user' || !Array.isArray(r?.questions) || !r.answers) return undefined;
   return Object.entries(r.answers).map(([q, a]) => `${q}\n→ ${a}`).join('\n\n') || undefined;

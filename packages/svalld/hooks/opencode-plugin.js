@@ -1,5 +1,6 @@
 // Svall's plugin for OpenCode, loaded into every OpenCode server. Inside a robot it reports the session to svalld as hook
 // events, gives the agent its brief as system text, and logs the session for Svall to read.
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -96,7 +97,7 @@ async function setup(ctx) {
   const term = process.env.SVALL_TERM === '2' ? 2 : undefined;
   const logDir = path.join(home, 'transcripts', 'opencode');
   const logOf = (id) => path.join(logDir, `${id}.jsonl`);
-  const log = (id, entry) => { try { fs.appendFileSync(logOf(id), JSON.stringify(entry) + '\n'); } catch {} };
+  const log = (id, entry) => { try { fs.appendFileSync(logOf(id), JSON.stringify({ timestamp: new Date().toISOString(), ...entry }) + '\n'); } catch {} };
 
   // one connection carries every line in order; svalld answers SessionStart and UserPromptSubmit on it, in turn
   let conn;
@@ -404,8 +405,13 @@ async function setup(ctx) {
   await ctx.tool.hook('execute.after', async (e) => {
     const root = await rootOf(e.sessionID);
     if (root === e.sessionID) {
-      log(root, { kind: 'tool', name: e.tool, given: clip(e.input, MAX_TOOL) });
-      log(root, { kind: 'output', printed: clip(e.result?.content?.map((c) => c.text ?? '').join('\n') ?? e.error?.message, MAX_TOOL) });
+      const call = randomUUID();
+      const given = clip(e.input, MAX_TOOL + 1);
+      const printed = clip(e.result?.content?.map((c) => c.text ?? '').join('\n') ?? e.error?.message, MAX_TOOL + 1);
+      const exitCode = e.result?.metadata?.exitCode ?? e.result?.metadata?.exit;
+      const status = e.error || e.result?.isError ? 'failed' : e.result?.metadata?.status ?? e.status;
+      log(root, { kind: 'tool', call, name: e.tool, given: given.slice(0, MAX_TOOL), clipped: given.length > MAX_TOOL });
+      log(root, { kind: 'output', call, status, exitCode: typeof exitCode === 'number' ? exitCode : undefined, printed: printed.slice(0, MAX_TOOL), clipped: printed.length > MAX_TOOL });
     }
     const { status, shellID } = e.result?.metadata ?? {};
     const watcher = e.tool === 'shell' && status === 'running' && typeof shellID === 'string' && !exited.has(shellID);

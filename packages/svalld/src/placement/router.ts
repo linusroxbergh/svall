@@ -255,6 +255,11 @@ export function workerCalls(o: {
     'robot.second': on('robot.second', (p) => fleet.openSecond(p.id)),
     'robot.sleep': on('robot.sleep', async (p) => { await fleet.sleepRobot(p.id); return {}; }),
     'robot.seen': on('robot.seen', async (p) => fleet.markSeen(p.id, p.term)),
+    'robot.transcript': on('robot.transcript', async (p) => {
+      const robot = o.store.state.robots[p.id];
+      if (!robot || robot.machine !== o.me) throw new ApiError('not_found', 'robot is not on this machine');
+      return fleet.readPage(p);
+    }),
     'robot.prompts': on('robot.prompts', async (p) => ({ prompts: fleet.readPrompts(p.id, p.limit) })),
     'robot.answer': on('robot.answer', async (p) => { await fleet.answerPrompt(p.id, p.answer, p.promptId); return {}; }),
     'term.attach': on('term.attach', (p) => terminals.attach(p.id, p.term)),

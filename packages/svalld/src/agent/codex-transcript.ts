@@ -22,7 +22,7 @@ const ITEMS: Record<string, 'user' | 'agent'> = { UserMessage: 'user', AgentMess
 
 // what a person sent and the agent answered: `user_message`/`agent_message` up to codex 0.142, a completed item
 // since, never the `response_item` messages, which carry codex's notes to the model too; a tool call is a `response_item`
-function eventOf(l: Line): Event | undefined {
+export function eventOf(l: Line): Event | undefined {
   const p = l.payload;
   if (!p) return undefined;
   if (l.type === 'event_msg') {

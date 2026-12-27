@@ -183,6 +183,16 @@ describe('term.input', () => {
   });
 });
 
+describe('robot.transcript', () => {
+  const request = methods['robot.transcript'].params;
+  it('defaults to a bounded message page and validates both request variants', () => {
+    expect(request.parse({ id: 'a' })).toEqual({ id: 'a', view: 'page', chars: 10000, detail: 'messages', includeLatestUser: false });
+    expect(request.parse({ id: 'a', view: 'last-user', term: 2 })).toEqual({ id: 'a', view: 'last-user', term: 2, chars: 10000 });
+    for (const fields of [{ chars: 0 }, { chars: 100001 }, { chars: 1.5 }, { before: 'a'.repeat(513) }, { detail: 'verbose' },
+      { view: 'last-user', after: 'a' }, { lines: 50 }]) expect(request.safeParse({ id: 'a', ...fields }).success).toBe(false);
+  });
+});
+
 describe('protocol version', () => {
   it('is 52', () => {
     expect(PROTOCOL_VERSION).toBe(52);

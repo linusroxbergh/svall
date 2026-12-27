@@ -6,6 +6,7 @@ import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RU
 import { AGENTS, mainAgent } from './agents.js';
 import { listAgentProfiles, readAgentProfile, seedAgentProfiles } from './agent-profiles.js';
 import { markSeen as markSeenPure, settle } from './agent/reducer.js';
+import { readTranscriptPage } from './agent/transcript-page.js';
 import { condenseTurns, lastMessage, readTail, recordedCwd, userPrompts } from './agent/transcript.js';
 import { addColumn, checkCell, deleteColumn, moveRobot, placeOn, placeRobot, releaseRobot, renameColumn, reorderColumn, reorderRobot, starRobot, unstarRobot } from './arrange.js';
 import { robotKeyEnv, rendererEnv } from './claude.js';
@@ -1365,6 +1366,18 @@ export class Fleet extends EventEmitter<Events> {
     const far = this.deps.remote?.forward(id, 'robot.read', { id, source: 'screen', lines, term });
     if (far) return (await far).text;
     return (await this.deps.tmux.capture(this.terminal(id, term).tmux.paneId, lines)).toString('utf8');
+  }
+
+  async readPage(p: ParsedParams<'robot.transcript'>, signal?: AbortSignal) {
+    const robot = this.robot(p.id);
+    const select = (r: Robot) => p.term === 2 ? r.second?.agent : r.agent;
+    const agent = select(robot);
+    if (!agent) throw new Invalid(`${robot.name} has no agent${p.term === 2 ? ' in its second terminal' : ''}`);
+    const result = await readTranscriptPage(agent, this.deps.paths.tasks, p, signal);
+    const current = this.robot(p.id);
+    if (current.machine !== robot.machine || select(current)?.sessionId !== agent.sessionId)
+      throw new Invalid('robot session changed, read again');
+    return result;
   }
 
   readTranscript(id: string, turns: number, term?: 2): string {

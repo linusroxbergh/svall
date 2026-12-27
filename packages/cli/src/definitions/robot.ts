@@ -34,7 +34,8 @@ Handing work to a new robot:
   - Names: at most 24 characters, lower case: PR or ticket id, area, task, one or two words each: "#472 auth review", not "#472 deep review".
   - New island: svall island create "<name>" --description "<one line>".
   - --report: svalld types "[svall] <name> (<id>) …" into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Closing it is the user's call.
-  - Check its work: svall robot read <id> --transcript, and its cwd and branch in svall status --json.
+  - Read once when you need context: svall robot read <id> --status for state or --transcript for recent messages.
+  - Check execution with --transcript --detail tools or full. Find its cwd and branch in svall status --json.
   - Message it, or any robot: svall robot send <id> "<text>" [--report]; it answers the same way. Its final message in full: svall robot read <id> --last.
   - Write ids out: a command holding $SVALL_ROBOT_ID asks the user for permission.`)
     .action(run('new'));
@@ -59,9 +60,23 @@ Handing work to a new robot:
     .addHelpText('after', '\nPut -- before text that contains flags, e.g. svall robot send <id> -- use --report.')
     .action(run('send'));
 
-  cmd.command('read <id>').description("print the end of a robot's screen, or of its transcript, or its agent's last answer").option('--transcript')
+  cmd.command('read <id>').description("read a robot's screen, status, conversation or last answer")
+    .option('--transcript', 'recent messages in chronological order')
+    .addOption(new Option('--status', 'state, blockers and open asks without reading history').conflicts(['transcript', 'last', 'lastUser', 'lines']))
     .addOption(new Option('--last', "the final message of the agent's newest turn, in full").conflicts('transcript'))
-    .option('--lines <n>', 'screen lines, or turns with --transcript', '50').option('--term <n>', 'terminal to read: 1 (default) or 2')
+    .addOption(new Option('--last-user', 'latest user-side request, even outside the recent window').conflicts(['transcript', 'last', 'lines']))
+    .addOption(new Option('--detail <level>', 'messages (default), tools with previews, or full recorded text').choices(['messages', 'tools', 'full']))
+    .option('--chars <n>', 'character limit for --transcript or --last-user (default 10000, max 100000)')
+    .option('--before <cursor>', 'read older history up to this position')
+    .option('--after <cursor>', 'read changes since this position')
+    .option('--lines <n>', 'screen lines (default 50), or legacy turns with --transcript')
+    .option('--term <n>', 'terminal to read: 1 (default) or 2')
+    .addHelpText('after', `
+Start with messages for context. Fetch earlier history or tool details only when needed.
+  svall robot read <id> --transcript --json
+  svall robot read <id> --transcript --before <before> --chars 20000
+  svall robot read <id> --transcript --after <start> --before <end> --detail tools
+Keep --after fixed when paging a range. Full includes recorded commands and results, subject to redaction and provider limits.`)
     .action(run('read'));
 
   cmd.command('wait <id>').description('wait for a status; exits 0 on a match, 2 on timeout, 3 when the robot has no terminal (deleted or dormant)').requiredOption('--until <statuses>').option('--timeout <seconds>', '', '600').option('--term <n>', 'terminal to wait on: 1 (default) or 2')

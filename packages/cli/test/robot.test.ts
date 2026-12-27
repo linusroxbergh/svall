@@ -3,14 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Command } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, WORKTREE_ACTION, type Asks, type MoveSheet, type Refusal, type Robot, type SetupRow } from '@svall/protocol';
+import { ApiError, MachineId, WORKTREE_ACTION, type Asks, type MoveSheet, type Refusal, type Robot, type SetupRow } from '@svall/protocol';
 import * as clients from '../src/client.js';
 import type { Client } from '../src/client.js';
 import { buildProgram } from '../src/program.js';
 import { agentFor, termOf } from '../src/commands/robot.js';
 import { robotCommands } from '../src/definitions/robot.js';
 import { statusCommand } from '../src/definitions/status.js';
-import { contextOf, stateOf } from '../src/render.js';
+import { contextOf, readStatus, stateOf, statusText } from '../src/render.js';
 
 // how a machine is reached from this Mac's terminal, as the registry names it
 const THERE = (name: string) => ({ ssh: `linus@${name}`, svall: 'svall' });
@@ -20,6 +20,20 @@ const base: Robot = {
   tmux: { windowId: '@1', paneId: '%1' }, shell: { lastOutputAt: 0 }, unread: false,
 };
 const agent = (status: 'working' | 'idle' | 'blocked' | 'done') => ({ kind: 'claude' as const, sessionId: 's', transcriptPath: '/t', status, lastActivityAt: 1 });
+
+describe('readStatus', () => {
+  it('separates offline state, a blocked second terminal and robot-wide asks without exposing the session', () => {
+    const machine = MachineId.parse('810b1960-6c61-44ac-9d7c-c54f7ba5b995');
+    const robot: Robot = { ...base, machine, agent: { ...agent('done'), shellsOnly: true },
+      second: { ...base, agent: { ...agent('blocked'), prompt: 'need review' } },
+      asks: { next: 2, open: [{ n: 1, label: 'QA', text: 'private question', at: 0 }] } };
+    const state = { machines: { [machine]: { name: 'away', reachable: false, since: 0 } } };
+    expect(statusText(readStatus(state, robot))).toContain('offline, last known done · shells running');
+    const second = readStatus(state, robot, 2);
+    expect(second).toMatchObject({ term: 2, state: 'blocked', askCount: 1, asks: ['QA'], reason: 'need review' });
+    expect(JSON.stringify(second)).not.toMatch(/transcriptPath|sessionId|private question/);
+  });
+});
 
 describe('stateOf', () => {
   it('reads as before with one terminal', () => {
@@ -290,12 +304,27 @@ describe('robot read --last', () => {
   const read = async (...flags: string[]) => {
     vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const asked: unknown[] = [];
-    const client = { call: async (m: string, p: unknown) => { if (m !== 'state.get') asked.push(p); return m === 'state.get' ? { version: 12, islands: {}, robots: { c_a: base } } : { text: 'done' }; }, close() {} };
+    const client = { call: async (m: string, p: unknown) => { if (m !== 'state.get') asked.push(p); return m === 'state.get' ? { version: 12, islands: {}, robots: { c_a: base } } : { text: 'done', start: 'a', end: 'b', before: null }; }, close() {} };
     const cmd = robotCommands(async () => client as unknown as Client, () => false, THERE);
     cmd.commands.find((c) => c.name() === 'read')!.exitOverride().configureOutput({ writeErr: () => {} });
     await cmd.parseAsync(['node', 'robot', 'read', 'a', ...flags]);
     return asked;
   };
+
+  it('uses fleet state alone for status and preserves explicit legacy lines', async () => {
+    expect(await read('--status')).toEqual([]);
+    expect(await read('--transcript', '--lines', '12')).toEqual([{ id: 'c_a', source: 'transcript', lines: 12 }]);
+    expect(await read()).toMatchObject([{ source: 'screen', lines: 50 }]);
+    expect(await read('--transcript')).toMatchObject([{ id: 'c_a', chars: 10000 }]);
+    expect(await read('--last-user', '--term', '2')).toMatchObject([{ id: 'c_a', view: 'last-user', term: 2 }]);
+    expect(await read('--transcript', '--detail', 'tools', '--before', 'b', '--after', 'a', '--chars', '123'))
+      .toEqual([{ id: 'c_a', chars: 123, before: 'b', after: 'a', detail: 'tools' }]);
+  });
+
+  it('rejects incompatible options', async () => {
+    for (const flags of [['--chars', '50'], ['--before', 'a'], ['--status', '--last-user'], ['--last-user', '--lines', '10'],
+      ['--transcript', '--lines', '2', '--chars', '50'], ['--transcript', '--chars', '0']]) await expect(read(...flags)).rejects.toThrow();
+  });
 
   it("asks for the agent's last answer, and not together with the transcript", async () => {
     expect(await read('--last')).toMatchObject([{ id: 'c_a', source: 'last' }]);
