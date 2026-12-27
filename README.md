@@ -323,7 +323,10 @@ and `input` are ignored.
     svall robot new --island feature --cwd ~/repo --claude
     svall robot run <id> "review the failing tests in src/api"
     svall robot wait <id> --until done,blocked     # exits 0 on a match, 2 on timeout, 3 when it has no terminal
-    svall robot read <id> --transcript --lines 20
+    svall robot read <id> --status                 # current state and open asks without a transcript
+    svall robot read <id> --transcript             # up to 10,000 characters of recent messages
+    svall robot read <id> --transcript --detail tools --chars 20000
+    svall robot read <id> --last-user              # latest user-side request, even outside the window
     svall robot read <id> --last                   # its agent's final answer, in full
     svall robot send <id> "<text>"                 # from inside a robot: a message it can answer
     svall robot new ... --run "<prompt>" --report  # from inside a robot: it hears when that one is done, blocked or stops
@@ -333,6 +336,18 @@ and `input` are ignored.
     svall robot resolve 1                         # from the same robot, once answered or no longer needed
     svall robot asks <id> [--clear]                # open questions for you, or drop them
 
+- Start with messages for context. Add `--detail tools` for commands, outcomes
+  and short previews, or `--detail full` for recorded input and output.
+  `--chars` sets the limit (1–100000). Large entries can span pages.
+  Known secrets are masked on a best-effort basis. Treat the result as
+  sensitive. OpenCode keeps only the first 2000 characters of each tool field.
+  A user-side request can also come from `robot run`.
+- With `--transcript --json`, pass the returned `before` to `--before` for
+  older context until it is null. Use `--after <end>` for new activity or
+  `--after <start> --before <end> --detail full` to inspect the same interval.
+  Keep the lower bound fixed while paging. Restart without cursors if the
+  session was replaced. For the previous transcript format or older daemons
+  use `--transcript --lines 50`.
 - A name works wherever an id does. `--json` prints machine-readable output,
   `-p <fleet>` targets another fleet, and `--term 2` a split robot's second
   terminal.

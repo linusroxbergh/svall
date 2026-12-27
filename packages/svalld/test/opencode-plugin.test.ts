@@ -225,6 +225,10 @@ describe('the OpenCode plugin', () => {
     expect(submitted.hook).toMatchObject({ prompt: { id: 'msg_u1', text: 'fix the flaky test' }, model: 'big-pickle' });
     expect(tool.hook).toMatchObject({ toolName: 'shell', cwd: '/repo/wt' });
     expect(got[4]).toEqual({ status: { robotId: 'c_1', sessionId: SID, contextPct: 10, model: 'big-pickle' } });
+    const events = fs.readFileSync(path.join(home, 'transcripts/opencode', SID + '.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    const toolEvent = events.find(e => e.kind === 'tool');
+    expect(toolEvent).toMatchObject({ timestamp: expect.any(String), clipped: false, call: expect.any(String) });
+    expect(events.find(e => e.kind === 'output')).toMatchObject({ call: toolEvent.call, status: 'completed', clipped: false });
     expect(condenseTurnsOpencode(fs.readFileSync(path.join(home, 'transcripts/opencode', `${SID}.jsonl`), 'utf8'), 10))
       .toBe('USER: fix the flaky test\nAGENT: [tool: shell] fixed');
   });

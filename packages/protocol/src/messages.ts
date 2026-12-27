@@ -18,6 +18,29 @@ export type Term = z.infer<typeof Term>;
 export const MAX_SIDE = 200;
 // every tab's url goes in each snapshot to a worker, on a line of at most 2 MiB
 export const MAX_URL = 128 * 1024;
+const TranscriptBase = { id: z.string().min(1), term: Term, chars: z.number().int().min(1).max(100_000).default(10_000) };
+const Cursor = z.string().min(1).max(512);
+const LatestUserMeta = z.object({
+  source: z.enum(['log', 'hook', 'none', 'unknown']), at: z.string().optional(),
+  truncated: z.literal(true).optional(), inPage: z.literal(true).optional(),
+});
+const TranscriptRequest = z.union([
+  z.strictObject({ ...TranscriptBase, view: z.literal('last-user') }),
+  z.strictObject({
+    ...TranscriptBase, view: z.literal('page').default('page'), detail: z.enum(['messages', 'tools', 'full']).default('messages'),
+    before: Cursor.optional(), after: Cursor.optional(), includeLatestUser: z.boolean().default(false),
+  }),
+]);
+const TranscriptResult = z.union([
+  z.object({
+    text: z.string(), start: Cursor, end: Cursor, before: Cursor.nullable(),
+    latestUser: z.string().nullable().optional(), latestUserMeta: LatestUserMeta.optional(),
+    partial: z.literal(true).optional(), warnings: z.array(z.string()).optional(),
+    fragment: z.object({ role: z.string(), at: z.string() }).optional(),
+  }),
+  z.strictObject({ text: z.string(), latestUserMeta: LatestUserMeta }),
+]);
+
 const NewSize = z.object({ w: Size.shape.w.max(MAX_SIDE), h: Size.shape.h.max(MAX_SIDE) });
 const Url = z.string().max(MAX_URL);
 // the brief cuts instructions here, so a request may not store more
@@ -279,6 +302,8 @@ export const methods = {
     params: z.object({ id: z.string(), source: z.enum(['screen', 'transcript', 'last']).default('screen'), lines: z.number().int().min(1).default(50), term: Term }),
     result: z.object({ text: z.string() }),
   },
+  // A separate method so older peers refuse it instead of quietly dropping the bounds.
+  'robot.transcript': { params: TranscriptRequest, result: TranscriptResult },
   'robot.prompts': {
     params: z.object({ id: z.string(), limit: z.number().int().min(1).max(200).default(20) }),
     result: z.object({ prompts: z.array(z.string()) }),

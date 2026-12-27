@@ -190,6 +190,8 @@ const handlers: Handlers = {
   'robot.asks.unsend': async (p, { fleet }) => ({ text: await fleet.unsendAsks(p.id) }),
   'robot.asks.dismiss': (p, { fleet }) => { fleet.dismissAsks(p.id, p.numbers); return {}; },
   'robot.asks.clear': async (p, { fleet }) => ({ text: await fleet.clearAsks(p.id) }),
+  'robot.transcript': (p, { fleet, router, signal }) =>
+    router?.forward(p.id, 'robot.transcript', p, signal) ?? fleet.readPage(p, signal),
   'robot.prompts': (p, { fleet, router }) => router?.forward(p.id, 'robot.prompts', p) ?? { prompts: fleet.readPrompts(p.id, p.limit) },
   'robot.show': (p, { fleet }) => ({ text: fleet.brief(p.id) }),
   'robot.wait': async (p, { fleet, signal }) => ({ status: await fleet.waitFor(p.id, p.until, p.timeoutMs, signal, p.term) }),

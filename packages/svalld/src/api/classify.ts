@@ -32,6 +32,7 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'robot.asks.dismiss': 'mutation',
   'robot.asks.clear': 'mutation',
   'robot.read': 'read',
+  'robot.transcript': 'read',
   'robot.prompts': 'read',
   'robot.show': 'read',
   'robot.wait': 'read',

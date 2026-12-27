@@ -12,7 +12,7 @@ import type { Client } from '../client.js';
 import { LOCAL } from '../controller/registry.js';
 import { editContext, type ContextFlags } from '../context.js';
 import { printResult, table } from '../format.js';
-import { contextOf, resumeFailures, stateOf } from '../render.js';
+import { readStatus, statusText, contextOf, resumeFailures, stateOf } from '../render.js';
 import type { There } from './host.js';
 import { int, interruptChoice, point } from './parse.js';
 import { robotId, islandId, machineId, NoMatch } from './resolve.js';
@@ -195,9 +195,41 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       return withFleet(connect, (c, state) => deliver(() => c.call('robot.send', { id: robotId(state, id), from: robotId(state, from), text: text.join(' '), ...(o.report && { report: true }) })));
     },
 
-    read: (id: string, o: { transcript?: boolean; last?: boolean; lines: string; term?: string }) => withFleet(connect, async (c, state) => {
-      const r = await c.call('robot.read', { id: robotId(state, id), source: o.last ? 'last' : o.transcript ? 'transcript' : 'screen', lines: int(o.lines, '--lines', { min: 1 }), term: termOf(o.term) });
-      printResult(r, json(), () => r.text);
+    read: (ref: string, o: {
+      transcript?: boolean; last?: boolean; status?: boolean; lastUser?: boolean; lines?: string; term?: string;
+      detail?: 'messages' | 'tools' | 'full'; chars?: string; before?: string; after?: string;
+    }) => withFleet(connect, async (c, state) => {
+      const id = robotId(state, ref);
+      const term = termOf(o.term);
+      const range = o.detail !== undefined || o.before !== undefined || o.after !== undefined;
+      if (range && !o.transcript) throw new Error('--detail, --before and --after require --transcript');
+      if (o.chars !== undefined && !o.transcript && !o.lastUser) throw new Error('--chars requires --transcript or --last-user');
+      if (o.lines !== undefined && (range || o.chars !== undefined)) throw new Error('--lines cannot be used with character windows');
+      if (o.status) {
+        const status = readStatus(state, state.robots[id], term);
+        return printResult(status, json(), () => statusText(status));
+      }
+      if (!o.lastUser && (!o.transcript || o.lines !== undefined)) {
+        const r = await c.call('robot.read', { id, source: o.last ? 'last' : o.transcript ? 'transcript' : 'screen', lines: int(o.lines ?? '50', '--lines', { min: 1 }), term });
+        return printResult(r, json(), () => r.text);
+      }
+      const chars = int(o.chars ?? '10000', '--chars', { min: 1, max: 100000 });
+      const r = await c.call('robot.transcript', o.lastUser ? { id, term, chars, view: 'last-user' }
+        : { id, term, chars, detail: o.detail, before: o.before, after: o.after }).catch((e: unknown) => {
+        if (e instanceof ApiError && e.code === 'unknown_method')
+          throw new Error('upgrade the Svall machines on this route for bounded reads, or use --transcript --lines 50 for legacy output');
+        throw e;
+      });
+      if (json()) return printResult(r, true);
+      if ('start' in r) {
+        process.stdout.write(r.text);
+        if (r.partial) process.stderr.write('partial transcript: ' + r.warnings?.join(', ') + '\n');
+        if (r.before) process.stderr.write('older entries available with --json and --before\n');
+      } else {
+        process.stdout.write(r.text || (r.latestUserMeta.source === 'none' ? '[no user request]' : '[user request unavailable]'));
+        if (r.latestUserMeta.source === 'hook') process.stderr.write('pending prompt from hook\n');
+        if (r.latestUserMeta.truncated) process.stderr.write('user request truncated\n');
+      }
     }),
 
     wait: async (id: string, o: { until: string; timeout: string; term?: string }) => {
