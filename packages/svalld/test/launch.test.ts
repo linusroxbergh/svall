@@ -16,7 +16,12 @@ describe('withAddDirs', () => {
   });
   it('keeps a resume command and its flags', () => {
     expect(withAddDirs('claude --resume s1', [item('folder', '/a')])).toBe("claude --resume s1 --add-dir '/a'");
-    expect(withAddDirs('codex resume s1', [item('folder', '/a')])).toBe("codex resume s1 --add-dir '/a'");
+  });
+  it('adds context directories only on fresh Codex launches', () => {
+    const context = [item('file', '/handovers/brief.md'), item('folder', '/notes')];
+    const resume = "codex resume -c tui.resume_cwd=session --model 'gpt-6.3-astra' s1";
+    expect(withAddDirs(resume, context)).toBe(resume);
+    expect(withAddDirs('codex', context)).toBe("codex --add-dir '/handovers' --add-dir '/notes'");
   });
   it('leaves other commands and an empty list alone', () => {
     expect(withAddDirs('claude', [])).toBe('claude');
