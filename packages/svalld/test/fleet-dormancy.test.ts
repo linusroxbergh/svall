@@ -658,11 +658,14 @@ runIf('Fleet dormancy', () => {
     expect(fs.readFileSync(task, 'utf8')).toBe('run the tests again');
   });
 
-  it('wakes a dormant codex with a prompt run into it, as its launch prompt', async () => {
+  it('wakes a dormant codex with its prompt without replaying context directories', async () => {
     const b = await boot();
     const { fleet, store, tmux, home } = b;
     const { c } = await withAgent(b, 'codex', 'sleep 600', 'codex');
-    store.update((d) => { d.robots[c.id].agent!.lastActivityAt = 0; });
+    store.update((d) => {
+      d.robots[c.id].agent!.lastActivityAt = 0;
+      d.robots[c.id].context.push({ kind: 'file', ref: '/handovers/task.md', label: 'brief', source: 'manual' });
+    });
     await fleet['endIdleAgents']();
     const typed: string[] = [];
     vi.spyOn(tmux, 'sendLine').mockImplementation(async (_pane, text) => { typed.push(text); });

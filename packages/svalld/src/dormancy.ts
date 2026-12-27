@@ -108,7 +108,7 @@ export function drowsy(c: Robot, now: number, afterMs: number, seenAt = 0): bool
 }
 
 // the launch flags a resume repeats, and those it reads past: Claude restores its model, agent and permission mode bar a
-// bypass, and --add-dir comes back from the context. Any unlisted flag may be lost on resume, so it leaves the agent be
+// bypass, and only Claude regains --add-dir from context. Any unlisted flag may be lost on resume, so it leaves the agent be
 const FLAGS: Record<AgentKind, { kept: string[]; keptSwitches: string[]; dropped: string[]; droppedSwitches: string[] }> = {
   claude: {
     kept: ['--effort'],

@@ -16,9 +16,12 @@ export const agentKindOf = (command: string): AgentKind | undefined =>
 
 export const isAgentCommand = (command: string): boolean => agentKindOf(command) !== undefined;
 
-// an agent command gains access to every folder item and every file item's folder: claude and codex as --add-dir,
+// an agent command gains access to every folder item and every file item's folder: claude and fresh codex as --add-dir,
 // opencode, which has no such flag, as permission rules
 export function withAddDirs(command: string, items: ContextItem[], svallPermissions = false): string {
+  // Codex 0.180 rejects --add-dir before resuming an existing workspace.
+  // Keep the saved session's permissions and leave context in the brief.
+  if (/^\s*codex\s+resume(?:\s|$)/.test(command)) return command;
   const kind = agentKindOf(command);
   const dirs = [...new Set(items.flatMap((it) => (it.kind === 'folder' ? [it.ref] : it.kind === 'file' ? [path.dirname(it.ref)] : [])))];
   if (!kind || !dirs.length) return command;
