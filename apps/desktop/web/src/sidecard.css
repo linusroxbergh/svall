@@ -95,6 +95,12 @@
 .set-win select.fld.inline { appearance: none; field-sizing: content; padding-right: calc(var(--sp-2xl) + var(--sp-xs)); background-position: right var(--sp-sm) center; background-repeat: no-repeat;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' width='10' height='10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%23CCC5B1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .set-win input.fld.inline { width: 16em; text-align: left; }
+.set-win input.fld.inline.flag-initials { width: 4em; text-align: center; }
+.flag-colours { display: flex; gap: var(--sp-md); flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.flag-colours button, .flag-custom { width: var(--ctl-xs); height: var(--ctl-xs); border-radius: 50%; padding: 0; }
+.flag-colours button:hover, .flag-colours button[aria-pressed="true"], .flag-custom:hover, .flag-custom:focus-within, .flag-custom[data-selected="true"] { outline: 1px solid var(--ink); outline-offset: 2px; }
+.flag-custom { position: relative; display: grid; place-items: center; background: var(--fill-3); }
+.flag-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
 .side .opens { display: flex; gap: var(--sp-md); }
 .side .opens .btn { flex: 1; }
 .side .addlink { display: flex; gap: var(--sp-md); }

@@ -3,6 +3,7 @@ import { Api, ApiError, NOT_CONNECTED } from './api.js';
 import { followAwake } from './awake.js';
 import { connectionFromUrl, createBridge, type Bridge, type Connection } from './bridge.js';
 import { createBrowserManager, type BrowserManager } from './browser.js';
+import { followDockFlag } from './dockFlag.js';
 import { installDropHandlers } from './drop.js';
 import { setAppStore } from './hooks.js';
 import { dropBuffers } from './ide/buffers.js';
@@ -27,7 +28,7 @@ type AppContext = { bridge: Bridge; store: AppStore; api(): FollowApi; manager()
 
 // the shell names the fleet's home before the page runs, so each fleet's window keeps its own settings,
 // and says when the app was opened without naming one
-declare global { interface Window { __svallHome?: string; __svallBare?: boolean; __svallVariant?: 'release' | 'dev' } }
+declare global { interface Window { __svallHome?: string; __svallFleetName?: string; __svallBare?: boolean; __svallVariant?: 'release' | 'dev' } }
 
 const endpointOf = (c: Connection) => ({ url: `ws://${c.host}:${c.port}`, token: c.token });
 
@@ -99,6 +100,7 @@ function createApp(): AppContext {
   // a robot that left the fleet takes its editor buffers with it
   store.subscribe((s, prev) => { for (const id of Object.keys(prev.ide)) if (!s.ide[id]) dropBuffers(id); });
   if (bridge.present) {
+    followDockFlag(store, bridge);
     followNotifications({ store, bridge, api: () => api });
     followQuit({ store, bridge, api: () => api?.local });
     followMemory({ store, bridge });

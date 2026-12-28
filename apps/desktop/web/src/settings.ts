@@ -29,6 +29,9 @@ export type Settings = {
   // off until the user turns it on, since macOS asks too
   notifications: NotifySettings;
   keepAwake: KeepAwake;
+  // Absent follows the fleet name. An explicitly empty field hides the flag.
+  dockInitials?: string;
+  dockColour?: string;
   // the board's first-launch toast, saying where every robot starts, has had its one showing
   boardToastShown: boolean;
   // the settings window as last dragged; none keeps SETTINGS_SIZE
@@ -133,6 +136,8 @@ export function readSettings(v: unknown): Settings {
     bindings: readBindings(o.bindings),
     notifications: readNotify(o.notifications),
     keepAwake: KEEP_AWAKE.find((k) => k === o.keepAwake) ?? DEFAULT_SETTINGS.keepAwake,
+    dockInitials: typeof o.dockInitials === 'string' && /^[A-Z0-9]{0,2}$/.test(o.dockInitials) ? o.dockInitials : undefined,
+    dockColour: typeof o.dockColour === 'string' && /^#[a-f0-9]{6}$/i.test(o.dockColour) ? o.dockColour.toLowerCase() : undefined,
     boardToastShown: o.boardToastShown === true,
     settingsSize: readSize(o.settingsSize),
   };

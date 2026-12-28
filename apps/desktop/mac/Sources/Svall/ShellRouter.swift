@@ -307,6 +307,8 @@ final class ShellRouter {
             Updates.shared.install()
         case .openFleet(let home, let quit):
             openFleet(home, quit: quit ?? false)
+        case .dockFlag(let initials, let colour):
+            DockFlag.apply(initials: initials, colour: colour)
         case .retitle:
             webView.window?.title = SvallHome.displayName
             awake.apply()

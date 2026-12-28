@@ -4,6 +4,7 @@ import path from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { MachineId } from '@svall/protocol';
+import { dockFlag, followDockFlag } from '../../src/dockFlag.js';
 import { fleet } from '../fixtures.js';
 import { bridge, call, freshStore, sent, shell, store } from './harness.js';
 
@@ -58,6 +59,40 @@ test('the fleet name saves on Enter and retitles the window, and a name that wil
   await waitFor(() => expect(sent).toContainEqual({ type: 'retitle' }));
   expect(call).toHaveBeenCalledWith('fleet.rename', { name: 'base' });
   expect(screen.queryByTestId('set-fleet-name-error')).toBeNull();
+});
+
+test('the unnamed private fleet starts without a flag and the first two nonempty parts supply initials', () => {
+  const { settings } = store.getState();
+  expect(dockFlag('/me/.svall', undefined, settings).initials).toBe('');
+  expect(dockFlag('/me/.svall-dev-work-server', undefined, settings).initials).toBe('WS');
+  expect(dockFlag('/me/.svall', 'work--2-west', settings).initials).toBe('W2');
+});
+
+test('the Dock follows the fleet name until overridden, including a blank flag, and can return to automatic', () => {
+  store.getState().setShell({ home: '/Users/ada/.svall-work', log: [], op: false });
+  const sheet = document.createElement('style');
+  sheet.textContent = fs.readFileSync(path.join(__dirname, '../../src/tokens.css'), 'utf8');
+  document.head.append(sheet);
+  followDockFlag(store, bridge);
+  render(<SettingsCard />);
+  show('fleet');
+  const field = screen.getByLabelText('Dock initials') as HTMLInputElement;
+  const flag = () => sent.filter((m) => m.type === 'dock.flag').at(-1);
+  expect(flag()).toEqual({ type: 'dock.flag', initials: 'W', colour: '#80dce2' });
+  act(() => store.getState().setFleet({ ...fleet(), name: 'work-server' }));
+  expect(field.value).toBe('WS');
+  fireEvent.click(screen.getByRole('button', { name: 'Apricot' }));
+  expect(flag()).toEqual({ type: 'dock.flag', initials: 'WS', colour: '#ffac71' });
+  fireEvent.change(field, { target: { value: 'z2' } });
+  fireEvent.change(screen.getByLabelText('Custom Dock colour'), { target: { value: '#001234' } });
+  act(() => store.getState().setFleet({ ...fleet(), name: 'north' }));
+  expect(field.value).toBe('Z2');
+  expect(flag()).toEqual({ type: 'dock.flag', initials: 'Z2', colour: '#001234' });
+  fireEvent.change(field, { target: { value: '' } });
+  expect(flag()?.initials).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Reset to automatic' }));
+  expect(flag()).toEqual({ type: 'dock.flag', initials: 'N', colour: '#80dce2' });
+  sheet.remove();
 });
 
 const checked = (id: string) => screen.getByTestId(id).getAttribute('aria-checked');
@@ -560,7 +595,7 @@ test('each pane is groups of rows under their names, and an action is a row with
   expect([denied.className, denied.firstChild!.textContent, denied.querySelector('b')!.firstChild!.textContent]).toEqual(['row', 'macOS', 'off for Svall']);
   expect(within(denied).getByTestId('set-notify-settings').textContent).toBe('Open System Settings');
   show('fleet');
-  expect(kickers()).toEqual(['Fleet', 'New robots', 'Scribe', 'Idle agents']);
+  expect(kickers()).toEqual(['Fleet', 'Dock flag', 'New robots', 'Scribe', 'Idle agents']);
   const permissions = screen.getByRole('switch', { name: 'Let robots run svall without asking' });
   expect(permissions.closest('.row')!.firstChild!.firstChild!.textContent).toBe('run svall without asking');
   show('updates');
