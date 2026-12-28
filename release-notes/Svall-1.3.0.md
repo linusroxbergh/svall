@@ -1,0 +1,8 @@
+- Choose Request handover to give a robot a fresh session. It keeps its workspace, open questions and pending reports.
+- Robots get a reminder at 60% context and decide when to hand over. Adjust the threshold or turn it off in Settings.
+- Give a robot the Leader crown to coordinate workers. Preview its instructions, add your own and set a limit on how many robots leaders can start.
+- See who’s working or blocked with `svall robot workers`. Completion reports now include a short summary.
+- Your instructions take priority over island and robot notes.
+- The private fleet now shows its initials in the Dock when you have multiple fleets.
+- Copying text from OpenCode on Linux now works after the updated tmux server starts.
+- If you run robots on another machine, update both machines.
