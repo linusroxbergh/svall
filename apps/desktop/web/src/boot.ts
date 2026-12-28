@@ -1,4 +1,4 @@
-import { loadMobileStatus, type Deps } from './actions.js';
+import { listFleets, loadMobileStatus, type Deps } from './actions.js';
 import { Api, ApiError, NOT_CONNECTED } from './api.js';
 import { followAwake } from './awake.js';
 import { connectionFromUrl, createBridge, type Bridge, type Connection } from './bridge.js';
@@ -15,6 +15,7 @@ import { followMenu } from './menu.js';
 import { followNotifications } from './notifications.js';
 import { followMemory, followQuit } from './quit.js';
 import { followResources, reloadResources } from './resources/load.js';
+import { directoryName } from './selectors.js';
 import { applyShow } from './show.js';
 import { applyZoom } from './settings.js';
 import { followFleet } from './store/fleet.js';
@@ -74,18 +75,25 @@ function createApp(): AppContext {
     // a launch that named no fleet offers the others, once, when there are any; svalld's list settles it, and so does
     // its refusal off the Mac, while a list that failed or went unanswered is asked again
     let offerFleets = window.__svallBare === true;
-    const offer = () => {
-      a.call('fleets.list', {}).then((r) => {
+    // An explicit launch of the private fleet needs the same count for its flag, without opening the picker.
+    let checkPrivate = bridge.present && !!window.__svallHome && directoryName(window.__svallHome) === 'private' && !window.__svallFleetName;
+    const checkFleets = () => {
+      listFleets({ api: a, store }).then((fleets) => {
         if (!offerFleets) return;
         offerFleets = false;
-        if (r.fleets.length > 1) store.getState().setFleetPicker('bare');
+        if (fleets.length > 1) store.getState().setFleetPicker('bare');
       }).catch((e: Error) => {
-        if (e instanceof ApiError && e.code === 'forbidden') offerFleets = false;
+        if (e instanceof ApiError && e.code === 'forbidden') { offerFleets = false; checkPrivate = false; }
         console.warn(`fleets.list: ${e.message}`);
       });
     };
     // the phone tab in the corner reads the mobile status, and `svall mobile` can change it while the page is offline
-    a.onOpen = () => { fleet.load(); loadMobileStatus({ api: a, store }); repoWatch?.resend(); if (offerFleets) offer(); };
+    a.onOpen = () => {
+      fleet.load();
+      loadMobileStatus({ api: a, store });
+      repoWatch?.resend();
+      if (offerFleets || (checkPrivate && !store.getState().fleet.name)) checkFleets();
+    };
     installKeyHandlers({ store, api: a, bridge, browser });
     if (bridge.present) followMenu({ store, api: a, bridge, browser });
     a.start();

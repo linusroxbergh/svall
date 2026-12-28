@@ -59,6 +59,8 @@ export type UiState = {
   // the picker of fleets: on a bare launch another fleet takes this window's place, from the keys it opens beside it;
   // new only makes one
   fleetPicker?: 'bare' | 'menu' | 'new';
+  // The Dock uses the last local listing even before the daemon connects.
+  multipleFleets: boolean;
   card?: string;
   // the card came to its robot from another's, as a walk through robots with it open does
   cardWalked: boolean;
@@ -138,6 +140,7 @@ export type UiActions = {
   setMoveSheet(ask?: MoveAsk): void;
   setDeletingIsland(id?: string): void;
   setDeletingColumn(id?: string): void;
+  setMultipleFleets(multiple: boolean): void;
   setFleetPicker(mode?: 'bare' | 'menu' | 'new'): void;
   termOpened(id: string, rect: Rect): void;
   termMoved(id: string, rect: Rect): void;
@@ -225,6 +228,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     cardWalked: false,
     cardSize: 'half',
     active: true,
+    multipleFleets: storage?.getMultipleFleets() ?? false,
     terminals: {},
     terminalErrors: {},
     webviews: {},
@@ -287,6 +291,11 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     setMoveSheet: (ask) => set({ moveSheet: ask }),
     setDeletingIsland: (id) => set({ deletingIsland: id }),
     setDeletingColumn: (id) => set({ deletingColumn: id }),
+    setMultipleFleets: (multipleFleets) => {
+      if (multipleFleets === get().multipleFleets) return;
+      storage?.setMultipleFleets(multipleFleets);
+      set({ multipleFleets });
+    },
     setFleetPicker: (mode) => set({ fleetPicker: mode }),
     toggleSideCard: (open) => set((s) => { const next = open ?? !s.sideCardOpen; return { sideCardOpen: next, sideCardCollapsed: !next }; }),
     termOpened: (id, rect) => set((s) => ({ terminals: { ...s.terminals, [id]: { id, rect } } })),

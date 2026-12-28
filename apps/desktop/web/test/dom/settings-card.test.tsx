@@ -68,6 +68,29 @@ test('the unnamed private fleet starts without a flag and the first two nonempty
   expect(dockFlag('/me/.svall', 'work--2-west', settings).initials).toBe('W2');
 });
 
+test('the private Dock initials are blank without a placeholder until there is another fleet', () => {
+  store.getState().setShell({ home: '/Users/ada/.svall', log: [], op: false });
+  followDockFlag(store, bridge);
+  render(<SettingsCard />);
+  show('fleet');
+  const field = screen.getByLabelText('Dock initials') as HTMLInputElement;
+  const initials = () => [field.value, sent.filter((m) => m.type === 'dock.flag').at(-1)?.initials];
+  expect(field.hasAttribute('placeholder')).toBe(false);
+  expect(initials()).toEqual(['', '']);
+  act(() => store.getState().setMultipleFleets(true));
+  expect(initials()).toEqual(['P', 'P']);
+  fireEvent.change(field, { target: { value: 'x' } });
+  act(() => store.getState().setMultipleFleets(false));
+  expect(initials()).toEqual(['X', 'X']);
+  fireEvent.change(field, { target: { value: '' } });
+  act(() => store.getState().setMultipleFleets(true));
+  expect(initials()).toEqual(['', '']);
+  fireEvent.click(screen.getByRole('button', { name: 'Reset to automatic' }));
+  expect(initials()).toEqual(['P', 'P']);
+  act(() => store.getState().setMultipleFleets(false));
+  expect(initials()).toEqual(['', '']);
+});
+
 test('the Dock follows the fleet name until overridden, including a blank flag, and can return to automatic', () => {
   store.getState().setShell({ home: '/Users/ada/.svall-work', log: [], op: false });
   const sheet = document.createElement('style');

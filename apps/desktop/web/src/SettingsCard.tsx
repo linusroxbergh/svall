@@ -178,20 +178,21 @@ function ScribeModel() {
 }
 
 function DockFlag() {
+  const multipleFleets = useApp((s) => s.multipleFleets);
   const home = useApp((s) => s.shell?.home ?? window.__svallHome);
   const name = useApp((s) => s.fleet.name);
   const settings = useApp((s) => s.settings);
   if (!home) return null;
-  const { initials, colour } = dockFlag(home, name, settings);
+  const { initials, colour } = dockFlag(home, name, settings, multipleFleets);
   const colours = flagColours();
   const custom = !colours.some((c) => c.value === colour);
   const automatic = settings.dockInitials === undefined && settings.dockColour === undefined;
   return (
-    <Group name="Dock flag" info={<Info id="dock-flag">On this Mac, the first two parts of the fleet name give the initials (work-server → WS). Enter up to two letters or digits, or clear the field to hide the flag.</Info>}
+    <Group name="Dock flag" info={<Info id="dock-flag">On this Mac, the first two parts of the fleet name give the initials (work-server → WS). With multiple fleets, the unnamed private fleet gets P. Enter up to two letters or digits, or clear the field to hide the flag.</Info>}
       end={<button className="btn ghost" disabled={automatic} onClick={() => set({ dockInitials: undefined, dockColour: undefined })}>Reset to automatic</button>}>
       <div className="row">
         <span>initials</span>
-        <b><input className="fld inline flag-initials" aria-label="Dock initials" {...AS_TYPED} maxLength={2} value={initials} placeholder="Off"
+        <b><input className="fld inline flag-initials" aria-label="Dock initials" {...AS_TYPED} maxLength={2} value={initials}
           // WebKit places a caret on mouseup, and maxLength would then refuse every key
           onFocus={(e) => e.currentTarget.select()} onMouseUp={(e) => { e.preventDefault(); e.currentTarget.select(); }}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}

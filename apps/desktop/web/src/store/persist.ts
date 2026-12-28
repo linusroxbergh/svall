@@ -41,6 +41,7 @@ export type AppStorage = {
   getView(): View | undefined; setView(v: View): void;
   getSidebarOpen(): boolean | undefined; setSidebarOpen(v: boolean): void;
   getSettings(): Settings | undefined; setSettings(v: Settings): void;
+  getMultipleFleets(): boolean; setMultipleFleets(v: boolean): void;
   getSavedBindings(): Bindings | undefined;
   getHalfCard(): HalfCard | undefined; setHalfCard(v: HalfCard): void;
   getResourceCols(): ResourceCols | undefined; setResourceCols(v: ResourceCols): void;
@@ -65,6 +66,7 @@ const TREE_KEY = 'svall.files.tree';
 export const COLUMN_SECTION = 'board.column.';
 const SECTIONS_KEY = 'svall.side.sections';
 const DRAFTS_KEY = 'svall.asks.drafts';
+const MULTIPLE_FLEETS_KEY = 'svall.multipleFleets';
 export const SETTINGS_KEY = 'svall.settings';
 // the first-run tour's step, or 'done'
 export const TOUR_KEY = 'svall.tour';
@@ -142,6 +144,8 @@ export function localAppStorage(fleet?: string): AppStorage | undefined {
       setAskDrafts: (v) => write(DRAFTS_KEY, JSON.stringify(v)),
       getSettings: () => { const raw = read(SETTINGS_KEY); if (raw === null) return undefined; try { return readSettings(JSON.parse(raw)); } catch { return undefined; } },
       setSettings: (v) => write(SETTINGS_KEY, JSON.stringify(v)),
+      getMultipleFleets: () => read(MULTIPLE_FLEETS_KEY) === 'true',
+      setMultipleFleets: (v) => write(MULTIPLE_FLEETS_KEY, String(v)),
       getSavedBindings: () => savedBindings(ls, own(SETTINGS_KEY)),
     };
   } catch {

@@ -93,6 +93,17 @@ test('a pick still starting when the picker is dismissed opens nothing, and the 
   expect((screen.getByTestId('fleet-new-name') as HTMLInputElement).value).toBe('');
 });
 
+test('creating the second fleet updates the private window as soon as it opens the new one', async () => {
+  call.mockImplementationOnce(async () => ({ fleets: [FLEETS[0]] }));
+  store.getState().setFleetPicker('menu');
+  render(<FleetPicker />);
+  await rows();
+  expect(store.getState().multipleFleets).toBe(false);
+  fireEvent.change(screen.getByTestId('fleet-new-name'), { target: { value: 'lab' } });
+  fireEvent.click(screen.getByTestId('fleet-new-create'));
+  await waitFor(() => expect(store.getState().multipleFleets).toBe(true));
+});
+
 test('a new fleet\'s name is checked as it is typed, then the fleet is made and opened', async () => {
   store.getState().setFleetPicker('menu');
   render(<FleetPicker />);

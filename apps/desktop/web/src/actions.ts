@@ -449,6 +449,13 @@ export const setModel = (d: ActionDeps, of: 'scribe' | 'home', agent: AgentKind,
   d.api.call('model.set', { of, agent, model }).catch(toast(d));
 };
 
+// The Dock counts all configured fleets on this Mac, including ones with no window open.
+export async function listFleets({ api, store }: ActionDeps) {
+  const { fleets } = await api.call('fleets.list', {});
+  store.getState().setMultipleFleets(fleets.length > 1);
+  return fleets;
+}
+
 // only the label changes, and the window title with it; a refusal is the caller's to show
 export const renameFleet = async (d: Pick<Deps, 'api' | 'bridge'>, name: string): Promise<void> => {
   await d.api.call('fleet.rename', { name });
