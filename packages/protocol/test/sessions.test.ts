@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TransferFile, robotOfKey, contextPctOf, emptyState, isNews, isPushStatus, secondKey, sessionsOf, shownAgent, type Agent, type Robot } from '../src/index.js';
+import { TransferFile, archiveProblem, robotOfKey, contextPctOf, emptyState, isNews, isPushStatus, secondKey, sessionsOf, shownAgent, type Agent, type Robot } from '../src/index.js';
 
 const agent = (status: Agent['status'], extra: Partial<Agent> = {}): Agent => ({ kind: 'claude', sessionId: 's', status, lastActivityAt: 0, ...extra });
 const robot = (id: string, extra: Partial<Robot> = {}): Robot =>
@@ -73,5 +73,32 @@ describe('carried session files', () => {
     expect(() => TransferFile.parse({ ...FILE, size: -1 })).toThrow();
     expect(() => TransferFile.parse({ type: 'symlink', path: 'a' })).toThrow();
     expect(() => TransferFile.parse({ ...FILE, type: 'fifo' })).toThrow();
+  });
+});
+
+describe('archiveProblem', () => {
+  const agent = { kind: 'claude', sessionId: 's', status: 'idle', lastActivityAt: 1, transcriptPath: '/log' };
+  const c = (extra: object = {}, own: object = {}) => ({ id: 'c_a', agent: { ...agent, ...own }, revive: { command: 'claude --resume s' }, ...extra }) as unknown as Robot;
+  const problem = (r: Robot, others: Record<string, Robot> = {}) => archiveProblem(r, { [r.id]: r, ...others });
+
+  it('takes a finished conversation, and none that cannot resume', () => {
+    for (const status of ['idle', 'done']) expect(problem(c({}, { status }))).toBeUndefined();
+    expect(problem(c({}, { transcriptPath: undefined }))).toContain('no resumable');
+    expect(problem(c({ revive: undefined }))).toContain('no resumable');
+  });
+
+  it.each([
+    { moving: { id: 'm' } }, { report: { to: 'c_b' } }, { inbox: [{}] }, { asks: { sent: { delivery: 'queued' } } },
+  ])('waits for %j', (extra) => { expect(problem(c(extra))).toContain('pending work'); });
+
+  it.each([
+    { status: 'working' }, { status: 'blocked' }, { background: true }, { monitors: ['m'] }, { subagents: ['s'] },
+  ])('waits for an agent with %j, in either terminal', (own) => {
+    expect(problem(c({}, own))).toContain('pending work');
+    expect(problem(c({ second: { agent: { ...agent, ...own } } }))).toContain('pending work');
+  });
+
+  it('waits for a report another robot owes it', () => {
+    expect(problem(c(), { c_b: { id: 'c_b', report: { to: 'c_a' } } as unknown as Robot })).toContain('report to this one');
   });
 });

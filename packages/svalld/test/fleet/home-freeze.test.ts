@@ -1264,7 +1264,7 @@ describe('the check', () => {
   it.each(WAYS)('%s: a fleet past what a way back can carry stays where it is, so none goes out and cannot come back', (_way, asked) => {
     expect(homeCheck(asked(MAX_CARRIED_KB, 1e9)).ok).toBe(true);
     expect(homeCheck(asked(MAX_CARRIED_KB + 1, 1e9))).toMatchObject({
-      ok: false, refusal: { reason: "The fleet's files are 180 MB; a move carries 180 MB", action: 'Remove what you no longer need from docs and retro', raw: '/x/docs\n/x/retro' },
+      ok: false, refusal: { reason: "The fleet's files are 180 MB; a move carries 180 MB", action: 'Delete archived robots you no longer need, or files from docs and retro', raw: '/x/archive\n/x/docs\n/x/retro' },
     });
     expect((MAX_CARRIED_KB * 1024 * 4) / 3).toBeLessThan(MAX_ARCHIVE);
   });

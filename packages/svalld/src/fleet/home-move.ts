@@ -33,7 +33,7 @@ const exec = promisify(execFile);
 
 /** The pairing pass travels with the fleet. Each machine keeps its own mobile-key so the new home can
  *  recognise the worker's Tailscale mapping even when its daemon starts on a different port. */
-const CARRIED = ['fleet.json', 'state.json', 'docs', 'agent-profiles', 'push.json', 'vapid.json', 'mobile-pass', 'mirror-consent.json', 'retro', 'journal/moves'] as const;
+const CARRIED = ['fleet.json', 'state.json', 'archive', 'docs', 'agent-profiles', 'push.json', 'vapid.json', 'mobile-pass', 'mirror-consent.json', 'retro', 'journal/moves'] as const;
 /** What a worker's fleet home holds that no home does; each goes aside with the files it replaces, and comes back with them. The mirror's record names what a push wrote, which a Copy must not read as its own, past the keys it copied. */
 const WORKER_ONLY = ['worker.json', 'phone.json', 'phone-fallbacks.json', 'journal/epoch', 'cache/mirror-state.json'] as const;
 const INSTALLED = [...CARRIED, 'workers.json', 'workers-owed.json'] as const;
@@ -257,8 +257,11 @@ function untaken(p: Paths, state: FleetState, me: MachineId): string[] {
 function repoRenames(state: FleetState, from: string, to: string): Map<string, string> {
   const renames = new Map<string, string>();
   if (from === to) return renames;
-  for (const r of Object.values(state.robots)) {
-    const root = homeRootOf(r, state.machines, from) ?? repoRootOf(r);
+  const archived = Object.values(state.archived ?? {}).map((a) => {
+    const there = a.machine && state.machines?.[a.machine]?.home;
+    return a.repoRoot && there ? relocate(a.repoRoot, { from: there, to: from }) : a.repoRoot;
+  });
+  for (const root of [...Object.values(state.robots).map((r) => homeRootOf(r, state.machines, from) ?? repoRootOf(r)), ...archived]) {
     if (!root) continue;
     const [was, now] = [repoSlug(root), repoSlug(relocate(root, { from, to }))];
     if (was !== now) renames.set(was, now);
@@ -286,7 +289,7 @@ function carryOwnDocs(d: AdoptDeps, docs: string, state: FleetState): void {
   const dir = path.join(d.paths.cache, 'docs');
   let synced: Record<string, string> = {};
   try { synced = JSON.parse(fs.readFileSync(d.paths.docsSynced, 'utf8')) as Record<string, string>; } catch { /* none taken yet */ }
-  const home = new HomeDocs(docs, silentLogger, () => state.machines?.[d.me]?.name ?? d.me, (id) => state.robots[id] !== undefined);
+  const home = new HomeDocs(docs, silentLogger, () => state.machines?.[d.me]?.name ?? d.me, (id) => state.robots[id] !== undefined || state.archived?.[id] !== undefined);
   const here = new Set(ownFiles(dir));
   for (const rel of here) {
     const bytes = fs.readFileSync(path.join(dir, rel));
@@ -331,7 +334,7 @@ function buildReady(d: AdoptDeps, id: HomeMoveId, m: HomeManifest, token: string
   const bad = held && untaken(p, held, d.me);
   if (bad?.length) throw new Error(`a change made here while the link was down (${bad.join(', ')}) has not reached the fleet; call this move off, and it goes home`);
   for (const r of Object.values(held?.robots ?? {})) {
-    if (r.machine !== d.me) continue;
+    if (r.machine !== d.me || state.archived?.[r.id]) continue;
     const ours = state.robots[r.id];
     state.robots[r.id] = ours ? withOwned(ours, r) : (() => { const { machine: _m, ...rest } = r; return rest as typeof r; })();
   }

@@ -253,3 +253,4 @@
   font-size: var(--text-md); line-height: var(--lh); color: var(--ink-2);
   background: var(--fill-1); border: 1px solid transparent; border-radius: var(--r-sm); padding: var(--sp-md) var(--sp-lg); }
 .side .sec[data-fit="false"] .cmd-text { flex: 1 1 auto; max-height: none; }
+.side > .acts .side-wide { grid-column: 1 / -1; }

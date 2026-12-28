@@ -46,6 +46,8 @@ export type UiState = {
   namingColumn?: string;
   missionPrompt: boolean;
   palette: boolean;
+  archiveOpen: boolean;
+  archivingRobot?: string;
   closingRobot?: string;
   // a working robot's sleep waits on the user's answer
   sleepingRobot?: string;
@@ -129,6 +131,8 @@ export type UiActions = {
   setNamingIsland(island: UiState['namingIsland']): void;
   setMissionPrompt(open: boolean): void;
   setPalette(open: boolean): void;
+  toggleArchive(open: boolean): void;
+  setArchivingRobot(id?: string): void;
   setClosingRobot(id?: string): void;
   setSleepingRobot(id?: string): void;
   setMoveSheet(ask?: MoveAsk): void;
@@ -211,6 +215,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     namingGeneration: 0,
     missionPrompt: false,
     palette: false,
+    archiveOpen: false,
     closingRobot: undefined,
     sleepingRobot: undefined,
     moveSheet: undefined,
@@ -258,15 +263,15 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
       storage?.setView(v);
       const s = get();
       // the shelf lies on the map and is mounted with it, so a view that leaves takes it along
-      set({ view: v, resourcesOpen: v === 'map' && s.resourcesOpen,
+      set({ archiveOpen: false, view: v, resourcesOpen: v === 'map' && s.resourcesOpen,
         ...(v === 'map' && s.view === 'board' && s.settings.autoArrange && { arrangeAsk: 'auto' as const }) });
     },
-    select: (id, card) => set((s) => ({ selectedId: id, selectedIslandId: undefined, sideCardOpen: (card ?? id !== undefined) && !s.sideCardCollapsed })),
-    selectIsland: (id) => set((s) => ({ selectedIslandId: id, selectedId: undefined, sideCardOpen: id !== undefined && !s.sideCardCollapsed })),
+    select: (id, card) => set((s) => ({ archiveOpen: false, selectedId: id, selectedIslandId: undefined, sideCardOpen: (card ?? id !== undefined) && !s.sideCardCollapsed })),
+    selectIsland: (id) => set((s) => ({ archiveOpen: false, selectedIslandId: id, selectedId: undefined, sideCardOpen: id !== undefined && !s.sideCardCollapsed })),
     // a robot's terminal is its card
     focus: (id) => {
       storage?.setFocus(id);
-      set((s) => ({ card: id, cardWalked: s.card === id ? s.cardWalked : s.card !== undefined, focusedId: id, selectedId: id, selectedIslandId: undefined }));
+      set((s) => ({ archiveOpen: false, card: id, cardWalked: s.card === id ? s.cardWalked : s.card !== undefined, focusedId: id, selectedId: id, selectedIslandId: undefined }));
     },
     setStarredRow: (id) => set({ starredRow: id }),
     closeCard: () => set({ card: undefined }),
@@ -275,6 +280,8 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     setNamingIsland: (island) => set((s) => ({ namingIsland: island, namingRobot: false, namingColumn: undefined, namingGeneration: s.namingGeneration + 1 })),
     setMissionPrompt: (open) => set({ missionPrompt: open }),
     setPalette: (open) => set({ palette: open }),
+    toggleArchive: (open) => set({ archiveOpen: open, ...(open && { card: undefined, resourcesOpen: false }) }),
+    setArchivingRobot: (id) => set({ archivingRobot: id }),
     setClosingRobot: (id) => set({ closingRobot: id }),
     setSleepingRobot: (id) => set({ sleepingRobot: id }),
     setMoveSheet: (ask) => set({ moveSheet: ask }),

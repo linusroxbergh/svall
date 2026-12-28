@@ -81,7 +81,7 @@ export function mergeSnapshot(store: Store, snap: Snapshot, me: MachineId, home?
   store.update((d) => {
     const held = home && d.machines?.[home.id];
     const incoming = structuredClone(snap.state);
-    const robots = Object.fromEntries(Object.entries(d.robots).filter(([, r]) => r.machine === me));
+    const robots = Object.fromEntries(Object.entries(d.robots).filter(([id, r]) => r.machine === me && !incoming.archived?.[id]));
     for (const [id, r] of Object.entries(incoming.robots)) {
       const held = d.robots[id];
       robots[id] = held?.machine === me && r.machine === me && generation(held) === generation(r) ? withOwned(r, held) : r;

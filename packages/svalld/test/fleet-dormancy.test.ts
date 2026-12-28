@@ -415,6 +415,20 @@ runIf('Fleet dormancy', () => {
       }).then((x) => { procsRef.list = x.procs; ended.kills = 0; ended.waits = 0; ended.gate = Promise.resolve(); reading.hold = Promise.resolve(); return x; });
     };
     const procsRef: { list: Proc[] } = { list: [] };
+    it('archives a resting agent, closes its window and restores the same session asleep', async () => {
+      const b = await sleepBoot();
+      const { c, transcriptPath } = await withAgent(b);
+      fs.writeFileSync(transcriptPath, JSON.stringify({ type: 'assistant', message: { content: 'Try the compact layout.' } }) + '\n');
+      await b.fleet.archiveRobot(c.id);
+      expect(await b.tmux.hasWindow(c.tmux!.windowId)).toBe(false);
+      expect(b.store.state.robots[c.id]).toBeUndefined();
+      const ref = b.store.state.archived![c.id];
+      const restored = await b.fleet.archive.restore(ref);
+      expect(restored.id).toBe(c.id);
+      expect(restored.tmux).toBeUndefined();
+      expect(restored.revive).toEqual({ command: `claude --resume ${SID}` });
+    });
+
     it('puts a working robot to sleep without marking it interrupted', async () => {
       const b = await sleepBoot();
       const { c } = await withAgent(b);

@@ -3,7 +3,8 @@ import { app } from './boot.js';
 import { Board } from './Board.js';
 import { revealFile, shim } from './bridge.js';
 import { CommandPalette } from './CommandPalette.js';
-import { ConfirmClose, ConfirmDeleteColumn, ConfirmDeleteIsland, ConfirmSleep } from './Confirm.js';
+import { Archive } from './Archive.js';
+import { ConfirmArchive, ConfirmClose, ConfirmDeleteColumn, ConfirmDeleteIsland, ConfirmSleep } from './Confirm.js';
 import { ContextMenu } from './ContextMenu.js';
 import { FeedbackPopover } from './FeedbackPanel.js';
 import { connectDiagnostics } from './feedback.js';
@@ -48,6 +49,7 @@ function Screen() {
   const status = useApp((s) => s.status);
   const configErrors = useApp((s) => s.configErrors);
   const shell = useApp((s) => s.shell);
+  const archive = useApp((s) => s.archiveOpen);
   const view = useApp((s) => s.view);
   const sideCardOpen = useApp((s) => s.sideCardOpen);
   const sidebarOpen = useApp((s) => s.sidebarOpen);
@@ -96,28 +98,31 @@ function Screen() {
         </div>
       )}
       <div className="main">
-        {sidebarOpen && <Sidebar />}
-        {sidebarOpen && <SideGrip side="sidebar" />}
-        {!sidebarOpen && (
-          <button className="sb-show" data-testid="sidebar-show" data-tip="Show the islands" aria-label="Show the islands"
-            onClick={() => app.store.getState().toggleSidebar(true)}><Caret dir="right" /></button>
-        )}
-        {view === 'map' ? <Map /> : <Board />}
-        {sideCardOpen && <SideGrip side="card" />}
-        {sideCardOpen && <Collapse />}
-        {sideCardOpen && selectedId && <SideCard id={selectedId} />}
-        {sideCardOpen && !selectedId && selectedIslandId && <IslandCard id={selectedIslandId} />}
-        {sideCardOpen && !selectedId && !selectedIslandId && <FleetSummary />}
+        {archive ? <Archive /> : <>
+          {sidebarOpen && <Sidebar />}
+          {sidebarOpen && <SideGrip side="sidebar" />}
+          {!sidebarOpen && (
+            <button className="sb-show" data-testid="sidebar-show" data-tip="Show the islands" aria-label="Show the islands"
+              onClick={() => app.store.getState().toggleSidebar(true)}><Caret dir="right" /></button>
+          )}
+          {view === 'map' ? <Map /> : <Board />}
+          {sideCardOpen && <SideGrip side="card" />}
+          {sideCardOpen && <Collapse />}
+          {sideCardOpen && selectedId && <SideCard id={selectedId} />}
+          {sideCardOpen && !selectedId && selectedIslandId && <IslandCard id={selectedIslandId} />}
+          {sideCardOpen && !selectedId && !selectedIslandId && <FleetSummary />}
+          {!sideCardOpen && (
+            <button className="side-show" data-testid="side-show" data-tip={keyTip('Show the side card', 'toggleSideCard', bindings)}
+              aria-label="Show the side card" onClick={() => app.store.getState().toggleSideCard(true)}><Caret dir="left" /></button>
+          )}
+        </>}
         <UtilityDock />
         {settingsOpen && <SettingsCard />}
-        {!sideCardOpen && (
-          <button className="side-show" data-testid="side-show" data-tip={keyTip('Show the side card', 'toggleSideCard', bindings)}
-            aria-label="Show the side card" onClick={() => app.store.getState().toggleSideCard(true)}><Caret dir="left" /></button>
-        )}
       </div>
       <CreationDialog />
       <MissionPrompt />
       <CommandPalette />
+      <ConfirmArchive />
       <ConfirmClose />
       <ConfirmSleep />
       <ConfirmDeleteIsland />

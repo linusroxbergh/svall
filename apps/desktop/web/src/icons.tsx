@@ -8,6 +8,9 @@ type Grid = 10 | 12 | 24;
 const WEIGHT: Record<Grid, number> = { 10: 1.6, 12: 1.25, 24: 1.6 };
 const SIZE: Record<Grid, IconSize> = { 10: 'xs', 12: 'sm', 24: 'md' };
 
+export const ArchiveBox = ({ size }: Props) => <Svg grid={24} size={size}><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></Svg>;
+export const Isles = ({ size }: Props) => <Svg grid={24} size={size}><path d="M2 16q3-4 6-4l3-4h3l3 4 3 2 2 2M2 19q2-2 5 0t5 0 5 0 5 0M8 12 6 5 3 8m3-3 4 1" /></Svg>;
+
 type Props = { size?: IconSize };
 
 function Svg({ grid, size, fill, className, dir, children }: Props & { grid: Grid; fill?: boolean; className?: string; dir?: string; children: ReactNode }) {

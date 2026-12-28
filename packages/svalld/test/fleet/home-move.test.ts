@@ -936,10 +936,14 @@ describe('adopting', () => {
       s.robots.here.cwd = '/Users/ada/hproj';
       fs.writeFileSync(w.mac.paths.state, JSON.stringify(s));
       w.studio.daemon.held!.robots.placed.cwd = '/home/ada/proj';
-      for (const root of ['/Users/ada/proj', '/Users/ada/hproj']) {
+      for (const root of ['/Users/ada/proj', '/Users/ada/hproj', '/Users/ada/old']) {
         fs.mkdirSync(path.join(w.mac.paths.docs, 'repos', repoSlug(root)), { recursive: true });
         fs.writeFileSync(path.join(w.mac.paths.docs, 'repos', repoSlug(root), 'n.md'), root);
       }
+      const gone = { kind: 'claude', files: 0, summary: '', source: 'note', at: 1, name: 'old', portrait: 'fox', origin: { id: 'i', name: 'i' }, key: '33333333-3333-4333-8333-333333333333' };
+      Object.assign(s, { archived: { c_old: { ...gone, id: 'c_old', repoRoot: '/Users/ada/old' }, c_held: { ...gone, id: 'c_held', machine: STUDIO } } });
+      w.studio.daemon.held!.robots.c_held = robot('c_held', STUDIO, 1);
+      fs.writeFileSync(w.mac.paths.state, JSON.stringify(s));
       const manifest: HomeManifest = w.manifest;
       const packed = await packFleet(w.mac.paths, manifest);
       await w.mac.daemon.start();
@@ -950,6 +954,10 @@ describe('adopting', () => {
       expect(fs.readFileSync(path.join(repos, repoSlug('/home/ada/proj'), 'n.md'), 'utf8')).toBe('/Users/ada/proj');
       expect(fs.readFileSync(path.join(repos, repoSlug('/home/ada/proj'), 'mine.md'), 'utf8')).toBe('written on the worker');
       expect(fs.readFileSync(path.join(repos, repoSlug('/home/ada/hproj'), 'n.md'), 'utf8')).toBe('/Users/ada/hproj');
+      expect(fs.readFileSync(path.join(repos, repoSlug('/home/ada/old'), 'n.md'), 'utf8')).toBe('/Users/ada/old');
+      expect(stateOf(w.studio).robots.c_held).toBeUndefined();
+      expect(stateOf(w.studio).archived?.c_held.machine).toBeUndefined();
+      expect(stateOf(w.studio).archived?.c_old.machine).toBe(MAC);
       expect(fs.existsSync(path.join(repos, repoSlug('/Users/ada/proj')))).toBe(false);
     });
   });
@@ -1134,7 +1142,7 @@ describe('a crash at each boundary of the adopt', () => {
         expect(stateOf(w.studio).machines?.[MAC]?.snapshot?.version).toBe(7);
         return true;
       });
-      expect(files).toBe(15);
+      expect(files).toBe(16);
     }, 120_000);
 
     it('at every file, on a worker going by an id of its own: the folder holds the fleet the asker marked for, so its ask reaches the status that restores it', async () => {
@@ -1146,7 +1154,7 @@ describe('a crash at each boundary of the adopt', () => {
         expect(fleet).toBe(FLEET);
         return true;
       });
-      expect(files).toBe(15);
+      expect(files).toBe(16);
     }, 120_000);
 
     it('at every file: a start alone restores it', async () => {
@@ -1159,7 +1167,7 @@ describe('a crash at each boundary of the adopt', () => {
         expect(fs.readFileSync(w.studio.paths.epoch, 'utf8')).toBe('e1\n');
         return true;
       });
-      expect(files).toBe(15);
+      expect(files).toBe(16);
     }, 120_000);
   });
 
@@ -1209,7 +1217,7 @@ describe('a crash at each boundary of the adopt', () => {
       expect(fs.readFileSync(w.studio.paths.phone, 'utf8')).toContain('serving');
       return true;
     });
-    expect(files).toBe(15);
+    expect(files).toBe(16);
   }, 120_000);
 
   it('a crash between two files replaced, up to the last, comes back with the worker\'s own', async () => {
@@ -1226,7 +1234,7 @@ describe('a crash at each boundary of the adopt', () => {
       expect(fs.readFileSync(w.studio.paths.phone, 'utf8')).toContain('serving');
       return true;
     });
-    expect(files).toBe(12);
+    expect(files).toBe(13);
   }, 120_000);
 });
 

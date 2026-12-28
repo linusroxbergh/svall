@@ -13,6 +13,16 @@ export const robotOfKey = (key: string): string => (key.endsWith(SECOND) ? key.s
 
 export const isPushStatus = (s: AgentStatus | undefined): s is PushStatus => (PUSH_STATUSES as readonly string[]).includes(s ?? '');
 
+/** The same guard in the menu, on the home, and just before a worker ends the live agent. */
+export function archiveProblem(c: Robot, robots: Record<string, Robot>): string | undefined {
+  if (!c.agent?.transcriptPath || (!c.tmux && !c.revive?.command)) return 'This robot has no resumable conversation.';
+  if (Object.values(robots).some(r => r.report?.to === c.id)) return 'Another robot still has to report to this one.';
+  if (c.moving || c.report || c.inbox?.length || c.asks?.sent?.delivery === 'queued'
+    || [c, c.second].some(t => t?.agent && (t.agent.status === 'working' || t.agent.status === 'blocked'
+      || t.agent.background || t.agent.monitors?.length || t.agent.subagents?.length)))
+    return 'Archive a finished or idle conversation after pending work has settled.';
+}
+
 // one agent session: a robot's main terminal, or its second one, keyed as above; held, its agent shows the question robot
 // messages waiting on the user ask
 export type Session = { key: string; robotId: string; term?: 2; agent?: Agent; unread: boolean; held?: true };

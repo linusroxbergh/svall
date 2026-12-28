@@ -166,8 +166,8 @@ Settings → Machines moves a fleet's home to a worker with **Make studio this f
 back to this Mac…**. From a terminal: `svall fleet home` says where it runs, `svall fleet home set studio` moves it there and
 `svall fleet home set local` brings it back.
 
-A move carries the fleet's islands, notes, settings, phone pairing and push keys, and no robot: each runs where it ran and its
-tmux is never touched. Mission control's robots run on the home, so they move first, each with a robot's own move. The check
+A move carries the fleet's islands, notes, settings, archived conversations, phone pairing and push keys.
+Each robot keeps its terminal on the machine where it ran. Mission control's robots run on the home, so they move first, each with a robot's own move. The check
 names one at work before anything moves, with **Interrupt it now** ticked, as a robot's move sheet does: what it runs is
 interrupted at once as it moves. Untick it and the move does not start while that robot is at work. From a terminal,
 `svall fleet home set` refuses one at work unless `--interrupt-after` says when to interrupt it, 0 at once. The move pauses the home, copies the fleet, has the other machine take over, has the old home join it as a worker, and reconnects the
@@ -181,10 +181,12 @@ What a fleet may use of a Linux machine, its [limits](setup.md#limits), is that 
 
 A move refuses until it can go through: the other machine linked, on the same release, with Tailscale running and signed in on
 both ("Tailscale is not running on studio", "Tailscale on this Mac is signed out", "studio has no Tailscale"), its clock within 5
-minutes and room for three copies of the fleet's files; those files under 180 MB, the most a move carries either way ("the
-fleet's files are 210 MB; a move carries 180 MB", with what you no longer need in docs and retro to remove); no
-worker being enrolled ("a worker is being enrolled"); no robot moving, and no other worker but a Linux one with an ssh route, which goes with the fleet: remove any other, and after the move
-add it again from the new home, or join from it with `svall fleet join` if it is a Mac. A path in `fleet.json` under the old home's
+minutes and room for three copies of the fleet's files. The fleet can carry up to 180 MB in either direction.
+If it is too large, you can remove conversations you no longer need using **Delete from archive**, or remove
+unneeded files from docs and retro.
+
+Finish any worker enrollment or robot move first. Only Linux workers with an ssh route can move with the fleet.
+Remove any other worker and add it again from the new home after the move, or join from it with `svall fleet join` if it is a Mac. A path in `fleet.json` under the old home's
 account goes in as `~/…`, and the sheet says which of those the new home does not have yet. Mission control's folder is the
 exception when it is the fleet's own, `home` in the fleet's folder (`~/.svall/home`, `~/.svall-<fleet>/home` for a named fleet):
 it becomes the fleet's own folder on the new home, made there when mission control's robots go ahead, which work there from then

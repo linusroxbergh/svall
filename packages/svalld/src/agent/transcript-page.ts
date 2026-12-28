@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { ApiError, type Agent, type ParsedParams, type Result } from '@svall/protocol';
 import { MAX_PROMPT } from '../hooks/receiver.js';
 import { Invalid } from '../errors.js';
@@ -61,6 +62,9 @@ async function* items(source: Source, a: Session, end: number, stop: number, mes
   yield* flush();
 }
 
+// tools whose path is a folder to look in
+const SEARCHES = /^(?:grep|glob|ls|list)\b/i;
+
 // A hook can beat the log. Compare the original prompt before expanding launch files or redacting its text.
 async function latest(a: Session, p: Request, tasks: string, logged: Item | undefined, gap: boolean): Promise<Found> {
   const hook = a.lastPrompt;
@@ -118,8 +122,9 @@ async function read(source: Source, a: Session, tasks: string, p: Request): Prom
   const lines: string[] = [];
   let remaining = p.chars;
   const detail = page?.detail ?? 'messages';
+  const archive: Page['archive'] = page?.archive ? { entries: [], files: [] } : undefined;
   const stop = wantUser ? 0 : low.block === undefined ? low.byte : low.byte - 1;
-  for await (const item of items(source, a, wantUser ? source.size : high.byte, stop, detail === 'messages', warnings)) {
+  for await (const item of items(source, a, wantUser ? source.size : high.byte, stop, !archive && detail === 'messages', warnings)) {
     const { byte, block, entry: e, at } = item;
     const found = wantUser && !user && e.role === 'USER';
     if (found) user = await latest(a, p, tasks, item, warnings.has('malformed_record'));
@@ -132,6 +137,14 @@ async function read(source: Source, a: Session, tasks: string, p: Request): Prom
     const lower = byte === low.byte && block === low.block;
     if (upper && !high.split) continue;
     const tool = e.role === 'TOOL' || e.role === 'RESULT';
+    if (archive && e.role === 'TOOL' && !SEARCHES.test(e.label ?? '') && archive.files.length < 128) {
+      // Only explicit path arguments and patch headers. Never follow a path supplied by a transcript.
+      for (const m of e.body.matchAll(/"(?:file_path|filePath|notebook_path|path)"\s*:\s*"([^"\n]{1,1024})"|\*\*\* (?:Add|Update|Delete) File: ([^\n\\]{1,1024})/g)) {
+        const file = clean(m[1] ?? m[2]).trim();
+        if (file && !archive.files.includes(file)) archive.files.push(file);
+        if (archive.files.length === 128) break;
+      }
+    }
     if ((tool && detail === 'messages') || (e.role === 'NOTICE' && detail !== 'full')) continue;
     // The previous complete entry belongs entirely to the next page. Avoid
     // sanitizing a large result twice when this page is already full.
@@ -144,7 +157,7 @@ async function read(source: Source, a: Session, tasks: string, p: Request): Prom
     let body = clean(expanded ?? '[launch task unavailable]');
     if (tool && detail === 'tools') body = preview(body, e.role === 'TOOL' ? 500 : 240);
     if (e.clipped) body += ' [source clipped]';
-    body = body.replaceAll('\n', '\n  ');
+    if (!archive) body = body.replaceAll('\n', '\n  ');
     if (!body) body = '(empty)';
     const from = lower ? offset(low, body, detail, warnings, 0) : 0;
     const to = upper ? offset(high, body, detail, warnings, body.length) : body.length;
@@ -163,6 +176,9 @@ async function read(source: Source, a: Session, tasks: string, p: Request): Prom
       }
       if (part.skipped) start = { byte, block, split: { offset: from + part.skipped, detail, body: digest(body) } };
       if (found && user?.meta.source === 'log' && !part.fragment && !user.meta.truncated) user.meta.inPage = true;
+      if (archive && (e.role === 'USER' || e.role === 'ROBOT' || e.role === 'AGENT')) {
+        archive.entries.push({ role: e.role, at: time, text: body.slice(from + part.skipped, to), ...(p.term && { second: true }) });
+      }
       lines.push(part.text);
       remaining -= length(part.text);
     }
@@ -173,7 +189,8 @@ async function read(source: Source, a: Session, tasks: string, p: Request): Prom
   if (user?.meta.source === 'hook') warnings.add('pending_input');
   const first = await source.token(start ?? low);
   return {
-    text: lines.reverse().join(''), start: first, end: await source.token(high), before: start ? first : null,
+    ...(archive && { archive }),
+    text: archive ? '' : lines.reverse().join(''), start: first, end: await source.token(high), before: start ? first : null,
     ...(user && { latestUser: user.text || null, latestUserMeta: user.meta }),
     ...(fragment && { fragment }), ...(warnings.size && { partial: true as const, warnings: [...warnings] }),
   };
@@ -192,6 +209,8 @@ export async function readTranscriptPage(a: Session, tasks: string, p: Request, 
   } else active++;
   try {
     stop.throwIfAborted();
+    // an agent never prompted in the second terminal has written no transcript
+    if (p.view === 'page' && p.archive && p.term && a.transcriptPath && !existsSync(a.transcriptPath)) a = { ...a, transcriptPath: undefined };
     const source = await snapshot(a.transcriptPath, JSON.stringify([p.id, p.term, a.kind, a.sessionId]), stop);
     try { return await read(source, { ...a }, tasks, p); }
     finally { await source.close(); }

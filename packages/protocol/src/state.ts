@@ -219,6 +219,7 @@ export const Robot = TerminalSlot.extend({
   cell: Cell,
   name: z.string(),
   note: z.string(),
+  archiveSummary: z.string().optional(), // a hand-edited summary survives a restore and the next archive
   // set by a person's edit; absent, the scribe may rewrite it
   noteSource: z.literal('manual').optional(),
   portrait: Portrait,
@@ -286,12 +287,21 @@ export type RetroStage = z.infer<typeof RetroStage>;
 /** The state.json schema this release reads and writes, which a worker's link has to share with its home. */
 export const STATE_SCHEMA_VERSION = 12;
 
+// Only the index travels in fleet snapshots. The home keeps the private transcript and resume data.
+export const Archived = Robot.pick({ id: true, name: true, figure: true, portrait: true, machine: true, agentProfile: true }).extend({
+  key: z.string().uuid(), at: z.number(), origin: z.object({ id: z.string(), name: z.string() }),
+  kind: AgentKind, files: z.number(), summary: z.string(), source: z.enum(['note', 'scribe', 'manual']),
+  repoRoot: z.string().optional(), // as its machine names it
+});
+export type Archived = z.infer<typeof Archived>;
+
 export const FleetState = z.object({
   version: z.literal(STATE_SCHEMA_VERSION),
   // the name fleet.json gives the fleet; absent, its directory names it
   name: z.string().optional(),
   islands: z.record(z.string(), Island),
   robots: z.record(z.string(), Robot),
+  archived: z.record(z.string(), Archived).optional(),
   machines: z.record(MachineId, MachineLink).optional(),
   home: Home.prefault({}),
   defaultCwd: z.string().default(DEFAULT_CWD),

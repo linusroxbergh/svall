@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Robot } from '@svall/protocol';
 import { dispatch } from '../../src/api/methods.js';
 import { makeHome } from '../helpers.js';
@@ -54,6 +54,18 @@ describe('reconciling a worker on reconnect', () => {
     // the next snapshot gives the worker the dormant record of the robot it lost
     await until(() => { if (w.worker.store.state.robots.c_lost?.revive === undefined) throw new Error('no snapshot yet'); });
     expect(w.worker.store.state.robots.c_lost.tmux).toBeUndefined();
+  });
+
+  it('a robot archived on the home keeps its files on a worker that still holds it', async () => {
+    const old = placed({ id: 'c_old' });
+    const w = world({
+      home: { archived: { c_old: { id: 'c_old', key: '33333333-3333-4333-8333-333333333333', name: 'old', portrait: 'fox', machine: W, at: 1, origin: { id: 'i', name: 'i' }, kind: 'claude', files: 0, summary: '', source: 'note' } } },
+      worker: { robots: { c_old: old } },
+    });
+    const close = vi.spyOn(w.worker.fleet, 'closeRobot');
+    await w.link();
+    await until(() => expect(w.worker.store.state.robots.c_old).toBeUndefined());
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('robots started on a worker while linked are checked for a shared branch as their repo is reported, and not again at its next reconnect', async () => {

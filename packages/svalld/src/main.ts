@@ -246,7 +246,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   let answer: ((method: string, params: unknown, caller: MachineId) => Promise<unknown>) | undefined;
   // rises across restarts, so no worker holds a version newer than the home's next
   let version = Date.now();
-  const homeDocs = worker ? undefined : new HomeDocs(paths.docs, log, (m) => store.state.machines?.[m]?.name ?? m, (id) => Object.hasOwn(store.state.robots, id));
+  const homeDocs = worker ? undefined : new HomeDocs(paths.docs, log, (m) => store.state.machines?.[m]?.name ?? m, (id) => Object.hasOwn(store.state.robots, id) || !!store.state.archived?.[id]);
   // what a worker did while this Mac slept, applied once each
   const replay = worker ? undefined : new Replay({ store, paths, log, synced: (m): boolean => links?.for(m)?.synced === true, homedir: os.homedir() });
   // the home's agent configuration, which each worker takes

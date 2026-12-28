@@ -48,6 +48,7 @@ export function heldAsHome(paths: Paths, me: string): string | undefined {
   const count = (n: number, what: string): string[] => (n ? [`${n} ${what}${n === 1 ? '' : 's'}`] : []);
   const held = [
     ...count(Object.values(state?.robots ?? {}).filter((r) => r.machine !== me).length, 'robot'),
+    ...count(Object.keys(state?.archived ?? {}).length, 'archived robot'),
     ...count(islands.length, 'island'),
     ...count(listDocs(fleetDir(paths.docs)).length, 'fleet note'),
     ...count(repoNotes(paths), 'repo note'),

@@ -171,7 +171,13 @@ const handlers: Handlers = {
     if (move) await placement?.retry(move).catch(() => {});
     return {};
   },
-  'robot.sleep': async (p, { fleet }) => { await fleet.sleepRobot(p.id); return {}; },
+  'robot.archive': async (p, { fleet, signal }) => { await fleet.archiveRobot(p.id, signal); return {}; },
+  'robot.archiveRead': (p, { fleet }) => fleet.archive.read(p),
+  'robot.archiveSearch': (p, { fleet, signal }) => fleet.archive.search(p.query, signal),
+  'robot.archiveEdit': (p, { fleet }) => { fleet.archive.edit(p); return {}; },
+  'robot.archiveDelete': async (p, { fleet }) => { await fleet.deleteArchived(p); return {}; },
+  'robot.restore': (p, { fleet }) => fleet.archive.restore(p),
+  'robot.sleep': async (p, { fleet }) => { await fleet.sleepRobot(p.id, p.archiving); return {}; },
   'robot.revive': (p, { fleet }) => fleet.reviveRobot(p.id),
   'robot.fresh': (p, { fleet }) => fleet.startFresh(p.id, p.term),
   // `unread` is the machine's the robot runs on
@@ -517,6 +523,7 @@ const STAGED = new Set<MethodName>(['drop.part', 'robot.drop']);
 // a worker answers a read of the fleet, or of a robot placed on it, from its mirror; any other call is its home's
 function homeAnswers(ctx: Ctx, method: MethodName, params: unknown): boolean {
   if (!ctx.router?.onWorker || STAGED.has(method)) return false;
+  if (method === 'robot.archiveRead' || method === 'robot.archiveSearch') return true;
   const id = (params as { id?: unknown }).id;
   const { robots } = ctx.store.state;
   if (LOCAL.has(method) && typeof id === 'string' && Object.hasOwn(robots, id) && ctx.router.runsHere(robots[id])) return false;

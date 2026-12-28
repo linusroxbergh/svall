@@ -464,7 +464,7 @@ export function homeCheck(i: HomeCheckInput): Result<'fleet.homeCheck'> {
   if (i.linked && from.fleetKb === undefined) fail(`${This(i.back ?? 'this machine')} cannot tell what the fleet's files come to`, `check that everything in ${from.fleetHome} can be read`);
   const fleetKb = from.fleetKb ?? 0;
   if (fleetKb > MAX_CARRIED_KB) {
-    fail(`The fleet's files are ${mb(fleetKb)} MB; a move carries ${mb(MAX_CARRIED_KB)} MB`, 'remove what you no longer need from docs and retro', { raw: `${from.fleetHome}/docs\n${from.fleetHome}/retro` });
+    fail(`The fleet's files are ${mb(fleetKb)} MB; a move carries ${mb(MAX_CARRIED_KB)} MB`, 'delete archived robots you no longer need, or files from docs and retro', { raw: `${from.fleetHome}/archive\n${from.fleetHome}/docs\n${from.fleetHome}/retro` });
   }
   const needKb = COPIES_TAKEN * fleetKb + SPARE_KB;
   if (to.freeKb !== undefined && to.freeKb < needKb) fail(`${This(goesTo)} has ${Math.floor(to.freeKb / 1024)} MB free, and taking the fleet takes ${mb(needKb)} MB`, i.back ? 'free some space here' : 'free some space there');

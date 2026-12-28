@@ -1,6 +1,10 @@
 .sb { position: relative; width: var(--sb-w); flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--surface-2); border-right: 1px solid var(--line-soft); }
-.sb-head { display: flex; align-items: center; gap: var(--sp-sm); padding: var(--sp-xl) var(--sp-xl) var(--sp-md); }
-.sb-add { width: auto; height: var(--ctl-xs); margin: calc(-1 * var(--sp-2xs)) 0 calc(-1 * var(--sp-2xs)) auto; padding: 0 var(--sp-sm); font-size: var(--text-sm); font-weight: var(--w-medium); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.sb-head { display: flex; align-items: center; gap: var(--sp-sm); padding: var(--sp-md) var(--sp-xl) var(--sp-2xs); height: calc(var(--ctl-md) + var(--sp-lg)); flex: none; }
+.sb-switch { width: auto; margin-left: auto; padding-inline: var(--sp-sm); font-size: var(--text-sm); font-weight: var(--w-medium);
+  letter-spacing: 0; text-transform: none; color: color-mix(in srgb, var(--ink-cool) 88%, var(--surface-2)); }
+.sb-switch:focus-visible { color: var(--ink); background: var(--fill-2); }
+.sb-divider { height: var(--text-md); width: 1px; background: var(--line); }
+.sb-add { width: auto; margin-right: calc(-1 * var(--sp-sm)); padding-inline: var(--sp-sm); color: var(--ink-2); }
 /* an edge tab: a lip that opens into a button under the pointer, narrow enough to sit in the padding beside it */
 .sb-collapse, .sb-show, .side-collapse, .side-show, .ide-hide, .ide-show { position: absolute; top: 50%; z-index: calc(var(--z-furniture) + 1); transform: translateY(-50%);
   width: var(--edge-lip-w); height: 52px; padding: 0; border: 1px solid transparent; background: none; font-size: var(--text-md); line-height: 1; color: transparent; }

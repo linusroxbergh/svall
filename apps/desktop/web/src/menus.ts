@@ -1,4 +1,4 @@
-import { columnOf } from '@svall/protocol';
+import { archiveProblem, columnOf } from '@svall/protocol';
 import { deleteEmptyColumn, placeNow, placeRobot, releaseRobot, setPlacing, setStar } from './actions.js';
 import { app, deps } from './boot.js';
 import { revealPath } from './ide/files.js';
@@ -28,11 +28,18 @@ const starEntry = (id: string): MenuEntry => {
   const starred = app.store.getState().fleet.robots[id]?.star !== undefined;
   return guarded(id, { title: starred ? 'Unstar' : 'Star', run: () => setStar(deps(), id, !starred) });
 };
+const archiveEntry = (id: string): MenuEntry[] => {
+  const { robots } = app.store.getState().fleet;
+  const c = robots[id];
+  if (!c?.agent?.transcriptPath) return [];
+  const tip = archiveProblem(c, robots);
+  return [guarded(id, { title: 'Archive', tip, run: tip ? undefined : () => app.store.getState().setArchivingRobot(id) })];
+};
 const deleteEntry = (id: string): MenuEntry => guarded(id, { title: 'Delete', danger: true, run: () => app.store.getState().setClosingRobot(id) });
 
 // the right-click menus the sidebar and the map share; Delete only asks, and the confirmation does the deleting
 export const robotMenu = (e: Press, id: string, rename?: () => void): void =>
-  showMenu(e, [openEntry(id), ...renameEntry(rename).map((r) => guarded(id, r)), starEntry(id), deleteEntry(id)]);
+  showMenu(e, [openEntry(id), ...renameEntry(rename).map((r) => guarded(id, r)), starEntry(id), ...archiveEntry(id), deleteEntry(id)]);
 
 // the board's adds the columns to move the robot to and a hand move to hand back to the scribe
 export const boardRobotMenu = (e: Press, id: string, rename: () => void): void => {
@@ -46,7 +53,7 @@ export const boardRobotMenu = (e: Press, id: string, rename: () => void): void =
     starEntry(id),
     guarded(id, { title: 'Move to', items: f.columns.map((k) => ({ title: k.name, checked: k.id === here, run: () => { if (k.id !== here) void placeRobot(deps(), id, k.id); } })) }),
     guarded(id, { title: 'Let the scribe place it', run: c.columnSource === 'manual' ? () => releaseRobot(deps(), id) : undefined }),
-    deleteEntry(id),
+    ...archiveEntry(id), deleteEntry(id),
   ]);
 };
 

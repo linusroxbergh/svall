@@ -166,6 +166,16 @@ describe('host remove', () => {
     expect(registry.get('trift')).toBeUndefined();
   });
 
+  it('says which archived robots a removed machine leaves without a way back', async () => {
+    const archived = { c_old: { id: 'c_old', key: '33333333-3333-4333-8333-333333333333', name: 'old', portrait: 'fox', machine: REMOTE, at: 1, origin: { id: 'i_1', name: 'one' }, kind: 'claude', files: 0, summary: '', source: 'note' } };
+    fs.writeFileSync(path.join(fleet, 'state.json'), JSON.stringify({ ...emptyState(), archived }));
+    ssh.reply(['uninstall'], { stdout: 'removed\n' });
+    const registry = registered('trift.test');
+    expect((await removeHost('trift', {}, deps({ registry }))).result).toBe('ready');
+    expect(step('machine').at(-1)).toMatchObject({ status: 'warn', detail: '1 archived robot there cannot be restored until trift is added again' });
+    expect(registry.get('trift')).toBeUndefined();
+  });
+
   it('drops the token, and the profile a move kept with it, so a later add enrols afresh', async () => {
     for (const forget of [false, true]) {
       fs.writeFileSync(resolvePaths(fleet).workersFile, JSON.stringify({ [REMOTE]: { token: 'a'.repeat(48), addedAt: 1, profile: 'private' } }));
