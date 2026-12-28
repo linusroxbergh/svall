@@ -91,6 +91,21 @@ describe('leadership', () => {
     await expect(fleet.createRobot({ ...p, startedBy: second.id })).resolves.toMatchObject({ delegated: true });
   });
 
+  it('checks net delegation on cross-island moves, edits, sidebar drops and swaps', async () => {
+    const { fleet, p } = setup();
+    fleet.setLeadership({ agreed: true, cap: 1 });
+    const lead = await fleet.createRobot({ ...p, leader: true });
+    const other = fleet.createIsland({ name: 'Other' }).id;
+    const a = await fleet.createRobot({ ...p, startedBy: lead.id });
+    const b = await fleet.createRobot({ ...p, startedBy: lead.id, islandId: other });
+    expect(() => fleet.moveRobot(a.id, other)).toThrow(/limit of 1/);
+    expect(() => fleet.updateRobot(a.id, { islandId: other })).toThrow(/limit of 1/);
+    expect(() => fleet.reorderRobot(a.id, b.id, true)).toThrow(/limit of 1/);
+    expect(() => fleet.moveRobot(lead.id, other, b.cell)).toThrow(/limit of 1/);
+    expect(fleet.moveRobot(a.id, other, b.cell).islandId).toBe(other);
+    expect(fleet.robot(b.id).islandId).toBe(p.islandId);
+  });
+
   it('counts a remote start while the journal catches up, releases on failure and rechecks concurrent local starts', async () => {
     const { fleet, p, tmux } = setup();
     fleet.setLeadership({ agreed: true, cap: 1 });

@@ -8,7 +8,7 @@ import { listAgentProfiles, readAgentProfile, seedAgentProfiles } from './agent-
 import { markSeen as markSeenPure, settle } from './agent/reducer.js';
 import { readTranscriptPage } from './agent/transcript-page.js';
 import { condenseTurns, lastMessage, readTail, recordedCwd, userPrompts } from './agent/transcript.js';
-import { addColumn, checkCell, deleteColumn, moveRobot, placeOn, placeRobot, releaseRobot, renameColumn, reorderColumn, reorderRobot, starRobot, unstarRobot } from './arrange.js';
+import { addColumn, checkCapacity, checkCell, deleteColumn, moveRobot, placeOn, placeRobot, releaseRobot, renameColumn, reorderColumn, reorderRobot, starRobot, unstarRobot } from './arrange.js';
 import { robotKeyEnv, rendererEnv } from './claude.js';
 import { codexModelList, codexPaths } from './codex/install.js';
 import { codexBashEnv, codexZshEnv } from './codex/zsh.js';
@@ -114,8 +114,7 @@ function checkDelegation(d: FleetState, p: Pick<NewRobot, 'islandId' | 'leader' 
     throw new Invalid(by.leader ? 'Leaders may not start leaders. The user can allow this in Leader settings.' : 'Only the user or a leader with permission can start a leader.');
   }
   if (!by?.leader && !by?.delegated) return false;
-  const n = pending + Object.values(d.robots).filter((c) => c.delegated && c.islandId === p.islandId).length;
-  if (n >= l.cap) throw new Invalid(`${d.islands[p.islandId]?.name ?? p.islandId} has reached the delegation limit of ${l.cap} robots. Archive finished workers or ask the user to raise the limit`);
+  checkCapacity(d, p.islandId, pending);
   return true;
 }
 
@@ -164,7 +163,7 @@ export class Fleet extends EventEmitter<Events> {
     const run = deps.runScribe ?? perPass(() => this.scribeRunner());
     const runsHere = (c: Robot) => this.runsHere(c);
     const far = remote && ((id: string, only?: Only, columns?: Column[], sweep?: true) => remote.scribe(id, only, columns, sweep));
-    this.archive = new Archive(store, deps.paths.home, log, remote);
+    this.archive = new Archive(store, deps.paths.home, log, remote, this.remoteStarts);
     this.scribe = new Scribe({ store, log, run, awake: fullWake, brief: (island, c) => this.render(island, c), runsHere, far, tasks: deps.paths.tasks });
     this.sleep = { store, tmux: deps.tmux, log, processes: deps.processes ?? processes, ending: this.ending, runsHere };
     const track = (work: Promise<unknown>, what: string) => this.track(work, what);
@@ -834,17 +833,17 @@ export class Fleet extends EventEmitter<Events> {
       if (patch.leader) c.leader = true;
       else if (patch.leader === false) delete c.leader;
       if (context) setContext(c, context, patch.removed);
-      if (patch.islandId && patch.islandId !== c.islandId) placeOn(d, id, patch.islandId, this.deps.log);
+      if (patch.islandId && patch.islandId !== c.islandId) placeOn(d, id, patch.islandId, this.deps.log, this.remoteStarts);
     });
     return this.robot(id);
   }
 
   moveRobot(id: string, islandId: string, cell?: Cell): Robot {
-    return moveRobot(this.deps, id, islandId, cell);
+    return moveRobot(this.deps, id, islandId, cell, this.remoteStarts);
   }
 
   reorderRobot(id: string, targetId: string, after: boolean): Robot {
-    return reorderRobot(this.deps, id, targetId, after);
+    return reorderRobot(this.deps, id, targetId, after, this.remoteStarts);
   }
 
   starRobot(id: string, targetId?: string, after = false): Robot {
