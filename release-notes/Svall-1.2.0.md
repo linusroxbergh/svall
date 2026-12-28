@@ -1,0 +1,6 @@
+- Right-click an idle or finished robot to archive it. Search its conversation in Archive and restore it to any island.
+- Tell fleets apart in the Dock by their initials. Change the letters and colour in Settings → The fleet → Dock flag.
+- Choose a folder when you create an island. Pick the machine when you add a robot.
+- Codex text is easier to read, and the cursor moves more smoothly over SSH.
+- Moving a fleet home now keeps each machine’s phone connection key in place.
+- If you run robots on another machine, update both machines.
