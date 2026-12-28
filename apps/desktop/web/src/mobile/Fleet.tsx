@@ -6,9 +6,8 @@ import { Caret, Check, Gear, More, Plus } from '../icons.js';
 import { MachineLine } from '../indicators.js';
 import { elsewhere, homeName, machineName, machineOf } from '../placement.js';
 import { figureOf, figureUrl } from '../portraits.js';
-import { startOf, statusOf, waitsOnPhone } from '../selectors.js';
+import { islandCwd, startCwds, startOf, statusOf, waitsOnPhone } from '../selectors.js';
 import { phone } from './boot.js';
-import { islandStarts } from './choices.js';
 import { CloseRobot } from './CloseRobot.js';
 import { movedTo, sections, statusLabel, subtitle, waiting } from './list.js';
 import { dragOffset, isSwipe, REVEAL, settle } from './swipe.js';
@@ -108,9 +107,7 @@ export function Fleet({ onOpen, onWaiting }: { onOpen(id: string): void; onWaiti
     setAdding(true);
     setFailed(undefined);
     try {
-      const { machine } = fleet.islands[islandId];
-      const [cwd, ...rest] = islandStarts(fleet, islandId);
-      const c = await createRobot(phone.api(), { islandId, cwd, ...(machine && { machine }), ...startOf(fleet, islandId) }, rest);
+      const c = await createRobot(phone.api(), { islandId, cwd: islandCwd(fleet, islandId), ...startOf(fleet, islandId) }, startCwds(fleet, islandId));
       onOpen(c.id);
     } catch (e) {
       setFailed({ islandId, message: (e as Error).message });

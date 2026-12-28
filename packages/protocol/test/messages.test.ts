@@ -54,6 +54,11 @@ describe('messages', () => {
   it('robot.update strips unknown keys like slot rather than refusing them', () => {
     expect(methods['robot.update'].params.parse({ id: 'c', slot: 1 })).toEqual({ id: 'c' });
   });
+  it('island.create keeps the folder and drops a machine sent by an older client', () => {
+    const island = { name: 'docs', folder: '~/docs' };
+    expect(methods['island.create'].params.parse({ ...island, machine: UUID_A })).toEqual(island);
+  });
+
   it('island.create refuses a size below 4x3', () => {
     expect(() => methods['island.create'].params.parse({ name: 'x', size: { w: 3, h: 3 } })).toThrow();
   });

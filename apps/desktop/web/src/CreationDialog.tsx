@@ -7,13 +7,13 @@ import { AS_TYPED } from './Field.js';
 import { useApp } from './hooks.js';
 import { Caret } from './icons.js';
 import { shortPath } from './paths.js';
-import { homeName, machineName, startMachines, startsOn, type Via } from './placement.js';
+import { homeName, startMachines, startsOn, type Via } from './placement.js';
 import { Said } from './Said.js';
 
 // away from its home a worker starts a robot only inside a clone
 const offeredOf = (r: Result<'workspace.clones'>, via?: Via) => r.folders.filter((f) => !via || via.online || f.clone);
 
-// Both flows use the same machine and folder picker. An island saves defaults for later, without starting a robot.
+// Both flows share the folder picker. Only a robot chooses a machine.
 export function CreationDialog() {
   const open = useApp((s) => s.namingRobot || !!s.namingIsland);
   const generation = useApp((s) => s.namingGeneration);
@@ -41,9 +41,8 @@ function NamingDialog({ generation }: { generation: number }) {
   // null: the list could not be read
   const [listed, setListed] = useState<Result<'workspace.clones'> | null>();
   const [refused, setRefused] = useState<string>();
-  // Mission control stays on the home. Elsewhere, start with the island's preferred worker.
-  const choices = target?.kind === 'home' ? [] : startMachines({ machines }, via);
-  const [machine, setMachine] = useState<MachineId | undefined>(target?.machine);
+  const choices = island || target?.kind === 'home' ? [] : startMachines({ machines }, via);
+  const [machine, setMachine] = useState<MachineId>();
   // the folder list, shown under the folder it stands on
   const [open, setOpen] = useState(false);
   // Create asked for before the list was read, which starts once it is
@@ -69,7 +68,7 @@ function NamingDialog({ generation }: { generation: number }) {
   const chosen = choices.length > 1 ? choices.find((c) => c.machine === machine) : undefined;
   const worker = chosen?.machine;
   // a Mac home with no worker to choose starts where the window stands, and asks for no folder
-  const asks = !!island || !!target?.machine || !!via || choices.length > 1;
+  const asks = !!island || !!via || choices.length > 1;
 
   // answered by whichever machine a robot would start on now, so a window that changes source reads the list again
   const startsAt = via && startsOn(via);
@@ -104,9 +103,6 @@ function NamingDialog({ generation }: { generation: number }) {
   const on = via && (listed?.machine ?? startsOn(via));
   const where = chosen?.name ?? (!via || on === via.machine ? 'this Mac' : homeName({ machines }, via));
   const away = !!via && on === via.machine && !via.online;
-  const preferred = target?.machine;
-  const unavailable = preferred && !via?.served && !away && preferred !== via?.home
-    && !choices.some((c) => c.machine === preferred);
   const folders = listed ? offeredOf(listed, via) : [];
   const folder = cwd.trim();
   // a chosen folder a list read again no longer holds stays in the field
@@ -127,12 +123,10 @@ function NamingDialog({ generation }: { generation: number }) {
     const current = () => d.store.getState().namingGeneration === generation;
     try {
       if (island) {
-        const destination = worker ?? (via && on === via.machine ? via.machine : undefined);
         // the fleet's own default, left as it stands, is no choice of folder for the island
         const chose = picked.current || folder !== listed?.defaults.cwd;
         const { id } = await d.api.call('island.create', {
           name: name.trim() || island.name, ...(chose && { folder }), ...(island.position && { position: island.position }),
-          ...(destination && { machine: destination }),
         });
         if (current()) { close(); d.store.getState().selectIsland(id); }
         return;
@@ -209,7 +203,7 @@ function NamingDialog({ generation }: { generation: number }) {
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } else step(e); }} />
         {choices.length > 1 && (
           <div className="new-machine">
-            <span className="modal-sub" id={`${prefix}-on`}>{island ? 'new robots run on' : 'runs on'}</span>
+            <span className="modal-sub" id={`${prefix}-on`}>runs on</span>
             <div className="new-machine-list" ref={machineList} role="listbox" aria-labelledby={`${prefix}-on`} data-testid={`${prefix}-machines`}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } else step(e, true); }}>
               {choices.map((c, n) => (
@@ -221,9 +215,11 @@ function NamingDialog({ generation }: { generation: number }) {
         )}
         {asks && (
           <div className="new-folder">
-            {unavailable && <Said line={`${machineName({ machines }, preferred)} is unavailable`} fix={`This robot starts on ${where}.`} mark="warn" />}
             {via && away && <div data-testid={`${prefix}-away`}><Said line={`${homeName({ machines }, via)} is not reachable`} fix={island ? 'Pick a folder on this Mac.' : 'This robot starts on this Mac.'} mark="warn" /></div>}
             <span className="modal-sub" id={`${prefix}-where`} data-testid={`${prefix}-where`}>folder on {where}</span>
+            {island && via && on === via.machine && (
+              <span className="new-folder-quiet">Robots on other machines will also use this path. Use ~/ for a folder under each machine’s home directory.</span>
+            )}
             {listed === undefined ? (
               <div className="fld new-folder-at" aria-busy data-testid={`${prefix}-reading`}><span className="new-folder-quiet"><span className="move-spin" aria-hidden />Reading {where}'s folders…</span></div>
             ) : typing ? (

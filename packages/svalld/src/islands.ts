@@ -40,7 +40,6 @@ export function addIsland(draft: FleetState, p: NewIsland, id = newId('i')): Isl
   };
   setDescription(island, island.description);
   if (p.folder) setFolder(island, islandFolder(p.folder, draft));
-  if (p.machine) island.machine = p.machine;
   island.position = freePosition(draft, island);
   if (!placementOk(draft, island)) throw new Invalid(`island ${p.name} would overlap another island`);
   // an island joining or leaving is where mission control takes its place again; between those it holds its row
