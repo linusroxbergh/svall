@@ -354,6 +354,10 @@ describe('phone cwd choices', () => {
     expect(cwdChoices(f, 'i_a', vault).map((c) => c.path)).toEqual(['/home/me/b', '/home/me/a']);
     expect(cwdChoices(f, 'home', vault).map((c) => c.path)).toEqual(['/home/me/a', '/home/me/b']);
     expect(cwdChoices(f, 'i_b', '7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a' as MachineId)).toEqual([]);
+    f.islands.i_b.folder = '~/code/x';
+    expect(cwdChoices(f, 'i_b', '7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a' as MachineId).map((c) => c.path)).toEqual(['~/code/x']);
+    f.islands.i_b.folder = '/Users/me/x';
+    expect(cwdChoices(f, 'i_b', '7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a' as MachineId)).toEqual([]);
   });
 
   it("starts a one-tap robot in its island's repo, the home cwd, or the fleet default", () => {
