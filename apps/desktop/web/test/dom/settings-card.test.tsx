@@ -81,6 +81,9 @@ test('the Dock follows the fleet name until overridden, including a blank flag, 
   expect(flag()).toEqual({ type: 'dock.flag', initials: 'W', colour: '#80dce2' });
   act(() => store.getState().setFleet({ ...fleet(), name: 'work-server' }));
   expect(field.value).toBe('WS');
+  field.setSelectionRange(1, 1);
+  expect(fireEvent.mouseUp(field)).toBe(false);
+  expect([field.selectionStart, field.selectionEnd]).toEqual([0, 2]);
   fireEvent.click(screen.getByRole('button', { name: 'Apricot' }));
   expect(flag()).toEqual({ type: 'dock.flag', initials: 'WS', colour: '#ffac71' });
   fireEvent.change(field, { target: { value: 'z2' } });

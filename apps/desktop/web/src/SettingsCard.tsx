@@ -192,7 +192,9 @@ function DockFlag() {
       <div className="row">
         <span>initials</span>
         <b><input className="fld inline flag-initials" aria-label="Dock initials" {...AS_TYPED} maxLength={2} value={initials} placeholder="Off"
-          onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          // WebKit places a caret on mouseup, and maxLength would then refuse every key
+          onFocus={(e) => e.currentTarget.select()} onMouseUp={(e) => { e.preventDefault(); e.currentTarget.select(); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
           onChange={(e) => set({ dockInitials: e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase() })} /></b>
       </div>
       <div className="row">
