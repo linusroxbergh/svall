@@ -1,0 +1,6 @@
+- Turn Leader on or off for each robot in its sidebar. Leaders can coordinate their own workers without a separate fleet-wide agreement.
+- Change Leader instructions and delegation limits in Settings → Leaders. Leaders can start other leaders only when you allow it.
+- Choose whether Scribe follows your main agent or uses its own provider in Settings.
+- Robot messages and reports now show robot names, with reply commands that identify the sender.
+- Leader workers get clearer guidance on working independently and preserving context between phases.
+- If you run robots on another machine, update both machines.
