@@ -199,8 +199,16 @@ describe('robot.transcript', () => {
 });
 
 describe('protocol version', () => {
-  it('is 55', () => {
-    expect(PROTOCOL_VERSION).toBe(55);
+  it('is 56', () => {
+    expect(PROTOCOL_VERSION).toBe(56);
+  });
+
+  it('was 55 without a separate scribe agent choice', () => {
+    const params = methods['scribeAgent.set'].params;
+    expect(params.parse({ agent: 'codex' })).toEqual({ agent: 'codex' });
+    expect(params.parse({ agent: null })).toEqual({ agent: null });
+    expect(params.safeParse({}).success).toBe(false);
+    expect(params.safeParse({ agent: 'unknown' }).success).toBe(false);
   });
 
   it('was 50 without robot.run\'s agentOnly, which refuses a terminal with no agent rather than type into its shell', () => {

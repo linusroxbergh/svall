@@ -207,6 +207,26 @@ runIf('Fleet home', () => {
     expect(claude.store.state.scribeModel).toBe('claude-haiku-4-5');
   });
 
+  it('pins the scribe independently, keeps the old model with its agent, and can follow the main agent again', async () => {
+    const { fleet, store, home } = await boot({ agentsFound: ['claude', 'codex', 'opencode'], mainAgent: 'codex', scribe: { agent: 'claude', model: 'sonnet' } });
+    const saved = () => JSON.parse(fs.readFileSync(resolvePaths(home).fleetConfig, 'utf8')).scribe;
+    expect(store.state).toMatchObject({ mainAgent: 'codex', scribeAgent: 'claude', scribeAgentPinned: true, scribeModel: 'sonnet' });
+    fleet.setScribeAgent('codex');
+    expect(store.state).toMatchObject({ scribeAgent: 'codex', scribeAgentPinned: true, scribeModel: 'gpt-6-luna' });
+    expect(saved()).toEqual({ agent: 'codex', model: { claude: 'sonnet' } });
+    fleet.setModel('scribe', 'codex', 'gpt-6-sol');
+    fleet.setMainAgent('claude');
+    expect(store.state).toMatchObject({ mainAgent: 'claude', scribeAgent: 'codex', scribeModel: 'gpt-6-sol' });
+    fleet.setScribeAgent('opencode');
+    expect(store.state.scribeModel).toBeUndefined();
+    expect(store.state.home.command).toBe('claude --model opus');
+    fleet.setScribeAgent(undefined);
+    expect(saved()).toEqual({ model: { claude: 'sonnet', codex: 'gpt-6-sol' } });
+    expect(store.state).toMatchObject({ scribeAgent: 'claude', scribeAgentPinned: false, scribeModel: 'sonnet' });
+    fleet.setMainAgent('codex');
+    expect(store.state).toMatchObject({ scribeAgent: 'codex', scribeModel: 'gpt-6-sol' });
+  });
+
   it('runs each scribe pass on the CLI and model named at that moment', async () => {
     const { fleet, home } = await boot({ agentsFound: ['claude', 'codex'] });
     // stand-ins that record their arguments and answer the way each runner reads
@@ -221,6 +241,10 @@ runIf('Fleet home', () => {
     fleet.setModel('scribe', 'claude', 'sonnet');
     expect(await pass()).toMatch(/^-p --model sonnet /);
     fleet.setMainAgent('codex');
+    expect(await pass()).toMatch(/^exec --json -m gpt-6-luna /);
+    fleet.setScribeAgent('claude');
+    expect(await pass()).toMatch(/^-p --model sonnet /);
+    fleet.setScribeAgent(undefined);
     expect(await pass()).toMatch(/^exec --json -m gpt-6-luna /);
   });
 
@@ -347,6 +371,8 @@ runIf('Fleet home', () => {
     expect(store.state.mainAgent).toBe('codex');
     expect(() => fleet.setMainAgent('claude')).toThrow("svalld doesn't find claude; install Claude Code, then run svall setup");
     expect(store.state.mainAgent).toBe('codex');
+    expect(() => fleet.setScribeAgent('claude')).toThrow("svalld doesn't find claude");
+    expect(store.state.scribeAgent).toBe('codex');
     expect(fs.existsSync(resolvePaths(home).fleetConfig)).toBe(false);
   });
 });

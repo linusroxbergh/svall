@@ -283,6 +283,26 @@ test('main agent picks between the CLIs svalld finds', () => {
   expect(call).toHaveBeenCalledWith('mainAgent.set', { agent: 'codex' });
 });
 
+test('the scribe can follow the main agent or stay on a specific installed agent, even the current main one', () => {
+  const f: ReturnType<typeof fleet> = { ...fleet(), mainAgent: 'codex', agentsFound: ['claude', 'codex'], scribeAgent: 'claude', scribeAgentPinned: true };
+  act(() => store.getState().setFleet(f));
+  render(<SettingsCard />);
+  show('fleet');
+  const pick = screen.getByTestId('set-scribe-agent') as HTMLSelectElement;
+  expect(pick.value).toBe('claude');
+  expect(pick.options[0].text).toBe('Follow main agent (Codex)');
+  expect(within(pick).getByRole('option', { name: /^OpenCode/ })).toHaveProperty('disabled', true);
+  fireEvent.change(pick, { target: { value: 'codex' } });
+  expect(call).toHaveBeenLastCalledWith('scribeAgent.set', { agent: 'codex' });
+  act(() => store.getState().setFleet({ ...f, scribeAgent: 'codex', scribeModel: 'gpt-6-luna' }));
+  expect(pick.value).toBe('codex');
+  expect(screen.getByTestId('set-scribe-model')).toHaveProperty('value', 'gpt-6-luna');
+  fireEvent.change(pick, { target: { value: '' } });
+  expect(call).toHaveBeenLastCalledWith('scribeAgent.set', { agent: null });
+  act(() => store.getState().setFleet({ ...f, scribeAgent: 'codex', scribeAgentPinned: false }));
+  expect(pick.value).toBe('');
+});
+
 test("mission control's and the scribe's model pick among their CLI's models or the default, and are not offered for a CLI whose models Settings does not list", () => {
   const f = fleet();
   act(() => store.getState().setFleet({ ...f, mainAgent: 'claude', agentsFound: ['claude', 'codex'], home: { ...f.home, model: 'opus' }, scribeAgent: 'claude', scribeModel: 'claude-haiku-4-5' }));
@@ -302,7 +322,7 @@ test("mission control's and the scribe's model pick among their CLI's models or 
   fireEvent.change(scribe, { target: { value: 'opus' } });
   expect(call).toHaveBeenCalledWith('model.set', { of: 'scribe', agent: 'claude', model: 'opus' });
   // a codex crew on its own model, and an opencode scribe, whose model is its provider's
-  act(() => store.getState().setFleet({ ...f, mainAgent: 'codex', agentsFound: ['codex', 'opencode'], home: { ...f.home, command: 'codex' }, scribeAgent: 'opencode' }));
+  act(() => store.getState().setFleet({ ...f, mainAgent: 'codex', agentsFound: ['codex', 'opencode'], home: { ...f.home, command: 'codex' }, scribeAgent: 'opencode', scribeAgentPinned: true }));
   const codex = screen.getByTestId('set-home-model') as HTMLSelectElement;
   expect(codex.value).toBe('');
   expect([...codex.options].map((o) => o.text)).toEqual(["Codex's own", 'gpt-6-luna', 'gpt-6-astra', 'gpt-6-sol']);
@@ -313,7 +333,7 @@ test('main agent disables a CLI svalld does not find', () => {
   act(() => store.getState().setFleet({ ...fleet(), mainAgent: 'claude', agentsFound: ['claude'] }));
   render(<SettingsCard />);
   show('fleet');
-  const codex = screen.getByRole('option', { name: /^Codex/ }) as HTMLOptionElement;
+  const codex = within(screen.getByTestId('set-main-agent')).getByRole('option', { name: /^Codex/ }) as HTMLOptionElement;
   expect(codex.disabled).toBe(true);
   expect(codex.textContent).toBe('Codex (not found: install it, then svall-dev setup)');
 });
@@ -729,7 +749,7 @@ test('an Info says what a control is for in two sentences at most', async () => 
   expect(tipOf('dormancy')).toBe('Frees memory. Opening the terminal resumes the conversation; agents with background work stay up.');
   expect(tipOf('scribe')).toBe('Updates names, notes and links after an agent stops. Each pass is one headless Claude Code call.');
   expect(tipOf('placing')).toBe("Each scribe pass also picks the robot's board column. A robot moved by hand is left alone.");
-  expect(tipOf('main-agent')).toBe('What mission control, the scribe and new robots start.');
+  expect(tipOf('main-agent')).toBe('The default for mission control, new robots and the scribe. You can choose a separate agent for the scribe below.');
   expect(tipOf('worktrees')).toBe('Agents in a git repo make a worktree for their task and leave the main checkout alone.');
   call.mockImplementation(() => Promise.resolve({ serving: false, url: '', port: 0, logins: [], phones: [] }));
   show('phone');

@@ -408,6 +408,8 @@ export const methods = {
   'dormancy.set': { params: z.object({ hours: z.number().int().min(0) }), result: z.object({}) },
   'robotPreferences.set': { params: z.object({ newRobotStart: z.enum(['agent', 'shell']).optional(), svallPermissions: z.boolean().optional() }), result: z.object({}) },
   'mainAgent.set': { params: z.object({ agent: AgentKind }), result: z.object({}) },
+  // null makes the scribe follow the main agent again
+  'scribeAgent.set': { params: z.object({ agent: AgentKind.nullable() }), result: z.object({}) },
   // the model the scribe or mission control's crew runs on `agent`'s CLI; with none, that CLI's default
   'model.set': { params: z.object({ of: z.enum(['scribe', 'home']), agent: AgentKind, model: z.string().min(1).optional() }), result: z.object({}) },
   // a retro over what the agents here did: plan reads the stores and sends nothing to a model; given exclusions or picks

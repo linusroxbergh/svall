@@ -70,6 +70,7 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'dormancy.set': 'mutation',
   'robotPreferences.set': 'mutation',
   'mainAgent.set': 'mutation',
+  'scribeAgent.set': 'mutation',
   'model.set': 'mutation',
   'retro.plan': 'mutation',
   'retro.run': 'mutation',

@@ -131,8 +131,12 @@ For OpenCode, sign in to a provider with `opencode auth login`. An
 `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` in the fleet's `.env` also reaches new
 robot shells, but not the OpenCode scribe.
 
-The scribe and mission control run the main agent's CLI, so a Codex-only
-install needs no Claude login. The Usage panel shows Claude and Codex plan
+The scribe and mission control use the main agent by default, so a Codex-only
+install needs no Claude login. In **Settings → The fleet → Scribe**, choose a
+separate agent or **Follow main agent**. The scribe remembers your model for
+each agent.
+
+The Usage panel shows Claude and Codex plan
 limits, and, for a Claude login billed per token rather than a subscription,
 Claude Code's tokens today and over the last 7 days on every machine, with what
 they cost at API list prices.

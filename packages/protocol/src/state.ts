@@ -367,6 +367,8 @@ export const FleetState = z.object({
   codexModels: z.array(z.string()).optional(),
   // the agent the scribe runs: fleet.json's scribe.agent, else the main agent
   scribeAgent: AgentKind.optional(),
+  // true even when the explicitly chosen agent happens to match the main one
+  scribeAgentPinned: z.boolean().optional(),
   // the model the scribe runs; absent, the CLI picks its own
   scribeModel: z.string().optional(),
   // the retro svalld is running or just ran, the tokens it has used, and the robot that started it

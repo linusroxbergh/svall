@@ -446,6 +446,10 @@ export const setMainAgent = (d: ActionDeps, agent: AgentKind): void => {
   d.api.call('mainAgent.set', { agent }).catch(toast(d));
 };
 
+export const setScribeAgent = (d: ActionDeps, agent: AgentKind | null): void => {
+  d.api.call('scribeAgent.set', { agent }).catch(toast(d));
+};
+
 export const setModel = (d: ActionDeps, of: 'scribe' | 'home', agent: AgentKind, model: string | undefined): void => {
   d.api.call('model.set', { of, agent, model }).catch(toast(d));
 };
