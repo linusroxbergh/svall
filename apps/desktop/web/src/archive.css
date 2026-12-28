@@ -1,11 +1,7 @@
-/* The same sidebar at either end of the switch. Keep room for New island even at its narrowest. */
 .sb { container: sidebar / inline-size; }
-.sb-head .seg { flex: 1; min-width: 0; }
-.sb-head .seg > button { gap: var(--sp-sm); padding-inline: var(--sp-xs); }
 @container sidebar (max-width: 222px) {
-  .sb-head .seg svg { display: none; }
-  .sb-head .seg > button { font-size: var(--text-sm); }
-  .sb-head { padding-inline: var(--sp-md); }
+  .sb-head { padding-inline: var(--sp-md); gap: var(--sp-xs); }
+  .sb-switch { padding-inline: var(--sp-xs); }
   .ar-list .ar-at { display: none; }
 }
 .ar-filter { padding: var(--sp-xs) var(--sp-xl); }

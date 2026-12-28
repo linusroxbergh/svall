@@ -5,8 +5,7 @@ import { app, deps } from './boot.js';
 import type { DropTarget } from './drop.js';
 import { memoByValue, stop, useApp, usePanelWidth } from './hooks.js';
 import { robotMenu, islandMenu } from './menus.js';
-import { Glide } from './Glide.js';
-import { ArchiveBox, Isles, Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
+import { ArchiveBox, Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
 import { MachineLine, reviewText } from './indicators.js';
 import { buttonTry, useRefusal } from './frozen.js';
 import { machineOf, type Via } from './placement.js';
@@ -304,11 +303,12 @@ export function Sidebar({ children }: { children?: React.ReactNode }) {
   return (
     <aside className="sb" style={width} data-testid="sidebar" data-paused={!active}>
       <div className="sb-head">
-        <div className="seg even" role="group" aria-label="Sidebar view">
-          <Glide at={archive ? 'archive' : 'islands'} />
-          <button aria-pressed={!archive} onClick={() => app.store.getState().toggleArchive(false)}><Isles />Islands</button>
-          <button aria-pressed={archive} data-testid="sidebar-archive" onClick={() => app.store.getState().toggleArchive(true)}><ArchiveBox />Archive</button>
-        </div>
+        <span role="heading" aria-level={2}>{archive ? 'Archive' : 'Islands'}</span>
+        <button className="ib sb-switch" data-testid={archive ? 'sidebar-islands' : 'sidebar-archive'}
+          onClick={() => app.store.getState().toggleArchive(!archive)}>
+          {archive ? <><Caret dir="left" size="sm" />Islands</> : <><ArchiveBox />Archive</>}
+        </button>
+        <span className="sb-divider" aria-hidden="true" />
         <button className="ib sb-add" data-testid="sidebar-new-island" data-tip="New island" aria-label="New island" onClick={() => newIsland(deps())}><Plus /></button>
       </div>
       {archive ? children : <>

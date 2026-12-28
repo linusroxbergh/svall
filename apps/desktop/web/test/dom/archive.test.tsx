@@ -5,6 +5,7 @@ import type { Archived, MachineId } from '@svall/protocol';
 import { call, freshStore, store } from './harness.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
+const { Sidebar } = await import('../../src/Sidebar.js');
 const { Archive } = await import('../../src/Archive.js');
 const { ConfirmArchive } = await import('../../src/Confirm.js');
 const { robotMenu } = await import('../../src/menus.js');
@@ -32,6 +33,17 @@ function open(extra: Partial<Archived> = {}) {
   });
   return render(<Archive />);
 }
+
+it('keeps the sidebar heading and offers just the other view alongside New island', () => {
+  freshStore();
+  render(<Sidebar />);
+  expect(screen.getByRole('heading', { name: 'Islands' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+  expect(screen.getByRole('heading', { name: 'Archive' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'New island' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Islands' }));
+  expect(store.getState().archiveOpen).toBe(false);
+});
 
 it('reads the last exchange, searches older messages, edits the summary and returns to the previous selection', async () => {
   open();
