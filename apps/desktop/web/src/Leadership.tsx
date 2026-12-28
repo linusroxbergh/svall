@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { INSTRUCTIONS_MAX, LEADER_CAP_MAX, leaderLines, leadershipOf, type LeaderSettings, type Robot } from '@svall/protocol';
+import { saveLeaderInstructions } from './actions.js';
 import { app, deps } from './boot.js';
 import { FollowTextarea } from './Field.js';
 import { buttonTry } from './frozen.js';
@@ -34,14 +35,9 @@ export function LeaderPick({ robot, refuse }: { robot: Robot; refuse?: () => voi
 }
 
 // Each control saves just its own field, so concurrent edits elsewhere in the fleet survive.
-async function save(changes: Partial<LeaderSettings>, retry = false): Promise<boolean> {
-  try {
-    await deps().api.call('robot.leadership.set', changes);
-    return true;
-  } catch (e) {
-    app.store.getState().showToast(e as Error, 'error', retry ? { label: 'Retry', run: () => { void save(changes, true); } } : undefined);
-    return false;
-  }
+async function save(changes: Partial<Pick<LeaderSettings, 'cap' | 'builtin' | 'subleaders'>>) {
+  try { await deps().api.call('robot.leadership.set', changes); }
+  catch (e) { app.store.getState().showToast(e as Error); }
 }
 
 function LeaderSwitch({ label, name, on }: { label: string; name: 'builtin' | 'subleaders'; on: boolean }) {
@@ -60,8 +56,15 @@ function LeaderSwitch({ label, name, on }: { label: string; name: 'builtin' | 's
 export function LeaderOptions() {
   const settings = leadershipOf({ leadership: useApp((s) => s.fleet.leadership) });
   const { builtin, personal, subleaders, cap } = settings;
-  const [editing, setEditing] = useState<string>();
-  const draft = editing ?? personal;
+  // Match the preview to the field, including a local edit awaiting a retry.
+  const [draft, setDraft] = useState(personal);
+  const focused = useRef(false);
+  useEffect(() => { if (!focused.current) setDraft(personal); }, [personal]);
+  const saveText = async (value: string) => {
+    const keep = await saveLeaderInstructions(deps(), value);
+    if (!keep && !focused.current) setDraft((text) => text === value ? personal : text);
+    return keep;
+  };
   return <>
     <Group name="Leader instructions">
       <div className="set-note">All leaders in this fleet use these instructions on their next prompt.</div>
@@ -69,8 +72,8 @@ export function LeaderOptions() {
       <label className="leader-text">
         <span>Personal instructions</span>
         <FollowTextarea className="fld" rows={5} maxLength={INSTRUCTIONS_MAX} placeholder="Which models to use, when to ask you…"
-          value={personal} onInput={(e) => setEditing(e.currentTarget.value)} onBlurCapture={() => setEditing(undefined)}
-          onSave={(value) => save({ personal: value }, true)} />
+          value={personal} onInput={(e) => setDraft(e.currentTarget.value)} onFocusCapture={() => { focused.current = true; }}
+          onBlurCapture={() => { focused.current = false; }} onSave={saveText} />
       </label>
       {draft.length >= INSTRUCTIONS_MAX * 0.9 && <div className="set-note tnum">{draft.length}/{INSTRUCTIONS_MAX} characters</div>}
       {!builtin && !draft.trim() && <div className="set-note">Leaders will only get delegation limits and general guidance.</div>}

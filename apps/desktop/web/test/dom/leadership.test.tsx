@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { leaderLines, leadershipOf } from '@svall/protocol';
+import { ApiError } from '../../src/api.js';
 import { call, freshStore, store } from './harness.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
@@ -99,7 +100,8 @@ test('a failed personal instruction save offers a retry with the edited text', a
   fireEvent.focus(field);
   fireEvent.input(field, { target: { value: 'Keep this edit' } });
   await act(async () => { fireEvent.blur(field); });
-  expect(field.value).toBe('');
+  expect(field.value).toBe('Keep this edit');
+  expect(document.querySelector('pre')?.textContent).toContain('Keep this edit');
   const toast = store.getState().toast;
   expect(toast).toMatchObject({ text: 'offline', action: { label: 'Retry' } });
   await act(async () => { toast!.action!.run(); });
@@ -107,4 +109,32 @@ test('a failed personal instruction save offers a retry with the edited text', a
     ['robot.leadership.set', { personal: 'Keep this edit' }],
     ['robot.leadership.set', { personal: 'Keep this edit' }],
   ]);
+});
+
+test('an offline edit survives dismissing Retry and saves on the next blur', async () => {
+  call.mockRejectedValueOnce(new Error('offline'));
+  store.getState().toggleSettings(true, 'leaders');
+  render(<SettingsCard />);
+  const field = screen.getByLabelText('Personal instructions') as HTMLTextAreaElement;
+  fireEvent.focus(field);
+  fireEvent.input(field, { target: { value: 'Keep this edit' } });
+  await act(async () => { fireEvent.blur(field); });
+  store.getState().clearToast();
+  fireEvent.focus(field);
+  await act(async () => { fireEvent.blur(field); });
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenLastCalledWith('robot.leadership.set', { personal: 'Keep this edit' });
+});
+
+test('a refused edit restores the saved instructions and preview without a retry', async () => {
+  call.mockRejectedValueOnce(new ApiError('invalid', 'invalid instructions'));
+  store.getState().toggleSettings(true, 'leaders');
+  render(<SettingsCard />);
+  const field = screen.getByLabelText('Personal instructions') as HTMLTextAreaElement;
+  fireEvent.focus(field);
+  fireEvent.input(field, { target: { value: 'Refused edit' } });
+  await act(async () => { fireEvent.blur(field); });
+  expect(field.value).toBe('');
+  expect(document.querySelector('pre')?.textContent).not.toContain('Refused edit');
+  expect(store.getState().toast?.action).toBeUndefined();
 });
