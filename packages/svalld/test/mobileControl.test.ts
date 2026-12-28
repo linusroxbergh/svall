@@ -3,11 +3,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import QRCode from 'qrcode';
 import type { MobileStatus } from '@svall/protocol';
-import { ensureBundle, fleetTarget, freePort, mobileControl, phoneKey, phoneUrl, resolveTailscale, restartLine, serve, serveByDefault, servePort, servesOther, servesTarget, tailnetSelf, unserve, watchServed, type MobileDeps } from '../src/mobile.js';
+import { ensureBundle, fleetTarget, freePort, mobileControl, phoneKey, phoneUrl, realDeps, resolveTailscale, restartLine, serve, serveByDefault, servePort, servesOther, servesTarget, tailnetSelf, unserve, watchServed, type MobileDeps } from '../src/mobile.js';
 import { Phones } from '../src/phones.js';
 import { profileLabel } from '../src/profile.js';
 import { WorkerPhone } from '../src/worker/phone.js';
 import { mobileDist } from '../src/runtime.js';
+import { movedOut } from './fleet/home-world.js';
 import { cleanHomes, makeHome } from './helpers.js';
 
 type Call = { cmd: string; args: string[] };
@@ -688,6 +689,25 @@ describe('a worker\'s phone link', () => {
 
     expect(await phone.set(ON)).toEqual({ url: 'https://mac.tailnet.ts.net:8443/', pass: 'p4ss' });
     expect(d.web[8443]).toBe('http://127.0.0.1:47812/key3');
+  });
+
+  // On promotion the startup check and the move's explicit enable can reach the link in either order.
+  it.each(['get', 'enable'])('reuses the worker fallback with the fleet pairing pass and a new daemon port on %s', async (first) => {
+    const d = deps({ web: { 8443: SITE, 8446: 'http://127.0.0.1:47812/worker-key' } });
+    const { studio } = await movedOut(({ studio }) => {
+      fs.writeFileSync(studio.paths.mobileKey, 'worker-key');
+      fs.writeFileSync(studio.paths.mobilePass, 'worker-pass');
+    });
+    const p = studio.paths;
+    fs.writeFileSync(p.port, '51000');
+    const link = mobileControl({ ...d, read: realDeps().read }, {
+      ...NONE, home: p.home, profile: 'work', httpsPort: 8446, logins: () => ON.logins, phones: new Phones(),
+      pass: fs.readFileSync(p.mobilePass, 'utf8'), rotateKey: () => fs.writeFileSync(p.mobileKey, 'fresh-key'),
+    });
+    const status = first === 'get' ? await link.get() : await link.set(true);
+    expect(status).toMatchObject({ serving: true, pair: 'https://mac.tailnet.ts.net:8446/#the-pass' });
+    const key = first === 'get' ? 'worker-key' : 'fresh-key';
+    expect(d.web).toEqual({ 8443: SITE, 8446: `http://127.0.0.1:51000/${key}` });
   });
 
   it('comes back on its port under the same key after its daemon restarts elsewhere, and a resync then turns nothing over', async () => {

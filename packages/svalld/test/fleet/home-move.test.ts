@@ -768,7 +768,6 @@ describe('adopting', () => {
     it('by the path each reader goes by, and a done move\'s journal only', async () => {
       const w = await movedOut((m) => {
         const p = m.mac.paths;
-        fs.writeFileSync(p.mobileKey, 'the phones\' key');
         setConsent(p.mirrorConsent, THIRD, 'env', ['ALPHA_KEY'], true);
         mine(p.agentProfiles, 'reviewer.md', 'a profile');
         mine(p.retro, path.basename(p.retroSessions), '{"session":1}\n');
@@ -776,7 +775,6 @@ describe('adopting', () => {
         mine(p.moves, 'mv_running.json', JSON.stringify({ phase: 'bundle' }));
       });
       const p = w.studio.paths;
-      expect(fs.readFileSync(p.mobileKey, 'utf8')).toBe('the phones\' key');
       expect(tickedFields(readConsent(p.mirrorConsent, THIRD), 'env', ['ALPHA_KEY'])).toEqual(['ALPHA_KEY']);
       expect(fs.readFileSync(path.join(p.agentProfiles, 'reviewer.md'), 'utf8')).toBe('a profile');
       expect(fs.readFileSync(p.retroSessions, 'utf8')).toBe('{"session":1}\n');
@@ -823,7 +821,7 @@ describe('adopting', () => {
     const file = path.join(dir, 'a.tar');
     fs.writeFileSync(file, w.archive.bytes);
     const names = execFileSync('tar', ['-t', '-f', file], { encoding: 'utf8' }).split('\n').filter(Boolean).map((n) => n.replace(/^\.\//, ''));
-    for (const never of ['token', '.env', 'node.json', 'cache/mirror-state.json', 'journal/outbox.ndjson', 'journal/acked', 'workers.json']) expect(names).not.toContain(never);
+    for (const never of ['token', 'mobile-key', '.env', 'node.json', 'cache/mirror-state.json', 'journal/outbox.ndjson', 'journal/acked', 'workers.json']) expect(names).not.toContain(never);
     for (const goes of ['fleet.json', 'state.json', 'push.json', 'mobile-pass', 'docs/fleet/note.md']) expect(names).toContain(goes);
     await stageAdopt(w.studio.deps, ID, w.archive.sha256, w.archive.bytes);
     await installAdopt(w.studio.deps, ID, ADOPT_KEY, w.enrolment);
@@ -1136,7 +1134,7 @@ describe('a crash at each boundary of the adopt', () => {
         expect(stateOf(w.studio).machines?.[MAC]?.snapshot?.version).toBe(7);
         return true;
       });
-      expect(files).toBe(16);
+      expect(files).toBe(15);
     }, 120_000);
 
     it('at every file, on a worker going by an id of its own: the folder holds the fleet the asker marked for, so its ask reaches the status that restores it', async () => {
@@ -1148,7 +1146,7 @@ describe('a crash at each boundary of the adopt', () => {
         expect(fleet).toBe(FLEET);
         return true;
       });
-      expect(files).toBe(16);
+      expect(files).toBe(15);
     }, 120_000);
 
     it('at every file: a start alone restores it', async () => {
@@ -1161,7 +1159,7 @@ describe('a crash at each boundary of the adopt', () => {
         expect(fs.readFileSync(w.studio.paths.epoch, 'utf8')).toBe('e1\n');
         return true;
       });
-      expect(files).toBe(16);
+      expect(files).toBe(15);
     }, 120_000);
   });
 
@@ -1185,6 +1183,16 @@ describe('a crash at each boundary of the adopt', () => {
     expect(journalLines(w.studio.paths, ID).at(-1)?.phase).toBe('rolledback');
   });
 
+  it('recovers the worker proxy key if an older release replaced it before crashing', async () => {
+    const w = await crashed('adopt.dropped');
+    const p = w.studio.paths;
+    fs.writeFileSync(path.join(adoptDir(p, ID), 'original', 'mobile-key'), 'worker-key');
+    fs.writeFileSync(p.mobileKey, 'mac-key');
+    await w.studio.daemon.start();
+    expect(w.studio.daemon.role).toBe('worker');
+    expect(fs.readFileSync(p.mobileKey, 'utf8')).toBe('worker-key');
+  });
+
   it('a crash in the restore itself, at each file, restores on the next start', async () => {
     const files = await walk(async (n) => {
       const w = await crashed('adopt.dropped');
@@ -1201,7 +1209,7 @@ describe('a crash at each boundary of the adopt', () => {
       expect(fs.readFileSync(w.studio.paths.phone, 'utf8')).toContain('serving');
       return true;
     });
-    expect(files).toBe(16);
+    expect(files).toBe(15);
   }, 120_000);
 
   it('a crash between two files replaced, up to the last, comes back with the worker\'s own', async () => {
@@ -1218,7 +1226,7 @@ describe('a crash at each boundary of the adopt', () => {
       expect(fs.readFileSync(w.studio.paths.phone, 'utf8')).toContain('serving');
       return true;
     });
-    expect(files).toBe(13);
+    expect(files).toBe(12);
   }, 120_000);
 });
 

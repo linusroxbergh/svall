@@ -90,9 +90,10 @@ carries and under which licences, and which risks are accepted. Tests are named 
 
 ### A move of the fleet's home
 
-A move carries `fleet.json`, `state.json`, `docs/`, `agent-profiles/`, `push.json`, `vapid.json`, `mobile-pass`, `mobile-key`,
-`mirror-consent.json`, `retro/` and the journals of finished robot moves, so the new home can push to the paired phone. It never
-carries an agent's login, `.env`, an ssh key, `node.json`, the API token, the hooks, the cache or the outbox. The archive goes over the
+A move carries `fleet.json`, `state.json`, `docs/`, `agent-profiles/`, `push.json`, `vapid.json`, `mobile-pass`,
+`mirror-consent.json`, `retro/` and the journals of finished robot moves, so the new home can push to the paired phone.
+Each machine keeps its own `mobile-key` so the new home can recognise and update the worker's existing Tailscale route.
+A move never carries an agent's login, `.env`, an ssh key, `node.json`, the API token, the hooks, the cache or the outbox. The archive goes over the
 ssh login in base64 on stdin or stdout, never on argv, and is checked against its sha256 before anything is unpacked, with
 every name in it held to that list. A link inside a carried folder stays behind, so what it leads to does not travel. It is
 unpacked at 0700 in `adopt-<id>/` in the fleet home, which Files refuses by name, as it does the old home's `workers.json.home-<id>`;
