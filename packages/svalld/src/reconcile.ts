@@ -43,6 +43,8 @@ export function syncWindow(c: Robot, byName: ReadonlyMap<string, LiveWindow>, be
       loseSecond(c, undefined, atShell?.(secondName(c.id)));
     }
   }
+  // The handover owns the main pane between its final idle check and commit or rollback.
+  if (c.handover && c.handover.phase !== 'waiting') return undefined;
   if (was?.main !== c.tmux?.windowId) return undefined;
   const w = byName.get(c.id);
   if (!w || w.dead) {

@@ -102,6 +102,7 @@ export function SideCard({ id }: { id: string }) {
   // one on a worker moves back from wherever on the map it stands
   const onHome = c.machine === undefined || c.machine === via?.home;
   // and nothing moves while the page stands in for a home it cannot reach, or the robot's machine is out of reach, as the move's check asks both
+  const recover = !!c.handover?.original && !!c.handoverError;
   const checkable = (!via || via.online === true) && !away;
   const movable = (!onHome || fleet.islands[c.islandId]?.kind !== 'home') && !c.moving;
   const workers = Object.entries(fleet.machines ?? {}).filter(([, m]) => answers(m));
@@ -215,12 +216,12 @@ export function SideCard({ id }: { id: string }) {
         <ResourcesButton root={c.repo?.mainRoot ?? c.cwd} machine={c.machine} testid="side-resources" />
         <button className={c.agent?.transcriptPath ? 'btn sm pri side-wide' : 'btn sm pri'} data-testid="side-open" disabled={!!away} data-tip={away} onClick={() => app.store.getState().focus(id)}>Open terminal</button>
         {(c.agent || c.handover) && <button className="btn sm side-wide" data-testid="side-handover"
-          disabled={!checkable || !!c.moving || !!c.handover || c.agent?.status === 'blocked'}
-          data-tip={away ?? 'Ask the agent to save a checkpoint and continue in a fresh session in this workspace'} {...buttonTry(refuse)}
-          onClick={() => void app.api().call('robot.handover', { id, sessionId: c.agent?.sessionId }).then(
-            r => app.store.getState().showToast(r.status === 'queued' ? 'Handover request queued' : 'Asked the agent to prepare a handover', 'ok'),
+          disabled={!checkable || !!c.moving || (!recover && (!!c.handover || c.agent?.status === 'blocked'))}
+          data-tip={away ?? (recover ? 'Keep the acknowledged session or restore the original when safe' : 'Ask the agent to save a checkpoint and continue in a fresh session in this workspace')} {...buttonTry(refuse)}
+          onClick={() => void app.api().call('robot.handover', recover ? { id, recover: true } : { id, sessionId: c.agent?.sessionId }).then(
+            r => app.store.getState().showToast(r.status === 'recovered' ? 'Handover recovered' : r.status === 'queued' ? 'Handover request queued' : 'Asked the agent to prepare a handover', 'ok'),
             (e: Error) => app.store.getState().showToast(e.message, 'error'))}>
-          {c.handover ? c.handoverError ? 'Handover stalled' : c.handover.phase === 'waiting' ? 'Waiting for turn to finish…' : 'Handing over…' : 'Request handover'}
+          {recover ? 'Recover handover' : c.handover ? c.handoverError ? 'Handover stalled' : c.handover.phase === 'waiting' ? 'Waiting for turn to finish…' : 'Handing over…' : 'Request handover'}
         </button>}
         {c.agent?.transcriptPath && <button className="btn sm" data-testid="side-archive" disabled={!!archiveTip} data-tip={archiveTip ?? 'Keep this conversation in the archive'} {...buttonTry(refuse)}
           onClick={() => app.store.getState().setArchivingRobot(id)}>Archive robot</button>}
