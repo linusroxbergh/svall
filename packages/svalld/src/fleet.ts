@@ -1145,6 +1145,8 @@ export class Fleet extends EventEmitter<Events> {
         delete cur.resumeError;
         // a new session reports itself as it starts
         if (fresh !== undefined) delete cur.agent;
+        // Two shell polls before newWindow returns can retire the agent before its resume is registered.
+        else if (resuming && !cur.agent) cur.agent = structuredClone(c.agent);
         // a resumed session keeps its old agent record; its stale status must not answer the next wait,
         // nor its old activity have it ended again as idle before it is up. One resumed at a start, with nobody looking, is as it was left
         if (cur.agent) {
@@ -1291,6 +1293,7 @@ export class Fleet extends EventEmitter<Events> {
       delete second.revive;
       delete second.resumeError;
       if (fresh) delete second.agent;
+      else if (resuming && !second.agent) second.agent = structuredClone(c.second?.agent);
       // a resumed session keeps its old agent record; its stale status must not answer the next wait.
       if (second.agent) { settle(second.agent, 'idle'); second.unread = false; }
       cur.second = second;
