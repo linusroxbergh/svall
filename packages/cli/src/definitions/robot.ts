@@ -34,7 +34,7 @@ Handing work to a new robot:
   - Leaders and their workers use agent defaults. Use --command "<agent> --model <name>" for a model the user requests.
   - Names: at most 24 characters, lower case: PR or ticket id, area, task, one or two words each: "#472 auth review", not "#472 deep review".
   - New island: svall island create "<name>" --description "<one line>".
-  - --report: svalld types "[svall] <name> (<id>) …" into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Leaders can retire finished workers assigned to them with svall robot archive <id>. Avoid destructive close.
+  - --report: svalld types "[svall] <name> (<id>) …" into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Leaders can retire finished workers they started with svall robot archive <id>. Avoid destructive close.
   - Read once when you need context: svall robot read <id> --status for state or --transcript for recent messages.
   - Check execution with --transcript --detail tools or full. Find its cwd and branch in svall status --json.
   - Message it, or any robot: svall robot send <id> "<text>" [--report]; it answers the same way. Its final message in full: svall robot read <id> --last.

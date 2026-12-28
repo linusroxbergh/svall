@@ -136,6 +136,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
         if (taken) throw new Error(`robot "${taken.name}" already exists (${taken.id}); pick another name`);
         const island = islandId(state, o.island);
         const caller = by && Object.hasOwn(state.robots, by) ? state.robots[by] : undefined;
+        if (process.env.SVALL_TERM === '2' && (caller?.leader || o.leader)) throw new Error("delegate from the leader's first terminal");
         if (o.leader && by && !caller) throw new Error(`robot ${by} is no longer in this fleet and cannot start a leader`);
         if (o.leader && !by) await agree(c, leadershipOf(state));
         // Leader instructions can request a model with --command. Otherwise use the agent's own default.
@@ -354,6 +355,9 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       const target = robotId(state, id);
       const by = callerRobot();
       if (by && (!state.robots[by]?.leader || by === target)) throw new Error('only a leader can archive another robot from inside a robot');
+      if (by && (process.env.SVALL_TERM === '2' || state.robots[target]?.startedBy !== by)) {
+        throw new Error("archive only workers you started, from the leader's first terminal");
+      }
       await c.call('robot.archive', { id: target });
       printResult({}, json(), () => 'archived');
     }),

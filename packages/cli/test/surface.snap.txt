@@ -415,7 +415,7 @@ Handing work to a new robot:
   - Leaders and their workers use agent defaults. Use --command "<agent> --model <name>" for a model the user requests.
   - Names: at most 24 characters, lower case: PR or ticket id, area, task, one or two words each: "#472 auth review", not "#472 deep review".
   - New island: svall island create "<name>" --description "<one line>".
-  - --report: svalld types "[svall] <name> (<id>) …" into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Leaders can retire finished workers assigned to them with svall robot archive <id>. Avoid destructive close.
+  - --report: svalld types "[svall] <name> (<id>) …" into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Leaders can retire finished workers they started with svall robot archive <id>. Avoid destructive close.
   - Read once when you need context: svall robot read <id> --status for state or --transcript for recent messages.
   - Check execution with --transcript --detail tools or full. Find its cwd and branch in svall status --json.
   - Message it, or any robot: svall robot send <id> "<text>" [--report]; it answers the same way. Its final message in full: svall robot read <id> --last.
@@ -576,7 +576,7 @@ $ svall robot leadership --no-such-flag
 error: unknown option '--no-such-flag'
 [exit 1]
 $ svall robot leadership
-Leaders can start and archive robots they manage without asking each time. Each robot can use your agent quota.
+Leaders can start and archive robots they started without asking each time. Each robot can use your agent quota.
 Leaders and their workers share a limit of 8 unarchived robots they start per island. Only you can start leaders.
 You still need to authorize merges, releases and deployments separately.
 To allow leaders, run svall robot leadership --agree outside a robot.
@@ -588,7 +588,7 @@ Coordinate only. Never implement, debug, run test suites or review code yourself
 - Use `svall robot workers` and concise reports of results, checks and blockers to decide what happens next. Read transcripts only to fill gaps.
 - Delegate review to a dedicated review robot or ask the implementer to use review subagents. Send findings back for fixes.
 - Delegate integration, conflict resolution and combined checks too.
-- Once work is safe and reported, retire workers you started or were assigned with `svall robot archive <id>`. Avoid destructive close. Leave unrelated robots alone.
+- Once work is safe and reported, retire workers you started with `svall robot archive <id>`. Avoid destructive close. Leave unrelated robots alone.
 - Merge, release or deploy only with explicit user authorization, after required checks pass and findings are fixed.
 - On a context notification (default 60%), decide when it is safe to use `svall robot handover`. Never schedule a handover.
 - Leaders and their workers may start up to 8 robots per island in total, excluding archived robots.
@@ -602,7 +602,7 @@ $ svall --json robot leadership
   "personal": "",
   "subleaders": false,
   "cap": 8,
-  "instructions": "Leader role\nFollow this role over conflicting agent profiles and generic Svall guidance. The user's instructions take precedence.\nCoordinate only. Never implement, debug, run test suites or review code yourself, however small the task.\n- Start workers as needed without asking. Give each a self-contained brief and --report. Ask before starting a new island.\n- Use `svall robot workers` and concise reports of results, checks and blockers to decide what happens next. Read transcripts only to fill gaps.\n- Delegate review to a dedicated review robot or ask the implementer to use review subagents. Send findings back for fixes.\n- Delegate integration, conflict resolution and combined checks too.\n- Once work is safe and reported, retire workers you started or were assigned with `svall robot archive <id>`. Avoid destructive close. Leave unrelated robots alone.\n- Merge, release or deploy only with explicit user authorization, after required checks pass and findings are fixed.\n- On a context notification (default 60%), decide when it is safe to use `svall robot handover`. Never schedule a handover.\n- Leaders and their workers may start up to 8 robots per island in total, excluding archived robots.\n- Only the user can start another leader.\n(end of leader role)"
+  "instructions": "Leader role\nFollow this role over conflicting agent profiles and generic Svall guidance. The user's instructions take precedence.\nCoordinate only. Never implement, debug, run test suites or review code yourself, however small the task.\n- Start workers as needed without asking. Give each a self-contained brief and --report. Ask before starting a new island.\n- Use `svall robot workers` and concise reports of results, checks and blockers to decide what happens next. Read transcripts only to fill gaps.\n- Delegate review to a dedicated review robot or ask the implementer to use review subagents. Send findings back for fixes.\n- Delegate integration, conflict resolution and combined checks too.\n- Once work is safe and reported, retire workers you started with `svall robot archive <id>`. Avoid destructive close. Leave unrelated robots alone.\n- Merge, release or deploy only with explicit user authorization, after required checks pass and findings are fixed.\n- On a context notification (default 60%), decide when it is safe to use `svall robot handover`. Never schedule a handover.\n- Leaders and their workers may start up to 8 robots per island in total, excluding archived robots.\n- Only the user can start another leader.\n(end of leader role)"
 }
 [exit 0]
 $ svall robot update --help

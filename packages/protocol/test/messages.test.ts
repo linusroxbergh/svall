@@ -199,8 +199,8 @@ describe('robot.transcript', () => {
 });
 
 describe('protocol version', () => {
-  it('is 54', () => {
-    expect(PROTOCOL_VERSION).toBe(54);
+  it('is 55', () => {
+    expect(PROTOCOL_VERSION).toBe(55);
   });
 
   it('was 50 without robot.run\'s agentOnly, which refuses a terminal with no agent rather than type into its shell', () => {

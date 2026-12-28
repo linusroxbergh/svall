@@ -409,6 +409,8 @@ describe('a robot the home starts on a worker', () => {
     const result = await create({ leader: true, cwd: clone });
     expect(result).toMatchObject({ result: { machine: W, leader: true } });
     const lead = madeIn(result);
+    // Simulate a promotion whose snapshot has not reached the caller yet.
+    w.worker.store.update((d) => { delete d.robots[lead.id].leader; });
     const worker = await create({ startedBy: lead.id });
     expect(worker).toMatchObject({ result: { machine: W, startedBy: lead.id, delegated: true } });
     expect(w.home.store.state.robots[madeIn(worker).id].delegated).toBe(true);

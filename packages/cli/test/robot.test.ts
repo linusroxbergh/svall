@@ -703,7 +703,7 @@ describe('leader commands', () => {
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     const state = {
       islands: { i_1: { id: 'i_1', name: 'home' } },
-      robots: { c_a: base, lead: { ...base, name: 'boss', id: 'lead', leader: true } },
+      robots: { c_a: { ...base, startedBy: 'lead' }, other: { ...base, id: 'other', name: 'unrelated' }, lead: { ...base, name: 'boss', id: 'lead', leader: true } },
       leadership: { agreed, cap: 5, subleaders: true },
     };
     const call = vi.fn(async (method: string, p: { leader?: boolean }) => {
@@ -750,6 +750,12 @@ describe('leader commands', () => {
     const { run, call } = cli(true);
     await run(...create, '--run', 'coordinate', '--report');
     expect(call).toHaveBeenCalledWith('robot.create', expect.objectContaining({ leader: true, startedBy: 'lead', command: 'claude', report: true }));
+    await expect(run('archive', 'other')).rejects.toThrow(/workers you started/);
+    vi.stubEnv('SVALL_TERM', '2');
+    await expect(run('archive', 'c_a')).rejects.toThrow(/first terminal/);
+    await expect(run(...create)).rejects.toThrow(/first terminal/);
+    expect(call).not.toHaveBeenCalledWith('robot.archive', expect.anything());
+    vi.stubEnv('SVALL_TERM', '1');
     await run('archive', 'c_a');
     expect(call).toHaveBeenCalledWith('robot.archive', { id: 'c_a' });
     await expect(run('leadership', '--agree')).rejects.toThrow(/only the user/);

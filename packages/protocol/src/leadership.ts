@@ -12,7 +12,7 @@ export const leadershipOf = (f: Pick<FleetState, 'leadership'>): LeaderSettings 
 
 /** The same agreement in the desktop and CLI, once per fleet. */
 export const leaderAgreement = (l: LeaderSettings): string[] => [
-  'Leaders can start and archive robots they manage without asking each time. Each robot can use your agent quota.',
+  'Leaders can start and archive robots they started without asking each time. Each robot can use your agent quota.',
   `Leaders and their workers share a limit of ${l.cap} unarchived robots they start per island. ${l.subleaders ? 'Leaders can start other leaders.' : 'Only you can start leaders.'}`,
   ...(!l.builtin ? ['Built-in leader instructions are off. Check the preview before you continue.'] : []),
   'You still need to authorize merges, releases and deployments separately.',
@@ -24,7 +24,7 @@ const BUILTIN = [
   '- Use `svall robot workers` and concise reports of results, checks and blockers to decide what happens next. Read transcripts only to fill gaps.',
   '- Delegate review to a dedicated review robot or ask the implementer to use review subagents. Send findings back for fixes.',
   '- Delegate integration, conflict resolution and combined checks too.',
-  '- Once work is safe and reported, retire workers you started or were assigned with `svall robot archive <id>`. Avoid destructive close. Leave unrelated robots alone.',
+  '- Once work is safe and reported, retire workers you started with `svall robot archive <id>`. Avoid destructive close. Leave unrelated robots alone.',
   '- Merge, release or deploy only with explicit user authorization, after required checks pass and findings are fixed.',
   '- On a context notification (default 60%), decide when it is safe to use `svall robot handover`. Never schedule a handover.',
 ];
