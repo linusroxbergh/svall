@@ -92,7 +92,6 @@ export function startRelay(o: { store: Store; notify: Notify; log: Logger; here:
       if (r.prompt) r.resumed = true;
       return;
     }
-    if (r.resumed && c.handoverError && !c.revive?.interrupted) delete r.resumed;
     if (!Object.hasOwn(d.robots, r.to)) { delete c.report; return; }
     if (!r.prompt) {
       if (!p || !reportBegan(c)) return;

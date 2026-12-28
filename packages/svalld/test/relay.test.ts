@@ -115,6 +115,8 @@ describe('relay', () => {
     const { store, said, stop, kid } = setup();
     kid((c) => { c.agent = agent('working', asked); });
     await tick();
+    // A previous failed handover must not cancel this later interrupted resume.
+    kid(c => { c.handoverError = 'old failure'; });
     // the quit lays it dormant, to resume as the fleet starts
     kid((c) => { delete c.tmux; c.revive = { command: 'claude --resume s', interrupted: true }; });
     await tick();

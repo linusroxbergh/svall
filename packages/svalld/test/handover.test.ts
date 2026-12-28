@@ -76,7 +76,7 @@ it('keeps the robot, workspace, asks and messages, starts a different session an
   expect(await fleet.handover({ id, note })).toEqual({ status: 'started', sessionId: next });
   const r = robot();
   expect(r).toMatchObject({ id, startedBy: by, agentProfile: 'test', instructions: 'keep', note: 'manual', cwd: state.cwd,
-    agent: { kind: 'codex', status: 'working', sessionId: next }, report: state.report, asks: state.asks, inbox: state.inbox, relayed: state.relayed });
+    agent: { kind: 'codex', status: 'working', sessionId: next }, report: { to: by, prompt: 'p2' }, asks: state.asks, inbox: state.inbox, relayed: state.relayed });
   expect(r.agent?.contextPct).toBeUndefined();
   expect(r.handover).toBeUndefined();
   expect(r.history).toEqual([{ kind: 'codex', sessionId: 'earlier', at: 2, file: '/old.md', transcriptPath: '/old.log' }]);
@@ -120,7 +120,7 @@ it('leaves the old session in place when a new prompt supersedes the checkpoint'
 });
 
 it('refuses stale, blocked, queued, background or unsupported launches and a draft without disturbing a pane', async () => {
-  const { fleet, mutate, screen, kill } = fixture();
+  const { fleet, paths, mutate, screen, kill } = fixture();
   await expect(fleet.handover({ id, sessionId: next, note })).rejects.toThrow('matching');
   mutate(c => { c.agent!.status = 'blocked'; });
   await expect(fleet.handover({ id, note })).rejects.toThrow('Answer');
@@ -132,13 +132,14 @@ it('refuses stale, blocked, queued, background or unsupported launches and a dra
   screen.mockResolvedValue({ rows: ['› draft'], shown: true, cursor: 0, command: 'codex' });
   await expect(fleet.handover({ id, note })).rejects.toThrow('draft');
   expect(kill).not.toHaveBeenCalled();
+  expect(fs.existsSync(path.join(paths.home, id + '.prompt'))).toBe(false);
   const unsafe = fixture('claude', 'claude --unknown value');
   await expect(unsafe.fleet.handover({ id, note })).rejects.toThrow('repeat');
   expect(unsafe.kill).not.toHaveBeenCalled();
 });
 
 it('keeps Claude role, model and permission flags but never starts another worktree', async () => {
-  const { fleet, launch } = fixture('claude', 'claude -w branch --agent dev --effort high --permission-mode plan --model opus');
+  const { fleet, launch } = fixture('claude', 'node /npm/claude-code/cli.js -w branch --agent dev --effort high --permission-mode plan --model opus');
   await fleet.handover({ id, note });
   expect(launch().command).toContain("claude --agent 'dev' --effort 'high' --permission-mode 'plan' --model 'chosen'");
 });
@@ -254,9 +255,8 @@ it('recovers the original resume from disk across a daemon restart before the ne
   expect(kill).toHaveBeenCalledTimes(1);
 });
 
-it('uses the Codex rollout model when the hook omitted it and retains custom config flags', async () => {
-  const { fleet, old, mutate, launch } = fixture('codex', 'codex -c model_reasoning_effort=high -m original --no-daemon');
-  mutate(c => { delete c.agent!.model; });
+it('prefers the latest Codex rollout model over a stale hook and retains custom config flags', async () => {
+  const { fleet, old, launch } = fixture('codex', 'codex -c model_reasoning_effort=high -m original --no-daemon');
   fs.writeFileSync(old, JSON.stringify({ type: 'turn_context', payload: { model: 'selected-model' } }) + '\n');
   await fleet.handover({ id, note });
   expect(launch().command).toContain("-c 'model_reasoning_effort=high' -m 'selected-model'");
@@ -268,4 +268,68 @@ it('opens a standalone OpenCode session without its old session selector', async
   await fleet.handover({ id, note });
   expect(launch().command).toContain('opencode --standalone --auto --prompt=');
   expect(launch().command).not.toContain(from);
+});
+
+it('leaves a different window with the robot name alone during rollback', async () => {
+  const { fleet, tmux, send, kill, robot } = fixture();
+  send.mockImplementationOnce(async () => {
+    const windows = await tmux.listWindows();
+    Object.assign(windows[0], { windowId: '@3', paneId: '%3' });
+    throw new Error('send failed');
+  });
+  await expect(fleet.handover({ id, note })).rejects.toThrow('different terminal');
+  expect(kill).toHaveBeenCalledTimes(1);
+  expect(robot().handover?.original?.agent?.sessionId).toBe(from);
+});
+
+it('refuses to kill a replacement agent of the same kind in the same pane', async () => {
+  const { fleet, send, table, kill, robot } = fixture();
+  send.mockImplementationOnce(async () => {
+    table.mockResolvedValue(new ProcessTable([
+      { pid: 2, ppid: 0, pgid: 2, tpgid: 333333, args: 'zsh', stat: 'S' },
+      { pid: 333333, ppid: 2, pgid: 333333, tpgid: 333333, args: 'codex', stat: 'S' },
+    ]));
+    const base = { robotId: id, sessionId: next, backend: 'codex' as const, pid: 222222 };
+    await fleet.onSocketEvent({ hook: { ...base, name: 'SessionStart' } });
+    throw new Error('launch failed');
+  });
+  await expect(fleet.handover({ id, note })).rejects.toThrow('may be busy');
+  expect(kill).toHaveBeenCalledTimes(1);
+  expect(robot().handover?.original?.agent?.sessionId).toBe(from);
+});
+
+it('recognizes a revived Codex by its session before its first hook updates the pid', async () => {
+  const { fleet, mutate } = fixture('codex', 'codex resume ' + from);
+  mutate(c => { c.agent!.pid = 999999; });
+  await expect(fleet.handover({ id, note })).resolves.toMatchObject({ status: 'started' });
+});
+
+it('does not advertise an undelivered request as a report owed by the fresh turn', async () => {
+  const { fleet, mutate, launch, robot } = fixture();
+  mutate(c => { c.report = { to: by, tagged: true, says: 'pending' }; });
+  await fleet.handover({ id, note });
+  expect(launch().prompt).not.toContain('You owe a report');
+  expect(robot().report?.prompt).toBeUndefined();
+});
+
+it('rebinds an active report even when provider prompt ids repeat', async () => {
+  const { fleet, mutate, robot } = fixture();
+  mutate(c => { c.report = { to: by, prompt: 'p2', says: 'old turn' }; });
+  await fleet.handover({ id, note });
+  expect(robot().report).toEqual({ to: by, prompt: 'p2' });
+});
+
+it('waits through a stale prompt until the new session acknowledges this checkpoint', async () => {
+  const { fleet, send, mutate } = fixture();
+  const launch = send.getMockImplementation()!;
+  send.mockImplementationOnce(async (...args) => {
+    await launch(...args);
+    let saved = '';
+    mutate(c => {
+      saved = c.agent!.lastPrompt!.text;
+      c.agent!.lastPrompt!.text = 'previous prompt';
+    });
+    setTimeout(() => mutate(c => { c.agent!.lastPrompt!.text = saved; }), 5);
+  });
+  await expect(fleet.handover({ id, note })).resolves.toMatchObject({ status: 'started' });
 });

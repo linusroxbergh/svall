@@ -48,6 +48,7 @@ const launcher = (p: Proc): boolean => path.basename(p.args.split(' ')[0]) === '
 function program(p: Proc): string {
   const [bin, script] = p.args.split(' ');
   const name = path.basename(bin).replace(/^-/, '').replace(/\.exe$/, '');
+  if (name === 'node' && script?.endsWith('/claude-code/cli.js')) return 'claude';
   return name === 'node' && script ? path.basename(script).replace(/\.[cm]?js$/, '') : name;
 }
 
