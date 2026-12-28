@@ -1,4 +1,3 @@
-import { LeaderOptions } from '../Leadership.js';
 import { deletable, farRootOf, type ResourceItem } from '@svall/protocol';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { app, deps } from '../boot.js';
@@ -191,7 +190,6 @@ export function List() {
       <div className="res-rows">
         {tier ? <TierRows tier={tier} query={query} /> : (
           <>
-            {profile && <LeaderOptions />}
             {addTo && naming && <NewDocField label={`New ${noun}`} onDone={() => setNaming(false)} onCommit={(v) => createDoc(deps(), addTo, v)} />}
             {groups.length === 0 && <div className="res-none">Nothing here.</div>}
             {groups.map((g) => {

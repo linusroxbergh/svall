@@ -67,7 +67,17 @@ test('a click runs the command', () => {
   store.getState().setPalette(true);
   render(<CommandPalette />);
   fireEvent.change(query(), { target: { value: 'settings' } });
-  fireEvent.click(screen.getByTestId('palette-row'));
+  fireEvent.click(screen.getByText('Settings'));
   expect(store.getState().palette).toBe(false);
   expect(store.getState().settingsOpen).toBe(true);
+});
+
+test('Leader settings opens the Leaders tab directly', () => {
+  store.getState().setPalette(true);
+  render(<CommandPalette />);
+  fireEvent.change(query(), { target: { value: 'leader' } });
+  fireEvent.keyDown(query(), { key: 'Enter' });
+  expect(store.getState().palette).toBe(false);
+  expect(store.getState().settingsOpen).toBe(true);
+  expect(store.getState().settingsAsk?.pane).toBe('leaders');
 });

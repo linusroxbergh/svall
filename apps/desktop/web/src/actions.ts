@@ -355,6 +355,9 @@ const unsent = (d: ActionDeps, retry: () => void) => (e: Error) =>
 const saved = (d: ActionDeps, call: Promise<unknown>, retry: () => void): Promise<boolean> =>
   call.then(() => true, (e: Error) => { unsent(d, retry)(e); return !refused(e); });
 
+export const saveLeaderInstructions = (d: ActionDeps, personal: string): Promise<boolean> =>
+  saved(d, d.api.call('robot.leadership.set', { personal }), () => { void saveLeaderInstructions(d, personal); });
+
 export const saveRobot = (d: ActionDeps, id: string, patch: Omit<Params<'robot.update'>, 'id'>): Promise<boolean> =>
   saved(d, d.api.call('robot.update', { id, ...patch }), () => { void saveRobot(d, id, patch); });
 

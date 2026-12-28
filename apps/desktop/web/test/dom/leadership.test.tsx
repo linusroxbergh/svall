@@ -2,12 +2,14 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { leaderLines, leadershipOf } from '@svall/protocol';
+import { ApiError } from '../../src/api.js';
 import { call, freshStore, store } from './harness.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
 const { CreationDialog } = await import('../../src/CreationDialog.js');
-const { LeaderPick, LeaderOptions } = await import('../../src/Leadership.js');
+const { SettingsCard } = await import('../../src/SettingsCard.js');
+const { LeaderPick } = await import('../../src/Leadership.js');
 
 beforeEach(() => {
   freshStore();
@@ -17,57 +19,122 @@ beforeEach(() => {
 
 const click = async (element: HTMLElement) => { await act(async () => { fireEvent.click(element); }); };
 
-test('first Leader creation requires agreement even from the name field, then saves it before starting', async () => {
+test('Leader is off by default and clearing it creates an ordinary robot', async () => {
+  store.getState().setNamingRobot(true);
+  render(<CreationDialog />);
+  const leader = screen.getByRole('checkbox', { name: 'Leader' });
+  expect((leader as HTMLInputElement).checked).toBe(false);
+  await click(leader);
+  await click(leader);
+  expect(screen.queryByText('Preview leader instructions')).toBeNull();
+  fireEvent.change(screen.getByTestId('new-robot-name'), { target: { value: 'Leader' } });
+  await click(screen.getByTestId('new-robot-create'));
+  expect(call.mock.calls).toEqual([['robot.create', expect.objectContaining({ name: 'Leader' })]]);
+  expect(call.mock.calls[0][1]).not.toHaveProperty('leader');
+});
+
+test.each(['Enter', 'Create'])('one checkbox is enough to create a leader with %s', async (submit) => {
   store.getState().setNamingRobot(true);
   render(<CreationDialog />);
   await click(screen.getByRole('checkbox', { name: 'Leader' }));
-  expect(screen.getByText(/limit of 8/)).toBeTruthy();
-  expect(screen.getByText(/authorize merges/)).toBeTruthy();
-  expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(true);
-  fireEvent.keyDown(screen.getByTestId('new-robot-name'), { key: 'Enter' });
-  expect(call).not.toHaveBeenCalled();
-  await click(screen.getByLabelText('Allow leaders in this fleet'));
-  await click(screen.getByTestId('new-robot-create'));
-  expect(call.mock.calls.slice(0, 2)).toEqual([
-    ['robot.leadership.set', { agreed: true }],
-    ['robot.create', expect.objectContaining({ leader: true, islandId: 'i_b' })],
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+  expect(screen.getByText(/agent quota/)).toBeTruthy();
+  expect(screen.queryByText('Preview leader instructions')).toBeNull();
+  if (submit === 'Enter') {
+    await act(async () => { fireEvent.keyDown(screen.getByTestId('new-robot-name'), { key: 'Enter' }); });
+  } else await click(screen.getByTestId('new-robot-create'));
+  expect(call.mock.calls).toEqual([['robot.create', expect.objectContaining({ leader: true, islandId: 'i_b' })]]);
+});
+
+test('the sidebar switch shows the role and changes only this robot', async () => {
+  const robot = store.getState().fleet.robots.c1;
+  const { rerender } = render(<LeaderPick robot={robot} />);
+  const toggle = screen.getByRole('switch', { name: 'Leader', checked: false });
+  expect(toggle.textContent).toBe('off');
+  expect(screen.queryByText('Leader settings')).toBeNull();
+  await click(toggle);
+  rerender(<LeaderPick robot={{ ...robot, leader: true }} />);
+  expect(screen.getByRole('switch', { name: 'Leader', checked: true }).textContent).toBe('on');
+  await click(toggle);
+  expect(call.mock.calls).toEqual([
+    ['robot.update', { id: 'c1', leader: true }],
+    ['robot.update', { id: 'c1', leader: false }],
   ]);
 });
 
-test('an agreed fleet can create a leader without asking again', async () => {
-  store.getState().setFleet({ ...store.getState().fleet, leadership: { agreed: true } });
-  store.getState().setNamingRobot(true);
-  render(<CreationDialog />);
-  await click(screen.getByRole('checkbox', { name: 'Leader' }));
-  expect(screen.queryByLabelText('Allow leaders in this fleet')).toBeNull();
-  await click(screen.getByTestId('new-robot-create'));
-  expect(call.mock.calls).toEqual([['robot.create', expect.objectContaining({ leader: true })]]);
-});
-
-test('a failed agreement never starts or promotes an ordinary robot', async () => {
-  render(<LeaderPick robot={store.getState().fleet.robots.c1} />);
-  await click(screen.getByRole('button', { name: 'Leader' }));
+test('a frozen robot explains why the Leader switch cannot change', async () => {
+  const refuse = vi.fn();
+  render(<LeaderPick robot={store.getState().fleet.robots.c1} refuse={refuse} />);
+  await click(screen.getByRole('switch', { name: 'Leader' }));
+  expect(refuse).toHaveBeenCalledOnce();
   expect(call).not.toHaveBeenCalled();
-  call.mockRejectedValueOnce(new Error('offline'));
-  await click(screen.getByText('Agree and enable Leader'));
-  expect(call.mock.calls).toEqual([['robot.leadership.set', { agreed: true }]]);
-  await click(screen.getByText('Agree and enable Leader'));
-  expect(call).toHaveBeenLastCalledWith('robot.update', { id: 'c1', leader: true });
 });
 
-test('previews unsaved instructions and saves settings separately from agreement', async () => {
-  render(<LeaderOptions />);
-  await click(screen.getByText('Leader settings'));
-  await click(screen.getByLabelText('Use built-in instructions'));
-  await click(screen.getByLabelText('Let leaders start other leaders'));
-  fireEvent.change(screen.getByLabelText('Personal instructions'), { target: { value: 'Custom rules' } });
+test('Settings → Leaders previews edits and saves each fleet setting independently', async () => {
+  render(<SettingsCard />);
+  await click(screen.getByRole('tab', { name: 'Leaders' }));
+  expect(screen.getByRole('tabpanel', { name: 'Leaders' })).toBeTruthy();
+  await click(screen.getByRole('switch', { name: 'Use built-in instructions', checked: true }));
+  await click(screen.getByRole('switch', { name: 'Let leaders start other leaders', checked: false }));
   const cap = screen.getByLabelText('Delegated robots per island');
-  fireEvent.change(cap, { target: { value: '0' } });
-  expect(screen.getByText('Save changes').hasAttribute('disabled')).toBe(true);
   fireEvent.change(cap, { target: { value: '3' } });
   await click(screen.getByText('Preview leader instructions'));
-  const changes = { builtin: false, personal: 'Custom rules', cap: 3, subleaders: true };
-  expect(document.querySelector('pre')?.textContent).toBe(leaderLines({ ...leadershipOf({}), ...changes }).join('\n'));
-  await click(screen.getByText('Save changes'));
-  expect(call.mock.calls).toEqual([['robot.leadership.set', changes]]);
+  const text = screen.getByLabelText('Personal instructions');
+  fireEvent.focus(text);
+  fireEvent.input(text, { target: { value: 'Custom rules' } });
+  expect(document.querySelector('pre')?.textContent).toBe(leaderLines({ ...leadershipOf({}), personal: 'Custom rules' }).join('\n'));
+  await act(async () => { fireEvent.blur(text); });
+  expect(call.mock.calls).toEqual([
+    ['robot.leadership.set', { builtin: false }],
+    ['robot.leadership.set', { subleaders: true }],
+    ['robot.leadership.set', { cap: 3 }],
+    ['robot.leadership.set', { personal: 'Custom rules' }],
+  ]);
+});
+
+test('a failed personal instruction save offers a retry with the edited text', async () => {
+  call.mockRejectedValueOnce(new Error('offline'));
+  render(<SettingsCard />);
+  await click(screen.getByRole('tab', { name: 'Leaders' }));
+  const field = screen.getByLabelText('Personal instructions') as HTMLTextAreaElement;
+  fireEvent.focus(field);
+  fireEvent.input(field, { target: { value: 'Keep this edit' } });
+  await act(async () => { fireEvent.blur(field); });
+  expect(field.value).toBe('Keep this edit');
+  expect(document.querySelector('pre')?.textContent).toContain('Keep this edit');
+  const toast = store.getState().toast;
+  expect(toast).toMatchObject({ text: 'offline', action: { label: 'Retry' } });
+  await act(async () => { toast!.action!.run(); });
+  expect(call.mock.calls).toEqual([
+    ['robot.leadership.set', { personal: 'Keep this edit' }],
+    ['robot.leadership.set', { personal: 'Keep this edit' }],
+  ]);
+});
+
+test('an offline edit survives dismissing Retry and saves on the next blur', async () => {
+  call.mockRejectedValueOnce(new Error('offline'));
+  store.getState().toggleSettings(true, 'leaders');
+  render(<SettingsCard />);
+  const field = screen.getByLabelText('Personal instructions') as HTMLTextAreaElement;
+  fireEvent.focus(field);
+  fireEvent.input(field, { target: { value: 'Keep this edit' } });
+  await act(async () => { fireEvent.blur(field); });
+  store.getState().clearToast();
+  fireEvent.focus(field);
+  await act(async () => { fireEvent.blur(field); });
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenLastCalledWith('robot.leadership.set', { personal: 'Keep this edit' });
+});
+
+test('a refused edit restores the saved instructions and preview without a retry', async () => {
+  call.mockRejectedValueOnce(new ApiError('invalid', 'invalid instructions'));
+  store.getState().toggleSettings(true, 'leaders');
+  render(<SettingsCard />);
+  const field = screen.getByLabelText('Personal instructions') as HTMLTextAreaElement;
+  fireEvent.focus(field);
+  fireEvent.input(field, { target: { value: 'Refused edit' } });
+  await act(async () => { fireEvent.blur(field); });
+  expect(field.value).toBe('');
+  expect(document.querySelector('pre')?.textContent).not.toContain('Refused edit');
+  expect(store.getState().toast?.action).toBeUndefined();
 });

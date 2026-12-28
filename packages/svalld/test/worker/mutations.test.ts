@@ -405,7 +405,7 @@ describe('a robot the home starts on a worker', () => {
   it('keeps a delegated slot when the home times out before the worker opens its window', async () => {
     const { w, clone, create, call, opened } = setup();
     await w.link();
-    await call('robot.leadership.set', { agreed: true, cap: 1 });
+    await call('robot.leadership.set', { cap: 1 });
     const lead = madeIn(await create({ leader: true, cwd: clone }));
     const start = () => onWorker(w, { cwd: clone, startedBy: lead.id });
     let release!: () => void;
@@ -438,10 +438,10 @@ describe('a robot the home starts on a worker', () => {
     expect(opened).toHaveLength(2);
   });
 
-  it('applies the first agreement before starting a remote leader, and counts its local delegations at home', async () => {
+  it('starts a remote leader and counts its local delegations at home', async () => {
     const { w, clone, create, call, opened } = setup();
     await w.link();
-    expect(await call('robot.leadership.set', { agreed: true, cap: 1 })).toMatchObject({ result: {} });
+    expect(await call('robot.leadership.set', { cap: 1 })).toMatchObject({ result: {} });
     const result = await create({ leader: true, cwd: clone });
     expect(result).toMatchObject({ result: { machine: W, leader: true } });
     const lead = madeIn(result);

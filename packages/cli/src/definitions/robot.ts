@@ -28,7 +28,7 @@ export function robotCommands(connect: () => Promise<Client>, json: () => boolea
     .option('--command <cmd>').option('--cell <x,y>')
     .option('--run <text>', 'type text and Enter once the agent has started; starts the main agent unless --agent or --command says otherwise; exits 2 when it could not be sent')
     .option('--agent-profile <name>', 'a role from the fleet\'s agent-profiles folder, e.g. reviewer')
-    .option('--leader', 'coordinate workers. The user agrees once per fleet. Only an opted-in leader can start another leader from a robot')
+    .option('--leader', 'let this robot start and archive its own workers. Only the user or a leader with permission can start a leader')
     .option('--report', `with --run, ${REPORT_HELP}`)
     .addHelpText('after', `
 Handing work to a new robot:
@@ -90,7 +90,7 @@ Keep --after fixed when paging a range. Full includes recorded commands and resu
     .action(run('wait'));
 
   cmd.command('leadership').description('preview fleet Leader instructions and delegation limits')
-    .option('--agree', 'allow autonomous worker creation and archiving for this fleet, without granting merge authority (user only)')
+    .addOption(new Option('--agree').hideHelp()) // accepted for older scripts, no longer needed
     .action(run('leadership'));
 
   contextOptions(cmd.command('update <id>').description("change a robot's name, note, island, context, instructions or agent profile")
