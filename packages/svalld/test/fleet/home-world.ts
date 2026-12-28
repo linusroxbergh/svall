@@ -121,6 +121,7 @@ export async function world(o: { sameId?: boolean; fleets?: [string, string]; wo
   write(mac, 'docs/fleet/note.md', 'a note');
   write(mac, 'docs/repos/x/note.md', 'a repo note');
   // none of these goes with the fleet
+  write(mac, 'mobile-key', 'mac-key');
   write(mac, 'token', 'the-api-token');
   write(mac, '.env', 'SECRET=1\n');
   write(mac, 'node.json', {});

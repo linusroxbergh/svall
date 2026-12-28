@@ -31,8 +31,9 @@ import { withOwned } from '../worker/snapshot.js';
 
 const exec = promisify(execFile);
 
-/** What the fleet carries to its new home: never node.json, the token, .env, tmux, the hooks, the cache or the outbox. */
-const CARRIED = ['fleet.json', 'state.json', 'docs', 'agent-profiles', 'push.json', 'vapid.json', 'mobile-pass', 'mobile-key', 'mirror-consent.json', 'retro', 'journal/moves'] as const;
+/** The pairing pass travels with the fleet. Each machine keeps its own mobile-key so the new home can
+ *  recognise the worker's Tailscale mapping even when its daemon starts on a different port. */
+const CARRIED = ['fleet.json', 'state.json', 'docs', 'agent-profiles', 'push.json', 'vapid.json', 'mobile-pass', 'mirror-consent.json', 'retro', 'journal/moves'] as const;
 /** What a worker's fleet home holds that no home does; each goes aside with the files it replaces, and comes back with them. The mirror's record names what a push wrote, which a Copy must not read as its own, past the keys it copied. */
 const WORKER_ONLY = ['worker.json', 'phone.json', 'phone-fallbacks.json', 'journal/epoch', 'cache/mirror-state.json'] as const;
 const INSTALLED = [...CARRIED, 'workers.json', 'workers-owed.json'] as const;
@@ -388,7 +389,8 @@ function restoreOriginal(p: Paths, id: string): void {
   const [original, thrown] = [path.join(dir, 'original'), path.join(dir, `thrown-${Date.now()}`)];
   for (const under of ['journal', 'cache']) fs.mkdirSync(path.join(thrown, under), { recursive: true, mode: 0o700 });
   // what says whom the folder serves goes back first, so a cut anywhere leaves it answering as the fleet it serves
-  for (const name of [...WORKER_ONLY, ...INSTALLED]) {
+  // A move interrupted on an older release may already have put the worker's mobile-key aside.
+  for (const name of [...WORKER_ONLY, ...INSTALLED, 'mobile-key']) {
     const [kept, none, at] = [path.join(original, name), heldNone(original, name), inHome(p, name)];
     // neither: this name was not reached, or is back already
     if (!present(kept) && !fs.existsSync(none)) continue;
