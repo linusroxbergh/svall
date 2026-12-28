@@ -9,7 +9,8 @@ import { chr, fleet } from '../fixtures.js';
 
 const calls: [string, Record<string, unknown>][] = [];
 // another robot's message, as the agent's transcript holds it
-const header = '[from robot lead (c_abc123); reply with svall robot send c_abc123]';
+const header = "[from robot chat tone; reply with svall robot send 'chat tone']";
+const oldHeader = '[from robot lead (c_abc123); reply with svall robot send c_abc123]';
 let refuse: string | undefined;
 let prompts: string[];
 const call = (method: string, params: Record<string, unknown>) => {
@@ -38,7 +39,7 @@ function open(extra: Parameters<typeof chr>[3] = {}, onClosed = () => {}) {
 beforeEach(() => {
   calls.length = 0;
   refuse = undefined;
-  prompts = [`${header}\nreview it`, 'second ask', `<pasted_content id="e0b1">\n${header}\na long one`, '[svall] kid (c_kid000) is done; full answer: svall robot read c_kid000 --last', 'first ask'];
+  prompts = [`${header}\nreview it`, 'second ask', `<pasted_content id="e0b1">\n${oldHeader}\na long one`, '[svall] kid (c_kid000) is done; full answer: svall robot read c_kid000 --last', 'first ask'];
   store = createAppStore();
   setAppStore(store);
 });

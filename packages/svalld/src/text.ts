@@ -19,8 +19,7 @@ export function reportLine(text: string): string {
   return line.length <= 240 ? line : line.slice(0, 239).replace(/[\ud800-\udbff]$/, '') + '…';
 }
 
-/** A string as one shell word, whatever it holds. */
-export const shq = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
+export { shq } from '@svall/protocol/shell';
 
 /** The string a single-quoted shell word stands for; any other word as it is. */
 export const unshq = (s: string): string =>

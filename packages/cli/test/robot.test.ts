@@ -291,8 +291,8 @@ describe('robot send', () => {
     vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
     vi.spyOn(process.stderr, 'write').mockImplementation((s) => { err += String(s); return true; });
     const calls: [string, unknown][] = [];
-    const client = { call: async (m: string, p: unknown) => { calls.push([m, p]); return m === 'state.get' ? { version: 12, islands: {}, robots: { c_a: base, c_lead: lead } } : answer(); }, close() {} };
-    await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['node', 'robot', 'send', 'a', 'review', 'it', ...flags]);
+    const client = { call: async (m: string, p: unknown) => { calls.push([m, p]); return m === 'state.get' ? { version: 12, islands: {}, robots: { c_a: { ...base, name: 'chat tone' }, c_lead: lead } } : answer(); }, close() {} };
+    await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['node', 'robot', 'send', 'chat tone', 'review', 'it', ...flags]);
     return { out, err, sent: calls.filter(([m]) => m === 'robot.send').map(([, p]) => p) };
   };
 

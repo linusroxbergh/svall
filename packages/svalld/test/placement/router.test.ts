@@ -50,7 +50,7 @@ describe('routing calls for placed robots', () => {
     const w = world({ home: { robots: { c_1: target, c_lead: robot({ id: 'c_lead', name: 'lead' }) } }, worker: { robots: { c_1: target } }, far: { 'robot.run': async (p) => { asked.push(p); return { delivery: 'delivered' }; } } });
     await w.link();
     expect(await dispatch({ id: 1, method: 'robot.send', params: { id: 'c_1', from: 'c_lead', text: 'review it' } }, w.home.ctx)).toEqual({ id: 1, result: { delivery: 'delivered' } });
-    expect(asked).toEqual([{ id: 'c_1', text: '[from robot lead (c_lead); reply with svall robot send c_lead]\nreview it', enter: true }]);
+    expect(asked).toEqual([{ id: 'c_1', text: "[from robot lead; reply with svall robot send 'lead']\nreview it", enter: true, agentOnly: true }]);
   });
 
   it('robot.run while w1 is down answers not_reachable naming w1', async () => {
