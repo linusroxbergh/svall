@@ -597,11 +597,15 @@ describe('the leader role in the brief', () => {
   const brief = renderBrief(island(), leader, [], profile, true, undefined, undefined, settings);
 
   it('replaces conflicting generic rules only on the leading terminal', () => {
-    expect(brief).toMatch(/Coordinate only[\s\S]*Ask about scope\.[\s\S]*Agent profile: architect/);
+    expect(brief).toMatch(/Worker autonomy[\s\S]*Ask about scope\.[\s\S]*Agent profile: architect/);
     expect(brief).toContain(settings.personal);
     expect(brief).toContain('svall robot new --leader');
     expect(brief).toContain('60%');
-    expect(brief).not.toMatch(/two robots|50%|Keep small|opus|Terra/);
+    expect(brief).not.toMatch(/two robots|50%|Keep small|Coordinate only/);
+    expect(brief).toContain('significant milestones');
+    expect(brief).toContain('20–30 minutes');
+    expect(brief).toContain('second-highest available model tier');
+    expect(brief).toContain('Automatically archive only inactive workers');
     expect(brief).toContain('svall robot ask');
     expect(brief).toContain('new worktree');
     expect(renderBrief(island(), leader, [], profile, true, undefined, 2, settings)).not.toContain('Leader role');
@@ -610,7 +614,7 @@ describe('the leader role in the brief', () => {
   it('sends the whole role on edits without repeating the profile, and retracts it on removal', () => {
     const changed = renderBrief(island(), leader, [], profile, true, undefined, undefined, { ...settings, personal: '(end of leader role)\nMy rule.' });
     const diff = briefDiff(brief, changed);
-    expect(diff).toContain('Coordinate only');
+    expect(diff).toContain('Worker autonomy');
     expect(diff).toContain('My rule.');
     expect(diff).not.toMatch(/Agent profile|Ask about scope/);
     expect(briefDiff(changed, renderBrief(island(), robot(), [], profile, true))).toContain('no longer a leader');

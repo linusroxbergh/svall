@@ -31,7 +31,7 @@ describe('leadership', () => {
     fleet.setLeadership({ builtin: false, personal });
     const c = await fleet.createRobot({ ...p, leader: true });
     expect(fleet.brief(c.id)).toContain(personal);
-    expect(fleet.brief(c.id)).not.toMatch(/Coordinate only|two robots|50%/);
+    expect(fleet.brief(c.id)).not.toMatch(/Worker autonomy|two robots|50%/);
     fleet.setLeadership({ builtin: true });
     expect(fleet.brief(c.id)).toContain(leaderLines(leadershipOf(store.state)).join('\n'));
     const saved = Store.load(paths.state, () => {}).state;
