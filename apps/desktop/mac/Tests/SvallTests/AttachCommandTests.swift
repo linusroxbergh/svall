@@ -45,18 +45,18 @@ final class AttachCommandTests: XCTestCase {
         XCTAssertEqual(command, "'/opt/homebrew/bin/tmux' -S '/tmp/svall/fleet.sock' attach -t '=robot-1'")
     }
 
-    func testRemoteAttachGoesThroughTheControlSocket() {
+    func testRemoteAttachRequestsSynchronizedOutputThroughTheControlSocket() {
         let command = AttachCommand.build(attach: overStudio(attach), tmux: "/opt/homebrew/bin/tmux", masterAnswers: { _ in true })
         // the socket and session are quoted once for this shell and once more for the far one. A terminal past the
         // master's MaxSessions opens a login of its own, which never prompts
-        XCTAssertEqual(command, "env TERM=xterm-256color ssh -S '/tmp/svall/studio.sock' -o ControlMaster=no -o BatchMode=yes -o ForwardAgent=no -o ForwardX11=no -o ClearAllForwardings=yes -o RemoteCommand=none -tt -- 'linus@studio' tmux -S ''\\''/tmp/svall/fleet.sock'\\''' attach -t ''\\''=robot-1'\\'''")
+        XCTAssertEqual(command, "env TERM=xterm-256color ssh -S '/tmp/svall/studio.sock' -o ControlMaster=no -o BatchMode=yes -o ForwardAgent=no -o ForwardX11=no -o ClearAllForwardings=yes -o RemoteCommand=none -tt -- 'linus@studio' tmux -T sync -S ''\\''/tmp/svall/fleet.sock'\\''' attach -t ''\\''=robot-1'\\'''")
     }
 
     /// The far daemon names the tmux that serves its socket, which a companion carries in its own release.
     func testRemoteAttachRunsTheTmuxTheFarDaemonNames() {
         let bundled = WebAttach(socket: "/tmp/svall/fleet.sock", session: "robot-1", tmux: "/home/linus/.local/share/svall/releases/v1/bin/tmux")
         let command = AttachCommand.build(attach: overStudio(bundled), tmux: "/opt/homebrew/bin/tmux", masterAnswers: { _ in true })
-        XCTAssertEqual(command, "env TERM=xterm-256color ssh -S '/tmp/svall/studio.sock' -o ControlMaster=no -o BatchMode=yes -o ForwardAgent=no -o ForwardX11=no -o ClearAllForwardings=yes -o RemoteCommand=none -tt -- 'linus@studio' ''\\''/home/linus/.local/share/svall/releases/v1/bin/tmux'\\''' -S ''\\''/tmp/svall/fleet.sock'\\''' attach -t ''\\''=robot-1'\\'''")
+        XCTAssertEqual(command, "env TERM=xterm-256color ssh -S '/tmp/svall/studio.sock' -o ControlMaster=no -o BatchMode=yes -o ForwardAgent=no -o ForwardX11=no -o ClearAllForwardings=yes -o RemoteCommand=none -tt -- 'linus@studio' ''\\''/home/linus/.local/share/svall/releases/v1/bin/tmux'\\''' -T sync -S ''\\''/tmp/svall/fleet.sock'\\''' attach -t ''\\''=robot-1'\\'''")
     }
 
     /// A robot placed on another machine is reached over the master the daemon's link to it runs on, whatever the window's route.
@@ -113,7 +113,7 @@ final class AttachCommandTests: XCTestCase {
         try shell.run()
         shell.waitUntilExit()
         let words = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").map(String.init)
-        XCTAssertEqual(words, ["/home/li nus/.local/share/svall/current/bin/tmux", "-S", "/home/li nus/.svall/tmux.sock", "attach", "-t", "=v-it's $(x)"])
+        XCTAssertEqual(words, ["/home/li nus/.local/share/svall/current/bin/tmux", "-T", "sync", "-S", "/home/li nus/.svall/tmux.sock", "attach", "-t", "=v-it's $(x)"])
     }
 
     /// Two hops, each with a login shell of its own: a fake ssh on PATH runs what it is handed as a far shell would, so the far
@@ -141,7 +141,7 @@ final class AttachCommandTests: XCTestCase {
         try shell.run()
         shell.waitUntilExit()
         let words = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").map(String.init)
-        XCTAssertEqual(words, ["-S", "/home/li nus/.svall/tmux.sock", "attach", "-t", "=v-it's $(x)"])
+        XCTAssertEqual(words, ["-T", "sync", "-S", "/home/li nus/.svall/tmux.sock", "attach", "-t", "=v-it's $(x)"])
         XCTAssertEqual(try String(contentsOfFile: hops, encoding: .utf8), "linus@studio\nada@w1\n")
     }
 

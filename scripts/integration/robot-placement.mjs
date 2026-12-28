@@ -1814,7 +1814,7 @@ function terminalsAcross(ids) {
       process.exit(0);`);
     return a;
   };
-  const line = (c, a) => `env TERM=xterm-256color ssh -S ${shq(c.controlSocket)} -o ControlMaster=no -o BatchMode=yes -o ForwardAgent=no -o ForwardX11=no -o ClearAllForwardings=yes -o RemoteCommand=none -tt -- ${shq(c.ssh)} ${shq(shq(a.tmux))} -S ${shq(shq(a.socket))} attach -t ${shq(shq(`=${a.session}`))}`;
+  const line = (c, a) => `env TERM=xterm-256color ssh -S ${shq(c.controlSocket)} -o ControlMaster=no -o BatchMode=yes -o ForwardAgent=no -o ForwardX11=no -o ClearAllForwardings=yes -o RemoteCommand=none -tt -- ${shq(c.ssh)} ${shq(shq(a.tmux))} -T sync -S ${shq(shq(a.socket))} attach -t ${shq(shq(`=${a.session}`))}`;
   const openAll = (c) => { for (const a of c.attached) onTerm(`new-window -d ${shq(line(c, a))}`); };
   const waitFor = (label, f, seconds = 60) => {
     for (let i = 0; i < seconds * 2; i++) { if (f()) return true; sh(L, 'sleep 0.5'); }
