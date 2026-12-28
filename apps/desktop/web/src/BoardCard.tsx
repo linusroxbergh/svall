@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Robot } from '@svall/protocol';
 import { memoByValue, stop } from './hooks.js';
-import { Eye, Hand, Pr, Shell } from './icons.js';
+import { Crown, Eye, Hand, Pr, Shell } from './icons.js';
 import { MachineLine, MONITORING, reviewText, SHELL_RUNNING } from './indicators.js';
 import { figureOf, figureUrl } from './portraits.js';
 import { contextPctOf, inReview, isMonitoring, isShellRunning, isUnread, mainPr, statusName, type DisplayStatus } from './selectors.js';
@@ -59,7 +59,7 @@ export const BoardCard = memoByValue(function BoardCard({ c, status, machine, is
       <span className="kc-av"><img src={figureUrl(figureOf(c))} alt="" draggable={false} /></span>
       {renaming
         ? <NameInput name={c.name} className="kb-ren kc-ren" testid={`kc-name-input-${c.id}`} onSave={(name) => onRename?.(name)} onDone={() => onRenamed?.()} />
-        : <span className="kc-nm">{c.name}</span>}
+        : <span className="kc-nm">{c.leader && <Crown />}{c.name}</span>}
       <span className="kc-note">{c.note}</span>
       <span className="kc-ft">
         <span className="kc-st"><i />{statusName(status)}</span>

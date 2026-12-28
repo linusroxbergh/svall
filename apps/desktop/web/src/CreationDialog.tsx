@@ -5,7 +5,8 @@ import { app, deps } from './boot.js';
 import { CloseX } from './CloseX.js';
 import { AS_TYPED } from './Field.js';
 import { useApp } from './hooks.js';
-import { Caret } from './icons.js';
+import { Agreement, useLeadership } from './Leadership.js';
+import { Caret, Crown } from './icons.js';
 import { shortPath } from './paths.js';
 import { homeName, startMachines, startsOn, type Via } from './placement.js';
 import { Said } from './Said.js';
@@ -33,6 +34,10 @@ function NamingDialog({ generation }: { generation: number }) {
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const [links, setLinks] = useState('');
+  const settings = useLeadership();
+  const [leader, setLeader] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const first = !island && leader && !settings.agreed;
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [cwd, setCwd] = useState('');
@@ -113,7 +118,7 @@ function NamingDialog({ generation }: { generation: number }) {
   // a worker starts a robot in a folder of its own, as a home elsewhere does
   const needs = !!island || !!via || !!worker;
   const create = async () => {
-    if (busy || refused) return;
+    if (busy || refused || (first && !agree)) return;
     if (asks && listed === undefined) { setWaiting(true); return; }
     if (needs && !folder) return;
     setBusy(true);
@@ -132,7 +137,8 @@ function NamingDialog({ generation }: { generation: number }) {
         return;
       }
       const refs = links.split('\n').map((u) => u.trim()).filter(Boolean);
-      const id = await newNamedRobot(d, { name: name.trim(), note: note.trim(), refs, ...(asks && folder && { cwd: folder }), ...(remote && { remote }), ...(worker && { machine: worker }) });
+      if (first) await d.api.call('robot.leadership.set', { agreed: true });
+      const id = await newNamedRobot(d, { ...(leader && { leader: true }), name: name.trim(), note: note.trim(), refs, ...(asks && folder && { cwd: folder }), ...(remote && { remote }), ...(worker && { machine: worker }) });
       if (current()) { close(); showCreated(d, id); }
       if (column) await placeRobot(d, id, column);
     } catch (e) {
@@ -247,6 +253,14 @@ function NamingDialog({ generation }: { generation: number }) {
             {refused && <div role="alert" data-testid={`${prefix}-refused`}><Said line={refused} /></div>}
           </div>
         )}
+        {!island && <div className="leader-controls">
+          <label><input type="checkbox" aria-label="Leader" checked={leader} disabled={busy}
+            onChange={(e) => { setLeader(e.target.checked); setAgree(false); }} /><Crown />Leader</label>
+          {first && <>
+            <Agreement settings={settings} />
+            <label><input type="checkbox" checked={agree} disabled={busy} onChange={(e) => setAgree(e.target.checked)} />Allow leaders in this fleet</label>
+          </>}
+        </div>}
         {!island && !more && (
           <button className="btn ghost" data-testid="new-robot-more" onClick={() => setMore(true)}>Add a note and links</button>
         )}
@@ -259,7 +273,7 @@ function NamingDialog({ generation }: { generation: number }) {
           </>
         )}
         <div className="acts">
-          <button className="btn pri" data-testid={`${prefix}-create`} disabled={busy || !!refused || (needs && listed !== undefined && !folder)}
+          <button className="btn pri" data-testid={`${prefix}-create`} disabled={busy || !!refused || (first && !agree) || (needs && listed !== undefined && !folder)}
             data-tip={needs && listed !== undefined && !folder ? `Choose a folder on ${where}` : refused ? `Choose another folder on ${where}` : undefined} onClick={() => void create()}>{busy && remote ? 'Cloning…' : 'Create'}</button>
           <button className="btn" onClick={close}>Cancel</button>
         </div>

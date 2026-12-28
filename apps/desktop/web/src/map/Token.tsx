@@ -1,6 +1,6 @@
 import type { Cell, Robot, ContextItem } from '@svall/protocol';
 import { memoByValue } from '../hooks.js';
-import { Bot, Eye, Pr, Shell } from '../icons.js';
+import { Crown, Bot, Eye, Pr, Shell } from '../icons.js';
 import { MachineLine, MONITORING, reviewText, SHELL_RUNNING, subagentsText } from '../indicators.js';
 import { contextPctOf, inReview, isMonitoring, isShellRunning, isUnread, mainPr, subagentCount, type DisplayStatus } from '../selectors.js';
 import { LinkIcon } from './LinkIcon.js';
@@ -86,7 +86,7 @@ export const Token = memoByValue(function Token({
       <div className="card">
         {machine && <MachineLine name={machine} short className="mach" testid={`token-machine-${c.id}`} />}
         <div className="edge">{pct !== undefined && <i style={{ width: `${pct}%` }} />}</div>
-        <div className="nm"><span>{c.name}</span></div>
+        <div className="nm"><span>{c.leader && <Crown />}{c.name}</span></div>
         <Figure n={figure} />
         <button
           type="button"

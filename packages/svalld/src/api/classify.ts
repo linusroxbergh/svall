@@ -11,6 +11,7 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'island.reorder': 'mutation',
   'robot.create': 'terminal',
   'robot.update': 'mutation',
+  'robot.leadership.set': 'mutation',
   'robot.move': 'mutation',
   'robot.reorder': 'mutation',
   'robot.star': 'mutation',

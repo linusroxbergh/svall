@@ -20,7 +20,7 @@ export function statusActions(connect: () => Promise<Client>, json: () => boolea
       }))),
       '',
       table(robots.map((ch) => ({
-        robot: ch.id, name: ch.name, island: state.islands[ch.islandId]?.name ?? ch.islandId, state: stateOf(ch),
+        robot: ch.id, name: ch.leader ? `♛ ${ch.name}` : ch.name, island: state.islands[ch.islandId]?.name ?? ch.islandId, state: stateOf(ch),
         ctx: contextOf(ch), cwd: ch.cwd, note: ellipsis(ch.note, 40),
       }))),
       ...robots.flatMap(resumeFailures),

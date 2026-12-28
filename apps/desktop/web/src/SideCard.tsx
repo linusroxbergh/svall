@@ -1,3 +1,4 @@
+import { LeaderPick } from './Leadership.js';
 import { useId } from 'react';
 import { ROBOT_NOTE_MAX, archiveProblem, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
 import { AgentProfilePick } from './AgentProfilePick.js';
@@ -8,7 +9,7 @@ import { AddLink, ContextPills } from './ContextList.js';
 import { FollowLine, FollowTextarea } from './Field.js';
 import { useApp, usePanelWidth, useTick } from './hooks.js';
 import { splitRaw } from './host.js';
-import { Caret, Mac, Machine, Star } from './icons.js';
+import { Crown, Caret, Mac, Machine, Star } from './icons.js';
 import { MachineLine } from './indicators.js';
 import { Info } from './Info.js';
 import { keyTip } from './keys.js';
@@ -118,6 +119,7 @@ export function SideCard({ id }: { id: string }) {
       <div className="side-id">
         <div className="side-head">
           <PortraitPicker id={id} portrait={c.portrait} figure={c.figure} refuse={refuse} />
+          {c.leader && <Crown />}
           <FollowLine className="h2" aria-label="Name" key={`name-${id}`} value={c.name} {...fieldTry(refuse, whyId)} data-testid="side-name"
             onSave={(v) => { const name = v.trim(); if (!name || name === c.name) return false; return save({ name }); }} />
           <button className="ib side-star" data-testid="side-star" aria-pressed={starred} data-tip={starred ? 'Unstar' : 'Star'}
@@ -146,6 +148,7 @@ export function SideCard({ id }: { id: string }) {
             onSave={(v) => (v !== c.note ? save({ note: v }) : undefined)} />
         </Section>
         <Section name="robot.instructions" title="Agent instructions" shut head={<Info id="robot-instructions">Sent to the agent when it starts; your change mid-session reaches it with your next prompt. A new profile is sent whole.</Info>}>
+          <LeaderPick key={id} robot={c} refuse={refuse} />
           <AgentProfilePick id={id} refuse={refuse} />
           <FollowTextarea className="fld desc" rows={3} placeholder="Anything else this agent should know" key={`instructions-${id}`} value={c.instructions} {...fieldTry(refuse, whyId)} data-testid="side-instructions"
             onSave={(v) => (v !== c.instructions ? save({ instructions: v }) : undefined)} />

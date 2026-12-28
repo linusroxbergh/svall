@@ -232,6 +232,10 @@ export const Robot = TerminalSlot.extend({
   instructions: z.string(),
   // a file's name, without .md, in the fleet's agent-profiles folder; its text rides in the brief
   agentProfile: z.string().optional(),
+  // coordinates other robots, by the fleet's leadership settings
+  leader: z.literal(true).optional(),
+  // started by a leader, or by a robot that was itself delegated, which the leaders' cap counts
+  delegated: z.literal(true).optional(),
   // the tmux pane's own path when last read; cwd moves with it only when it changes, so a restart keeps where the hooks put it
   panePath: z.string().optional(),
   repo: Repo.optional(),
@@ -295,6 +299,14 @@ export const Archived = Robot.pick({ id: true, name: true, figure: true, portrai
 });
 export type Archived = z.infer<typeof Archived>;
 
+// agreed, the user's one-time yes to leaders; builtinOff, leaders get no built-in instructions; personal, the user's own for them;
+// subleaders, a leader may start another; cap, the most delegated robots an island takes
+export const Leadership = z.object({
+  agreed: z.literal(true).optional(), builtinOff: z.literal(true).optional(), personal: z.string().optional(),
+  subleaders: z.literal(true).optional(), cap: z.number().int().min(1).optional(),
+});
+export type Leadership = z.infer<typeof Leadership>;
+
 export const FleetState = z.object({
   version: z.literal(STATE_SCHEMA_VERSION),
   // the name fleet.json gives the fleet; absent, its directory names it
@@ -320,6 +332,7 @@ export const FleetState = z.object({
   scribeError: z.object({ message: z.string(), at: z.number(), machine: MachineId.optional() }).optional(),
   // no robot is told to work in a worktree
   worktreesOff: z.literal(true).optional(),
+  leadership: Leadership.optional(),
   // an agent idle this many hours is ended and its robot left dormant, to be resumed on revive;
   // 0 keeps every agent running, and absent is DORMANT_AFTER_HOURS
   dormantAfterHours: z.number().int().min(0).optional(),

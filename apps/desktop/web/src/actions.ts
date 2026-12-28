@@ -259,19 +259,20 @@ export async function newRobotTarget(d: ActionDeps, folder?: string): Promise<{ 
 // the caller reports a refusal, so the dialog can stay open on one; a folder it names is the one meant, with nothing to give way
 // to, and an island made for it goes if the folder is refused. Any other refusal keeps it, as the next try may need it
 // remote: what the machine the robot starts on clones into `cwd` first; machine: a worker it starts on in place of the home
-export async function newNamedRobot(d: ActionDeps, p: { name: string; note: string; refs: string[]; cwd?: string; remote?: string; machine?: MachineId }): Promise<string> {
+export async function newNamedRobot(d: ActionDeps, p: { name: string; note: string; refs: string[]; leader?: true; cwd?: string; remote?: string; machine?: MachineId }): Promise<string> {
   closeSettings(d);
   const { islandId, cwd, made } = await newRobotTarget(d, p.cwd);
   const f = d.store.getState().fleet;
   const start = startOf(f, islandId);
   // the fleet knows only the agents its home finds
   if (start.command && !p.machine) warnUnfound(d, start.command);
-  const params = { islandId, cwd: p.cwd ?? cwd, ...(p.name ? { name: p.name } : {}), ...start, ...(p.remote && { remote: p.remote }), ...(p.machine && { machine: p.machine }) };
+  const params = { islandId, cwd: p.cwd ?? cwd, ...(p.leader && { leader: p.leader }), ...(p.name ? { name: p.name } : {}), ...start, ...(p.remote && { remote: p.remote }), ...(p.machine && { machine: p.machine }) };
   const fallbacks = startCwds(f, islandId, d.store.getState().via, besideOf(d.store.getState()).base);
   const c = await (p.cwd === undefined ? createRobot(d.api, params, fallbacks) : d.api.call('robot.create', params).catch(async (e: unknown) => {
     if (made && (e as { code?: string }).code === 'not_a_folder') await d.api.call('island.delete', { id: islandId }).catch(() => {});
     throw e;
   }));
+  if (p.leader && !c.leader) throw new Error(`Robot ${c.id} was created without the requested Leader role. Check the fleet version.`);
   if (p.note || p.refs.length) {
     // the robot already exists, so a refused path is reported rather than retried
     await d.api.call('robot.update', {

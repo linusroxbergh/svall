@@ -402,6 +402,20 @@ describe('a worker serving its robots while the home is away', () => {
 describe('a robot the home starts on a worker', () => {
   const onWorker = (w: ReturnType<typeof setup>['w'], p: Record<string, unknown>) => dispatch({ id: 1, method: 'robot.create', params: { islandId: 'i_1', machine: W, ...p } }, w.home.ctx);
 
+  it('applies the first agreement before starting a remote leader, and counts its local delegations at home', async () => {
+    const { w, clone, create, call, opened } = setup();
+    await w.link();
+    expect(await call('robot.leadership.set', { agreed: true, cap: 1 })).toMatchObject({ result: {} });
+    const result = await create({ leader: true, cwd: clone });
+    expect(result).toMatchObject({ result: { machine: W, leader: true } });
+    const lead = madeIn(result);
+    const worker = await create({ startedBy: lead.id });
+    expect(worker).toMatchObject({ result: { machine: W, startedBy: lead.id, delegated: true } });
+    expect(w.home.store.state.robots[madeIn(worker).id].delegated).toBe(true);
+    expect(await create({ startedBy: lead.id })).toMatchObject({ error: { code: 'invalid', message: expect.stringContaining('limit of 1') } });
+    expect(opened).toHaveLength(2);
+  });
+
   it('is made there, journaled home, and answered as the home holds it', async () => {
     const { w, clone, opened } = setup();
     await w.link();

@@ -4,6 +4,7 @@ import { PANE_KINDS, PUSH_STATUSES } from './enums.js';
 import { Enrolment, HomeMoveId, HomeMoving, HomeSheet } from './home-move.js';
 import { FleetId, LimitsReport, MachineId, SystemInfo, type LimitHit } from './machines.js';
 import { HomeState, MoveId, MoveSheet, Refusal, SetupRow } from './placement.js';
+import { LEADER_CAP_MAX } from './leadership.js';
 import { DismissReason, RetroPlan, RetroReport, RetroSpan, RetroStatus } from './retro.js';
 import { AgentKind, AgentStatus, BrowserTab, Cell, Column, Robot, ContextItem, FleetState, Island, Size } from './state.js';
 import { WAIT_DEFAULT_MS, WAIT_MAX_MS } from './wire.js';
@@ -244,7 +245,7 @@ export const methods = {
     params: z.object({
       islandId: z.string(), cwd: z.string(), name: z.string().optional(),
       command: z.string().optional(), cell: Cell.optional(),
-      run: RunText.optional(), agentProfile: z.string().optional(),
+      run: RunText.optional(), agentProfile: z.string().optional(), leader: z.literal(true).optional(),
       // the robot starting it; report, that robot is owed a report on the run
       startedBy: z.string().optional(), report: z.boolean().optional(),
       // what to clone into cwd when nothing is there, as workspace.clones names it
@@ -261,9 +262,17 @@ export const methods = {
       // the refs a person took off context, which the scribe and the branch lookup leave off until they are added again
       removed: z.array(z.string()).optional(),
       // '' clears it
-      agentProfile: z.string().optional(), figure: z.number().int().min(1).optional()
+      agentProfile: z.string().optional(), figure: z.number().int().min(1).optional(), leader: z.boolean().optional(),
     }),
     result: Robot,
+  },
+  // what every leader of the fleet goes by; a field left out stays as it is, and an agreement is never taken back
+  'robot.leadership.set': {
+    params: z.object({
+      agreed: z.literal(true).optional(), builtin: z.boolean().optional(), personal: Instructions.optional(),
+      subleaders: z.boolean().optional(), cap: z.number().int().min(1).max(LEADER_CAP_MAX).optional(),
+    }),
+    result: z.object({}),
   },
   'robot.move': { params: z.object({ id: z.string(), islandId: z.string(), cell: Cell.optional() }), result: Robot },
   'robot.reorder': { params: z.object({ id: z.string(), targetId: z.string(), after: z.boolean() }), result: Robot },

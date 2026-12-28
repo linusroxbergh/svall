@@ -577,3 +577,42 @@ describe('the agent profile in the brief', () => {
     });
   });
 });
+
+describe('the leader role in the brief', () => {
+  const leader = robot({ leader: true });
+  const profile = { name: 'architect', body: 'Consider the design.' };
+  const settings = { agreed: true, builtin: true, personal: 'Ask about scope.', cap: 4, subleaders: true };
+  const brief = renderBrief(island(), leader, [], profile, true, undefined, undefined, settings);
+
+  it('replaces conflicting generic rules only on the leading terminal', () => {
+    expect(brief).toMatch(/Coordinate only[\s\S]*Ask about scope\.[\s\S]*Agent profile: architect/);
+    expect(brief).toContain('svall robot new --leader');
+    expect(brief).toContain('60%');
+    expect(brief).not.toMatch(/two robots|50%|Keep small|opus|Terra/);
+    expect(brief).toContain('svall robot ask');
+    expect(brief).toContain('new worktree');
+    expect(renderBrief(island(), leader, [], profile, true, undefined, 2, settings)).not.toContain('Leader role');
+  });
+
+  it('sends the whole role on edits without repeating the profile, and retracts it on removal', () => {
+    const changed = renderBrief(island(), leader, [], profile, true, undefined, undefined, { ...settings, personal: '(end of leader role)\nMy rule.' });
+    const diff = briefDiff(brief, changed);
+    expect(diff).toContain('Coordinate only');
+    expect(diff).toContain('My rule.');
+    expect(diff).not.toMatch(/Agent profile|Ask about scope/);
+    expect(briefDiff(changed, renderBrief(island(), robot(), [], profile, true))).toContain('no longer a leader');
+  });
+
+  it('keeps both roles whole even when pinned context would exceed the hook limit', () => {
+    const text = renderBrief(island({ instructions: 'a'.repeat(2000) }), { ...leader, instructions: 'b'.repeat(2000),
+      context: [{ kind: 'other', label: 'pinned', ref: 'https://example.org/' + 'x'.repeat(9000), source: 'manual', pinned: true }] },
+    [], { ...profile, body: 'p'.repeat(1500) }, true, undefined, undefined, { ...settings, personal: 'x'.repeat(2000) });
+    expect(text.length).toBeGreaterThan(9000);
+    const { reply, delivered } = briefReply('SessionStart', text, undefined);
+    expect(delivered).toBe(text);
+    expect(reply!.length).toBeLessThanOrEqual(9000);
+    expect(reply).toContain('x'.repeat(2000));
+    expect(reply).toContain('p'.repeat(1500));
+    expect(reply).toContain('svall robot show c');
+  });
+});

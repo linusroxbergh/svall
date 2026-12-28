@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RUN_TIMEOUT_MS, archiveProblem, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
+import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RUN_TIMEOUT_MS, archiveProblem, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, leadershipOf, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type FleetState, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
 import { AGENTS, mainAgent } from './agents.js';
 import { listAgentProfiles, readAgentProfile, seedAgentProfiles } from './agent-profiles.js';
 import { markSeen as markSeenPure, settle } from './agent/reducer.js';
@@ -85,7 +85,7 @@ type Deps = {
   cloneGit?: GitRunner;
 };
 // a note given at the start is the user's; report, robot `startedBy` is owed a report on `run`
-type NewRobot = { islandId: string; cwd: string; name?: string; command?: string; cell?: Cell; run?: string; agentProfile?: string; note?: string; startedBy?: string; report?: boolean; remote?: string };
+type NewRobot = { islandId: string; cwd: string; name?: string; command?: string; cell?: Cell; run?: string; agentProfile?: string; leader?: true; note?: string; startedBy?: string; report?: boolean; remote?: string };
 const STALE_SNAPSHOT_MS = 3_600_000;
 const RESUME_GAP_MS = 2000;
 const isDir = (p: string) => !!fs.statSync(p, { throwIfNoEntry: false })?.isDirectory();
@@ -101,6 +101,23 @@ type LiveRobot = Robot & { tmux: NonNullable<Robot['tmux']> };
 // a revive onto a window still alive sends its prompt as any send goes, which a draft there can hold
 type Revived = Robot & { delivery?: Delivery };
 
+const UNAGREED = 'The user has not agreed to leaders yet. Enable Leader in the app or run svall robot leadership --agree outside a robot.';
+
+/** Refuses a leader nobody agreed to, one a robot may not start, and a robot past the leaders' cap; answers whether a leader is behind this one. */
+function checkDelegation(d: FleetState, p: Pick<NewRobot, 'islandId' | 'leader' | 'startedBy'>, pending = 0): boolean {
+  const l = leadershipOf(d);
+  const by = p.startedBy !== undefined && Object.hasOwn(d.robots, p.startedBy) ? d.robots[p.startedBy] : undefined;
+  if (p.startedBy !== undefined && !by) throw new NotFound(`no robot ${p.startedBy}`);
+  if (p.leader && !l.agreed) throw new Invalid(UNAGREED);
+  if (p.leader && by && !(by.leader && l.subleaders)) {
+    throw new Invalid(by.leader ? 'Leaders may not start leaders. The user can allow this in Leader settings.' : 'Only the user or a leader with permission can start a leader.');
+  }
+  if (!by?.leader && !by?.delegated) return false;
+  const n = pending + Object.values(d.robots).filter((c) => c.delegated && c.islandId === p.islandId).length;
+  if (n >= l.cap) throw new Invalid(`${d.islands[p.islandId]?.name ?? p.islandId} has reached the delegation limit of ${l.cap} robots. Archive finished workers or ask the user to raise the limit`);
+  return true;
+}
+
 export class Fleet extends EventEmitter<Events> {
   private reviving = new Map<string, Promise<Revived>>();
   // the windows of agents ended for idleness or put to sleep, or of a revive or second terminal that failed, until tmux
@@ -115,6 +132,8 @@ export class Fleet extends EventEmitter<Events> {
   private openingSecond = new Map<string, Promise<Robot>>();
   // new robots between opening their window and typing their start command
   private creating = new Set<Promise<unknown>>();
+  // The home counts a delegation sent to another machine until that machine's journal brings the robot back.
+  private remoteStarts = new Map<string, number>();
   // each revived terminal's resume, by window name, until its session starts
   private resuming = new Map<string, Resume>();
   private stopped = false;
@@ -253,7 +272,7 @@ export class Fleet extends EventEmitter<Events> {
   // a profile that is missing or cannot be used is left out, and the side card says why
   private render(island: Island, c?: Robot, term?: 2): string {
     const p = c?.agentProfile ? readAgentProfile(this.deps.paths.agentProfiles, c.agentProfile) : undefined;
-    return renderBrief(island, c, docFolders(this.deps.paths.docs, island, c, c && this.deps.repoRoot?.(c)), p && !('error' in p) ? p : undefined, !this.deps.store.state.worktreesOff, this.asOf(), term);
+    return renderBrief(island, c, docFolders(this.deps.paths.docs, island, c, c && this.deps.repoRoot?.(c)), p && !('error' in p) ? p : undefined, !this.deps.store.state.worktreesOff, this.asOf(), term, leadershipOf(this.deps.store.state));
   }
 
   // on a worker whose home is away, the snapshot the brief is rendered from, once it is over an hour old
@@ -462,6 +481,17 @@ export class Fleet extends EventEmitter<Events> {
     this.deps.store.update((d) => { if (enabled) delete d.worktreesOff; else d.worktreesOff = true; });
   }
 
+  setLeadership(p: ParsedParams<'robot.leadership.set'>): void {
+    this.deps.store.update((d) => {
+      const l = (d.leadership ??= {});
+      if (p.agreed) l.agreed = true;
+      if (p.builtin !== undefined) { if (p.builtin) delete l.builtinOff; else l.builtinOff = true; }
+      if (p.personal !== undefined) { if (p.personal.trim()) l.personal = p.personal; else delete l.personal; }
+      if (p.subleaders !== undefined) { if (p.subleaders) l.subleaders = true; else delete l.subleaders; }
+      if (p.cap !== undefined) l.cap = p.cap;
+    });
+  }
+
   setDormancy(hours: number): void {
     this.deps.store.update((d) => { d.dormantAfterHours = hours; });
   }
@@ -591,12 +621,25 @@ export class Fleet extends EventEmitter<Events> {
     deleteIsland(this.deps, id);
   }
 
+  /** Reserve a place while the worker starts the robot and journals it back. */
+  async startRemote<T>(p: NewRobot, start: () => Promise<T>): Promise<T> {
+    const pending = this.remoteStarts.get(p.islandId) ?? 0;
+    if (!checkDelegation(this.deps.store.state, p, pending)) return start();
+    this.remoteStarts.set(p.islandId, pending + 1);
+    try { return await start(); }
+    finally {
+      const left = this.remoteStarts.get(p.islandId)! - 1;
+      if (left) this.remoteStarts.set(p.islandId, left);
+      else this.remoteStarts.delete(p.islandId);
+    }
+  }
+
   async createRobot(p: NewRobot): Promise<Robot & { runSent?: boolean }> {
     if (p.run && !p.command) throw new Invalid('run needs a command to start the agent');
     if (p.report && !(p.run && p.startedBy)) throw new Invalid('a report needs the robot starting it and a run to report on');
-    if (p.startedBy) this.robot(p.startedBy);
     this.island(p.islandId);
     if (p.agentProfile) this.checkAgentProfile(p.agentProfile);
+    checkDelegation(this.deps.store.state, p, this.remoteStarts.get(p.islandId));
     if (p.cell) {
       checkCell(this.island(p.islandId), p.cell);
       if (occupiedCells(this.deps.store.state, p.islandId).has(cellKey(p.cell))) throw new Invalid(`cell ${cellKey(p.cell)} is occupied`);
@@ -647,6 +690,8 @@ export class Fleet extends EventEmitter<Events> {
       this.deps.store.update((d) => {
         // the island can have gone while the window opened
         if (!Object.hasOwn(d.islands, p.islandId)) throw new NotFound(`no island ${p.islandId}`);
+        // as can the last place under the cap
+        const delegated = checkDelegation(d, p, this.remoteStarts.get(p.islandId));
         // a name asked for twice, as a button pressed twice does, gets a number
         const names = Object.values(d.robots).map((c) => c.name);
         d.robots[id] = {
@@ -654,6 +699,7 @@ export class Fleet extends EventEmitter<Events> {
           name: uniqueName(names, p.name ?? randomName(new Set(names))),
           portrait: randomPortrait(new Set(Object.values(d.robots).map((c) => c.portrait))),
           note: p.note ?? '', ...(p.note && { noteSource: 'manual' as const }), instructions: '', ...(p.agentProfile && { agentProfile: p.agentProfile }), cwd, panePath, context: [],
+          ...(p.leader && { leader: true as const }), ...(delegated && { delegated: true as const }),
           ...(p.startedBy && { startedBy: p.startedBy }), ...(p.report && p.startedBy && p.run && { report: { to: p.startedBy, says: says(p.run) } }),
           tmux: { windowId: w.windowId, paneId: w.paneId },
           shell: { lastOutputAt: Date.now() }, unread: false,
@@ -744,11 +790,12 @@ export class Fleet extends EventEmitter<Events> {
 
   /** `settled`: the context as the robot's own machine settled it, when that is another one. */
   updateRobot(id: string, patch: {
-    name?: string; note?: string; instructions?: string; agentProfile?: string; islandId?: string; context?: ContextItem[]; removed?: string[]; figure?: number;
+    name?: string; note?: string; instructions?: string; agentProfile?: string; islandId?: string; context?: ContextItem[]; removed?: string[]; figure?: number; leader?: boolean;
   }, settled?: ContextItem[]): Robot {
     const current = this.robot(id);
     if (patch.islandId) this.island(patch.islandId);
     if (patch.agentProfile) this.checkAgentProfile(patch.agentProfile);
+    if (patch.leader && !leadershipOf(this.deps.store.state).agreed) throw new Invalid(UNAGREED);
     // names resolve without regard to case, so a twin would leave both robots unreachable by name
     const clash = patch.name !== undefined && Object.values(this.deps.store.state.robots)
       .find((c) => c.id !== id && c.name.toLowerCase() === patch.name!.toLowerCase());
@@ -762,6 +809,8 @@ export class Fleet extends EventEmitter<Events> {
       if (patch.instructions !== undefined) c.instructions = patch.instructions;
       if (patch.agentProfile) c.agentProfile = patch.agentProfile;
       else if (patch.agentProfile === '') delete c.agentProfile;
+      if (patch.leader) c.leader = true;
+      else if (patch.leader === false) delete c.leader;
       if (context) setContext(c, context, patch.removed);
       if (patch.islandId && patch.islandId !== c.islandId) placeOn(d, id, patch.islandId, this.deps.log);
     });

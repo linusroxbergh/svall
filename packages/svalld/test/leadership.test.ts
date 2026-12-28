@@ -1,0 +1,115 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { INSTRUCTIONS_MAX, LEADER_CAP_MAX, leaderLines, leadershipOf, methods } from '@svall/protocol';
+import { Config } from '../src/config.js';
+import { Fleet } from '../src/fleet.js';
+import { silentLogger } from '../src/log.js';
+import { resolvePaths } from '../src/paths.js';
+import { Store } from '../src/store.js';
+import type { Tmux } from '../src/tmux/tmux.js';
+import { cleanHomes, makeHome } from './helpers.js';
+
+function setup() {
+  const paths = resolvePaths(makeHome());
+  const store = Store.load(paths.state, () => {});
+  const tmux = { newWindow: vi.fn(async () => ({ windowId: '@1', paneId: '%1' })), killWindow: vi.fn(async () => {}) };
+  const fleet = new Fleet({ store, tmux: tmux as unknown as Tmux, paths, config: Config.parse({}), log: silentLogger, refreshLinks: async () => {} });
+  const p = { islandId: fleet.createIsland({ name: 'Build' }).id, cwd: paths.home };
+  return { fleet, store, paths, p, tmux };
+}
+
+afterEach(cleanHomes);
+
+describe('leadership', () => {
+  it('requires one explicit agreement for both promotion and creation, preserving role and settings on disk', async () => {
+    const { fleet, p, paths, store, tmux } = setup();
+    const ordinary = await fleet.createRobot(p);
+    const personal = 'Use my own review instructions.';
+    fleet.setLeadership({ builtin: false, personal });
+    await expect(fleet.createRobot({ ...p, leader: true })).rejects.toThrow(/not agreed/);
+    expect(tmux.newWindow).toHaveBeenCalledTimes(1);
+    expect(() => fleet.updateRobot(ordinary.id, { leader: true })).toThrow(/not agreed/);
+    fleet.setLeadership({ agreed: true });
+    fleet.updateRobot(ordinary.id, { leader: true });
+    const c = await fleet.createRobot({ ...p, leader: true });
+    expect(fleet.brief(c.id)).toContain(personal);
+    expect(fleet.brief(c.id)).not.toMatch(/Coordinate only|two robots|50%/);
+    fleet.setLeadership({ builtin: true });
+    expect(fleet.brief(c.id)).toContain(leaderLines(leadershipOf(store.state)).join('\n'));
+    const saved = Store.load(paths.state, () => {}).state;
+    expect(saved.robots[c.id].leader).toBe(true);
+    expect(saved.robots[ordinary.id].leader).toBe(true);
+    expect(leadershipOf(saved)).toEqual({ agreed: true, builtin: true, personal, subleaders: false, cap: 8 });
+    fleet.updateRobot(c.id, { leader: false });
+    expect(fleet.brief(c.id)).toContain('two robots');
+    expect(fleet.brief(c.id)).not.toContain(personal);
+  });
+
+  it('keeps a legacy profile independent of role and agreement', async () => {
+    const { fleet, paths, p } = setup();
+    fs.mkdirSync(paths.agentProfiles, { recursive: true });
+    const file = path.join(paths.agentProfiles, 'island-leader.md');
+    fs.writeFileSync(file, 'My edited profile');
+    const c = await fleet.createRobot({ ...p, agentProfile: 'island-leader' });
+    expect(c.leader).toBeUndefined();
+    expect(fleet.brief(c.id)).toContain('My edited profile');
+    fleet.setLeadership({ agreed: true, personal: 'My leader instructions' });
+    fleet.updateRobot(c.id, { leader: true });
+    expect(fleet.brief(c.id)).toMatch(/My leader instructions[\s\S]*My edited profile/);
+    expect(fs.readFileSync(file, 'utf8')).toBe('My edited profile');
+  });
+
+  it('only allows a leader to delegate leadership, and only with explicit opt-in', async () => {
+    const { fleet, p } = setup();
+    fleet.setLeadership({ agreed: true });
+    const lead = await fleet.createRobot({ ...p, leader: true });
+    const child = { ...p, startedBy: lead.id, leader: true as const };
+    await expect(fleet.createRobot(child)).rejects.toThrow(/may not start leaders/);
+    fleet.setLeadership({ subleaders: true });
+    const sub = await fleet.createRobot(child);
+    expect(sub).toMatchObject({ leader: true, startedBy: lead.id, delegated: true });
+    const worker = await fleet.createRobot({ ...p, startedBy: sub.id });
+    await expect(fleet.createRobot({ ...child, startedBy: worker.id })).rejects.toThrow(/Only the user/);
+    expect(fleet.robot(worker.id).leader).toBeUndefined();
+  });
+
+  it('counts descendants across leaders, separately per island, and never caps a manual or ordinary start', async () => {
+    const { fleet, p, store } = setup();
+    fleet.setLeadership({ agreed: true, cap: 2 });
+    const lead = await fleet.createRobot({ ...p, leader: true });
+    const worker = await fleet.createRobot({ ...p, startedBy: lead.id });
+    const grandchild = await fleet.createRobot({ ...p, startedBy: worker.id });
+    const second = await fleet.createRobot({ ...p, leader: true });
+    await expect(fleet.createRobot({ ...p, startedBy: second.id })).rejects.toThrow(/limit of 2/);
+    await expect(fleet.createRobot({ ...p, startedBy: lead.id, islandId: fleet.createIsland({ name: 'Other' }).id })).resolves.toMatchObject({ delegated: true });
+    const manual = await fleet.createRobot(p);
+    expect((await fleet.createRobot({ ...p, startedBy: manual.id })).delegated).toBeUndefined();
+    // Archiving removes the worker from the active robots.
+    store.update((d) => { delete d.robots[worker.id]; });
+    expect(fleet.robot(grandchild.id).delegated).toBe(true);
+    await expect(fleet.createRobot({ ...p, startedBy: second.id })).resolves.toMatchObject({ delegated: true });
+  });
+
+  it('counts a remote start while the journal catches up, releases on failure and rechecks concurrent local starts', async () => {
+    const { fleet, p, tmux } = setup();
+    fleet.setLeadership({ agreed: true, cap: 1 });
+    const lead = await fleet.createRobot({ ...p, leader: true });
+    const child = { ...p, startedBy: lead.id };
+    let reject!: (reason: Error) => void;
+    const far = fleet.startRemote(child, () => new Promise<void>((_, fail) => { reject = fail; }));
+    await expect(fleet.createRobot(child)).rejects.toThrow(/limit of 1/);
+    reject(new Error('unreachable'));
+    await expect(far).rejects.toThrow('unreachable');
+    const results = await Promise.allSettled([fleet.createRobot(child), fleet.createRobot(child)]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(tmux.killWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses invalid settings instead of truncating the instructions or rounding the cap', () => {
+    const schema = methods['robot.leadership.set'].params;
+    for (const cap of [0, 1.5, LEADER_CAP_MAX + 1]) expect(schema.safeParse({ cap }).success).toBe(false);
+    expect(schema.safeParse({ personal: 'x'.repeat(INSTRUCTIONS_MAX + 1) }).success).toBe(false);
+    expect(schema.safeParse({ agreed: false }).success).toBe(false);
+  });
+});
