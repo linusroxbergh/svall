@@ -89,13 +89,14 @@ export function SideCard({ id }: { id: string }) {
   const by = useApp((s) => (c?.startedBy && Object.hasOwn(s.fleet.robots, c.startedBy) ? s.fleet.robots[c.startedBy].name : undefined));
   // the ids alone, so another robot's change redraws nothing here
   const started = useApp((s) => Object.values(s.fleet.robots).filter((k) => k.startedBy === id).map((k) => k.id).join(' '));
+  const unready = useApp((s) => c && archiveProblem(c, s.fleet.robots));
   if (!c) return null;
 
   const status = statusOf(c, fleet, via);
   // a robot on a worker: its folder buttons act there or step aside, and it moves back here
   const placed = machineOf(fleet, c, via);
   const away = awayLine(fleet, c, via, home);
-  const archiveTip = away ?? archiveProblem(c);
+  const archiveTip = away ?? unready;
   const cwd = placed ? `${placed}:${c.cwd}` : c.cwd;
   // one on a worker moves back from wherever on the map it stands
   const onHome = c.machine === undefined || c.machine === via?.home;

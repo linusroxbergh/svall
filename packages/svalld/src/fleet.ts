@@ -50,7 +50,7 @@ import { reconcile, secondName, snapshot } from './reconcile.js';
 import { codexRunner } from './scribe/codex.js';
 import { opencodeRunner } from './scribe/opencode.js';
 import { claudeRunner, perPass, scribeOf, type RunScribe } from './scribe/run.js';
-import { Archive, capture } from './archive.js';
+import { Archive, capture, checkReadable } from './archive.js';
 import { Scribe, type FarPass, type Only, type SweepOptions } from './scribe/scribe.js';
 import { fullWake } from './scribe/wake.js';
 import { installHomeTemplate } from './setup.js';
@@ -739,7 +739,7 @@ export class Fleet extends EventEmitter<Events> {
   }
 
   renameAgentProfile(from: string, to: string): void {
-    this.deps.store.update((d) => { for (const c of Object.values(d.robots)) if (c.agentProfile === from) c.agentProfile = to; });
+    this.deps.store.update((d) => { for (const c of [...Object.values(d.robots), ...Object.values(d.archived ?? {})]) if (c.agentProfile === from) c.agentProfile = to; });
   }
 
   /** `settled`: the context as the robot's own machine settled it, when that is another one. */
@@ -852,19 +852,21 @@ export class Fleet extends EventEmitter<Events> {
   async archiveRobot(id: string, signal?: AbortSignal): Promise<void> {
     this.still(id);
     const before = this.robot(id);
-    const problem = archiveProblem(before);
+    const problem = archiveProblem(before, this.deps.store.state.robots);
     if (problem) throw new Invalid(problem);
     if (this.reviving.has(id) || this.openingSecond.has(id)) throw new Invalid('Wait for the robot to finish opening.');
     this.archiving.add(id);
     try {
-      if (before.tmux) await this.sleepRobot(id, true);
-      await this.ending.get(id);
+      const read = (p: ParsedParams<'robot.transcript'>) => this.deps.remote?.forward(id, 'robot.transcript', p, signal) ?? this.readPage(p, signal);
+      await checkReadable(before, read);
+      if (before.tmux || before.second?.tmux) await this.sleepRobot(id, true);
+      await Promise.all([this.ending.get(id), this.ending.get(secondName(id))]);
       const sleeping = this.robot(id);
       if (sleeping.tmux || sleeping.second?.tmux) throw new Invalid('Wait for the robot to finish sleeping.');
-      const data = await capture(sleeping, p => this.deps.remote?.forward(id, 'robot.transcript', p, signal) ?? this.readPage(p, signal));
+      const data = await capture(sleeping, read);
       signal?.throwIfAborted();
       const c = this.robot(id);
-      const changed = archiveProblem(c);
+      const changed = archiveProblem(c, this.deps.store.state.robots);
       if (changed) throw new Invalid(changed);
       if (c.machine !== before.machine || c.agent?.sessionId !== before.agent?.sessionId || c.second?.agent?.sessionId !== before.second?.agent?.sessionId)
         throw new Invalid('The robot changed while archiving. Try again.');
@@ -878,6 +880,18 @@ export class Fleet extends EventEmitter<Events> {
     }
   }
 
+  async deleteArchived(p: ParsedParams<'robot.archiveDelete'>): Promise<void> {
+    const machine = this.deps.store.state.archived?.[p.id]?.machine;
+    await this.archive.delete(p);
+    this.forgetArchived(p.id);
+    if (machine) await this.deps.remote?.forgetArchived(machine, p.id);
+  }
+
+  /** The files an archived robot left here, unless it is active again. */
+  forgetArchived(id: string): void {
+    if (!Object.hasOwn(this.deps.store.state.robots, id)) this.forgetRobot(id);
+  }
+
   /** Ends the agent and everything it started, closes the second terminal, dormant if it ran an agent, and leaves the
    * robot dormant without a carry-on note; the session resumes on the next open. */
   async sleepRobot(id: string, archiving = false): Promise<void> {
@@ -886,28 +900,31 @@ export class Fleet extends EventEmitter<Events> {
     await Promise.all([this.reviving.get(id), this.ending.get(id)].map((p) => p?.catch(() => {})));
     const c = this.robot(id);
     const procs = await this.readLive();
-    const flags = sleepFlags(c, procs);
-    if (!c.tmux || !flags) throw new Invalid(`${c.name} can't be put to sleep`);
+    const flags = c.tmux && sleepFlags(c, procs);
+    // an archive also closes a second terminal left open beside a dormant main one
+    if (c.tmux ? !flags : !(archiving && c.second?.tmux)) throw new Invalid(`${c.name} can't be put to sleep`);
     const victims = await this.owned(c, procs);
     // only a process still running its agent is waited on, and killed if it outstays the wait; a dormant second's is stale
     const second = c.second?.tmux ? agentProc(c.second.agent, procs) : undefined;
     const secondFlags = second && c.second?.agent && startFlags(second.args, c.second.agent.kind);
     const pids = [agentProc(c.agent, procs), second].flatMap((p) => (p ? [p.pid] : []));
-    const windows = [c.tmux.windowId];
-    const keys = [id];
+    const windows = c.tmux ? [c.tmux.windowId] : [];
+    const keys = c.tmux ? [id] : [];
     // dormant before the kill: the SessionEnd the kill sends then finds no live robot to clear. A close, another
     // sleep or an idle ending meanwhile leaves nothing to put to sleep
     this.deps.store.update((d) => {
       const cur = d.robots[id];
       if (!cur) throw new NotFound(`no robot ${id}`);
       if (archiving) {
-        const problem = archiveProblem(cur);
+        const problem = archiveProblem(cur, d.robots);
         if (problem) throw new Invalid(problem);
         if (cur.second?.tmux?.windowId !== c.second?.tmux?.windowId) throw new Invalid('The second terminal changed.');
       }
-      if (cur.tmux?.windowId !== c.tmux!.windowId) throw new Invalid(`${c.name} can't be put to sleep`);
-      markDormant(cur, flags);
-      delete cur.revive?.interrupted;
+      if (cur.tmux?.windowId !== c.tmux?.windowId) throw new Invalid(`${c.name} can't be put to sleep`);
+      if (c.tmux) {
+        markDormant(cur, flags);
+        delete cur.revive?.interrupted;
+      }
       // the second terminal goes with the rest, even one opened while the processes were read
       if (cur.second?.tmux) {
         windows.push(cur.second.tmux.windowId);

@@ -233,6 +233,19 @@ describe('Workspace files', () => {
       return { paths, ws: new Workspace(() => dir, silentLogger, () => fleetRefused(paths), [], path.join(makeHome(), 'trash')) };
     };
 
+    it('refuses every read and write under archive/, through a link too', async () => {
+      const { paths, ws } = fleetWorkspace();
+      const file = path.join(paths.home, 'archive', 'x.json');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, 'private');
+      const link = path.join(paths.home, 'docs-link');
+      fs.symlinkSync(path.dirname(file), link);
+      for (const f of [file, path.join(link, 'x.json')]) {
+        expect(await codeOf(() => ws.read('c', f))).toBe('invalid');
+        expect(await codeOf(() => ws.write('c', f, 'x', 0))).toBe('invalid');
+      }
+    });
+
     it('refuses every read and write under journal/, a new line or file included, and through a link', async () => {
       const { paths, ws } = fleetWorkspace();
       const journal = path.join(paths.homeMoves, 'hm_abcdefghij.ndjson');

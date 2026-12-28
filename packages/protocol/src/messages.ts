@@ -280,6 +280,7 @@ export const methods = {
     result: z.object({ messages: z.array(ArchiveMessage), matching: z.literal(true).optional(), before: z.number().nullable(), files: z.array(z.string()), partial: z.boolean() }),
   },
   'robot.archiveSearch': { params: z.object({ query: z.string().max(256) }), result: z.array(z.string()) },
+  'robot.archiveDelete': { params: ArchiveId, result: z.object({}) },
   'robot.archiveEdit': { params: ArchiveId.extend({ summary: z.string().trim().min(1).max(1200) }), result: z.object({}) },
   'robot.restore': { params: ArchiveId.extend({ islandId: z.string().optional(), recreate: z.boolean().optional() }), result: Robot },
   'robot.sleep': { params: Id.extend({ archiving: z.literal(true).optional() }), result: z.object({}) },

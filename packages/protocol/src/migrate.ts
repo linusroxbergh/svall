@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FleetState, Island, Robot, STATE_SCHEMA_VERSION, defaultColumns } from './state.js';
+import { Archived, FleetState, Island, Robot, STATE_SCHEMA_VERSION, defaultColumns } from './state.js';
 
 /** The oldest state.json version any release has read, which this one still lifts to its own. */
 export const OLDEST_STATE_SCHEMA_VERSION = 7;
@@ -34,7 +34,8 @@ function salvage(raw: object): { state: FleetState; dropped: string[] } {
   };
   const each = (kind: string, schema: z.ZodTypeAny, all: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(all).filter(([id, v]) => keep(`${kind} ${id}`, schema, v)));
-  const { islands, robots, ...fields } = Entities.parse(raw);
+  const { islands, robots, archived, ...rest } = Entities.parse(raw);
+  const fields = { ...rest, ...(archived !== undefined && { archived: isRecord(archived) ? each('archived robot', Archived, archived) : archived }) };
   const shape: Record<string, z.ZodTypeAny> = FleetState.shape;
   const kept = Object.fromEntries(Object.entries(fields).filter(([k, v]) => keep(`field ${k}`, shape[k], v)));
   return { state: FleetState.parse({ ...kept, islands: each('island', Island, islands), robots: each('robot', Robot, robots) }), dropped };

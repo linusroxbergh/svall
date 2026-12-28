@@ -187,6 +187,14 @@ describe('migrateState', () => {
     expect(dropped).toEqual([expect.stringMatching(/^field home: cwd/), expect.stringMatching(/^field scribeError: /)]);
   });
 
+  it('leaves out one archived robot the schema rejects and keeps the rest', () => {
+    const entry = (id: string) => ({ id, key: '33333333-3333-4333-8333-333333333333', name: id, portrait: 'owl', at: 1, origin: { id: 'i_a', name: 'a' }, kind: 'claude', files: 0, summary: '', source: 'note' });
+    const { state, dropped } = migrateState({ ...emptyState(), archived: { c_a: entry('c_a'), c_b: { ...entry('c_b'), kind: 'other' } } });
+    expect(Object.keys(state.archived!)).toEqual(['c_a']);
+    expect(dropped).toEqual([expect.stringMatching(/^archived robot c_b: kind/)]);
+    expect(migrateState({ ...emptyState(), archived: 3 }).dropped).toEqual([expect.stringMatching(/^field archived/)]);
+  });
+
   it('loads the default columns in place of a board with none', () => {
     const { state, dropped } = migrateState({ ...emptyState(), columns: [] });
     expect(state.columns).toEqual(defaultColumns());

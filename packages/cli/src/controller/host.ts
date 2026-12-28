@@ -1223,9 +1223,10 @@ const hostCmd = (d: Pick<HostDeps, 'fleet'>): string => svallOf(d.fleet.profile,
 const svallAt = (home: string, d: HostDeps, args: string): string =>
   (home === d.fleet.home ? svallOf(d.fleet.profile, args) : svallFor(home, d.homedir, args));
 
-/** Refuses while a robot of a fleet here runs on the machine or is moving to it, which an uninstall there would strand. */
-function placedOn(entry: MachineEntry, d: HostDeps): void {
+/** Refuses while a robot of a fleet here runs on the machine or is moving to it, which an uninstall there would strand; counts the archived ones, which cannot be restored without it. */
+function placedOn(entry: MachineEntry, d: HostDeps): number {
   const homes = [d.fleet.home, ...fleetHomes(d.homedir).filter((home) => home !== d.fleet.home)];
+  let archived = 0;
   const found = homes.flatMap((home) => {
     const file = resolvePaths(home).state;
     if (!fs.existsSync(file)) return [];
@@ -1233,9 +1234,10 @@ function placedOn(entry: MachineEntry, d: HostDeps): void {
     try { state = migrateState(JSON.parse(fs.readFileSync(file, 'utf8'))).state; } catch (err) {
       throw new StepError(`${file} cannot be read (${(err as Error).message}); start this fleet's daemon first, which reads it or sets it aside`);
     }
+    archived += Object.values(state.archived ?? {}).filter((a) => a.machine === entry.id).length;
     return Object.values(state.robots).filter((r) => r.machine === entry.id || r.moving?.to === entry.id).map((r) => ({ home, robot: r }));
   });
-  if (!found.length) return;
+  if (!found.length) return archived;
   const n = found.length;
   const action = [...new Set(found.map((f) => f.home))].map((home) => {
     const there = found.filter((f) => f.home === home);
@@ -1319,10 +1321,10 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
   return flow(d.emit, async (run) => {
     const entry = await run.step('machine', async () => {
       const out = removable(name, d);
-      if (!o.forget) placedOn(out.value, d);
+      const archived = o.forget ? 0 : placedOn(out.value, d);
       await lock.take(d, out.value.record.name);
       unlock = await heldEnrol(resolvePaths(d.fleet.home));
-      return out;
+      return archived ? { ...out, status: 'warn' as const, detail: `${archived} archived ${archived === 1 ? 'robot' : 'robots'} there cannot be restored until ${name} is added again` } : out;
     });
     const { ssh } = entry.record;
     // never --purge from here: the fleets and their tmux servers are the far machine's to delete

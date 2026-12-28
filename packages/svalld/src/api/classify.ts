@@ -22,6 +22,7 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'robot.archiveRead': 'read',
   'robot.archiveSearch': 'read',
   'robot.archiveEdit': 'mutation',
+  'robot.archiveDelete': 'mutation',
   'robot.restore': 'mutation',
   'robot.sleep': 'mutation',
   'robot.revive': 'terminal',

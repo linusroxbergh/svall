@@ -6,7 +6,7 @@ import { CloseX } from './CloseX.js';
 import { dialogKeys, useApp } from './hooks.js';
 import { closeRobot } from './keyboard.js';
 
-function Confirm({ id, testid, title, name, note, act, focusAct, onCancel, onConfirm }: {
+export function Confirm({ id, testid, title, name, note, act, focusAct, onCancel, onConfirm }: {
   id: string | undefined;
   testid: string;
   title: string;

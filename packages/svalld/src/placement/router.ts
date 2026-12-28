@@ -123,9 +123,14 @@ export class Router {
     return this.o.links.call<Result<M>>(at, method, params, { timeoutMs: callMs(method, params), signal });
   }
 
-  // An archived robot has no active placement to route by. Only the home supplies these saved paths.
-  async archiveAvailable(machine: MachineId, files: string[]): Promise<boolean> {
-    return (await this.o.links?.call(machine, 'archive.available', { files })) === true;
+  // An archived robot has no active placement to route by. Only the home supplies this saved path.
+  async archiveAvailable(machine: MachineId, file: string): Promise<boolean> {
+    return (await this.o.links?.call(machine, 'archive.available', { file })) === true;
+  }
+
+  /** On the home: the notes and task files a deleted archived robot left on its machine go too, if that is up. */
+  async forgetArchived(machine: MachineId, id: string): Promise<void> {
+    await this.o.links?.call(machine, 'archive.forget', { id }).catch((e: Error) => this.o.log.error(`forget ${id}: ${e.message}`));
   }
 
   /** On the home: the scribe's pass over a placed robot's transcript, made on its machine; undefined when that machine made none. */
@@ -253,7 +258,8 @@ export function workerCalls(o: {
     return {};
   };
   return {
-    'archive.available': async (raw) => available(z.object({ files: z.array(z.string()).max(2) }).parse(raw).files),
+    'archive.forget': async (raw) => { fleet.forgetArchived(z.object({ id: z.string() }).parse(raw).id); return {}; },
+    'archive.available': async (raw) => available(z.object({ file: z.string() }).parse(raw).file),
     'robot.run': on('robot.run', async (p) => ({ delivery: await fleet.run(p.id, p.text, p.enter, p.term, undefined, p.agentOnly) })),
     'robot.read': on('robot.read', async (p) => ({ text: p.source === 'screen' ? await fleet.readScreen(p.id, p.lines, p.term) : p.source === 'last' ? fleet.readLast(p.id, p.term) : fleet.readTranscript(p.id, p.lines, p.term) })),
     'robot.wait': on('robot.wait', async (p) => ({ status: await fleet.waitFor(p.id, p.until, p.timeoutMs, undefined, p.term) })),

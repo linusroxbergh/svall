@@ -257,8 +257,11 @@ function untaken(p: Paths, state: FleetState, me: MachineId): string[] {
 function repoRenames(state: FleetState, from: string, to: string): Map<string, string> {
   const renames = new Map<string, string>();
   if (from === to) return renames;
-  for (const r of Object.values(state.robots)) {
-    const root = homeRootOf(r, state.machines, from) ?? repoRootOf(r);
+  const archived = Object.values(state.archived ?? {}).map((a) => {
+    const there = a.machine && state.machines?.[a.machine]?.home;
+    return a.repoRoot && there ? relocate(a.repoRoot, { from: there, to: from }) : a.repoRoot;
+  });
+  for (const root of [...Object.values(state.robots).map((r) => homeRootOf(r, state.machines, from) ?? repoRootOf(r)), ...archived]) {
     if (!root) continue;
     const [was, now] = [repoSlug(root), repoSlug(relocate(root, { from, to }))];
     if (was !== now) renames.set(was, now);

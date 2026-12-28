@@ -24,7 +24,9 @@ waiting on you or done.
   search conversations, edit summaries and copy file paths. Files stay in
   your project. With the scribe enabled, it drafts a summary for you.
   Restore to the original island or choose another one. Opening the terminal
-  resumes the session on its original machine.
+  resumes the session on its original machine. That needs the agent's own
+  session file, which Claude Code deletes after 30 days by default; the
+  archived conversation stays readable until you delete it.
 - Give an island or robot instructions, links, files or folders, and
   agents leave notes for the next agent. Each session starts with a short brief
   of all of it, plus its repository, PR and ticket, and gets
@@ -482,7 +484,8 @@ send:
 - The scribe sends the end of each agent's transcript to Claude, Codex or
   OpenCode's provider on your login or API key, with the names, notes, links,
   directories and branches of its island's robots, and the names of the
-  fleet's other robots.
+  fleet's other robots. Archiving a robot sends its conversation, its second
+  terminal's too, or the start and end of a long one, for the summary.
 - Mission control's buttons start the main agent, and the Usage panel asks
   Claude Code for your plan's limits. The Claude scribe and the Usage panel get
   every value in the fleet's `.env`. To price your tokens, each daemon

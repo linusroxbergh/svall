@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { ApiError, type Agent, type ParsedParams, type Result } from '@svall/protocol';
 import { MAX_PROMPT } from '../hooks/receiver.js';
 import { Invalid } from '../errors.js';
@@ -60,6 +61,9 @@ async function* items(source: Source, a: Session, end: number, stop: number, mes
   }
   yield* flush();
 }
+
+// tools whose path is a folder to look in
+const SEARCHES = /^(?:grep|glob|ls|list)\b/i;
 
 // A hook can beat the log. Compare the original prompt before expanding launch files or redacting its text.
 async function latest(a: Session, p: Request, tasks: string, logged: Item | undefined, gap: boolean): Promise<Found> {
@@ -133,9 +137,9 @@ async function read(source: Source, a: Session, tasks: string, p: Request): Prom
     const lower = byte === low.byte && block === low.block;
     if (upper && !high.split) continue;
     const tool = e.role === 'TOOL' || e.role === 'RESULT';
-    if (archive && e.role === 'TOOL' && archive.files.length < 128) {
+    if (archive && e.role === 'TOOL' && !SEARCHES.test(e.label ?? '') && archive.files.length < 128) {
       // Only explicit path arguments and patch headers. Never follow a path supplied by a transcript.
-      for (const m of e.body.matchAll(/"(?:file_path|filePath|path)"\s*:\s*"([^"\n]{1,1024})"|\*\*\* (?:Add|Update|Delete) File: ([^\n\\]{1,1024})/g)) {
+      for (const m of e.body.matchAll(/"(?:file_path|filePath|notebook_path|path)"\s*:\s*"([^"\n]{1,1024})"|\*\*\* (?:Add|Update|Delete) File: ([^\n\\]{1,1024})/g)) {
         const file = clean(m[1] ?? m[2]).trim();
         if (file && !archive.files.includes(file)) archive.files.push(file);
         if (archive.files.length === 128) break;
@@ -205,6 +209,8 @@ export async function readTranscriptPage(a: Session, tasks: string, p: Request, 
   } else active++;
   try {
     stop.throwIfAborted();
+    // an agent never prompted in the second terminal has written no transcript
+    if (p.view === 'page' && p.archive && p.term && a.transcriptPath && !existsSync(a.transcriptPath)) a = { ...a, transcriptPath: undefined };
     const source = await snapshot(a.transcriptPath, JSON.stringify([p.id, p.term, a.kind, a.sessionId]), stop);
     try { return await read(source, { ...a }, tasks, p); }
     finally { await source.close(); }

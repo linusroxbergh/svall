@@ -77,6 +77,7 @@ export class Scribe {
   private unmade = false;
   // the last sweep asked for, which runs after any before it
   private sweeping?: { key: string; done: Promise<string[]> };
+  private summaries: Promise<void> = Promise.resolve();
   private stopped = false;
   private held = false;
   private aborter = new AbortController();
@@ -236,7 +237,14 @@ export class Scribe {
     return text;
   }
 
-  async summarize(id: string, key: string, conversation: string): Promise<void> {
+  /** One at a time, however many robots are archived in a row. */
+  summarize(id: string, key: string, conversation: string): Promise<void> {
+    const done = this.summaries.then(() => this.summary(id, key, conversation));
+    this.summaries = done.catch(() => {});
+    return done;
+  }
+
+  private async summary(id: string, key: string, conversation: string): Promise<void> {
     const { store } = this.deps;
     const enabled = () => !this.stopped && !this.held && !store.state.scribeOff && !store.state.scribeAsk;
     if (!enabled() || !conversation) return;

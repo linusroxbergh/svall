@@ -288,9 +288,10 @@ export type RetroStage = z.infer<typeof RetroStage>;
 export const STATE_SCHEMA_VERSION = 12;
 
 // Only the index travels in fleet snapshots. The home keeps the private transcript and resume data.
-export const Archived = Robot.pick({ id: true, name: true, figure: true, portrait: true, machine: true }).extend({
+export const Archived = Robot.pick({ id: true, name: true, figure: true, portrait: true, machine: true, agentProfile: true }).extend({
   key: z.string().uuid(), at: z.number(), origin: z.object({ id: z.string(), name: z.string() }),
   kind: AgentKind, files: z.number(), summary: z.string(), source: z.enum(['note', 'scribe', 'manual']),
+  repoRoot: z.string().optional(), // as its machine names it
 });
 export type Archived = z.infer<typeof Archived>;
 

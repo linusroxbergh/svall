@@ -150,11 +150,11 @@ export const isDialSocket = (socket: string, machine: string): boolean => socket
 /** The files that hold a fleet's keys, which Files never opens. */
 export const fleetKeys = (p: Paths): string[] => [p.token, p.mobileKey, p.mobilePass, p.env, p.vapid, p.push, p.phone, p.phoneFallbacks, p.workerFile, p.workersFile, p.homeMoving, p.homeDeliver];
 
-/** What Files never opens of a fleet home, each by its identity: its keys, archived sessions, its journals whole, and what a home move staged or a join trusts. */
+/** What Files never opens of a fleet home, each by its identity: its keys, its journals whole, archived sessions, and what a home move staged or a join trusts. */
 export function fleetRefused(p: Paths): string[] {
   let names: string[] = [];
   try { names = fs.readdirSync(p.home); } catch { /* no fleet home yet */ }
-  return [...fleetKeys(p), path.join(p.home, 'archive'), path.join(p.home, 'journal'), ...names.filter((n) => inStagedMove(n)).map((n) => path.join(p.home, n))];
+  return [...fleetKeys(p), path.join(p.home, 'journal'), path.join(p.home, 'archive'), ...names.filter((n) => inStagedMove(n)).map((n) => path.join(p.home, n))];
 }
 
 /** Whether `p` lies in a home move's staged folder, or is its kept workers.json or state.json, its docs' cut or its driver's journal, under names of their own, as a folding volume would take them. */

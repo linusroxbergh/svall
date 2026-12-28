@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AGENT_LABEL, type Archived, type ArchiveMessage, type Result } from '@svall/protocol';
 import { app } from './boot.js';
 import { copyText } from './bridge.js';
+import { Confirm } from './Confirm.js';
 import { CloseX } from './CloseX.js';
 import { dialogKeys, useApp } from './hooks.js';
 import { ArchiveBox, Caret, Copy, Edit, Isles } from './icons.js';
@@ -21,12 +22,15 @@ export function Archive() {
   const index = useApp(s => s.fleet.archived);
   const [query, setQuery] = useState('');
   const [origin, setOrigin] = useState('');
-  const [picked, pick] = useState<string>();
+  const [picked, setPicked] = useState<string>();
+  // the entry whose summary is being edited stays open whatever the list shows
+  const [editing, setEditing] = useState<string>();
+  const pick = (id: string) => { setEditing(undefined); setPicked(id); };
   const [results, setResults] = useState<{ query: string; ids: Set<string> }>();
   const list = useRef<HTMLDivElement>(null);
   const all = Object.values(index ?? {}).sort((a, b) => b.at - a.at);
   const rows = all.filter(a => (!origin || origin === a.origin.name) && (!query.trim() || (results?.query === query && results.ids.has(a.id))));
-  const active = rows.find(a => a.id === picked) ?? rows[0];
+  const active = (editing && all.find(a => a.key === editing)) || rows.find(a => a.id === picked) || rows[0];
 
   useEffect(() => {
     if (!query.trim()) return;
@@ -75,7 +79,7 @@ export function Archive() {
     </Sidebar>
     <SideGrip side="sidebar" />
     <div className="ar-main" key={active?.key}>
-      {active ? <Reader a={active} query={query.trim()} /> : <div className="ar-empty">{empty}</div>}
+      {active ? <Reader a={active} query={query.trim()} onEdit={on => setEditing(on ? active.key : undefined)} /> : <div className="ar-empty">{empty}</div>}
     </div>
   </>;
 }
@@ -107,7 +111,7 @@ function Restore({ a }: { a: Archived }) {
         onClick={() => setChooser(true)}><Caret dir="down" /></button>}
     </div>
     {chooser && <div className="modal-back" onPointerDown={cancel}>
-      <div className="modal dialog" role="dialog" aria-label="Restore robot" onPointerDown={e => e.stopPropagation()} onKeyDown={dialogKeys(cancel)}>
+      <div className="modal dialog" role="dialog" aria-label="Restore robot" tabIndex={-1} onPointerDown={e => e.stopPropagation()} onKeyDown={dialogKeys(cancel)}>
         <div className="kicker">Restore robot<CloseX onClose={cancel} testid="archive-restore-close" /></div>
         <div className="modal-name">{a.name}</div>
         {!original && <p className="modal-note">The original island is gone. {create ? 'Create a new island with the same name or choose another island.' : 'Choose an existing island.'}</p>}
@@ -125,8 +129,9 @@ function Restore({ a }: { a: Archived }) {
   </>;
 }
 
-function Summary({ a }: { a: Archived }) {
-  const [draft, edit] = useState<string>();
+function Summary({ a, onEdit }: { a: Archived; onEdit(on: boolean): void }) {
+  const [draft, setDraft] = useState<string>();
+  const edit = (text?: string) => { setDraft(text); onEdit(text !== undefined); };
   const save = async () => {
     if (!draft?.trim()) return;
     try {
@@ -158,13 +163,14 @@ function Message({ a, m }: { a: Archived; m: ArchiveMessage }) {
   </div>;
 }
 
-function Reader({ a, query }: { a: Archived; query: string }) {
+function Reader({ a, query, onEdit }: { a: Archived; query: string; onEdit(on: boolean): void }) {
   const [page, set] = useState<Page>();
   const [failure, fail] = useState<string>();
   const [all, expand] = useState(false);
   const filter = all ? '' : query;
   const params = { ...refOf(a), ...(filter && { query: filter }) };
   const [busy, wait] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const machine = useApp(s => machineOf(s.fleet, a, s.via));
   const offline = useApp(s => !!a.machine && !s.fleet.machines?.[a.machine]?.reachable);
   useEffect(() => {
@@ -179,7 +185,8 @@ function Reader({ a, query }: { a: Archived; query: string }) {
     wait(true);
     try {
       const prev = await app.api().call('robot.archiveRead', { ...params, before: page.before });
-      set({ ...page, before: prev.before, messages: [...prev.messages, ...page.messages] });
+      // a search cleared meanwhile has put another page here
+      set(now => now === page ? { ...page, before: prev.before, messages: [...prev.messages, ...page.messages] } : now);
     } catch (e) { error(e as Error); } finally { wait(false); }
   };
   return <article className="ar-reader" data-testid="archive-reader">
@@ -192,7 +199,7 @@ function Reader({ a, query }: { a: Archived; query: string }) {
       </div>
       <Restore a={a} />
     </header>
-    <Summary a={a} />
+    <Summary a={a} onEdit={onEdit} />
     {!page ? <section>{failure ?? 'Loading conversation…'}</section> : <>
       <section>
         <div className="ar-line"><span className="kicker">{page.matching ? 'Matching messages' : all ? 'Conversation' : 'Last messages'}</span>
@@ -211,5 +218,10 @@ function Reader({ a, query }: { a: Archived; query: string }) {
         </div>)}</div>
       </section>}
     </>}
+    <section><button className="btn ghost" data-testid="archive-delete" onClick={() => setDeleting(true)}>Delete from archive</button></section>
+    <Confirm id={deleting ? a.id : undefined} testid="confirm-archive-delete" title="Delete from archive" name={a.name} act="Delete"
+      note="This permanently deletes the saved conversation, its summary and the robot's docs. The robot can no longer be restored. Files in the project stay."
+      onCancel={() => setDeleting(false)}
+      onConfirm={() => { app.api().call('robot.archiveDelete', refOf(a)).catch(error); }} />
   </article>;
 }

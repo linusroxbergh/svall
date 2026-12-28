@@ -175,6 +175,7 @@ const handlers: Handlers = {
   'robot.archiveRead': (p, { fleet }) => fleet.archive.read(p),
   'robot.archiveSearch': (p, { fleet, signal }) => fleet.archive.search(p.query, signal),
   'robot.archiveEdit': (p, { fleet }) => { fleet.archive.edit(p); return {}; },
+  'robot.archiveDelete': async (p, { fleet }) => { await fleet.deleteArchived(p); return {}; },
   'robot.restore': (p, { fleet }) => fleet.archive.restore(p),
   'robot.sleep': async (p, { fleet }) => { await fleet.sleepRobot(p.id, p.archiving); return {}; },
   'robot.revive': (p, { fleet }) => fleet.reviveRobot(p.id),

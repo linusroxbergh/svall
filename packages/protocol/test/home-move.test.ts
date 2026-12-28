@@ -41,6 +41,13 @@ describe('relabelHome', () => {
     expect(robots.placed.placement).toEqual({ generation: 3 });
   });
 
+  it('names each archived robot\'s machine from the new home', () => {
+    const OTHER = MachineId.parse('77777777-7777-4777-8777-777777777777');
+    const archived = Object.fromEntries([['here', undefined], ['there', STUDIO], ['third', OTHER]].map(([id, machine]) => [id, { id, machine }])) as never;
+    const next = relabelHome({ ...fleet(), archived }, out).archived!;
+    expect(Object.values(next).map((a) => a.machine)).toEqual([MAC, undefined, OTHER]);
+  });
+
   it('takes the new home out of its own machines, and lists the old one as out of reach', () => {
     const { machines } = relabelHome(fleet(), out);
     expect(Object.keys(machines ?? {})).toEqual([MAC]);

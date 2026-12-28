@@ -29,9 +29,10 @@ const starEntry = (id: string): MenuEntry => {
   return guarded(id, { title: starred ? 'Unstar' : 'Star', run: () => setStar(deps(), id, !starred) });
 };
 const archiveEntry = (id: string): MenuEntry[] => {
-  const c = app.store.getState().fleet.robots[id];
+  const { robots } = app.store.getState().fleet;
+  const c = robots[id];
   if (!c?.agent?.transcriptPath) return [];
-  const tip = archiveProblem(c);
+  const tip = archiveProblem(c, robots);
   return [guarded(id, { title: 'Archive', tip, run: tip ? undefined : () => app.store.getState().setArchivingRobot(id) })];
 };
 const deleteEntry = (id: string): MenuEntry => guarded(id, { title: 'Delete', danger: true, run: () => app.store.getState().setClosingRobot(id) });

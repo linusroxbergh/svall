@@ -3,16 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ArchiveMessage, Robot, type Archived, type ParsedParams, type Result } from '@svall/protocol';
 import { z } from 'zod';
+import { repoRootOf } from './docs.js';
 import { createDurable } from './durable.js';
 import { Invalid, NotFound } from './errors.js';
 import { addIsland } from './islands.js';
-import { placeOnIsland } from './layout.js';
+import { placeOnIsland, uniqueName } from './layout.js';
 import type { Router } from './placement/router.js';
 import type { Logger } from './log.js';
 import type { Store } from './store.js';
 
 const Snapshot = z.object({ robot: Robot, messages: z.array(ArchiveMessage), files: z.array(z.string()), partial: z.boolean() });
 type Snapshot = z.infer<typeof Snapshot>;
+const NO_CONVERSATION = 'No conversation was found. The robot is still on its island.';
 type Ref = { id: string; key: string };
 type Read = (p: ParsedParams<'robot.transcript'>) => Promise<Result<'robot.transcript'>>;
 
@@ -32,7 +34,7 @@ export async function capture(c: Robot, read: Read) {
       entries.push(...page.archive.entries);
       before = page.before ?? undefined;
     } while (before);
-    if (!entries.length && !term) throw new Invalid('No conversation was found. The robot is still on its island.');
+    if (!entries.length && !term) throw new Invalid(NO_CONVERSATION);
     if (!entries.length) partial = true;
     for (const entry of entries.reverse()) messages.push(entry);
   }
@@ -47,16 +49,25 @@ export async function capture(c: Robot, read: Read) {
   return { messages, files: [...files], partial };
 }
 
-export function available(files: string[]): boolean {
-  return files.length > 0 && files.every(file => {
-    try {
-      const stat = fs.statSync(file);
-      return stat.isFile() && stat.size > 0;
-    } catch { return false; }
-  });
+/** Fails before anything is closed if a terminal cannot be read or the main one holds no conversation. */
+export async function checkReadable(c: Robot, read: Read): Promise<void> {
+  for (const term of c.second?.agent ? [undefined, 2] as const : [undefined]) {
+    const page = await read({ id: c.id, term, view: 'page', chars: 1000, detail: 'messages', includeLatestUser: false, archive: true });
+    if (!term && 'archive' in page && !page.archive?.entries.length) throw new Invalid(NO_CONVERSATION);
+  }
+}
+
+export function available(file: string): boolean {
+  try {
+    const stat = fs.statSync(file);
+    return stat.isFile() && stat.size > 0;
+  } catch { return false; }
 }
 
 export class Archive {
+  // the latest search of each connection, which a newer one ends
+  private searches = new WeakMap<AbortSignal, AbortController>();
+
   constructor(private store: Store, private home: string, private log: Logger, private remote?: Router) {}
 
   private file(key: string) {
@@ -77,13 +88,13 @@ export class Archive {
   }
 
   save(c: Robot, data: Omit<Snapshot, 'robot'>): Archived {
-    const { id, name, islandId, machine, portrait, figure } = c;
+    const { id, name, islandId, machine, portrait, figure, agentProfile } = c;
     const island = this.store.state.islands[islandId];
     if (!island || !c.agent || !c.revive?.command || c.tmux || c.second?.tmux || c.moving)
       throw new Invalid('The robot must be asleep with a resumable conversation.');
     const key = randomUUID();
     const entry: Archived = {
-      id, key, name, portrait, figure, machine, kind: c.agent.kind, files: data.files.length,
+      id, key, name, portrait, figure, machine, agentProfile, repoRoot: repoRootOf(c), kind: c.agent.kind, files: data.files.length,
       origin: { id: island.id, name: island.name }, at: Date.now(),
       summary: c.archiveSummary ?? c.note.slice(0, 1200), source: c.archiveSummary ? 'manual' : 'note',
     };
@@ -115,8 +126,14 @@ export class Archive {
   async search(query: string, signal?: AbortSignal): Promise<string[]> {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const found: string[] = [];
+    const latest = new AbortController();
+    if (signal) {
+      this.searches.get(signal)?.abort();
+      this.searches.set(signal, latest);
+    }
     for (const a of Object.values(this.store.state.archived ?? {})) {
       signal?.throwIfAborted();
+      latest.signal.throwIfAborted();
       const meta = [a.name, a.origin.name, a.summary, a.kind].join('\n').toLowerCase();
       const other = words.filter(w => !meta.includes(w));
       if (other.length) {
@@ -140,14 +157,27 @@ export class Archive {
     });
   }
 
+  /** Needs neither the session nor its machine, so a conversation that cannot be restored can still go. */
+  async delete(p: Ref): Promise<void> {
+    const { key } = this.entry(p);
+    this.store.update(d => { delete d.archived![p.id]; });
+    await this.removeFile(key);
+  }
+
+  // a crash before the state write must still leave a readable archive on disk
+  private async removeFile(key: string): Promise<void> {
+    if (await this.store.flush()) await fs.promises.rm(this.file(key), { force: true }).catch(e => this.log.error(String(e)));
+  }
+
   async restore(p: ParsedParams<'robot.restore'>): Promise<Robot> {
     const { robot } = await this.load(p);
     const { id, machine, origin } = this.entry(p);
     if (!p.recreate && !Object.hasOwn(this.store.state.islands, p.islandId ?? origin.id)) throw new NotFound('Choose a destination island.');
     if (machine && !this.store.state.machines?.[machine]?.reachable) throw new Invalid('Reconnect the original machine to restore this robot.');
     // The archive may outlive the agent's history. Keep the readable copy if the original log has gone.
-    const files = [robot.agent?.transcriptPath, robot.second?.agent?.transcriptPath].filter((file): file is string => !!file);
-    const present = machine ? await this.remote?.archiveAvailable(machine, files) : available(files);
+    // A second terminal whose log has gone says so itself when it is opened.
+    const file = robot.agent?.transcriptPath;
+    const present = file && (machine ? await this.remote?.archiveAvailable(machine, file) : available(file));
     if (!present) throw new Invalid('The original session is unavailable. You can still read the archived conversation.');
     const a = this.entry(p);
     if (a.machine !== machine) throw new Invalid('The machine changed. Try again.');
@@ -161,6 +191,8 @@ export class Archive {
         target = addIsland(d, { name: a.origin.name }).id;
       }
       if (!Object.hasOwn(d.islands, target)) throw new NotFound('Choose a destination island.');
+      robot.name = uniqueName(Object.values(d.robots).map(r => r.name), robot.name);
+      if (a.agentProfile) robot.agentProfile = a.agentProfile;
       robot.cell = placeOnIsland(d, target, undefined, this.log);
       robot.islandId = target;
       if (a.source === 'manual') robot.archiveSummary = a.summary;
@@ -176,8 +208,7 @@ export class Archive {
       d.robots[id] = robot;
       delete d.archived![id];
     });
-    // A crash before the state write must still leave a readable archive on disk.
-    if (await this.store.flush()) await fs.promises.rm(this.file(a.key), { force: true }).catch(e => this.log.error(String(e)));
+    await this.removeFile(a.key);
     return robot;
   }
 }

@@ -589,6 +589,10 @@ export function HostSetup() {
   const named = useApp((s) => s.machines?.find((m) => m.id === s.host?.args.name)?.name);
   const run = useMemo(() => (host && named ? { ...host, args: { ...host.args, name: named, id: host.args.name } } : host), [host, named]);
   const confirm = useApp((s) => s.hostConfirm);
+  const archived = useApp((s) => {
+    const at = s.hostConfirm?.id ?? s.machines?.find((m) => m.name === s.hostConfirm?.name)?.id;
+    return at ? Object.values(s.fleet.archived ?? {}).filter((a) => a.machine === at).length : 0;
+  });
   const machine = useApp((s) => s.hostMachine);
   const known = useApp((s) => !!s.machines?.some((m) => m.name === s.hostMachine));
   // what the machine is to this fleet, as its row in Settings says: the far home this window follows, or a worker of this Mac's home it reaches
@@ -680,6 +684,7 @@ export function HostSetup() {
             <div className="host-body">
               <div className="host-note" data-testid="host-confirm" data-op={confirm.forget ? 'forget' : 'remove'}>
                 {confirm.forget ? `Forget drops ${confirm.name} from this list. Nothing on it changes.` : `Remove uninstalls Svall on ${confirm.name}. Its fleets and files stay there.`}
+                {archived > 0 && ` ${archived} archived ${archived === 1 ? 'robot' : 'robots'} there cannot be restored until it is added again.`}
               </div>
             </div>
             <div className="host-foot">
