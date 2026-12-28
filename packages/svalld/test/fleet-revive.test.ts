@@ -458,6 +458,27 @@ runIf('Fleet revive', () => {
     expect(store.state.robots[c.id].tmux).toBeDefined();
   });
 
+  it('keeps a watched second session when polls see its shell before launch', async () => {
+    const { fleet, store, tmux } = await boot({ resumeMs: 60_000 });
+    const c = await fleet.createRobot({ islandId: fleet.createIsland({ name: 'x' }).id, cwd: '/tmp', command: 'sleep 600' });
+    store.update(d => {
+      d.robots[c.id].second = {
+        cwd: '/tmp', unread: false, agent: { kind: 'claude', sessionId: SID, status: 'idle', lastActivityAt: 0 },
+        revive: { command: `: --resume ${SID}` }, resumeError: 'failed resume',
+      };
+    });
+    const open = tmux.newWindow.bind(tmux);
+    vi.spyOn(tmux, 'newWindow').mockImplementationOnce(async (...args) => {
+      const window = await open(...args);
+      await waitFor(() => store.state.robots[c.id].second?.tmux?.paneId === window.paneId);
+      await waitForPolls(fleet, 2);
+      return window;
+    });
+    await fleet.openSecond(c.id);
+    await waitForPolls(fleet, 3);
+    expect(store.state.robots[c.id].second).toMatchObject({ tmux: expect.anything(), agent: { sessionId: SID } });
+  });
+
   it('lays a revived terminal whose agent never comes up dormant again with its session once the wait for it runs out', async () => {
     const resumeMs = 60_000;
     const { fleet, store, tmux } = await boot({ resumeMs });
@@ -469,6 +490,14 @@ runIf('Fleet revive', () => {
     const revive = { command: `: --resume ${SID}` };
     store.update((d) => { d.robots[c.id].revive = revive; d.robots[c.id].resumeError = 'it did not come up'; });
 
+    // A poll may discover the live shell before newWindow returns its ids to the launcher.
+    const open = tmux.newWindow.bind(tmux);
+    vi.spyOn(tmux, 'newWindow').mockImplementationOnce(async (...args) => {
+      const window = await open(...args);
+      await waitFor(() => store.state.robots[c.id].tmux?.paneId === window.paneId);
+      await waitForPolls(fleet, 2);
+      return window;
+    });
     await fleet.reviveRobot(c.id);
     await waitForPolls(fleet, 3);
     expect(store.state.robots[c.id]).toMatchObject({ tmux: expect.anything(), agent: { sessionId: SID } });
