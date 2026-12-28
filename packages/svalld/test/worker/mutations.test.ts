@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HOME_ISLAND, Mutation, type FleetState, type Island, type Robot } from '@svall/protocol';
+import { ApiError, HOME_ISLAND, Mutation, type FleetState, type Island, type Robot } from '@svall/protocol';
 import { dispatch } from '../../src/api/methods.js';
 import { docsDir } from '../../src/docs.js';
 import type { Tmux } from '../../src/tmux/tmux.js';
@@ -401,6 +401,42 @@ describe('a worker serving its robots while the home is away', () => {
 
 describe('a robot the home starts on a worker', () => {
   const onWorker = (w: ReturnType<typeof setup>['w'], p: Record<string, unknown>) => dispatch({ id: 1, method: 'robot.create', params: { islandId: 'i_1', machine: W, ...p } }, w.home.ctx);
+
+  it('keeps a delegated slot when the home times out before the worker opens its window', async () => {
+    const { w, clone, create, call, opened } = setup();
+    await w.link();
+    await call('robot.leadership.set', { agreed: true, cap: 1 });
+    const lead = madeIn(await create({ leader: true, cwd: clone }));
+    const start = () => onWorker(w, { cwd: clone, startedBy: lead.id });
+    let release!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const open = w.worker.fleet.createRobot.bind(w.worker.fleet);
+    vi.spyOn(w.worker.fleet, 'createRobot').mockImplementationOnce(async (p, id) => {
+      entered();
+      await gate;
+      return open(p, id);
+    });
+    const send = w.home.links.call.bind(w.home.links);
+    const rpc = vi.spyOn(w.home.links, 'call').mockImplementation(async (machine, method, params, options) => {
+      if (method !== 'robot.createDelegated') return send(machine, method, params, options);
+      void send(machine, method, params, options).catch(() => {});
+      await started;
+      throw new ApiError('timeout', 'late worker');
+    });
+    try {
+      expect(await start()).toMatchObject({ error: { code: 'timeout' } });
+      await until(() => rpc.mock.calls.some(([, method]) => method === 'robot.creationStatus'));
+      expect(await start()).toMatchObject({ error: { code: 'invalid' } });
+    } finally {
+      rpc.mockRestore();
+      release();
+    }
+    await until(() => Object.values(w.home.store.state.robots).some(r => r.startedBy === lead.id));
+    expect(await start()).toMatchObject({ error: { code: 'invalid' } });
+    expect(opened).toHaveLength(2);
+  });
 
   it('applies the first agreement before starting a remote leader, and counts its local delegations at home', async () => {
     const { w, clone, create, call, opened } = setup();

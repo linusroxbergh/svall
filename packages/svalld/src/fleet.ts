@@ -643,7 +643,11 @@ export class Fleet extends EventEmitter<Events> {
   }
 
   /** Reserve a place while the worker starts the robot and journals it back. */
-  async startRemote<T extends Pick<Robot, 'id'>>(p: NewRobot, start: () => Promise<T>): Promise<T> {
+  async startRemote<T extends Pick<Robot, 'id'>>(
+    p: NewRobot,
+    start: (dispatch?: () => string) => Promise<T>,
+    status: (id: string) => Promise<'pending' | 'created' | 'absent'>,
+  ): Promise<T> {
     const pending = this.remoteStarts.get(p.islandId) ?? 0;
     if (!checkDelegation(this.deps.store.state, p, pending)) return start();
     this.remoteStarts.set(p.islandId, pending + 1);
@@ -653,27 +657,40 @@ export class Fleet extends EventEmitter<Events> {
       else this.remoteStarts.delete(p.islandId);
     };
     const { store } = this.deps;
-    let made: T;
+    let dispatched: string | undefined;
+    const hold = (id: string, uncertain: boolean) => {
+      const landed = () => Object.hasOwn(store.state.robots, id) || Object.hasOwn(store.state.archived ?? {}, id);
+      if (landed()) return release();
+      let timer: NodeJS.Timeout | undefined;
+      const finish = () => {
+        stop();
+        clearTimeout(timer);
+        release();
+      };
+      const stop = store.subscribe(() => { if (landed()) finish(); });
+      // A missing journal entry alone cannot rule out a slow clone or a disconnected worker.
+      const reconcile = async () => {
+        if (landed() || this.stopped) return;
+        const answer = await status(id).catch(() => 'pending');
+        if (landed() || this.stopped) return;
+        if (answer === 'absent') finish();
+        else if (answer === 'pending') timer = setTimeout(reconcile, 5_000).unref();
+      };
+      if (uncertain) void reconcile();
+    };
     try {
-      made = await start();
+      const made = await start(() => (dispatched = newId('c')));
+      hold(made.id, false);
+      return made;
     } catch (error) {
-      release();
+      if (dispatched && error instanceof ApiError && (error.code === 'timeout' || error.code === 'not_reachable')) {
+        hold(dispatched, true);
+      } else release();
       throw error;
     }
-    // The RPC can return the worker's answer before its journal reaches home.
-    const landed = () => Object.hasOwn(store.state.robots, made.id) || Object.hasOwn(store.state.archived ?? {}, made.id);
-    if (landed()) release();
-    else {
-      const stop = store.subscribe(() => {
-        if (!landed()) return;
-        stop();
-        release();
-      });
-    }
-    return made;
   }
 
-  async createRobot(p: NewRobot): Promise<Robot & { runSent?: boolean }> {
+  async createRobot(p: NewRobot, reservedId?: string): Promise<Robot & { runSent?: boolean }> {
     if (p.run && !p.command) throw new Invalid('run needs a command to start the agent');
     if (p.report && !(p.run && p.startedBy)) throw new Invalid('a report needs the robot starting it and a run to report on');
     this.island(p.islandId);
@@ -692,7 +709,7 @@ export class Fleet extends EventEmitter<Events> {
     if (!path.isAbsolute(cwd)) throw new NotAFolder(`cwd ${p.cwd} is not an absolute path`);
     if (p.remote) await cloneHere(p.remote, cwd, this.deps.cloneGit);
     if (!isFolder(cwd)) throw new NotAFolder(`cwd ${p.cwd} is not a directory`, { kind: fs.existsSync(cwd) ? 'file' : 'missing' });
-    const id = newId('c');
+    const id = reservedId ?? newId('c');
     // the path tmux reports for a pane started here, as for /tmp, so a poll moves the robot only once the pane moves
     const panePath = fs.realpathSync(cwd);
     const prompt = p.command && isAgentCommand(p.command) ? p.run : undefined;

@@ -248,6 +248,8 @@ export function workerCalls(o: {
   refuses?: (abs: string) => boolean;
 }): Handlers {
   const { fleet, terminals, viewers } = o;
+  const creating = new Set<string>();
+  const reservation = z.object({ id: z.string().regex(/^c_[a-z0-9]{6}$/) });
   const on = <M extends MethodName>(method: M, run: (p: ParsedParams<M>) => Promise<Result<M>>) => async (raw: unknown) => {
     const p = methods[method].params.safeParse(raw);
     if (!p.success) throw new ApiError('invalid_params', z.prettifyError(p.error));
@@ -298,6 +300,23 @@ export function workerCalls(o: {
       return {};
     },
     // a robot the home starts here: it is this machine's from its first write, and goes home by the journal as one a pane starts does
+    // Register before the first await: the next frame can already be a timeout probe.
+    'robot.createDelegated': async (raw) => {
+      const { id, params } = parse(reservation.extend({ params: methods['robot.create'].params }), raw);
+      if (creating.has(id) || Object.hasOwn(o.store.state.robots, id) || Object.hasOwn(o.store.state.archived ?? {}, id)) {
+        throw new ApiError('invalid', 'Robot id already in use.');
+      }
+      creating.add(id);
+      try {
+        await awaits(o.store, s => Object.hasOwn(s.islands, params.islandId), ISLAND_MS);
+        return await fleet.createRobot(params, id);
+      } finally { creating.delete(id); }
+    },
+    'robot.creationStatus': async (raw) => {
+      const { id } = parse(reservation, raw);
+      if (creating.has(id)) return 'pending';
+      return Object.hasOwn(o.store.state.robots, id) || Object.hasOwn(o.store.state.archived ?? {}, id) ? 'created' : 'absent';
+    },
     'robot.create': on('robot.create', async (p) => {
       // an island the home has just made comes with its next snapshot
       await awaits(o.store, (s) => Object.hasOwn(s.islands, p.islandId), ISLAND_MS);

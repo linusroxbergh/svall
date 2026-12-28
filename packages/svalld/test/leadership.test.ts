@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { INSTRUCTIONS_MAX, LEADER_CAP_MAX, leaderLines, leadershipOf, methods } from '@svall/protocol';
+import { ApiError, INSTRUCTIONS_MAX, LEADER_CAP_MAX, leaderLines, leadershipOf, methods } from '@svall/protocol';
 import { Config } from '../src/config.js';
 import { Fleet } from '../src/fleet.js';
 import { silentLogger } from '../src/log.js';
@@ -106,12 +106,58 @@ describe('leadership', () => {
     expect(fleet.robot(b.id).islandId).toBe(p.islandId);
   });
 
+  it('keeps the slot through a timeout, a late worker success and the journal gap', async () => {
+    const { fleet, p, store } = setup();
+    fleet.setLeadership({ agreed: true, cap: 1 });
+    const lead = await fleet.createRobot({ ...p, leader: true });
+    const child = { ...p, startedBy: lead.id };
+    let id!: string;
+    let answer!: (result: 'created') => void;
+    const late = new Promise<'created'>(resolve => { answer = resolve; });
+    await expect(fleet.startRemote(child, async dispatch => {
+      id = dispatch!();
+      throw new ApiError('timeout', 'lost reply');
+    }, async key => {
+      expect(key).toBe(id);
+      return late;
+    })).rejects.toThrow('lost reply');
+    await expect(fleet.createRobot(child)).rejects.toThrow(/limit of 1/);
+    answer('created');
+    await new Promise(resolve => setImmediate(resolve));
+    await expect(fleet.createRobot(child)).rejects.toThrow(/limit of 1/);
+    store.update(d => { d.robots[id] = { ...lead, id, delegated: true }; });
+    await expect(fleet.createRobot(child)).rejects.toThrow(/limit of 1/);
+    store.update(d => { delete d.robots[id]; });
+    await expect(fleet.createRobot(child)).resolves.toMatchObject({ delegated: true });
+  });
+
+  it('releases a settings timeout, a worker refusal and a lost reply reconciled as absent', async () => {
+    const { fleet, p } = setup();
+    fleet.setLeadership({ agreed: true, cap: 1 });
+    const lead = await fleet.createRobot({ ...p, leader: true });
+    const child = { ...p, startedBy: lead.id };
+    const status = vi.fn(async () => 'absent' as const);
+    await expect(fleet.startRemote(child, async () => { throw new ApiError('timeout', 'snapshot'); }, status)).rejects.toThrow('snapshot');
+    await expect(fleet.startRemote(child, async dispatch => {
+      dispatch!();
+      throw new ApiError('invalid', 'refused');
+    }, status)).rejects.toThrow('refused');
+    expect(status).not.toHaveBeenCalled();
+    await expect(fleet.startRemote(child, async dispatch => {
+      dispatch!();
+      throw new ApiError('not_reachable', 'lost link');
+    }, status)).rejects.toThrow('lost link');
+    await new Promise(resolve => setImmediate(resolve));
+    expect(status).toHaveBeenCalledOnce();
+    await expect(fleet.createRobot(child)).resolves.toMatchObject({ delegated: true });
+  });
+
   it('holds a successful remote start after the journal wait expires until it lands', async () => {
     const { fleet, p, store } = setup();
     fleet.setLeadership({ agreed: true, cap: 1 });
     const lead = await fleet.createRobot({ ...p, leader: true });
     const child = { ...p, startedBy: lead.id };
-    const made = await fleet.startRemote(child, async () => ({ id: 'c_delayed' }));
+    const made = await fleet.startRemote(child, async () => ({ id: 'c_delayed' }), async () => 'created');
     await expect(fleet.createRobot(child)).rejects.toThrow(/limit of 1/);
     store.update(d => {
       d.robots[made.id] = { ...lead, id: made.id, name: 'Delayed', delegated: true };
@@ -127,7 +173,7 @@ describe('leadership', () => {
     const lead = await fleet.createRobot({ ...p, leader: true });
     const child = { ...p, startedBy: lead.id };
     let reject!: (reason: Error) => void;
-    const far = fleet.startRemote(child, () => new Promise<never>((_, fail) => { reject = fail; }));
+    const far = fleet.startRemote(child, () => new Promise<never>((_, fail) => { reject = fail; }), async () => 'absent');
     await expect(fleet.createRobot(child)).rejects.toThrow(/limit of 1/);
     reject(new Error('unreachable'));
     await expect(far).rejects.toThrow('unreachable');

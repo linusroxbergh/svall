@@ -502,7 +502,7 @@ async function startOn(ctx: Ctx, machine: MachineId, p: Omit<ParsedParams<'robot
   if (!ctx.links) throw new ApiError('not_found', 'only the home starts a robot on another machine');
   if (ctx.fleet.island(p.islandId).kind === 'home') throw new Invalid(notHome(ctx.fleetHome?.().name ?? 'its home'));
   const links = ctx.links;
-  const start = async () => {
+  const start = async (dispatch?: () => string) => {
     // A role, agreement or limit just changed at home must reach the worker before it launches the agent.
     const by = p.startedBy && ctx.store.state.robots[p.startedBy];
     if (p.leader || (by && (by.leader || by.delegated))) {
@@ -515,13 +515,20 @@ async function startOn(ctx: Ctx, machine: MachineId, p: Omit<ParsedParams<'robot
       try { await Promise.race([links.pushSnapshot().then((v) => link.took(v)), late]); }
       finally { clearTimeout(timer); }
     }
-    const made = await links.call<Result<'robot.create'>>(machine, 'robot.create', p, { timeoutMs: 30_000 + serverWait('robot.create', p) });
+    // The snapshot wait can outlive the link. Before dispatch no creation can land.
+    if (dispatch && !links.for(machine)?.connected()) throw new ApiError('not_reachable', 'Reconnect the worker to delegate work.');
+    const id = dispatch?.();
+    const options = { timeoutMs: 30_000 + serverWait('robot.create', p) };
+    const made = id
+      ? await links.call<Result<'robot.create'>>(machine, 'robot.createDelegated', { id, params: p }, options)
+      : await links.call<Result<'robot.create'>>(machine, 'robot.create', p, options);
     // it reaches this store by the worker's journal, a moment after the worker's answer
     await awaits(ctx.store, (s) => Object.hasOwn(s.robots, made.id), LANDS_MS);
     const { robots } = ctx.store.state;
     return { ...(Object.hasOwn(robots, made.id) ? robots[made.id] : made), ...(made.runSent !== undefined && { runSent: made.runSent }) };
   };
-  return p.leader || p.startedBy ? ctx.fleet.startRemote(p, start) : start();
+  return p.leader || p.startedBy ? ctx.fleet.startRemote(p, start,
+    id => links.call(machine, 'robot.creationStatus', { id }, { timeoutMs: LANDS_MS })) : start();
 }
 
 /** What this machine is and runs, as system.info answers here and a worker answers its home. */
