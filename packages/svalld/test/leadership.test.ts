@@ -22,16 +22,13 @@ function setup() {
 afterEach(cleanHomes);
 
 describe('leadership', () => {
-  it('requires one explicit agreement for both promotion and creation, preserving role and settings on disk', async () => {
-    const { fleet, p, paths, store, tmux } = setup();
+  it('allows explicit promotion and creation by default and preserves role and settings on disk', async () => {
+    const { fleet, p, paths, store } = setup();
     const ordinary = await fleet.createRobot(p);
+    expect(ordinary.leader).toBeUndefined();
+    fleet.updateRobot(ordinary.id, { leader: true });
     const personal = 'Use my own review instructions.';
     fleet.setLeadership({ builtin: false, personal });
-    await expect(fleet.createRobot({ ...p, leader: true })).rejects.toThrow(/not agreed/);
-    expect(tmux.newWindow).toHaveBeenCalledTimes(1);
-    expect(() => fleet.updateRobot(ordinary.id, { leader: true })).toThrow(/not agreed/);
-    fleet.setLeadership({ agreed: true });
-    fleet.updateRobot(ordinary.id, { leader: true });
     const c = await fleet.createRobot({ ...p, leader: true });
     expect(fleet.brief(c.id)).toContain(personal);
     expect(fleet.brief(c.id)).not.toMatch(/Coordinate only|two robots|50%/);
@@ -40,13 +37,13 @@ describe('leadership', () => {
     const saved = Store.load(paths.state, () => {}).state;
     expect(saved.robots[c.id].leader).toBe(true);
     expect(saved.robots[ordinary.id].leader).toBe(true);
-    expect(leadershipOf(saved)).toEqual({ agreed: true, builtin: true, personal, subleaders: false, cap: 8 });
+    expect(leadershipOf(saved)).toEqual({ builtin: true, personal, subleaders: false, cap: 8 });
     fleet.updateRobot(c.id, { leader: false });
     expect(fleet.brief(c.id)).toContain('two robots');
     expect(fleet.brief(c.id)).not.toContain(personal);
   });
 
-  it('keeps a legacy profile independent of role and agreement', async () => {
+  it('keeps a legacy profile independent of the Leader role', async () => {
     const { fleet, paths, p } = setup();
     fs.mkdirSync(paths.agentProfiles, { recursive: true });
     const file = path.join(paths.agentProfiles, 'island-leader.md');
@@ -54,7 +51,7 @@ describe('leadership', () => {
     const c = await fleet.createRobot({ ...p, agentProfile: 'island-leader' });
     expect(c.leader).toBeUndefined();
     expect(fleet.brief(c.id)).toContain('My edited profile');
-    fleet.setLeadership({ agreed: true, personal: 'My leader instructions' });
+    fleet.setLeadership({ personal: 'My leader instructions' });
     fleet.updateRobot(c.id, { leader: true });
     expect(fleet.brief(c.id)).toMatch(/My leader instructions[\s\S]*My edited profile/);
     expect(fs.readFileSync(file, 'utf8')).toBe('My edited profile');
@@ -62,7 +59,6 @@ describe('leadership', () => {
 
   it('only allows a leader to delegate leadership, and only with explicit opt-in', async () => {
     const { fleet, p } = setup();
-    fleet.setLeadership({ agreed: true });
     const lead = await fleet.createRobot({ ...p, leader: true });
     const child = { ...p, startedBy: lead.id, leader: true as const };
     await expect(fleet.createRobot(child)).rejects.toThrow(/may not start leaders/);
@@ -76,7 +72,7 @@ describe('leadership', () => {
 
   it('counts descendants across leaders, separately per island, and never caps a manual or ordinary start', async () => {
     const { fleet, p, store } = setup();
-    fleet.setLeadership({ agreed: true, cap: 2 });
+    fleet.setLeadership({ cap: 2 });
     const lead = await fleet.createRobot({ ...p, leader: true });
     const worker = await fleet.createRobot({ ...p, startedBy: lead.id });
     const grandchild = await fleet.createRobot({ ...p, startedBy: worker.id });
@@ -93,7 +89,7 @@ describe('leadership', () => {
 
   it('checks net delegation on cross-island moves, edits, sidebar drops and swaps', async () => {
     const { fleet, p } = setup();
-    fleet.setLeadership({ agreed: true, cap: 1 });
+    fleet.setLeadership({ cap: 1 });
     const lead = await fleet.createRobot({ ...p, leader: true });
     const other = fleet.createIsland({ name: 'Other' }).id;
     const a = await fleet.createRobot({ ...p, startedBy: lead.id });
@@ -108,7 +104,7 @@ describe('leadership', () => {
 
   it('keeps the slot through a timeout, a late worker success and the journal gap', async () => {
     const { fleet, p, store } = setup();
-    fleet.setLeadership({ agreed: true, cap: 1 });
+    fleet.setLeadership({ cap: 1 });
     const lead = await fleet.createRobot({ ...p, leader: true });
     const child = { ...p, startedBy: lead.id };
     let id!: string;
@@ -133,7 +129,7 @@ describe('leadership', () => {
 
   it('releases a settings timeout, a worker refusal and a lost reply reconciled as absent', async () => {
     const { fleet, p } = setup();
-    fleet.setLeadership({ agreed: true, cap: 1 });
+    fleet.setLeadership({ cap: 1 });
     const lead = await fleet.createRobot({ ...p, leader: true });
     const child = { ...p, startedBy: lead.id };
     const status = vi.fn(async () => 'absent' as const);
@@ -154,7 +150,7 @@ describe('leadership', () => {
 
   it('holds a successful remote start after the journal wait expires until it lands', async () => {
     const { fleet, p, store } = setup();
-    fleet.setLeadership({ agreed: true, cap: 1 });
+    fleet.setLeadership({ cap: 1 });
     const lead = await fleet.createRobot({ ...p, leader: true });
     const child = { ...p, startedBy: lead.id };
     const made = await fleet.startRemote(child, async () => ({ id: 'c_delayed' }), async () => 'created');
@@ -169,7 +165,7 @@ describe('leadership', () => {
 
   it('counts a remote start while the journal catches up, releases on failure and rechecks concurrent local starts', async () => {
     const { fleet, p, tmux } = setup();
-    fleet.setLeadership({ agreed: true, cap: 1 });
+    fleet.setLeadership({ cap: 1 });
     const lead = await fleet.createRobot({ ...p, leader: true });
     const child = { ...p, startedBy: lead.id };
     let reject!: (reason: Error) => void;

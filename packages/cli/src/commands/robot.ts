@@ -3,8 +3,7 @@ import path from 'node:path';
 import { homeWord } from '@svall/svalld/machine';
 import { codexPaths } from '@svall/svalld/codex/install';
 import { expandHome } from '@svall/svalld/paths';
-import { leaderAgreement, leaderLines, leadershipOf, type LeaderSettings } from '@svall/protocol/leadership';
-import { ask } from '../prompt.js';
+import { leaderSummary, leaderLines, leadershipOf } from '@svall/protocol/leadership';
 import type { AgentStatus, Blocker, MoveSheet, Robot, SendDelivery } from '@svall/protocol';
 import { Refusal, WORKTREE_ACTION, convertLine, moveSummary } from '@svall/protocol/placement';
 import { RELAY_LIMIT } from '@svall/protocol/robot-message';
@@ -37,18 +36,6 @@ function robotStart(agent: string): string | undefined {
 
 // the robot this CLI runs in; a session an older svalld started carries SVALL_CHAR_ID
 const callerRobot = (): string | undefined => process.env.SVALL_ROBOT_ID ?? process.env.SVALL_CHAR_ID;
-
-// Agreement belongs to the user. A robot never reads a yes from stdin or changes its own role.
-async function agree(c: Client, l: LeaderSettings, explicit = false): Promise<void> {
-  if (callerRobot()) throw new Error('only the user can agree to leaders, outside a robot');
-  if (l.agreed) return;
-  const terms = leaderAgreement(l).join('\n');
-  if (!explicit) {
-    if (!process.stdin.isTTY) throw new Error(`${terms}\nRun svall robot leadership --agree outside a robot first.`);
-    if (!/^y(es)?$/i.test((await ask(`${terms}\nAllow leaders in this fleet? [y/N] `)).trim())) throw new Error('Leader setup cancelled');
-  }
-  await c.call('robot.leadership.set', { agreed: true });
-}
 
 function askingRobot(): string {
   const id = callerRobot();
@@ -148,7 +135,6 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
         const caller = by && Object.hasOwn(state.robots, by) ? state.robots[by] : undefined;
         if (process.env.SVALL_TERM === '2' && (caller?.leader || o.leader)) throw new Error("delegate from the leader's first terminal");
         if (o.leader && by && !caller) throw new Error(`robot ${by} is no longer in this fleet and cannot start a leader`);
-        if (o.leader && !by) await agree(c, leadershipOf(state));
         // Leader instructions can request a model with --command. Otherwise use the agent's own default.
         const command = agent ? (by && !caller?.leader && !caller?.delegated && robotStart(agent)) || agent : o.command;
         const ch = await c.call('robot.create', {
@@ -283,13 +269,10 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       if (r.status === 'gone') process.exitCode = 3;
     },
 
-    leadership: (o: { agree?: boolean }) => withFleet(connect, async (c, state) => {
+    leadership: () => withFleet(connect, async (_c, state) => {
       const l = leadershipOf(state);
-      if (o.agree) { await agree(c, l, true); l.agreed = true; }
       const instructions = leaderLines(l).join('\n');
-      printResult({ ...l, instructions }, json(), () => [
-        ...leaderAgreement(l), l.agreed ? 'Leaders allowed' : 'To allow leaders, run svall robot leadership --agree outside a robot.', '', instructions,
-      ].join('\n'));
+      printResult({ ...l, instructions }, json(), () => [...leaderSummary(l), '', instructions].join('\n'));
     }),
 
     update: async (id: string, o: { name?: string; note?: string; noteFile?: string; island?: string; agentProfile?: string; leader?: boolean } & ContextFlags & { instructions?: string }) => {
@@ -297,7 +280,6 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       if (o.note !== undefined && o.noteFile) throw new Error('use --note or --note-file, not both');
       await withFleet(connect, async (c, state) => {
         const current = state.robots[robotId(state, id)];
-        if (o.leader) await agree(c, leadershipOf(state));
         const ch = await c.call('robot.update', {
           id: current.id, leader: o.leader, name: o.name,
           note: o.noteFile ? fs.readFileSync(expandHome(o.noteFile), 'utf8').trim() : o.note,

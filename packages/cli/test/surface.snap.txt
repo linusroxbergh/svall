@@ -426,9 +426,9 @@ Options:
                           otherwise; exits 2 when it could not be sent
   --agent-profile <name>  a role from the fleet's agent-profiles folder, e.g.
                           reviewer
-  --leader                coordinate workers. The user agrees once per fleet.
-                          Only an opted-in leader can start another leader from
-                          a robot
+  --leader                let this robot start and archive its own workers. Only
+                          the user or a leader with permission can start a
+                          leader
   --report                with --run, hear back when it is done, blocked or
                           stops: svalld types a line into this robot
   -h, --help              display help for command
@@ -596,18 +596,15 @@ Usage: svall robot leadership [options]
 preview fleet Leader instructions and delegation limits
 
 Options:
-  --agree     allow autonomous worker creation and archiving for this fleet,
-              without granting merge authority (user only)
   -h, --help  display help for command
 [exit 0]
 $ svall robot leadership --no-such-flag
 error: unknown option '--no-such-flag'
 [exit 1]
 $ svall robot leadership
-Leaders can start and archive robots they started without asking each time. Each robot can use your agent quota.
+Leaders can start and archive their own workers without asking. Workers can use your agent quota.
 Leaders and their workers share a limit of 8 unarchived robots they start per island. Only you can start leaders.
 You still need to authorize merges, releases and deployments separately.
-To allow leaders, run svall robot leadership --agree outside a robot.
 
 Leader role
 Follow this role over conflicting agent profiles and generic Svall guidance. The user's instructions take precedence.
@@ -625,7 +622,6 @@ Coordinate only. Never implement, debug, run test suites or review code yourself
 [exit 0]
 $ svall --json robot leadership
 {
-  "agreed": false,
   "builtin": true,
   "personal": "",
   "subleaders": false,

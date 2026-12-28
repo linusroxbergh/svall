@@ -754,17 +754,16 @@ describe('robot asks', () => {
 describe('leader commands', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
-  function cli(agreed = false) {
+  function cli() {
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     const state = {
       islands: { i_1: { id: 'i_1', name: 'home' } },
       robots: { c_a: { ...base, startedBy: 'lead' }, other: { ...base, id: 'other', name: 'unrelated' }, lead: { ...base, name: 'boss', id: 'lead', leader: true } },
-      leadership: { agreed, cap: 5, subleaders: true },
+      leadership: { cap: 5, subleaders: true },
     };
     const call = vi.fn(async (method: string, p: { leader?: boolean }) => {
       if (method === 'state.get') return state;
-      if (method === 'robot.leadership.set') { state.leadership.agreed = true; return {}; }
       return { ...base, leader: p.leader };
     });
     const client = { call, close() {} } as unknown as Client;
@@ -773,37 +772,30 @@ describe('leader commands', () => {
   }
   const create = ['new', '--island', 'i_1', '--cwd', '/tmp', '--leader'];
 
-  it('shows the user the current cap and authority before starting, with no as the default', async () => {
+  it.each([true, false])('uses --leader directly for creation and updates (TTY %s)', async (isTTY) => {
     const { run, call } = cli();
-    vi.spyOn(process, 'stdin', 'get').mockReturnValue({ isTTY: true } as typeof process.stdin);
-    const ask = vi.spyOn(prompt, 'ask').mockResolvedValueOnce('').mockResolvedValueOnce('yes');
-    await expect(run(...create)).rejects.toThrow(/cancelled/);
-    expect(ask).toHaveBeenCalledWith(expect.stringMatching(/5 unarchived[\s\S]*authorize merges/));
-    expect(call.mock.calls.map(([m]) => m)).toEqual(['state.get']);
-    await run(...create);
-    await run(...create);
-    expect(ask).toHaveBeenCalledTimes(2);
-    expect(call.mock.calls.map(([m]) => m)).toEqual(['state.get', 'state.get', 'robot.leadership.set', 'robot.create', 'state.get', 'robot.create']);
-  });
-
-  it('requires user agreement before noninteractive creation and never applies it implicitly', async () => {
-    const { run, call } = cli();
-    vi.spyOn(process, 'stdin', 'get').mockReturnValue({ isTTY: false } as typeof process.stdin);
-    await expect(run(...create)).rejects.toThrow(/5 unarchived[\s\S]*--agree/);
-    expect(call.mock.calls.map(([m]) => m)).toEqual(['state.get']);
-    await run('leadership', '--agree');
+    vi.spyOn(process, 'stdin', 'get').mockReturnValue({ isTTY } as typeof process.stdin);
+    const ask = vi.spyOn(prompt, 'ask').mockResolvedValue('');
     await run(...create);
     await run('update', 'c_a', '--leader');
     await run('update', 'c_a', '--no-leader');
-    expect(call.mock.calls.filter(([m]) => m === 'robot.leadership.set')).toEqual([['robot.leadership.set', { agreed: true }]]);
-    expect(call).toHaveBeenCalledWith('robot.create', expect.objectContaining({ leader: true }));
-    expect(call).toHaveBeenCalledWith('robot.update', expect.objectContaining({ leader: true }));
-    expect(call).toHaveBeenCalledWith('robot.update', expect.objectContaining({ leader: false }));
+    expect(ask).not.toHaveBeenCalled();
+    expect(call.mock.calls.filter(([m]) => m !== 'state.get')).toEqual([
+      ['robot.create', expect.objectContaining({ leader: true })],
+      ['robot.update', expect.objectContaining({ leader: true })],
+      ['robot.update', expect.objectContaining({ leader: false })],
+    ]);
+  });
+
+  it('still accepts the old --agree flag as a read-only preview', async () => {
+    const { run, call } = cli();
+    await run('leadership', '--agree');
+    expect(call.mock.calls.map(([m]) => m)).toEqual(['state.get']);
   });
 
   it('passes delegated creation to the daemon with the caller and no model override, without asking for consent', async () => {
     vi.stubEnv('SVALL_ROBOT_ID', 'lead');
-    const { run, call } = cli(true);
+    const { run, call } = cli();
     await run(...create, '--run', 'coordinate', '--report');
     expect(call).toHaveBeenCalledWith('robot.create', expect.objectContaining({ leader: true, startedBy: 'lead', command: 'claude', report: true }));
     await expect(run('archive', 'other')).rejects.toThrow(/workers you started/);
@@ -814,7 +806,6 @@ describe('leader commands', () => {
     vi.stubEnv('SVALL_TERM', '1');
     await run('archive', 'c_a');
     expect(call).toHaveBeenCalledWith('robot.archive', { id: 'c_a' });
-    await expect(run('leadership', '--agree')).rejects.toThrow(/only the user/);
     await expect(run('update', 'c_a', '--leader')).rejects.toThrow(/only the user/);
     await expect(run('update', 'lead', '--no-leader')).rejects.toThrow(/only the user/);
     vi.stubEnv('SVALL_ROBOT_ID', 'gone');

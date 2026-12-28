@@ -319,7 +319,8 @@ export const Archived = Robot.pick({ id: true, name: true, figure: true, portrai
 });
 export type Archived = z.infer<typeof Archived>;
 
-// agreed, the user's one-time yes to leaders; builtinOff, leaders get no built-in instructions; personal, the user's own for them;
+// Older clients still read and write agreed. The role itself is now enough to enable leadership.
+// builtinOff, leaders get no built-in instructions; personal, the user's own for them;
 // subleaders, a leader may start another; cap, the most delegated robots an island takes
 export const Leadership = z.object({
   agreed: z.literal(true).optional(), builtinOff: z.literal(true).optional(), personal: z.string().optional(),

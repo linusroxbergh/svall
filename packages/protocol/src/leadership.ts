@@ -3,17 +3,16 @@ import type { FleetState } from './state.js';
 export const LEADER_CAP = 8;
 export const LEADER_CAP_MAX = 50;
 
-export type LeaderSettings = { agreed: boolean; builtin: boolean; personal: string; subleaders: boolean; cap: number };
+export type LeaderSettings = { builtin: boolean; personal: string; subleaders: boolean; cap: number };
 
 export const leadershipOf = (f: Pick<FleetState, 'leadership'>): LeaderSettings => {
   const l = f.leadership ?? {};
-  return { agreed: !!l.agreed, builtin: !l.builtinOff, personal: l.personal ?? '', subleaders: !!l.subleaders, cap: l.cap ?? LEADER_CAP };
+  return { builtin: !l.builtinOff, personal: l.personal ?? '', subleaders: !!l.subleaders, cap: l.cap ?? LEADER_CAP };
 };
 
-/** The same agreement in the desktop and CLI, once per fleet. */
-export const leaderAgreement = (l: LeaderSettings): string[] => [
-  'Leaders can start and archive robots they started without asking each time. Each robot can use your agent quota.',
-  `Leaders and their workers share a limit of ${l.cap} unarchived robots they start per island. ${l.subleaders ? 'Leaders can start other leaders.' : 'Only you can start leaders.'}`,
+export const leaderSummary = (l: LeaderSettings): string[] => [
+  'Leaders can start and archive their own workers without asking. Workers can use your agent quota.',
+  `Leaders and their workers share a limit of ${l.cap} unarchived ${l.cap === 1 ? 'robot' : 'robots'} they start per island. ${l.subleaders ? 'Leaders can start other leaders.' : 'Only you can start leaders.'}`,
   ...(!l.builtin ? ['Built-in leader instructions are off. Check the preview before you continue.'] : []),
   'You still need to authorize merges, releases and deployments separately.',
 ];

@@ -503,7 +503,7 @@ async function startOn(ctx: Ctx, machine: MachineId, p: Omit<ParsedParams<'robot
   if (ctx.fleet.island(p.islandId).kind === 'home') throw new Invalid(notHome(ctx.fleetHome?.().name ?? 'its home'));
   const links = ctx.links;
   const start = async (dispatch?: () => string) => {
-    // A role, agreement or limit just changed at home must reach the worker before it launches the agent.
+    // A role or limit just changed at home must reach the worker before it launches the agent.
     const by = p.startedBy && ctx.store.state.robots[p.startedBy];
     if (p.leader || (by && (by.leader || by.delegated))) {
       const link = links.for(machine);
@@ -573,7 +573,7 @@ export async function dispatch(req: Request, ctx: Ctx): Promise<Response> {
     const frozen = ctx.freeze?.refusal(req.method as MethodName);
     if (frozen) throw frozen;
     admitted = ctx.freeze?.admit(req.method as MethodName);
-    // A worker can start ordinary robots offline. A leader needs the home's current agreement and
+    // A worker can start ordinary robots offline. A leader needs the home's current settings and
     // a place under the island-wide limit, even when its new robot runs on the same worker.
     if (req.method === 'robot.create' && ctx.router?.onWorker) {
       const p = parsed.data as ParsedParams<'robot.create'>;
