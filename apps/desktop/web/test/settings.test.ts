@@ -7,6 +7,12 @@ const bridge = (present: boolean): Bridge & { sent: ToShell[] } => {
   return { present, sent, send: (m) => { sent.push(m); }, onMessage: () => () => {} };
 };
 
+it('reads valid Dock overrides independently, including a hidden flag', () => {
+  expect(readSettings({ dockInitials: '', dockColour: '#AABBCC' })).toMatchObject({ dockInitials: '', dockColour: '#aabbcc' });
+  expect(readSettings({ dockInitials: 'Z9', dockColour: 'coral' })).toMatchObject({ dockInitials: 'Z9', dockColour: undefined });
+  expect(readSettings({ dockInitials: 'LONG' }).dockInitials).toBeUndefined();
+});
+
 describe('settings', () => {
   it('steps the zoom along the ladder and stops at its ends', () => {
     expect(zoomBy(1, 1)).toBe(1.1);

@@ -212,7 +212,10 @@ has the steps.
   private fleet, and `svall work` opens a separate fleet named `work`, offering
   to create it the first time. In the app, the File menu lists this Mac's
   fleets and makes new ones, Cmd+Shift+O picks one from the keyboard, and
-  Settings renames a fleet.
+  Settings renames a fleet. The Dock icon shows the initials of a named
+  fleet (`work` gets **W**, `work-server` gets **WS**). In Settings → The fleet
+  → Dock flag, change the initials and colour on this Mac or clear the
+  initials to hide the flag.
 - **Island**: a group of robots. Mission control is the fixed one at the
   bottom.
 - **Robot**: one terminal. Type `claude`, `codex` or `opencode` in it and

@@ -25,6 +25,32 @@ test('the app keeps its settings under the fleet the shell names', async () => {
   delete window.__svallHome;
 });
 
+test('a renamed fleet has its Dock flag before connecting and reads saved edits on the next launch', async () => {
+  const sent: string[] = [];
+  const saved = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) });
+  vi.stubGlobal('webkit', { messageHandlers: { svall: { postMessage: (m: string) => sent.push(m) } } });
+  window.__svallHome = '/Users/me/.svall-work';
+  window.__svallFleetName = 'studio-east';
+  const launch = async () => {
+    vi.resetModules();
+    sent.length = 0;
+    return (await import('../../src/boot.js')).initApp().store;
+  };
+  const flags = () => sent.map((m) => JSON.parse(m)).filter((m) => m.type === 'dock.flag');
+  try {
+    const store = await launch();
+    expect(flags()[0].initials).toBe('SE');
+    store.getState().setSettings({ dockInitials: 'X1', dockColour: '#abcdef' });
+    await launch();
+    expect(flags()).toEqual([{ type: 'dock.flag', initials: 'X1', colour: '#abcdef' }]);
+  } finally {
+    delete window.__svallHome;
+    delete window.__svallFleetName;
+    vi.unstubAllGlobals();
+  }
+});
+
 test('Send Feedback… opens the form from the menu although svalld never connected', async () => {
   const sent: string[] = [];
   (window as unknown as { webkit: unknown }).webkit = { messageHandlers: { svall: { postMessage: (m: string) => sent.push(m) } } };

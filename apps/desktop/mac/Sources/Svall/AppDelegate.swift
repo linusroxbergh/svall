@@ -50,6 +50,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             config.userContentController.addUserScript(WKUserScript(source: "window.__svallHome = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         config.userContentController.addUserScript(WKUserScript(source: "window.__svallVariant = \(AppRuntime.cli == nil ? "\"dev\"" : "\"release\"");", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // A renamed fleet should have the right Dock flag even while the daemon is offline.
+        if let name = SvallHome.fleetName, let json = try? JSONEncoder().encode(name) {
+            config.userContentController.addUserScript(WKUserScript(source: "window.__svallFleetName = \(String(decoding: json, as: UTF8.self));", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         // a launch that named no fleet offers the others
         if SvallHome.bare {
             config.userContentController.addUserScript(WKUserScript(source: "window.__svallBare = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))

@@ -5,6 +5,7 @@ import { loadMobileStatus, renameFleet, setDormancy, setMainAgent, setModel, set
 import { app, deps } from './boot.js';
 import { copyText, openConfig, openUrl, shim, type MachineRow } from './bridge.js';
 import { holdCutout } from './cutout.js';
+import { dockFlag, flagColours } from './dockFlag.js';
 import { AS_TYPED } from './Field.js';
 import { useApp, useMore } from './hooks.js';
 import { busyLine, plural, runningLine, splitRaw, splitSaid, withoutTokens, type HostRun } from './host.js';
@@ -174,6 +175,42 @@ function ScribeModel() {
   const agent = useApp((s) => s.fleet.scribeAgent ?? 'claude');
   const model = useApp((s) => s.fleet.scribeModel);
   return <ModelPick of="scribe" agent={agent} model={model} label="scribe model" />;
+}
+
+function DockFlag() {
+  const home = useApp((s) => s.shell?.home ?? window.__svallHome);
+  const name = useApp((s) => s.fleet.name);
+  const settings = useApp((s) => s.settings);
+  if (!home) return null;
+  const { initials, colour } = dockFlag(home, name, settings);
+  const colours = flagColours();
+  const custom = !colours.some((c) => c.value === colour);
+  const automatic = settings.dockInitials === undefined && settings.dockColour === undefined;
+  return (
+    <Group name="Dock flag" info={<Info id="dock-flag">On this Mac, the first two parts of the fleet name give the initials (work-server → WS). Enter up to two letters or digits, or clear the field to hide the flag.</Info>}
+      end={<button className="btn ghost" disabled={automatic} onClick={() => set({ dockInitials: undefined, dockColour: undefined })}>Reset to automatic</button>}>
+      <div className="row">
+        <span>initials</span>
+        <b><input className="fld inline flag-initials" aria-label="Dock initials" {...AS_TYPED} maxLength={2} value={initials} placeholder="Off"
+          // WebKit places a caret on mouseup, and maxLength would then refuse every key
+          onFocus={(e) => e.currentTarget.select()} onMouseUp={(e) => { e.preventDefault(); e.currentTarget.select(); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          onChange={(e) => set({ dockInitials: e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase() })} /></b>
+      </div>
+      <div className="row">
+        <span>colour</span>
+        <b className="flag-colours">
+          {colours.map(({ label, value }) =>
+            <button key={label} aria-label={label} data-tip={label} aria-pressed={colour === value} style={{ backgroundColor: value }}
+              onClick={() => set({ dockColour: value })} />)}
+          <label className="flag-custom" data-selected={custom} data-tip={custom ? colour : 'Custom colour'} style={{ backgroundColor: custom ? colour : undefined }}>
+            {!custom && <Plus />}
+            <input type="color" aria-label="Custom Dock colour" value={colour} onChange={(e) => set({ dockColour: e.target.value })} />
+          </label>
+        </b>
+      </div>
+    </Group>
+  );
 }
 
 function FleetName() {
@@ -388,6 +425,7 @@ function Scribe() {
         <MainAgent />
         <HomeModel />
       </Group>
+      {app.bridge.present && <DockFlag />}
       <Group name="New robots">
         <RobotPreferences />
         <div className="row">

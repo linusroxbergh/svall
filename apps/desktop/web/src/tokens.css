@@ -66,6 +66,11 @@
   /* an error, or a destructive control's word, on the dark chrome */
   --danger: color-mix(in srgb, var(--blocked) 70%, var(--ink));
 
+  /* Fleet colours for the Dock, also read as sRGB hex by the Mac shell. */
+  --flag-moss: #7b9376; --flag-mint: #6ddeab; --flag-sky: #88b8ff;
+  --flag-aqua: #80dce2; --flag-lilac: #bea0f9; --flag-rose: #f9a4cb;
+  --flag-apricot: #ffac71; --flag-coral: #fa887d; --flag-sun: #f5d266;
+
   --pt-sky: #78B0C4;
   --pt-sun: #E0BB55;
   --pt-coral: #DD7364;
