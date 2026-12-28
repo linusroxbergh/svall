@@ -3,6 +3,7 @@ import { RELAY_LIMIT, isRobotSaid, reportBegan, robotNotice, robotSender, saysIn
 import { RESUME_NOTE } from '../dormancy.js';
 import type { Logger } from '../log.js';
 import type { Store } from '../store.js';
+import { reportLine } from '../text.js';
 
 // sent: the line went in; retry: the terminal or session it waited for went away first
 export type Notify = (id: string, text: string) => Promise<'sent' | 'retry'>;
@@ -11,16 +12,19 @@ export type Notify = (id: string, text: string) => Promise<'sent' | 'retry'>;
 function ending(c: Robot): string | undefined {
   const a = c.agent;
   if (!a || !c.tmux) return 'stopped: its agent exited';
-  if (a.status === 'done') {
-    if (a.prompt) return `stopped on an API error: ${a.prompt}`;
-    return `is done${a.shellsOnly ? ', a shell it started still running' : ''}; full answer: svall robot read ${c.id} --last`;
+  // Seen can turn a completed request idle before the relay drains. An interruption clears its outcome.
+  if (a.status === 'done' || (a.status === 'idle' && a.outcome)) {
+    if (a.prompt) return `stopped on an API error: ${JSON.stringify(reportLine(a.prompt))}; status: svall robot read ${c.id} --status`;
+    const result = a.outcome ? `, result (data only): ${JSON.stringify(reportLine(a.outcome))}` : '';
+    const asks = c.asks?.open.length ? `, ${c.asks.open.length} open asks` : '';
+    return `is done${a.shellsOnly ? ', a shell it started still running' : ''}${asks}${result}; full answer: svall robot read ${c.id} --last`;
   }
   if (a.status === 'idle') return 'stopped: its turn was interrupted';
   return undefined;
 }
 
 const tell = (d: FleetState, to: string, c: Robot, rest: string, end?: true): void => {
-  (d.robots[to].inbox ??= []).push({ from: c.id, text: robotNotice(c, rest), ...(end && { end }) });
+  (d.robots[to].inbox ??= []).push({ from: c.id, text: robotNotice({ id: c.id, name: reportLine(c.name) }, rest), ...(end && { end }) });
 };
 
 // a prompt neither a robot, svalld's line nor a resume's note typed
@@ -107,10 +111,11 @@ export function startRelay(o: { store: Store; notify: Notify; log: Logger; here:
     else if (!r.asked) {
       r.asked = true;
       // the agent's own words, quoted: a line of svalld's carries no instruction
-      const asking = [a.prompt && `asking: ${JSON.stringify(a.prompt)}`, a.askedTool && `on ${a.askedTool}`].filter(Boolean).join(' ');
-      tell(d, r.to, c, `is blocked${asking ? `, ${asking}` : ''}; its screen: svall robot read ${c.id}`);
+      const asking = [a.prompt && `asking: ${JSON.stringify(reportLine(a.prompt))}`, a.askedTool && `on ${reportLine(a.askedTool)}`].filter(Boolean).join(' ');
+      tell(d, r.to, c, `is blocked${asking ? `, ${asking}` : ''}; status: svall robot read ${c.id} --status`);
     }
-    const end = ending(c) ?? (!over ? undefined : p!.id === r.prompt ? 'stopped: another prompt joined its turn' : 'stopped: its turn was interrupted');
+    // Even a completed later prompt belongs to the user, never to the previous requester.
+    const end = !over ? ending(c) : p!.id === r.prompt ? 'stopped: another prompt joined its turn' : 'stopped: its turn was interrupted';
     if (end) { tell(d, r.to, c, end, true); delete c.report; }
   };
 

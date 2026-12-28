@@ -62,6 +62,9 @@ export const MODELS: Record<AgentKind, string[]> = { claude: ['haiku', 'sonnet',
 export const keptSession = (a: { kind: AgentKind; sessionId: string; transcriptPath?: string }): string =>
   `old session ${a.sessionId} kept ${a.kind === 'opencode' || !a.transcriptPath ? `in ${AGENT_LABEL[a.kind]}` : `at ${a.transcriptPath}`}`;
 
+export const CONTEXT_NOTICE_PCT = 60;
+export const ContextNoticePct = z.number().int().min(0).max(100);
+
 export const Agent = z.object({
   kind: AgentKind,
   sessionId: z.string(),
@@ -69,6 +72,10 @@ export const Agent = z.object({
   transcriptPath: z.string().optional(),
   status: AgentStatus,
   contextPct: z.number().optional(),
+  // this session has received its context reminder, even if usage drops again
+  contextTold: z.literal(true).optional(),
+  // a redacted preview of the latest Stop, cleared when work resumes
+  outcome: z.string().max(240).optional(),
   model: z.string().optional(),
   brief: z.string().optional(),
   // what a blocked agent asked, from the notification that blocked it, or why an API error ended its turn
@@ -320,6 +327,8 @@ export const FleetState = z.object({
   scribeError: z.object({ message: z.string(), at: z.number(), machine: MachineId.optional() }).optional(),
   // no robot is told to work in a worktree
   worktreesOff: z.literal(true).optional(),
+  // percent used before the main agent gets a reminder. Absent means CONTEXT_NOTICE_PCT, zero disables it
+  contextNoticePct: ContextNoticePct.optional(),
   // an agent idle this many hours is ended and its robot left dormant, to be resumed on revive;
   // 0 keeps every agent running, and absent is DORMANT_AFTER_HOURS
   dormantAfterHours: z.number().int().min(0).optional(),

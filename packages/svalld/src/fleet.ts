@@ -462,6 +462,10 @@ export class Fleet extends EventEmitter<Events> {
     this.deps.store.update((d) => { if (enabled) delete d.worktreesOff; else d.worktreesOff = true; });
   }
 
+  setContextNotice(pct: number): void {
+    this.deps.store.update((d) => { d.contextNoticePct = pct; });
+  }
+
   setDormancy(hours: number): void {
     this.deps.store.update((d) => { d.dormantAfterHours = hours; });
   }
@@ -1484,7 +1488,7 @@ export class Fleet extends EventEmitter<Events> {
     const target = this.deps.store.state.robots[('hook' in e ? e.hook : e.status).robotId];
     if (target && !this.runsHere(target)) return undefined;
     const reply = await this.agentEvents.apply(e);
-    if ('hook' in e && target) this.emit('hook', e.hook.robotId, e.hook.name);
+    if ('hook' in e && target && e.hook.name !== 'Context') this.emit('hook', e.hook.robotId, e.hook.name);
     if ('hook' in e && e.hook.name === 'SessionStart') {
       const { robotId, term, sessionId, pid } = e.hook;
       this.resuming.delete(term === 2 ? secondName(robotId) : robotId);

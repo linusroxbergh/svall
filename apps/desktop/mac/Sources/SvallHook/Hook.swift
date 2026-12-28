@@ -8,7 +8,7 @@ let WAITS = [text("SessionStart"), text("UserPromptSubmit")]
 let ONCE = [text("PreToolUse"), text("PostToolUse"), text("PostToolUseFailure")]
 let RETRIES = 8
 // all hookLine reads of a payload; the rest, a tool's response above all, is only read through
-let READ = Keep.only(Dictionary(uniqueKeysWithValues: (KEEP + ["last_assistant_message", "error"]).map { ($0, Keep.all) }).merging([
+let READ = Keep.only(Dictionary(uniqueKeysWithValues: (KEEP + ["last_assistant_message", "error", "source"]).map { ($0, Keep.all) }).merging([
     "tool_input": .only(["description": .all, "command": .all, "questions": .all, "file_path": .all, "url": .all]),
     "tool_response": .only(["taskId": .all]),
 ]) { $1 })
@@ -61,12 +61,23 @@ func hookLine(_ h: JSON, robotId: Text, term: Bool, backend: String, pid: Double
         if k == "prompt", case .string(let s) = v { v = .string(Array(s.prefix(4000))) }
         hook.append((text(k), v))
     }
+    if event == text("SessionStart") && h["source"]?.string == text("compact") {
+        hook.append((text("source"), .string(text("compact"))))
+    }
+    if !term && h["agent_id"]?.truthy != true && event == text("Stop"), let said = h["last_assistant_message"]?.string {
+        hook.append((text("last_assistant_message"), .string(Array(said.prefix(4000)))))
+    }
     var out: [(key: Text, value: JSON)] = [(text("robotId"), .string(robotId))]
     if term { out.append((text("term"), .number(2))) }
     out.append((text("backend"), .string(text(backend))))
     if let pid { out.append((text("pid"), .number(pid))) }
+    if wantsContext(h, term) { out.append((text("contextReply"), .bool(true))) }
     out.append((text("hook"), .object(hook)))
     return line(.object(out))
+}
+
+func wantsContext(_ h: JSON, _ term: Bool) -> Bool {
+    !term && h["agent_id"]?.truthy != true && h["hook_event_name"]?.string == text("PostToolUse")
 }
 
 func gaveUpLately(_ down: Bytes) -> Bool {
@@ -77,8 +88,8 @@ func gaveUpLately(_ down: Bytes) -> Bool {
 }
 
 /// Hands the line over and, for the events the daemon answers, prints its answer.
-func talk(_ fd: Int32, _ out: Bytes, _ event: Text?) -> Never {
-    guard writeAll(fd, out), let event, WAITS.contains(event) else { exit(0) }
+func talk(_ fd: Int32, _ out: Bytes, _ event: Text?, _ contextReply: Bool) -> Never {
+    guard writeAll(fd, out), let event, contextReply || WAITS.contains(event) else { exit(0) }
     var buf = Bytes()
     var chunk = Bytes(repeating: 0, count: 1 << 16)
     while true {
@@ -113,7 +124,7 @@ func hook(home: Bytes, robotId: Text, term: Bool, backend: String, pid: Double?)
     var tries = 0
     while true {
         let (fd, error) = connectTo(sock)
-        if fd >= 0 { talk(fd, out, event) }
+        if fd >= 0 { talk(fd, out, event, wantsContext(h, term)) }
         if tries >= RETRIES {
             let fd = cString(down) { open($0, O_WRONLY | O_CREAT | O_TRUNC, 0o666) }
             if fd >= 0 { close(fd) }

@@ -462,6 +462,10 @@ export const renameFleet = async (d: Pick<Deps, 'api' | 'bridge'>, name: string)
   d.bridge.send({ type: 'retitle' });
 };
 
+export const setContextNotice = (d: ActionDeps, pct: number): void => {
+  d.api.call('contextNotice.set', { pct }).catch(toast(d));
+};
+
 export const setDormancy = (d: ActionDeps, hours: number): void => {
   d.api.call('dormancy.set', { hours }).catch(toast(d));
 };

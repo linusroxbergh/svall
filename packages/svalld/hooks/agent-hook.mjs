@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Run by Claude Code and Codex from $SVALL_HOME/hooks as `agent-hook.mjs <claude|codex> <agent pid>`; forwards the hook
-// payload to svalld and, on SessionStart and UserPromptSubmit, prints its reply as additionalContext. Never blocks the
+// payload to svalld and, on startup, prompts and tool completion, prints its reply as additionalContext. Never blocks the
 // agent: exits 0 within 1.5 s of its last try at the socket.
 import fs from 'node:fs';
 import net from 'node:net';
@@ -32,7 +32,14 @@ const WAITS = new Set(['SessionStart', 'UserPromptSubmit']);
 const KEEP = ['hook_event_name', 'agent_id', 'session_id', 'transcript_path', 'notification_type', 'message', 'background_tasks', 'cwd', 'model', 'prompt', 'prompt_id', 'turn_id', 'tool_name', 'task_id', 'tool_input'];
 // a pasted prompt runs to megabytes; only its head is ever shown, and the whole line must stay under the limit
 const clip = (k, v) => (k === 'prompt' && typeof v === 'string' ? v.slice(0, 4000) : v);
-const fields = (h) => Object.fromEntries(KEEP.filter((k) => h[k] !== undefined).map((k) => [k, clip(k, h[k])]));
+const fields = (h) => {
+  const out = Object.fromEntries(KEEP.filter((k) => h[k] !== undefined).map((k) => [k, clip(k, h[k])]));
+  if (h.hook_event_name === 'SessionStart' && h.source === 'compact') out.source = 'compact';
+  if (!term && !h.agent_id && h.hook_event_name === 'Stop' && typeof h.last_assistant_message === 'string') {
+    out.last_assistant_message = h.last_assistant_message.slice(0, 4000);
+  }
+  return out;
+};
 // codex says what it asks permission for inside tool_input, which is otherwise left behind, and its own questions
 // are a tool's input
 const asked = (h) => {
@@ -87,9 +94,10 @@ function send(hook, tries) {
     else { safety.refresh(); setTimeout(() => send(hook, tries + 1), RETRY_MS); }
   });
   sock.on('connect', () => {
-    sock.write(JSON.stringify({ robotId, term, backend, pid, hook: fields(asks(monitored(failed(asked(hook))))) }) + '\n');
+    const contextReply = !term && !hook.agent_id && hook.hook_event_name === 'PostToolUse' || undefined;
+    sock.write(JSON.stringify({ robotId, term, backend, pid, contextReply, hook: fields(asks(monitored(failed(asked(hook))))) }) + '\n');
     // the exit waits for the write to drain, or a large payload is truncated mid-line and dropped
-    if (!WAITS.has(hook.hook_event_name)) { sock.end(done); return; }
+    if (!contextReply && !WAITS.has(hook.hook_event_name)) { sock.end(done); return; }
     let buf = '';
     sock.setEncoding('utf8');
     sock.on('data', (d) => {

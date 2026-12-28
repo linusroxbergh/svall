@@ -15,6 +15,7 @@ export function settle(agent: Agent, status: Agent['status']): void {
   agent.status = status;
   delete agent.prompt;
   delete agent.promptId;
+  delete agent.outcome;
   delete agent.background;
   delete agent.shellsOnly;
 }
@@ -30,6 +31,7 @@ export function applyHook<T extends Slot>(c: T, e: HookEvent, now: number, alive
     if (!e.sessionId) return c;
     // the process resuming the session on record holds the slot from now on, as a revive's does
     if (next.agent?.sessionId === e.sessionId) {
+      if (e.compacted) delete next.agent.contextPct;
       if (e.transcriptPath) next.agent.transcriptPath = e.transcriptPath;
       if (e.model) next.agent.model = e.model;
       // a resumed session's subagents died with the process before it

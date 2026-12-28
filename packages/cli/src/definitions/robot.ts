@@ -14,6 +14,10 @@ export function robotCommands(connect: () => Promise<Client>, json: () => boolea
   cmd.command('list').description("list every robot, or one island's").option('--island <id>').option('--started-by <id>', 'only the robots that robot started')
     .action(run('list'));
 
+  cmd.command('workers [id]').description('show the robots started by or reporting to this robot (or id), with the current report recipient')
+    .addHelpText('after', '\nOne snapshot. State and context are for terminal 1, with terminal 2 shown separately. Use --report on new or send for alerts.')
+    .action(run('workers'));
+
   cmd.command('new').description('make a robot: a terminal on an island')
     .requiredOption('--island <id>').requiredOption('--cwd <path>')
     .option('--name <name>')
@@ -34,6 +38,7 @@ Handing work to a new robot:
   - Names: at most 24 characters, lower case: PR or ticket id, area, task, one or two words each: "#472 auth review", not "#472 deep review".
   - New island: svall island create "<name>" --description "<one line>".
   - --report: svalld types "[svall] <name> (<id>) …" into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Closing it is the user's call.
+  - One overview: svall robot workers [id] lists direct workers and robots reporting to you.
   - Read once when you need context: svall robot read <id> --status for state or --transcript for recent messages.
   - Check execution with --transcript --detail tools or full. Find its cwd and branch in svall status --json.
   - Message it, or any robot: svall robot send <id> "<text>" [--report]; it answers the same way. Its final message in full: svall robot read <id> --last.

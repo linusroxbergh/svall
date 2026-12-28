@@ -203,6 +203,38 @@ describe('robot list --started-by', () => {
   });
 });
 
+describe('robot workers', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+  const run = async (json: boolean, ...args: string[]) => {
+    let out = '';
+    vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
+    const robots = {
+      c_lead: { ...base, id: 'c_lead', name: 'lead' },
+      c_kid: { ...base, id: 'c_kid', startedBy: 'c_lead', report: { to: 'c_else', says: 'private prompt' },
+        note: 'private note', agent: { ...agent('working'), contextPct: 15 }, second: { ...base, agent: { ...agent('blocked'), contextPct: 81, prompt: 'private' } } },
+      c_other: { ...base, id: 'c_other', startedBy: 'c_else', report: { to: 'c_lead' } },
+      c_both: { ...base, id: 'c_both', startedBy: 'c_lead', report: { to: 'c_lead' } },
+      c_else: { ...base, id: 'c_else', startedBy: 'c_kid' },
+    };
+    const call = vi.fn(async () => ({ robots, islands: {} }));
+    await robotCommands(async () => ({ call, close() {} }) as unknown as Client, () => json, THERE)
+      .parseAsync(['workers', ...args], { from: 'user' });
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(out).not.toMatch(/private|sessionId|transcriptPath/);
+    return out;
+  };
+  it('shows the union once, keeps terminal usage separate and identifies reports owed elsewhere', async () => {
+    vi.stubEnv('SVALL_ROBOT_ID', 'c_lead');
+    expect(JSON.parse(await run(true))).toMatchObject([
+      { id: 'c_kid', state: 'working', contextPct: 15, reportTo: 'c_else', second: { state: 'blocked', contextPct: 81 } },
+      { id: 'c_other', reportTo: 'c_lead' }, { id: 'c_both', reportTo: 'c_lead' },
+    ]);
+    vi.stubEnv('SVALL_ROBOT_ID', '');
+    expect(await run(false, 'lead')).toMatch(/working +15% .*c_else +blocked 81%/);
+    await expect(run(true)).rejects.toThrow('name a robot');
+  });
+});
+
 describe('robot prompt arguments', () => {
   afterEach(() => { vi.restoreAllMocks(); });
   const prompt = async (verb: 'run' | 'send', ...args: string[]) => {

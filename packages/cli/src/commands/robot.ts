@@ -12,7 +12,7 @@ import type { Client } from '../client.js';
 import { LOCAL } from '../controller/registry.js';
 import { editContext, type ContextFlags } from '../context.js';
 import { printResult, table } from '../format.js';
-import { readStatus, statusText, contextOf, resumeFailures, stateOf } from '../render.js';
+import { readStatus, statusText, contextOf, resumeFailures, stateOf, workerRow, workerStatus } from '../render.js';
 import type { There } from './host.js';
 import { int, interruptChoice, point } from './parse.js';
 import { robotId, islandId, machineId, NoMatch } from './resolve.js';
@@ -103,6 +103,16 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       ctx: contextOf(ch), branch: ch.repo?.branch ?? '', cwd: ch.cwd,
       cell: `${ch.cell.x},${ch.cell.y}`,
     }))), ...robots.flatMap(resumeFailures)].join('\n'));
+    }),
+
+    workers: (ref?: string) => withFleet(connect, async (_c, state) => {
+      const caller = ref ?? callerRobot();
+      if (!caller) throw new Error('name a robot or run svall robot workers inside one');
+      const id = robotId(state, caller);
+      const workers = Object.values(state.robots)
+        .filter((c) => c.id !== id && (c.startedBy === id || c.report?.to === id))
+        .map((c) => workerStatus(state, c));
+      printResult(workers, json(), () => table(workers.map(workerRow)));
     }),
 
     new: async (o: { island: string; cwd: string; name?: string; agent?: string | true; claude?: boolean; codex?: boolean; opencode?: boolean; command?: string; cell?: string; run?: string; agentProfile?: string; report?: boolean }) => {

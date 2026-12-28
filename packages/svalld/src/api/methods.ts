@@ -299,6 +299,7 @@ const handlers: Handlers = {
   'retro.apply': (p, ctx) => retroOf(ctx).apply(p.id),
   'placing.set': (p, { fleet }) => { fleet.setPlacing(p.enabled); return {}; },
   'worktrees.set': (p, { fleet }) => { fleet.setWorktrees(p.enabled); return {}; },
+  'contextNotice.set': (p, { fleet }) => { fleet.setContextNotice(p.pct); return {}; },
   'dormancy.set': (p, { fleet }) => { fleet.setDormancy(p.hours); return {}; },
   'robotPreferences.set': (p, { fleet }) => { fleet.setRobotPreferences(p); return {}; },
   'mainAgent.set': (p, { fleet }) => { fleet.setMainAgent(p.agent); return {}; },

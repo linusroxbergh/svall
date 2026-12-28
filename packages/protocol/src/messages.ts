@@ -5,7 +5,7 @@ import { Enrolment, HomeMoveId, HomeMoving, HomeSheet } from './home-move.js';
 import { FleetId, LimitsReport, MachineId, SystemInfo, type LimitHit } from './machines.js';
 import { HomeState, MoveId, MoveSheet, Refusal, SetupRow } from './placement.js';
 import { DismissReason, RetroPlan, RetroReport, RetroSpan, RetroStatus } from './retro.js';
-import { AgentKind, AgentStatus, BrowserTab, Cell, Column, Robot, ContextItem, FleetState, Island, Size } from './state.js';
+import { AgentKind, AgentStatus, BrowserTab, ContextNoticePct, Cell, Column, Robot, ContextItem, FleetState, Island, Size } from './state.js';
 import { WAIT_DEFAULT_MS, WAIT_MAX_MS } from './wire.js';
 
 const Id = z.object({ id: z.string() });
@@ -390,6 +390,7 @@ export const methods = {
   'scribe.set': { params: z.object({ enabled: z.boolean() }), result: z.object({}) },
   'placing.set': { params: z.object({ enabled: z.boolean() }), result: z.object({}) },
   'worktrees.set': { params: z.object({ enabled: z.boolean() }), result: z.object({}) },
+  'contextNotice.set': { params: z.object({ pct: ContextNoticePct }), result: z.object({}) },
   'dormancy.set': { params: z.object({ hours: z.number().int().min(0) }), result: z.object({}) },
   'robotPreferences.set': { params: z.object({ newRobotStart: z.enum(['agent', 'shell']).optional(), svallPermissions: z.boolean().optional() }), result: z.object({}) },
   'mainAgent.set': { params: z.object({ agent: AgentKind }), result: z.object({}) },
