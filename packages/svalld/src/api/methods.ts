@@ -305,6 +305,7 @@ const handlers: Handlers = {
   'dormancy.set': (p, { fleet }) => { fleet.setDormancy(p.hours); return {}; },
   'robotPreferences.set': (p, { fleet }) => { fleet.setRobotPreferences(p); return {}; },
   'mainAgent.set': (p, { fleet }) => { fleet.setMainAgent(p.agent); return {}; },
+  'scribeAgent.set': (p, { fleet }) => { fleet.setScribeAgent(p.agent ?? undefined); return {}; },
   'model.set': (p, { fleet }) => { fleet.setModel(p.of, p.agent, p.model); return {}; },
   'fleets.list': async (_p, { fleets }) => ({ fleets: await fleets.list() }),
   'fleets.create': async (p, { fleets }) => ({ home: await fleets.create(p.name) }),

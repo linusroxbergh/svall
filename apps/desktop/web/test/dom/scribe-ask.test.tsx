@@ -85,6 +85,13 @@ test('asks for the main agent when svalld finds both CLIs, and only then', () =>
   expect(screen.queryByTestId('scribe-ask-agent')).toBeNull();
 });
 
+test('a pinned scribe stays separate from the main agent in the opt-in', () => {
+  act(() => store.getState().setFleet({ ...fleet(), scribeAsk: true, mainAgent: 'codex', scribeAgent: 'claude', scribeAgentPinned: true, agentsFound: ['claude', 'codex'] }));
+  render(<ScribeAsk />);
+  expect(screen.getByTestId('scribe-ask').textContent).toContain('headless Claude Code call');
+  expect(screen.getByText(/are installed/).textContent).toBe('Claude Code and Codex are installed. Mission control runs:');
+});
+
 test('names every agent svalld found when it asks which one runs', () => {
   act(() => store.getState().setFleet({ ...fleet(), scribeAsk: true, mainAgent: 'claude', agentsFound: ['claude', 'codex', 'opencode'] }));
   const { unmount } = render(<ScribeAsk />);

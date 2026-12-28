@@ -563,6 +563,7 @@ export class Fleet extends EventEmitter<Events> {
       d.newRobotStart = this.deps.config.newRobotStart;
       d.svallPermissions = this.deps.config.svallPermissions;
       d.scribeAgent = this.deps.config.scribe.agent ?? d.mainAgent;
+      d.scribeAgentPinned = this.deps.config.scribe.agent !== undefined;
       d.scribeModel = this.model('scribe', d.scribeAgent);
       d.home.command = this.crewCommand();
       d.home.model = this.model('home', d.mainAgent);
@@ -577,10 +578,24 @@ export class Fleet extends EventEmitter<Events> {
     this.syncAgents();
   }
 
-  setMainAgent(agent: AgentKind): void {
+  private requireAgent(agent: AgentKind): void {
     if (!(this.deps.agentsFound ?? []).includes(agent)) {
       throw new Invalid(`svalld doesn't find ${AGENTS[agent].bin}; install ${AGENTS[agent].label}, then run ${SHIM} setup`);
     }
+  }
+
+  setScribeAgent(agent: AgentKind | undefined): void {
+    if (agent) this.requireAgent(agent);
+    const { config, paths, log } = this.deps;
+    // A legacy single model belongs to the old agent. Give it a key before changing that agent.
+    const scribe = { agent, ...(typeof config.scribe.model === 'string' && { model: modelPicks(config, 'scribe') }) };
+    saveConfig(paths, { scribe }, log.info);
+    Object.assign(config.scribe, scribe);
+    this.syncAgents();
+  }
+
+  setMainAgent(agent: AgentKind): void {
+    this.requireAgent(agent);
     saveMainAgent(this.deps.paths, agent, this.deps.log.info);
     this.deps.config.mainAgent = agent;
     this.syncAgents();

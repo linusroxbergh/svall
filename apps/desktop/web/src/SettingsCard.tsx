@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AGENT_LABEL, AGENT_LOGIN, AgentKind, CONTEXT_NOTICE_PCT, DORMANT_AFTER_HOURS, MODELS, fleetNameProblem, placingOn, type MachineId, type PushStatus, type Result } from '@svall/protocol';
 import { AgentSetup } from './AgentSetup.js';
-import { loadMobileStatus, renameFleet, setContextNotice, setDormancy, setMainAgent, setModel, setPlacing, setScribe, setWorktrees } from './actions.js';
+import { loadMobileStatus, renameFleet, setContextNotice, setDormancy, setMainAgent, setModel, setPlacing, setScribe, setScribeAgent, setWorktrees } from './actions.js';
 import { app, deps } from './boot.js';
 import { copyText, openConfig, openUrl, shim, type MachineRow } from './bridge.js';
 import { holdCutout } from './cutout.js';
@@ -142,19 +142,38 @@ function Dormancy() {
   );
 }
 
+function AgentOptions({ current }: { current?: AgentKind }) {
+  const found = useApp((s) => s.fleet.agentsFound ?? NO_AGENTS);
+  return AgentKind.options.map((k) => (
+    <option key={k} value={k} disabled={!found.includes(k) && k !== current}>
+      {found.includes(k) ? AGENT_LABEL[k] : `${AGENT_LABEL[k]} (not found: install it, then ${shim()} setup)`}
+    </option>
+  ));
+}
+
 function MainAgent() {
   const main = useApp((s) => s.fleet.mainAgent ?? 'claude');
-  const found = useApp((s) => s.fleet.agentsFound ?? NO_AGENTS);
   return (
     <div className="row">
-      <span>main agent<Info id="main-agent">What mission control, the scribe and new robots start.</Info></span>
+      <span>main agent<Info id="main-agent">The default for mission control, new robots and the scribe. You can choose a separate agent for the scribe below.</Info></span>
       <b><select className="fld inline" aria-label="Main agent" value={main} data-testid="set-main-agent"
         onChange={(e) => setMainAgent(deps(), e.target.value as AgentKind)}>
-        {AgentKind.options.map((k) => (
-          <option key={k} value={k} disabled={!found.includes(k) && k !== main}>
-            {found.includes(k) ? AGENT_LABEL[k] : `${AGENT_LABEL[k]} (not found: install it, then ${shim()} setup)`}
-          </option>
-        ))}
+        <AgentOptions current={main} />
+      </select></b>
+    </div>
+  );
+}
+
+function ScribeAgent() {
+  const main = useApp((s) => s.fleet.mainAgent ?? 'claude');
+  const pinned = useApp((s) => s.fleet.scribeAgentPinned ? s.fleet.scribeAgent : undefined);
+  return (
+    <div className="row">
+      <span>scribe agent<Info id="scribe-agent">Choose which agent runs each pass. A specific agent stays selected when the main agent changes.</Info></span>
+      <b><select className="fld inline" aria-label="Scribe agent" value={pinned ?? ''} data-testid="set-scribe-agent"
+        onChange={(e) => setScribeAgent(deps(), e.target.value ? e.target.value as AgentKind : null)}>
+        <option value="">Follow main agent ({AGENT_LABEL[main]})</option>
+        <AgentOptions current={pinned} />
       </select></b>
     </div>
   );
@@ -459,6 +478,7 @@ function Scribe() {
             ? <button className="set-switch" role="switch" aria-checked={placing} data-testid="set-placing" onClick={() => setPlacing(deps(), !placing)}>{placing ? 'on' : 'off'}</button>
             : 'needs the scribe'}</b>
         </div>
+        <ScribeAgent />
         <ScribeModel />
         {error && failure && (
           <>
