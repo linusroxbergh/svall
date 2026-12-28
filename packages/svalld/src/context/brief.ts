@@ -146,7 +146,7 @@ export function renderBrief(
   const leads = robot?.leader && term !== 2 ? leadership ?? leadershipOf({}) : undefined;
   // Keep both roles before free text so they can be replaced as units on a change.
   const head = [
-    ...(leads ? leaderLines(leads) : []),
+    ...(leads ? [leaderLines(leads).join('\n')] : []),
     ...(robot && profile ? profileLines(profile) : []),
     asOf && `context as of ${new Date(asOf.at).toISOString()}; ${asOf.home} is not reachable`,
     `Island: ${headline(island.name, island.description)}`,

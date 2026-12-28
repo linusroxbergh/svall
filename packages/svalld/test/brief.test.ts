@@ -581,11 +581,12 @@ describe('the agent profile in the brief', () => {
 describe('the leader role in the brief', () => {
   const leader = robot({ leader: true });
   const profile = { name: 'architect', body: 'Consider the design.' };
-  const settings = { agreed: true, builtin: true, personal: 'Ask about scope.', cap: 4, subleaders: true };
+  const settings = { agreed: true, builtin: true, personal: 'Ask about scope.\n\nKeep this paragraph.', cap: 4, subleaders: true };
   const brief = renderBrief(island(), leader, [], profile, true, undefined, undefined, settings);
 
   it('replaces conflicting generic rules only on the leading terminal', () => {
     expect(brief).toMatch(/Coordinate only[\s\S]*Ask about scope\.[\s\S]*Agent profile: architect/);
+    expect(brief).toContain(settings.personal);
     expect(brief).toContain('svall robot new --leader');
     expect(brief).toContain('60%');
     expect(brief).not.toMatch(/two robots|50%|Keep small|opus|Terra/);

@@ -571,7 +571,7 @@ export async function dispatch(req: Request, ctx: Ctx): Promise<Response> {
     if (req.method === 'robot.create' && ctx.router?.onWorker) {
       const p = parsed.data as ParsedParams<'robot.create'>;
       const by = p.startedBy && ctx.store.state.robots[p.startedBy];
-      if (p.leader || (by && (by.leader || by.delegated))) {
+      if (p.leader || (by && (by.leader || by.delegated)) || (p.startedBy && ctx.router.homeConnected)) {
         return { id: req.id, result: await ctx.router.toHome('robot.create', { machine: ctx.router.me, ...p }, ctx.signal) };
       }
     }
