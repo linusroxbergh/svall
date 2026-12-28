@@ -355,7 +355,11 @@ and `input` are ignored.
   as its last command and ends the turn. Keep secrets out of notes. Check progress
   with `svall robot handover <id> --status`. Use `--history` to find earlier
   sessions and `svall robot read <id> --transcript --previous <session>` to read one.
-  The robot keeps its worktree, role, asks and messages. Settings lets you
+  History stays on the original machine. The robot keeps its worktree, role,
+  asks, messages and pending reports. OpenCode 2 chooses its own model.
+  If a switch stalls, check the terminal for work in progress and follow
+  the status message before running `svall robot handover <id> --recover`.
+  Settings lets you
   adjust or disable the first terminal's once-per-session context reminder
   (60% by default). A reminder never schedules a handover.
 - Choose Leader when creating a robot or use `svall robot update <id> --leader`.

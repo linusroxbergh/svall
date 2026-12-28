@@ -121,7 +121,7 @@ const crewLines = (island: Island, c: Robot, asks: string[], delegates = false):
   `You are Svall robot ${c.id} on island ${island.id}; other robots are agent sessions the user can watch.`,
   ...(delegates ? [] : [
     '- Give self-contained work outside your task (another ticket, a PR review) to a new robot instead of a subagent. Keep small or coupled work here; ask if unsure.',
-    '- Ask before starting more than two robots or a new island. Use `svall robot workers` for worker outcomes. At a safe checkpoint, use `svall robot handover --help` for a fresh session on demand. Never schedule one.',
+    '- Ask before starting more than two robots or a new island. Workers: `svall robot workers`. Fresh session on demand: `svall robot handover --help`.',
   ]),
   READ_HINT,
   '- How: `svall robot new --help`. Name it PR or ticket id, area, task: "#472 auth review", not "#472 deep review".',
