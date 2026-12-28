@@ -29,6 +29,19 @@ afterEach(cleanHomes);
 // a fleet on this machine that is never started
 const unstarted = (store: Store, paths: ReturnType<typeof resolvePaths>) => ({ fleet: new Fleet({ store, tmux: {} as Tmux, paths, config: Config.parse({}), log: silentLogger }) });
 
+it('stores a fleet context threshold from 0 (off) through 100', async () => {
+  const paths = resolvePaths(makeHome());
+  const store = Store.load(paths.state, () => {});
+  const ctx = { store, ...unstarted(store, paths) } as unknown as Ctx;
+  const set = (pct: number) => dispatch({ id: 1, method: 'contextNotice.set', params: { pct } }, ctx);
+  for (const pct of [100, 73, 0]) {
+    expect(await set(pct)).toMatchObject({ result: {} });
+    expect(store.state.contextNoticePct).toBe(pct);
+  }
+  for (const pct of [-1, 101, 0.1]) expect(await set(pct)).toHaveProperty('error');
+  expect(store.state.contextNoticePct).toBe(0);
+});
+
 // a name every object inherits must find nothing, rather than the prototype
 describe('names every object has', () => {
   it('answers a method named like one as unknown', async () => {

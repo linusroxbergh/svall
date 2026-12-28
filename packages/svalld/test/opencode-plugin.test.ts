@@ -20,10 +20,12 @@ let got: SocketEvent[];
 let receiver: { close(): Promise<void> };
 // what svalld answers SessionStart and each prompt with, for an agent that holds the brief as system text
 let brief: string;
+let notice: string | undefined;
 const listen = async () => {
   receiver = await startHookReceiver(path.join(home, 'hooks.sock'), (e) => {
     got.push(e);
     if (!('hook' in e)) return undefined;
+    if (e.hook.name === 'Context') { const reply = notice; notice = undefined; return reply; }
     return e.hook.name === 'SessionStart' || e.hook.name === 'UserPromptSubmit' ? brief : undefined;
   }, silentLogger);
 };
@@ -103,6 +105,7 @@ beforeEach(async () => {
   home = makeHome();
   got = [];
   brief = 'BRIEF';
+  notice = undefined;
   listening = stopping();
   vi.stubEnv('SVALL_HOME', home);
   vi.stubEnv('SVALL_ROBOT_ID', 'c_1');
@@ -206,6 +209,22 @@ describe('the OpenCode plugin', () => {
     }
   });
 
+  it('adds the reminder to one active request, never its cached brief, and omits pre-tool text from Stop', async () => {
+    const { hooks: h, emit } = await load();
+    await emit('session.created', { sessionID: SID });
+    notice = 'notice';
+    expect(await system(h, SID)).toEqual(['BRIEF']);
+    await prompt(h, SID);
+    expect(await system(h, SID)).toEqual(['BRIEF', 'notice']);
+    expect(await system(h, SID)).toEqual(['BRIEF']);
+    await emit('session.text.ended', { sessionID: SID, text: 'not final' });
+    await h['tool.execute.after']({ sessionID: SID, tool: 'shell', result: { content: [{ text: 'private' }] } });
+    await emit('session.execution.succeeded', { sessionID: SID });
+    await waitFor(() => names().includes('Stop'));
+    expect(got.at(-1)).not.toHaveProperty('hook.outcome');
+    expect(JSON.stringify(got)).not.toMatch(/not final|private/);
+  });
+
   it('reports a turn, gives the agent its brief, reads its context and logs the session', async () => {
     const { hooks: h, emit } = await load();
     await emit('session.created', { sessionID: SID, model: MODEL });
@@ -219,12 +238,13 @@ describe('the OpenCode plugin', () => {
     await emit('session.text.ended', { sessionID: SID, text: 'fixed' });
     await emit('session.execution.succeeded', { sessionID: SID });
     await waitFor(() => names().includes('Stop'));
-    expect(names()).toEqual(['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'status', 'Stop']);
-    const [start, submitted, tool] = got as { hook: Record<string, unknown> }[];
+    expect(names()).toEqual(['SessionStart', 'UserPromptSubmit', 'Context', 'PreToolUse', 'PostToolUse', 'status', 'Stop']);
+    const [start, submitted, , tool] = got as { hook: Record<string, unknown> }[];
     expect(start.hook).toMatchObject({ backend: 'opencode', pid: process.ppid, sessionId: SID, cwd: '/repo', model: 'big-pickle', transcriptPath: path.join(home, 'transcripts/opencode', `${SID}.jsonl`) });
     expect(submitted.hook).toMatchObject({ prompt: { id: 'msg_u1', text: 'fix the flaky test' }, model: 'big-pickle' });
     expect(tool.hook).toMatchObject({ toolName: 'shell', cwd: '/repo/wt' });
-    expect(got[4]).toEqual({ status: { robotId: 'c_1', sessionId: SID, contextPct: 10, model: 'big-pickle' } });
+    expect(got[6]).toMatchObject({ hook: { name: 'Stop', outcome: 'fixed' } });
+    expect(got[5]).toEqual({ status: { robotId: 'c_1', sessionId: SID, contextPct: 10, model: 'big-pickle' } });
     const events = fs.readFileSync(path.join(home, 'transcripts/opencode', SID + '.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
     const toolEvent = events.find(e => e.kind === 'tool');
     expect(toolEvent).toMatchObject({ timestamp: expect.any(String), clipped: false, call: expect.any(String) });

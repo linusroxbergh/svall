@@ -20,6 +20,21 @@ const statusScript = path.resolve(hooks, '../hooks/claude-status.mjs');
 afterEach(cleanHomes);
 
 describe('normalizeHook', () => {
+  it('uses only the main Stop answer, with credentials, code, controls and long tails removed', () => {
+    const answer = (text: string, hook_event_name = 'Stop', term = 1) => normalizeHook({ robotId: 'c_1', term,
+      hook: { hook_event_name, session_id: SID, last_assistant_message: text, tool_response: 'private output' } })?.outcome;
+    expect(answer('Done\x1b[201~\nAPI_TOKEN=topsecret\nTests passed')).toBe('Done API_TOKEN=[redacted] Tests passed');
+    for (const secret of ['password is very-secret', 'API_TOKEN=\nprivate', 'API_TOKEN=`private`', 'GH_TOKEN="private', 'Set GH_TOKEN to private']) {
+      expect(answer('Fixed. ' + secret)).not.toMatch(/private|very-secret/);
+    }
+    expect(answer('Done. ```sh\nprivate output')).toBe('Done. [code omitted]');
+    expect(answer('a'.repeat(231) + ' ghp_0123456789abcdefABCD')).not.toContain('ghp_');
+    expect(answer('a'.repeat(5000))).toHaveLength(240);
+    expect(answer('private', 'Stop', 2)).toBeUndefined();
+    expect(answer('private', 'PostToolUse')).toBeUndefined();
+    expect(answer('private', 'StopFailure')).toBeUndefined();
+  });
+
   it("maps OpenCode's events, its ses_ ids and its log", () => {
     const OSID = 'ses_0f3a5b7c9d1eAbCdEfGhIjKlMn';
     const oc = (hook: Record<string, unknown>) => normalizeHook({ robotId: 'c_1', backend: 'opencode', pid: 42, hook: { session_id: OSID, ...hook } });
@@ -416,6 +431,26 @@ describe.each(runners)('$name', (run) => {
   const hook = (...args: string[]): Run => run.hook(run.dir, ...args);
   const status = (...args: string[]): Run => run.status(run.dir, ...args);
 
+  it('forwards a bounded Stop answer without tool output on both backends', async () => {
+    const home = makeHome();
+    const events: SocketEvent[] = [];
+    const r = await startHookReceiver(path.join(home, 'hooks.sock'), (e) => { events.push(e); }, silentLogger);
+    for (const backend of ['codex', 'claude']) {
+      await new Promise<void>((resolve, reject) => {
+        const p = execFile(...hook(backend), { env: { ...process.env, SVALL_HOME: home, SVALL_ROBOT_ID: 'c_9', SVALL_TERM: '1' } },
+          (err) => (err ? reject(err) : resolve()));
+        p.stdin!.end(JSON.stringify({ hook_event_name: 'Stop', session_id: SID, tool_response: 'x'.repeat(300_000),
+          last_assistant_message: 'Fixed. GH_TOKEN=private\n' + 'a'.repeat(300_000) }));
+      });
+    }
+    await waitFor(() => events.length === 2);
+    for (const event of events) {
+      expect(event).toMatchObject({ hook: { outcome: expect.stringMatching(/^Fixed. GH_TOKEN=\[redacted\] a+…$/) } });
+      expect(JSON.stringify(event)).not.toContain('private');
+    }
+    await r.close();
+  });
+
   it('delivers the events it is handed', async () => {
     const home = makeHome();
     const sock = path.join(home, 'hooks.sock');
@@ -565,7 +600,7 @@ describe.each(runners)('$name', (run) => {
       }));
     });
     await waitFor(() => events.length === 1);
-    expect(events[0]).toEqual({ hook: { robotId: 'c_9', backend: 'claude', name: 'PostToolUse', sessionId: SID, toolName: 'Monitor', monitor: 'b9x' } });
+    expect(events[0]).toEqual({ hook: { robotId: 'c_9', backend: 'claude', name: 'PostToolUse', sessionId: SID, toolName: 'Monitor', monitor: 'b9x', contextReply: true } });
     await r.close();
   });
 
@@ -711,16 +746,19 @@ describe.each(runners)('$name', (run) => {
     await r.close();
   });
 
-  it('prints the receiver reply as additionalContext for SessionStart and stays silent otherwise', async () => {
+  it('prints startup and post-tool context and stays silent without a reply', async () => {
     const home = makeHome();
     const sock = path.join(home, 'hooks.sock');
-    const r = await startHookReceiver(sock, (e) => ('hook' in e && e.hook.name === 'SessionStart' ? 'the brief' : undefined), silentLogger);
+    const r = await startHookReceiver(sock, (e) => 'hook' in e && e.hook.name === 'PostToolUse' ? 'notice'
+      : 'hook' in e && e.hook.name === 'SessionStart' ? 'the brief' : undefined, silentLogger);
     const send = (payload: Record<string, unknown>) => new Promise<string>((resolve, reject) => {
       const p = execFile(...hook(), { env: { ...process.env, SVALL_HOME: home, SVALL_ROBOT_ID: 'c_9' } }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
       p.stdin!.end(JSON.stringify({ session_id: SID, transcript_path: '/t1.jsonl', ...payload }));
     });
     expect(JSON.parse(await send({ hook_event_name: 'SessionStart' })))
       .toEqual({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'the brief' } });
+    expect(JSON.parse(await send({ hook_event_name: 'PostToolUse', tool_response: 'x'.repeat(300_000) })))
+      .toEqual({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: 'notice' } });
     const t0 = Date.now();
     expect(await send({ hook_event_name: 'UserPromptSubmit' })).toBe('');
     expect(Date.now() - t0).toBeLessThan(1000);

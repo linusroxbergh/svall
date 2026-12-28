@@ -1,6 +1,6 @@
 import fs from 'node:fs';
-import { owedTo, type Robot, type Island, type TerminalSlot } from '@svall/protocol';
-import { lastTokenCount } from '../agent/codex-transcript.js';
+import { CONTEXT_NOTICE_PCT, owedTo, reportBegan, type Agent, type Robot, type Island, type TerminalSlot } from '@svall/protocol';
+import { rolloutContext } from '../agent/codex-transcript.js';
 import { followRollout, type RolloutMark } from '../agent/codex-workdir.js';
 import { applyHook, applyStatus, type Slot } from '../agent/reducer.js';
 import { readTail } from '../agent/transcript.js';
@@ -28,6 +28,17 @@ type Deps = {
 
 // a pid is looked at again after this long, as one an ended server freed may come back as an agent
 const SERVER_CHECK_MS = 60_000;
+
+const ownHook = (a: Agent, hook: HookEvent) => hook.term !== 2 && !hook.agentId && hook.sessionId === a.sessionId
+  && hook.backend === a.kind && (!a.pid || hook.pid === a.pid);
+
+// OpenCode asks at model request time, as it caches the prompt brief. Native helpers can take a
+// reminder mid-turn after a tool, or on the next prompt if a turn ended before the reading arrived.
+function contextNotice(a: Agent, hook: HookEvent, threshold = CONTEXT_NOTICE_PCT): string | undefined {
+  if (!threshold || a.contextTold || a.contextPct === undefined || a.contextPct < threshold || a.status !== 'working') return;
+  if (!ownHook(a, hook)) return;
+  return `[Svall context reminder] ${a.contextPct}% used. If work remains, decide whether to run \`svall robot handover\` at a safe stopping point.`;
+}
 
 /** The agents' hooks and statuslines landing on their robots, the brief each gets back, and the checkout a hook
  *  says its agent has moved to. */
@@ -59,24 +70,35 @@ export class AgentEvents {
     if ('hook' in e && e.hook.prompt && tasks) e = { hook: { ...e.hook, prompt: { ...e.hook.prompt, text: expandPointers(e.hook.prompt.text, tasks).trim().slice(0, MAX_PROMPT) } } };
     const ev = 'hook' in e ? e.hook : e.status;
     const before = this.deps.store.state.robots[ev.robotId];
+    // An unidentifiable status line may have come from an old or nested session. It cannot
+    // supply the main terminal's reading used for handover reminders.
+    if ('status' in e && ev.term !== 2 && !e.status.sessionId) return;
+    // OpenCode's system text is built on every model request. Never cache this in the brief or
+    // turn a request into a prompt, activity, a session change or a screen capture.
+    if ('hook' in e && e.hook.name === 'Context') {
+      if (!before?.tmux || !before.agent) return;
+      const notice = contextNotice(before.agent, e.hook, this.deps.store.state.contextNoticePct);
+      if (notice) this.deps.store.update((d) => { d.robots[ev.robotId].agent!.contextTold = true; });
+      return notice;
+    }
     let reply: string | undefined;
     this.deps.store.update((d) => {
       const c = d.robots[ev.robotId];
       if (!Object.hasOwn(d.robots, ev.robotId)) return;
       const apply = <T extends Slot>(slot: T): T => {
         let next = 'hook' in e ? applyHook(slot, e.hook, Date.now()) : applyStatus(slot, e.status);
-        // codex has no statusline to push its context reading, so each hook reads it off the tail of the rollout
-        if ('hook' in e && next.agent?.kind === 'codex' && next.agent.transcriptPath) {
-          const t = lastTokenCount(readTail(next.agent.transcriptPath, 64 * 1024));
-          if (t) next = applyStatus(next, { robotId: ev.robotId, sessionId: next.agent.sessionId, contextPct: t.pct });
-        }
-        // Codex exposes yielded command sessions in rollout world-state snapshots, not as Monitor hooks.
-        // Follow each terminal separately, and never let a nested run change the holder's indicator.
+        // Codex reports both usage and yielded commands in the rollout. Follow each terminal
+        // separately and never let a nested run change the holder's indicators.
         if ('hook' in e && e.hook.backend === 'codex' && !e.hook.agentId && next.agent?.kind === 'codex'
           && (!e.hook.sessionId || e.hook.sessionId === next.agent.sessionId)
           && (!e.hook.pid || !next.agent.pid || e.hook.pid === next.agent.pid)) {
           const key = `${ev.robotId}:${ev.term ?? 1}`;
           const file = next.agent.transcriptPath;
+          if (file) {
+            const pct = rolloutContext(readTail(file, 64 * 1024));
+            if (pct === null) delete next.agent.contextPct;
+            else if (pct !== undefined) next = applyStatus(next, { robotId: ev.robotId, sessionId: next.agent.sessionId, contextPct: pct });
+          }
           if (e.hook.name === 'SessionStart') {
             this.monitorMark.delete(key);
             next = structuredClone(next);
@@ -117,6 +139,19 @@ export class AgentEvents {
       if (ev.term === 2) { if (c.second) c.second = apply(c.second); }
       else {
         const next = apply(c);
+        const a = next.agent;
+        if ('hook' in e && a && c.tmux && next !== c) {
+          const h = e.hook;
+          if (h.backend !== 'opencode' && (h.name === 'UserPromptSubmit' || (h.contextReply && c.agent?.status === 'working'))) {
+            const notice = contextNotice(a, h, d.contextNoticePct);
+            if (notice) {
+              a.contextTold = true;
+              reply = reply ? `${reply}\n\n${notice}` : notice;
+            }
+          }
+          // Only a requested finish needs to travel with the agent to the home relay.
+          if (h.name === 'Stop' && h.outcome && a.status === 'done' && ownHook(a, h) && reportBegan(next)) a.outcome = h.outcome;
+        }
         if (next.agent) delete next.hint;
         // the shell's activity shows again once the agent has gone, and its end is that activity
         else if (c.agent) next.shell.lastOutputAt = Date.now();

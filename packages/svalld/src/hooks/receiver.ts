@@ -4,6 +4,7 @@ import path from 'node:path';
 import { AgentKind, isSessionId } from '@svall/protocol';
 import type { Logger } from '../log.js';
 import { redact } from '../retro/redact.js';
+import { reportLine } from '../text.js';
 
 // StopFailure ends a turn an API error cut short; PermissionRequest and Subagent* only say which subagent asked, started or
 // is gone. A tool that has run, or failed, was answered if it asked, the first word that a picked choice gives
@@ -13,7 +14,7 @@ export const CLAUDE_HOOKS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', '
 export const CODEX_HOOKS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'Stop', 'Interrupt', 'SubagentStart', 'SubagentStop', 'SessionEnd'] as const;
 // Svall's OpenCode plugin names OpenCode's events after these hooks: an Esc ends a turn with Interrupt, an error with StopFailure,
 // and a child session's run is a subagent's. It sends no SessionEnd, so a quit OpenCode is gone once its pane is back at a shell
-export const OPENCODE_HOOKS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'Stop', 'StopFailure', 'Interrupt', 'SubagentStart', 'SubagentStop'] as const;
+export const OPENCODE_HOOKS = ['Context', 'SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'Stop', 'StopFailure', 'Interrupt', 'SubagentStart', 'SubagentStop'] as const;
 export type HookName = (typeof CLAUDE_HOOKS)[number] | (typeof CODEX_HOOKS)[number] | (typeof OPENCODE_HOOKS)[number];
 
 const HOOKS: Record<AgentKind, readonly HookName[]> = { claude: CLAUDE_HOOKS, codex: CODEX_HOOKS, opencode: OPENCODE_HOOKS };
@@ -29,6 +30,11 @@ export type HookEvent = {
   transcriptPath?: string;
   notificationType?: string;
   message?: string;
+  // A final answer from Stop only, redacted before entering fleet state
+  outcome?: string;
+  // New native helpers wait on PostToolUse. Older ones and OpenCode's tool hooks do not.
+  contextReply?: true;
+  compacted?: true;
   model?: string;
   prompt?: { id: string; text: string };
   backgroundTasks?: number;
@@ -179,6 +185,12 @@ export function normalizeHook(raw: unknown): HookEvent | undefined {
   if (SUBAGENT_LIFE.has(name) && !subagent) return undefined;
   const ev: HookEvent = { robotId, backend: kind.data, name: name as HookName };
   if (subagent) ev.agentId = subagent;
+  if (name === 'SessionStart' && h.source === 'compact') ev.compacted = true;
+  if (name === 'PostToolUse' && kind.data !== 'opencode' && (raw as { contextReply?: unknown }).contextReply === true) ev.contextReply = true;
+  if (name === 'Stop' && term !== 2 && typeof h.last_assistant_message === 'string') {
+    const outcome = reportLine(h.last_assistant_message);
+    if (outcome) ev.outcome = outcome;
+  }
   if (term === 2) ev.term = 2;
   if (Number.isInteger(pid) && (pid as number) > 0) ev.pid = pid as number;
   const id = sessionId(h.session_id);
@@ -218,8 +230,8 @@ export function normalizeHook(raw: unknown): HookEvent | undefined {
   return ev;
 }
 
-// hooks Claude Code waits on for a reply; every other event and every status update gets none
-const REPLIES = new Set<HookName>(['SessionStart', 'UserPromptSubmit']);
+// OpenCode uses one connection for every event, so unsolicited replies would shift all subsequent briefs.
+const REPLIES = new Set<HookName>(['SessionStart', 'UserPromptSubmit', 'Context']);
 
 // A crashed daemon can leave a socket file behind. Only remove it when nothing answers there;
 // an active receiver belongs to another daemon and must keep serving its robots.
@@ -271,7 +283,7 @@ export async function startHookReceiver(
         let hook: HookEvent | undefined;
         // a hook waiting on its reply gets one whatever became of the event, or it waits out its safety timer
         const answer = (reply: string | undefined | void) => {
-          if (hook && REPLIES.has(hook.name)) conn.write(JSON.stringify({ additionalContext: reply ?? '' }) + '\n');
+          if (hook && (hook.contextReply || REPLIES.has(hook.name))) conn.write(JSON.stringify({ additionalContext: reply ?? '' }) + '\n');
         };
         const failed = (err: unknown) => { log.error(`hook line ignored: ${String(err)}`); answer(undefined); };
         try {

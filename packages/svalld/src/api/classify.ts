@@ -65,6 +65,7 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'scribe.set': 'mutation',
   'placing.set': 'mutation',
   'worktrees.set': 'mutation',
+  'contextNotice.set': 'mutation',
   'dormancy.set': 'mutation',
   'robotPreferences.set': 'mutation',
   'mainAgent.set': 'mutation',
