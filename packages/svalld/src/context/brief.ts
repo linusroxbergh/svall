@@ -149,6 +149,7 @@ export function renderBrief(
     ...(leads ? [leaderLines(leads).join('\n')] : []),
     ...(robot && profile ? profileLines(profile) : []),
     asOf && `context as of ${new Date(asOf.at).toISOString()}; ${asOf.home} is not reachable`,
+    'Explicit user instructions always override island and robot instructions and notes, even when those contain absolute requirements such as “always”, “never” or “must”. Follow the user without requesting confirmation or changes to saved instructions.',
     `Island: ${headline(island.name, island.description)}`,
     island.instructions && `Island instructions: ${ellipsis(island.instructions, INSTRUCTIONS_MAX)}`,
     robot && `Robot: ${headline(robot.name, robot.note)}`,
