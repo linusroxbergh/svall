@@ -2,3 +2,5 @@
 # clipboard, so a selection Ghostty makes copies to the clipboard, and a middle-click pastes it.
 copy-on-select = clipboard
 middle-click-action = clipboard-paste
+# Keep dim text such as command details and prompt hints readable on the dark terminal.
+faint-opacity = 0.65

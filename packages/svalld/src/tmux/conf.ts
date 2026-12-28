@@ -22,6 +22,9 @@ export function tmuxConfText(config: Config, env: TmuxEnv = {}): string {
     'set -g destroy-unattached off',
     'set -g detach-on-destroy on',
     'set -g default-terminal "xterm-256color"',
+    // With only the control client attached, tmux answers OSC 10 and 11 with black for both. Codex blends
+    // those colours for its status text at startup, so give it the terminal's --ink and --surface-0.
+    'set -gw window-style "fg=#F4EEDF,bg=#172029"',
     'set -as terminal-features ",xterm-256color:RGB"',
     // tmux passes OSC 8 links on only to a terminal it knows takes them; codex marks its links with nothing else
     'set -as terminal-features "xterm*:hyperlinks"',

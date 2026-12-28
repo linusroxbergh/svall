@@ -483,6 +483,28 @@ setTimeout(() => { const fs = require('fs'); fs.writeFileSync(${JSON.stringify(r
     expect(ended).toBe(true);
   });
 
+  it('reports the Svall foreground and background to a new pane before a viewer attaches', async () => {
+    const t = await boot();
+    const c = t.connect();
+    await c.start();
+    onTestFinished(() => c.stop());
+    // Codex asks for both colours at startup. Only the daemon's control client is attached then.
+    const reply = path.join(lastHome, 'colours');
+    await t.run('new-window', '-d', '-t', `${SESSION}:`, process.execPath, '-e', String.raw`
+      process.stdin.setRawMode(true);
+      let got = '';
+      process.stdin.on('data', d => {
+        got += d;
+        if (got.split('\x07').length < 3) return;
+        require('node:fs').writeFileSync(process.argv[1], got);
+        process.exit();
+      });
+      process.stdout.write('\x1b]10;?\x07\x1b]11;?\x07');
+    `, reply);
+    await waitFor(() => fs.existsSync(reply) && fs.statSync(reply).size > 0);
+    expect(fs.readFileSync(reply, 'utf8')).toBe('\x1b]10;rgb:f4f4/eeee/dfdf\x07\x1b]11;rgb:1717/2020/2929\x07');
+  });
+
   it('control client streams output for panes turned on and stays quiet for panes turned off', async () => {
     const t = await boot();
     const w = await t.newWindow('c_one', '/tmp', {});
