@@ -69,14 +69,15 @@ test('a new island asks for this Mac’s folders even with no workers and keeps 
   expect(store.getState()).toMatchObject({ selectedIslandId: 'i_new', namingIsland: undefined });
 });
 
-test('an island made in a window this Mac serves prefers this Mac, whose folders it lists', async () => {
+test('a served window identifies the local folders and explains that the path is shared', async () => {
   answers(MAC, [{ path: '/Users/ada/app', clone: true }]);
   act(() => store.getState().setVia({ ...far, served: true }));
   newIsland(deps());
   await act(async () => { render(<CreationDialog />); });
   expect(screen.getByTestId('new-island-where').textContent).toBe('folder on this Mac');
+  expect(screen.getByText(/Robots on other machines/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
-  expect(call).toHaveBeenCalledWith('island.create', { name: 'Island 4', folder: '/Users/ada/app', machine: MAC });
+  expect(call).toHaveBeenCalledWith('island.create', { name: 'Island 4', folder: '/Users/ada/app' });
 });
 
 test('an island keeps the fleet\'s default folder as its own only once it is picked', async () => {
@@ -585,43 +586,23 @@ describe('a fleet with a worker that answers', () => {
   }) as never);
   const name = () => screen.getByTestId('new-robot-name');
 
-  test('an island gets its own machine and folder, which the next robot starts with', async () => {
+  test('only the robot asks for a machine, even with workers available', async () => {
     workers({ [VAULT]: link('linus-vault') });
-    act(() => store.getState().selectIsland('home'));
-    call.mockImplementation(((m: string, p: { machine?: MachineId }) => {
-      if (m === 'workspace.clones') return Promise.resolve({ machine: p.machine ?? MAC, folders: p.machine ? FOLDERS : HERE, defaults: DEFAULTS, start: p.machine ? FOLDERS[1].path : undefined });
-      return Promise.resolve({ id: m === 'island.create' ? 'i_e' : 'c_new' });
-    }) as never);
+    machines();
     newIsland(deps());
     await act(async () => { render(<CreationDialog />); });
+    expect(screen.queryByTestId('new-island-machines')).toBeNull();
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' docs ' } });
     await act(async () => { fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'ArrowDown' }); });
-    expect(lists()).toEqual([{}, { machine: VAULT }]);
+    expect(lists()).toEqual([{}]);
     fireEvent.click(screen.getByTestId('new-island-at'));
-    fireEvent.click(screen.getByTestId('new-island-pick-/home/linus/notes'));
+    fireEvent.click(screen.getByTestId('new-island-pick-/Users/ada/notes'));
     await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
-    expect(call).toHaveBeenCalledWith('island.create', { name: 'docs', machine: VAULT, folder: '/home/linus/notes' });
+    expect(call).toHaveBeenCalledWith('island.create', { name: 'docs', folder: '/Users/ada/notes' });
     expect(creates()).toEqual([]);
-    const f = store.getState().fleet;
-    act(() => store.getState().setFleet({ ...f, islands: { ...f.islands, i_e: { ...f.islands.i_e, machine: VAULT, folder: '~/notes' } } }));
     await act(async () => { await newRobotOn(deps(), 'i_e'); });
-    expect(lists().at(-1)).toEqual({ islandId: 'i_e', machine: VAULT });
-    expect(picked()).toBe('/home/linus/notes');
-    await create();
-    expect(creates()).toEqual([{ islandId: 'i_e', cwd: '/home/linus/notes', machine: VAULT }]);
-  });
-
-  test('an offline preferred worker asks before starting on the home', async () => {
-    machines();
-    workers({ [VAULT]: link('linus-vault', { reachable: false }) });
-    const f = store.getState().fleet;
-    act(() => store.getState().setFleet({ ...f, islands: { ...f.islands, i_e: { ...f.islands.i_e, machine: VAULT, folder: '~/notes' } } }));
-    await act(async () => { await newRobotOn(deps(), 'i_e'); render(<CreationDialog />); });
-    expect(creates()).toEqual([]);
-    expect(screen.getByText('linus-vault is unavailable')).toBeTruthy();
-    expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on this Mac');
-    await create();
-    expect(creates()).toEqual([{ islandId: 'i_e', cwd: '/Users/ada/app' }]);
+    expect(rows()).toEqual(['this Machome *', 'linus-vault']);
+    expect(lists().at(-1)).toEqual({ islandId: 'i_e' });
   });
 
   test('a Mac home lists itself, chosen, and each worker that answers, and Return starts the robot here', async () => {

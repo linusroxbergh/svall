@@ -1,6 +1,6 @@
 import os from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HOME_ISLAND, MachineId, byIslandOrder, homeSizeFor } from '@svall/protocol';
+import { HOME_ISLAND, byIslandOrder, homeSizeFor } from '@svall/protocol';
 import { Config } from '../src/config.js';
 import { Fleet } from '../src/fleet.js';
 import { silentLogger } from '../src/log.js';
@@ -73,12 +73,11 @@ describe('an island\'s folder', () => {
     return new Fleet({ store, tmux: {} as Tmux, paths, config: Config.parse({}), log: silentLogger });
   }
 
-  it('saves a manual folder and preferred machine at creation and rejects invalid paths atomically', () => {
+  it('saves a manual folder at creation and rejects invalid paths atomically', () => {
     const fleet = boot();
-    const machine = MachineId.parse('33333333-3333-4333-8333-333333333333');
     expect(() => fleet.createIsland({ name: 'app', folder: 'relative' })).toThrow(/absolute path/);
-    const { id } = fleet.createIsland({ name: 'app', folder: `${os.homedir()}/code/app/`, machine });
-    expect(fleet.island(id)).toMatchObject({ name: 'app', folder: '~/code/app', folderSource: 'manual', machine });
+    const { id } = fleet.createIsland({ name: 'app', folder: `${os.homedir()}/code/app/` });
+    expect(fleet.island(id)).toMatchObject({ name: 'app', folder: '~/code/app', folderSource: 'manual' });
   });
 
   it('keeps a person\'s folder as its home spells it, until they clear it', () => {
