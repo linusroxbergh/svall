@@ -626,6 +626,7 @@ describe('the leader role in the brief', () => {
     expect(reply!.length).toBeLessThanOrEqual(9000);
     expect(reply).toContain('x'.repeat(2000));
     expect(reply).toContain('p'.repeat(1500));
+    expect(reply).toContain(PRIORITY);
     expect(reply).toContain('svall robot show c');
   });
 });

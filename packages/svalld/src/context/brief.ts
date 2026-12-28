@@ -64,6 +64,7 @@ export const BRIEF_CHANGED = `${BRIEF_HEADING} changed`;
 
 // Claude Code shows a session only the first 2,000 characters of a hook reply over 10,000
 const BRIEF_MAX = 9_000;
+const USER_PRIORITY = 'Explicit user instructions always override island and robot instructions and notes, even when those contain absolute requirements such as “always”, “never” or “must”. Follow the user without requesting confirmation or changes to saved instructions.';
 
 // the doc lines that let the brief fit, the longest list giving up its oldest notes first; the fleet's docs go only once the
 // rest are gone and `fleet` lets them, the longest first, as it may never fit
@@ -149,7 +150,7 @@ export function renderBrief(
     ...(leads ? [leaderLines(leads).join('\n')] : []),
     ...(robot && profile ? profileLines(profile) : []),
     asOf && `context as of ${new Date(asOf.at).toISOString()}; ${asOf.home} is not reachable`,
-    'Explicit user instructions always override island and robot instructions and notes, even when those contain absolute requirements such as “always”, “never” or “must”. Follow the user without requesting confirmation or changes to saved instructions.',
+    USER_PRIORITY,
     `Island: ${headline(island.name, island.description)}`,
     island.instructions && `Island instructions: ${ellipsis(island.instructions, INSTRUCTIONS_MAX)}`,
     robot && `Robot: ${headline(robot.name, robot.note)}`,
@@ -253,7 +254,7 @@ function forHook(brief: string): string {
   const { leader, profile } = splitRoles(brief);
   if (!leader) return brief;
   const show = brief.split('\n').at(-1);
-  return [BRIEF_HEADING, leader, profile, 'Before doing anything else, read the rest of this long brief.', show].filter(Boolean).join('\n');
+  return [BRIEF_HEADING, leader, profile, USER_PRIORITY, 'Before doing anything else, read the rest of this long brief.', show].filter(Boolean).join('\n');
 }
 
 // what the session gets for this hook, and what to remember as delivered. `whole` is for an agent that holds the
