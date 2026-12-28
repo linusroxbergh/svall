@@ -469,6 +469,13 @@ runIf('Fleet revive', () => {
     const revive = { command: `: --resume ${SID}` };
     store.update((d) => { d.robots[c.id].revive = revive; d.robots[c.id].resumeError = 'it did not come up'; });
 
+    // A poll may discover the live shell before newWindow returns its ids to the launcher.
+    const open = tmux.newWindow.bind(tmux);
+    vi.spyOn(tmux, 'newWindow').mockImplementationOnce(async (...args) => {
+      const window = await open(...args);
+      await waitFor(() => store.state.robots[c.id].tmux?.paneId === window.paneId);
+      return window;
+    });
     await fleet.reviveRobot(c.id);
     await waitForPolls(fleet, 3);
     expect(store.state.robots[c.id]).toMatchObject({ tmux: expect.anything(), agent: { sessionId: SID } });

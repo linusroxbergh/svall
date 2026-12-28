@@ -1134,7 +1134,8 @@ export class Fleet extends EventEmitter<Events> {
     const moved = gone ? { from: gone, to: cwd } : undefined;
     // a robot's message or svalld's line keeps its header first
     if (c.revive?.interrupted && fresh === undefined) prompt = !prompt ? resumeNote(moved) : isRobotSaid(prompt) ? `${prompt}\n\n${resumeNote(moved)}` : `${resumeNote(moved)}\n\n${prompt}`;
-    const resuming = fresh === undefined ? resumeOf(this.deps.store.state.robots[id], byMove || asLeft, id) : undefined;
+    // A poll can already have attached the shell and cleared revive. Watch the same snapshot we launch.
+    const resuming = fresh === undefined ? resumeOf(c, byMove || asLeft, id) : undefined;
     try {
       const command = this.launchLine(id, withAddDirs(withoutV1Flags(fresh ?? resumeHere(c.revive?.command ?? '', !!gone)), [...(island?.context ?? []), ...c.context], this.deps.config.svallPermissions), prompt);
       this.deps.store.update((d) => {
@@ -1283,7 +1284,7 @@ export class Fleet extends EventEmitter<Events> {
       await this.deps.tmux.killWindow(w.windowId);
       throw new NotFound(`no robot ${id}`);
     }
-    const resuming = fresh ? undefined : resumeOf(this.deps.store.state.robots[id].second, byMove, id, 2);
+    const resuming = fresh ? undefined : resumeOf(c.second, byMove, id, 2);
     this.deps.store.update((d) => {
       const cur = d.robots[id];
       const second = { unread: false, ...cur.second, cwd, tmux: { windowId: w.windowId, paneId: w.paneId } };
