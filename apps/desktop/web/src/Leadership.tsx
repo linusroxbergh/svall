@@ -34,12 +34,12 @@ export function LeaderPick({ robot, refuse }: { robot: Robot; refuse?: () => voi
 }
 
 // Each control saves just its own field, so concurrent edits elsewhere in the fleet survive.
-async function save(changes: Partial<LeaderSettings>) {
+async function save(changes: Partial<LeaderSettings>, retry = false): Promise<boolean> {
   try {
     await deps().api.call('robot.leadership.set', changes);
     return true;
   } catch (e) {
-    app.store.getState().showToast(e as Error);
+    app.store.getState().showToast(e as Error, 'error', retry ? { label: 'Retry', run: () => { void save(changes, true); } } : undefined);
     return false;
   }
 }
@@ -70,7 +70,7 @@ export function LeaderOptions() {
         <span>Personal instructions</span>
         <FollowTextarea className="fld" rows={5} maxLength={INSTRUCTIONS_MAX} placeholder="Which models to use, when to ask you…"
           value={personal} onInput={(e) => setEditing(e.currentTarget.value)} onBlurCapture={() => setEditing(undefined)}
-          onSave={(value) => save({ personal: value })} />
+          onSave={(value) => save({ personal: value }, true)} />
       </label>
       {draft.length >= INSTRUCTIONS_MAX * 0.9 && <div className="set-note tnum">{draft.length}/{INSTRUCTIONS_MAX} characters</div>}
       {!builtin && !draft.trim() && <div className="set-note">Leaders will only get delegation limits and general guidance.</div>}

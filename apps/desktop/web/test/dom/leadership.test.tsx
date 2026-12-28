@@ -90,3 +90,21 @@ test('Settings → Leaders previews edits and saves each fleet setting independe
     ['robot.leadership.set', { personal: 'Custom rules' }],
   ]);
 });
+
+test('a failed personal instruction save offers a retry with the edited text', async () => {
+  call.mockRejectedValueOnce(new Error('offline'));
+  render(<SettingsCard />);
+  await click(screen.getByRole('tab', { name: 'Leaders' }));
+  const field = screen.getByLabelText('Personal instructions') as HTMLTextAreaElement;
+  fireEvent.focus(field);
+  fireEvent.input(field, { target: { value: 'Keep this edit' } });
+  await act(async () => { fireEvent.blur(field); });
+  expect(field.value).toBe('');
+  const toast = store.getState().toast;
+  expect(toast).toMatchObject({ text: 'offline', action: { label: 'Retry' } });
+  await act(async () => { toast!.action!.run(); });
+  expect(call.mock.calls).toEqual([
+    ['robot.leadership.set', { personal: 'Keep this edit' }],
+    ['robot.leadership.set', { personal: 'Keep this edit' }],
+  ]);
+});
