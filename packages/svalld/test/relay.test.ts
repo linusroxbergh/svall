@@ -36,6 +36,37 @@ function setup(o: { notify?: Notify; here?: (c: Robot) => boolean } = {}) {
 }
 
 describe('relay', () => {
+  it('keeps reports and inbox messages across the handover gap and never resets the relay limit on the checkpoint', async () => {
+    const { store, said, stop, kid } = setup();
+    kid(c => { c.agent = agent('working', asked); });
+    await tick();
+    kid(c => {
+      c.handover = { at: 42, from: 's', note: 'continue', phase: 'waiting' };
+      c.agent!.status = 'done';
+      c.inbox = [{ from: LEAD, text: robotMessage({ id: LEAD, name: 'lead' }, 'another') }];
+      c.relayed = { n: RELAY_LIMIT, held: 'hold' };
+    });
+    await tick();
+    kid(c => { delete c.agent; delete c.tmux; c.handover!.phase = 'starting'; });
+    await tick();
+    expect(said).toEqual([]);
+    expect(store.state.robots[KID].report?.resumed).toBe(true);
+    kid(c => {
+      delete c.handover;
+      c.tmux = { windowId: '@new', paneId: '%new' };
+      c.agent = agent('working', { sessionId: 'new', ...prompt('p2', `[svall] handover (${KID}) checkpoint 42`) });
+    });
+    await tick();
+    expect(store.state.robots[KID].relayed?.held).toBe('hold');
+    expect(store.state.robots[KID].inbox).toHaveLength(1);
+    expect(store.state.robots[KID].report?.prompt).toBe('p2');
+    kid(c => { c.agent!.status = 'done'; });
+    await waitFor(() => said.length === 1);
+    expect(said[0]).toMatchObject({ to: LEAD, text: expect.stringContaining('is done') });
+    stop();
+  });
+
+
   it("says a done robot's shell runs on, so the sender knows to look again", async () => {
     const { said, stop, kid } = setup();
     kid((c) => { c.agent = agent('working', asked); });

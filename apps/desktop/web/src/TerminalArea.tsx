@@ -27,7 +27,8 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   // a robot between machines, or on a worker the home cannot reach, has no terminal to show here
   const movingTo = useApp((s) => { const m = s.fleet.robots[id]?.moving; return m && destinationName(s.fleet, m.to, s.via); });
   const unreachable = useApp((s) => { const r = s.fleet.robots[id]; return r && awayLine(s.fleet, r, s.via, s.home); });
-  const away = !!movingTo || !!unreachable;
+  const switching = !second && c?.handover && !c.handoverError && c.handover.phase !== 'waiting';
+  const away = !!movingTo || !!unreachable || !!switching;
   // the last lines this Mac saw of the robot's pane there, asked once each time its worker is lost
   const lost = !!unreachable && !second;
   const [lastScreen, setLastScreen] = useState('');
@@ -98,6 +99,7 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   const [retrying, setRetrying] = useState(false);
 
   if (!c) return null;
+  if (switching) return <div className="revive" data-testid="terminal-handover">Starting a fresh session…</div>;
   if (movingTo) {
     const stopped = retrying ? undefined : c.moving?.error;
     return (

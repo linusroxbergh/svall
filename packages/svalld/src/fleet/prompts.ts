@@ -197,6 +197,7 @@ export class Prompts {
     return this.until<WaitResult>(() => {
       const c = this.deps.store.state.robots[id];
       const t = term === 2 ? c?.second : c;
+      if (!term && c?.handover) return undefined;
       if (!t?.tmux) return 'gone';
       // robot messages held for the user have the main terminal ask the user
       const a = term === 2 ? t.agent : shownAgent(c);
@@ -236,6 +237,10 @@ export class Prompts {
       }
       return true;
     });
+  }
+
+  busy(id: string): boolean {
+    return this.held.has(id) || this.lanes.has(id) || this.answering.has(id) || this.booting.has(id);
   }
 
   holds(id: string): boolean {

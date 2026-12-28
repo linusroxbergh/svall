@@ -31,7 +31,7 @@ const TranscriptRequest = z.union([
   z.strictObject({ ...TranscriptBase, view: z.literal('last-user') }),
   z.strictObject({
     ...TranscriptBase, view: z.literal('page').default('page'), detail: z.enum(['messages', 'tools', 'full']).default('messages'),
-    archive: z.literal(true).optional(), before: Cursor.optional(), after: Cursor.optional(), includeLatestUser: z.boolean().default(false),
+    previous: z.string().min(1).max(128).optional(), archive: z.literal(true).optional(), before: Cursor.optional(), after: Cursor.optional(), includeLatestUser: z.boolean().default(false),
   }),
 ]);
 const TranscriptResult = z.union([
@@ -287,6 +287,11 @@ export const methods = {
   'robot.revive': { params: Id, result: Robot },
   // starts a dormant terminal's agent in a new session, its first prompt a summary of the one it could not resume
   'robot.fresh': { params: Id.extend({ term: Term }), result: Robot },
+  // Without a note the current agent prepares one. Only its own caller may defer until the end of a turn.
+  'robot.handover': {
+    params: Id.extend({ note: z.string().trim().min(1).max(16000).optional(), sessionId: z.string().optional(), self: z.literal(true).optional(), recover: z.literal(true).optional() }),
+    result: z.object({ status: z.enum(['delivered', 'queued', 'waiting', 'started', 'recovered']), sessionId: z.string().optional() }),
+  },
   'robot.seen': { params: Id.extend({ term: Term }), result: Robot },
   // starts the robot's second terminal when it has none
   'robot.second': { params: Id, result: Robot },

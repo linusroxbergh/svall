@@ -101,7 +101,7 @@ export class WorkerMutations {
     }
     if (typeof id !== 'string' || !Object.hasOwn(robots, id) || robots[id].machine !== this.o.me) return false;
     if (method === 'robot.seen') return true;
-    if (method === 'robot.close' && robots[id].moving) return false;
+    if (method === 'robot.close' && (robots[id].moving || robots[id].handover)) return false;
     if (method !== 'robot.update' && method !== 'robot.close' && method !== 'robot.run' && method !== 'robot.send') return false;
     return this.away() || (phone && (method !== 'robot.update' || journaled(params)));
   }

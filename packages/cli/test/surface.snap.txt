@@ -325,6 +325,8 @@ Commands:
                                  asks
   asks [options] <id>            print a robot's open questions for you
   seen <id>                      mark a robot's last turn seen: done turns idle
+  handover [options] [id]        ask the agent to prepare a fresh session,
+                                 defaulting to this robot
   revive [options] <id>          resume a dormant robot's session in a new
                                  terminal
   close <id>                     delete a robot, its terminal and its docs
@@ -504,20 +506,22 @@ Usage: svall robot read [options] <id>
 read a robot's screen, status, conversation or last answer
 
 Options:
-  --transcript       recent messages in chronological order
-  --status           state, blockers and open asks without reading history
-  --last             the final message of the agent's newest turn, in full
-  --last-user        latest user-side request, even outside the recent window
-  --detail <level>   messages (default), tools with previews, or full recorded
-                     text (choices: "messages", "tools", "full")
-  --chars <n>        character limit for --transcript or --last-user (default
-                     10000, max 100000)
-  --before <cursor>  read older history up to this position
-  --after <cursor>   read changes since this position
-  --lines <n>        screen lines (default 50), or legacy turns with
-                     --transcript
-  --term <n>         terminal to read: 1 (default) or 2
-  -h, --help         display help for command
+  --transcript          recent messages in chronological order
+  --status              state, blockers and open asks without reading history
+  --last                the final message of the agent's newest turn, in full
+  --last-user           latest user-side request, even outside the recent window
+  --detail <level>      messages (default), tools with previews, or full
+                        recorded text (choices: "messages", "tools", "full")
+  --chars <n>           character limit for --transcript or --last-user (default
+                        10000, max 100000)
+  --previous <session>  with --transcript, read a session listed by handover
+                        --history
+  --before <cursor>     read older history up to this position
+  --after <cursor>      read changes since this position
+  --lines <n>           screen lines (default 50), or legacy turns with
+                        --transcript
+  --term <n>            terminal to read: 1 (default) or 2
+  -h, --help            display help for command
 
 Start with messages for context. Fetch earlier history or tool details only when needed.
   svall robot read <id> --transcript --json
@@ -677,6 +681,31 @@ svall: robot.seen {"id":"x"}
 [exit 1]
 $ svall --json robot seen x
 svall: robot.seen {"id":"x"}
+[exit 1]
+$ svall robot handover --help
+Usage: svall robot handover [options] [id]
+
+ask the agent to prepare a fresh session, defaulting to this robot
+
+Options:
+  --note <text>       continue from this checkpoint, or read it from stdin with
+                      -
+  --note-file <path>  read the checkpoint from a file
+  --history           list saved checkpoints and previous transcript paths
+  --status            show handover progress or failure
+  --recover           recheck a stalled switch before restoring its original
+                      session
+  -h, --help          display help for command
+At a safe checkpoint, run svall robot handover --note "<goal, changes, tests, next steps>" as your last command, then end the turn. Keep secrets out of the note.
+[exit 0]
+$ svall robot handover --no-such-flag
+error: unknown option '--no-such-flag'
+[exit 1]
+$ svall robot handover
+svall: robot.handover {"id":"x","self":true}
+[exit 1]
+$ svall --json robot handover
+svall: robot.handover {"id":"x","self":true}
 [exit 1]
 $ svall robot revive --help
 Usage: svall robot revive [options] <id>

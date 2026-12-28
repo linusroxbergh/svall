@@ -67,6 +67,7 @@ Handing work to a new robot:
     .addOption(new Option('--last-user', 'latest user-side request, even outside the recent window').conflicts(['transcript', 'last', 'lines']))
     .addOption(new Option('--detail <level>', 'messages (default), tools with previews, or full recorded text').choices(['messages', 'tools', 'full']))
     .option('--chars <n>', 'character limit for --transcript or --last-user (default 10000, max 100000)')
+    .option('--previous <session>', 'with --transcript, read a session listed by handover --history')
     .option('--before <cursor>', 'read older history up to this position')
     .option('--after <cursor>', 'read changes since this position')
     .option('--lines <n>', 'screen lines (default 50), or legacy turns with --transcript')
@@ -103,6 +104,15 @@ Keep --after fixed when paging a range. Full includes recorded commands and resu
     .action(run('asks'));
 
   cmd.command('seen <id>').description("mark a robot's last turn seen: done turns idle").action(run('seen'));
+
+  cmd.command('handover [id]').description('ask the agent to prepare a fresh session, defaulting to this robot')
+    .addOption(new Option('--note <text>', 'continue from this checkpoint, or read it from stdin with -').conflicts(['noteFile', 'history', 'status', 'recover']))
+    .addOption(new Option('--note-file <path>', 'read the checkpoint from a file').conflicts(['history', 'status', 'recover']))
+    .addOption(new Option('--history', 'list saved checkpoints and previous transcript paths').conflicts(['status', 'recover']))
+    .addOption(new Option('--status', 'show handover progress or failure').conflicts('recover'))
+    .option('--recover', 'recheck a stalled switch before restoring its original session')
+    .addHelpText('after', 'At a safe checkpoint, run svall robot handover --note "<goal, changes, tests, next steps>" as your last command, then end the turn. Keep secrets out of the note.')
+    .action(run('handover'));
 
   cmd.command('revive <id>').description("resume a dormant robot's session in a new terminal")
     .option('--fresh', "start a new session instead, told what the one that could not resume held; that session's files stay")

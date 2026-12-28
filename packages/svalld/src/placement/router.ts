@@ -264,6 +264,10 @@ export function workerCalls(o: {
     'robot.read': on('robot.read', async (p) => ({ text: p.source === 'screen' ? await fleet.readScreen(p.id, p.lines, p.term) : p.source === 'last' ? fleet.readLast(p.id, p.term) : fleet.readTranscript(p.id, p.lines, p.term) })),
     'robot.wait': on('robot.wait', async (p) => ({ status: await fleet.waitFor(p.id, p.until, p.timeoutMs, undefined, p.term) })),
     'robot.revive': on('robot.revive', (p) => fleet.reviveRobot(p.id)),
+    'robot.handover': on('robot.handover', async (p) => {
+      if (o.store.state.robots[p.id]?.machine !== o.me) throw new ApiError('not_found', 'robot is not on this machine');
+      return fleet.handover(p);
+    }),
     'robot.fresh': on('robot.fresh', (p) => fleet.startFresh(p.id, p.term)),
     'robot.second': on('robot.second', (p) => fleet.openSecond(p.id)),
     'robot.sleep': on('robot.sleep', async (p) => { await fleet.sleepRobot(p.id, p.archiving); return {}; }),

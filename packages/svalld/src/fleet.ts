@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RUN_TIMEOUT_MS, archiveProblem, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
+import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RUN_TIMEOUT_MS, archiveProblem, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type Result, type SendDelivery, type TerminalSlot } from '@svall/protocol';
 import { AGENTS, mainAgent } from './agents.js';
 import { listAgentProfiles, readAgentProfile, seedAgentProfiles } from './agent-profiles.js';
 import { markSeen as markSeenPure, settle } from './agent/reducer.js';
@@ -26,6 +26,7 @@ import { takenNames } from './fleets.js';
 import { AgentEvents } from './fleet/agent-events.js';
 import { ControlLink, type PaneEvents } from './fleet/control.js';
 import { Poll, resumeOf, type Resume } from './fleet/poll.js';
+import { Handovers, prepareHandover } from './fleet/handover.js';
 import { Prompts, type WaitResult } from './fleet/prompts.js';
 import { askMessage } from './fleet/asks.js';
 import { countRelayed, dropInbox, holdRelayed } from './fleet/relay.js';
@@ -134,6 +135,7 @@ export class Fleet extends EventEmitter<Events> {
   private poll: Poll;
   private agentEvents: AgentEvents;
   private prompts: Prompts;
+  private handovers: Handovers;
   // a new server comes up only as the control client attaches afresh
   private tmuxPid?: number;
 
@@ -158,6 +160,16 @@ export class Fleet extends EventEmitter<Events> {
       track, processes: this.sleep.processes, sessions: deps.paths.retroSessions, tasks: deps.paths.tasks,
     });
     this.prompts = new Prompts({ fleet: this, store, tmux: deps.tmux, config, log, reviving: this.reviving });
+    this.handovers = new Handovers({
+      ...deps, open: c => deps.tmux.newWindow(c.id, c.cwd, this.robotEnv(c.id), this.robotKeys()),
+      line: (c, cmd, prompt) => this.launchLine(c.id, withAddDirs(cmd, [...store.state.islands[c.islandId].context, ...c.context], config.svallPermissions), prompt),
+      available: id => {
+        const c = store.state.robots[id];
+        return !!c && !this.stopped && !this.held && !c.moving && runsHere(c) && !this.archiving.has(id)
+          && !this.reviving.has(id) && !this.ending.has(id) && !this.openingSecond.has(id) && !this.prompts.busy(id)
+          && !this.sendingAsks.has(id) && !(c.second?.tmux && c.second.agent) && !c.report?.queued && c.asks?.sent?.delivery !== 'queued';
+      },
+    });
     this.on('control-reset', () => { this.tmuxPid = undefined; });
     if (deps.report) this.unwatch = watchOwned(store, runsHere, deps.report);
   }
@@ -175,8 +187,11 @@ export class Fleet extends EventEmitter<Events> {
   private async begin(): Promise<void> {
     await this.deps.tmux.ensureServer();
     // the agents a reboot or crash ended are the ones on record as awake that the listing no longer shows
-    const awake = Object.values(this.deps.store.state.robots).flatMap((c) => (c.tmux && c.agent && this.runsHere(c) ? [[c.id, restFrom(c.agent)] as const] : []));
+    const awake = Object.values(this.deps.store.state.robots).flatMap((c) => (c.tmux && c.agent && !c.handover && this.runsHere(c) ? [[c.id, restFrom(c.agent)] as const] : []));
     await this.reconcileNow();
+    for (const c of Object.values(this.deps.store.state.robots)) {
+      if (c.handover && this.runsHere(c)) await this.handovers.recover(c.id).catch(e => this.deps.log.error(`handover ${c.id}: ${String(e)}`));
+    }
     this.deps.store.update((d) => { for (const [id, since] of awake) if (d.robots[id] && !d.robots[id].tmux) keepResting(d.robots[id], since); });
     // when the user last looked is not kept across a restart, so every agent awake now gets a whole rest from here
     const now = Date.now();
@@ -230,6 +245,7 @@ export class Fleet extends EventEmitter<Events> {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    await this.handovers.shutdown();
     this.unwatch?.();
     this.scribe.stop();
     this.prompts.stop();
@@ -285,7 +301,8 @@ export class Fleet extends EventEmitter<Events> {
 
   live(id: string): LiveRobot {
     const c = this.local(id);
-    this.still(id);
+    // An unverified agent can need a user to inspect it. Automation still goes through still() in run and notify.
+    if (!c.handover || (!c.handoverError && c.handover.phase !== 'waiting')) this.still(id);
     if (!c.tmux) throw new Dormant(`${c.name} is dormant; revive it first`);
     return c as LiveRobot;
   }
@@ -306,6 +323,7 @@ export class Fleet extends EventEmitter<Events> {
 
   // a robot on its way to another machine opens no terminal, takes no prompt and is not closed unless its move stalled; only `move`, the move carrying it, revives it
   private still(id: string, move?: string): void {
+    if (this.deps.store.state.robots[id]?.handover) throw new ApiError('busy', 'Wait for the handover to finish.');
     if (this.archiving.has(id)) throw new Invalid('This robot is being archived.');
     const { robots, machines } = this.deps.store.state;
     const m = Object.hasOwn(robots, id) ? robots[id].moving : undefined;
@@ -437,7 +455,7 @@ export class Fleet extends EventEmitter<Events> {
 
   private endIdleAgents(): Promise<void> {
     // a stop while ps ran or an earlier agent closed leaves every agent be
-    return endIdleAgents(this.sleep, this.seen, () => this.stopped, (id) => this.prompts.holds(id));
+    return endIdleAgents(this.sleep, this.seen, () => this.stopped, (id) => this.prompts.holds(id) || !!this.deps.store.state.robots[id]?.handover);
   }
 
   /** While the fleet moves to another home, its scribe holds still. */
@@ -813,7 +831,7 @@ export class Fleet extends EventEmitter<Events> {
     // out of the state before any await, so a revive or second terminal opening meanwhile kills its own window
     const c = this.robot(id);
     // a move that stalled past its commit may never end, as when its worker is gone
-    if (!told && !c.moving?.error) this.still(id);
+    if (c.handover || (!told && !c.moving?.error)) this.still(id);
     const far = this.deps.remote?.forward(id, 'robot.close', { id });
     if (far) {
       this.deps.store.update((d) => { delete d.robots[id]; });
@@ -895,6 +913,7 @@ export class Fleet extends EventEmitter<Events> {
   /** Ends the agent and everything it started, closes the second terminal, dormant if it ran an agent, and leaves the
    * robot dormant without a carry-on note; the session resumes on the next open. */
   async sleepRobot(id: string, archiving = false): Promise<void> {
+    if (!archiving) this.still(id);
     const far = this.deps.remote?.forward(id, 'robot.sleep', { id, ...(archiving && { archiving: true }) });
     if (far) { await far; return; }
     await Promise.all([this.reviving.get(id), this.ending.get(id)].map((p) => p?.catch(() => {})));
@@ -915,6 +934,7 @@ export class Fleet extends EventEmitter<Events> {
     this.deps.store.update((d) => {
       const cur = d.robots[id];
       if (!cur) throw new NotFound(`no robot ${id}`);
+      if (cur.handover) throw new Invalid('Wait for the handover to finish.');
       if (archiving) {
         const problem = archiveProblem(cur, d.robots);
         if (problem) throw new Invalid(problem);
@@ -1066,6 +1086,33 @@ export class Fleet extends EventEmitter<Events> {
       throw e;
     }
     return this.robot(id);
+  }
+
+  async handover(p: ParsedParams<'robot.handover'>): Promise<Result<'robot.handover'>> {
+    const { id, note, self, recover } = p;
+    const c = this.robot(id);
+    if (!recover) this.still(id);
+    if (c.moving || this.held || this.stopped) throw new Invalid('The fleet or robot is moving or stopping.');
+    if (!recover && (!c.agent || (p.sessionId && c.agent.sessionId !== p.sessionId))) throw new Invalid('The robot has no matching agent session.');
+    if (c.asks?.sent?.delivery === 'queued' || this.sendingAsks.has(id) || c.report?.queued) throw new Invalid('A message is still being delivered.');
+    const far = this.deps.remote?.forward(id, 'robot.handover', p);
+    if (far) return far;
+    if (!this.runsHere(c)) throw new Invalid('The robot is on another machine.');
+    if (recover) {
+      if (!c.handover?.original || !c.handoverError) throw new Invalid('No stalled handover to recover.');
+      await this.handovers.recover(id);
+      return { status: 'recovered' };
+    }
+    if (note === undefined) return { status: await this.run(id, prepareHandover(c), true, undefined, undefined, true) };
+    const working = c.agent?.status === 'working';
+    if (working && !self) throw new Invalid('This agent is working. Ask it to prepare a handover without --note.');
+    const run = this.handovers.begin(c, note);
+    if (working) {
+      this.track(run, `handover ${id}`);
+      return { status: 'waiting' };
+    }
+    await run;
+    return { status: 'started', sessionId: this.robot(id).agent?.sessionId };
   }
 
   /** Starts a new session of a dormant terminal's agent with its resume's launch flags and, as its first prompt, a
@@ -1353,7 +1400,7 @@ export class Fleet extends EventEmitter<Events> {
       const owed = c.report && (c.report.to !== from || c.report.prompt) && Object.hasOwn(d.robots, c.report.to) ? d.robots[c.report.to] : undefined;
       if (report && owed) throw new Invalid(`${c.name} owes ${owed.id === from ? 'you' : owed.name} a report; send without --report, or once it is done`);
       if (report) c.report = { to: from, tagged: true, says: head, ...(after && { after }) };
-      if (!holdRelayed(c)) return;
+      if (!holdRelayed(c) && !c.handover) return;
       const held = (c.inbox ?? []).filter((m) => robotSender(m.text));
       const bytes = Buffer.byteLength(message);
       if (bytes > HELD_BYTES) throw new ApiError('too_large', `the message is too large to hold for the user: ${bytes} bytes, and ${c.name} holds at most ${HELD_BYTES}`);
@@ -1363,7 +1410,7 @@ export class Fleet extends EventEmitter<Events> {
       waits = true;
       (c.inbox ??= []).push({ from, text: message });
     });
-    if (waits) return 'held';
+    if (waits) return this.robot(id).relayed?.held ? 'held' : 'queued';
     const here = !this.deps.remote?.placedAt(id);
     let delivery: Delivery;
     try {
@@ -1430,7 +1477,14 @@ export class Fleet extends EventEmitter<Events> {
 
   async readPage(p: ParsedParams<'robot.transcript'>, signal?: AbortSignal) {
     const robot = this.robot(p.id);
-    const select = (r: Robot) => p.term === 2 ? r.second?.agent : r.agent;
+    const select = (r: Robot) => {
+      if (p.view !== 'page' || !p.previous) return p.term === 2 ? r.second?.agent : r.agent;
+      if (p.term || p.archive) throw new Invalid('Previous sessions can only be read from the main terminal.');
+      const old = [r.checkpoint, ...(r.history ?? [])].find(a => a?.sessionId === p.previous);
+      if (!old) throw new Invalid('No such handover session on this robot.');
+      if (old.machine !== r.machine) throw new Invalid('That transcript is on the previous machine. See handover --history for its path.');
+      return old;
+    };
     const agent = select(robot);
     if (!agent) throw new Invalid(`${robot.name} has no agent${p.term === 2 ? ' in its second terminal' : ''}`);
     const result = await readTranscriptPage(agent, this.deps.paths.tasks, p, signal);
