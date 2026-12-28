@@ -1,4 +1,4 @@
-import { DEFAULT_SIZE, byIslandOrder, landCells, type Cell, type ContextItem, type FleetState, type Island, type Size } from '@svall/protocol';
+import { DEFAULT_SIZE, byIslandOrder, landCells, type Cell, type ContextItem, type FleetState, type Island, type ParsedParams, type Size } from '@svall/protocol';
 import { setContext, settleItems } from './context/items.js';
 import { removeDocs } from './docs.js';
 import { Invalid, NotFound } from './errors.js';
@@ -10,7 +10,7 @@ import type { Store } from './store.js';
 import { islandFolder } from './workspace/island-folder.js';
 
 type Deps = { store: Store; log: Logger; paths: Paths };
-export type NewIsland = { name: string; position?: Cell; size?: Size; seed?: number; description?: string; instructions?: string; context?: ContextItem[] };
+export type NewIsland = ParsedParams<'island.create'>;
 export type IslandPatch = { name?: string; description?: string; instructions?: string; context?: ContextItem[]; removed?: string[]; position?: Cell; size?: Size; collapsed?: boolean; folder?: string };
 
 // text a person writes stays theirs until they clear it; cleared, the scribe may write it again
@@ -39,6 +39,8 @@ export function addIsland(draft: FleetState, p: NewIsland, id = newId('i')): Isl
     position: wanted, size, seed: p.seed ?? randomSeed(),
   };
   setDescription(island, island.description);
+  if (p.folder) setFolder(island, islandFolder(p.folder, draft));
+  if (p.machine) island.machine = p.machine;
   island.position = freePosition(draft, island);
   if (!placementOk(draft, island)) throw new Invalid(`island ${p.name} would overlap another island`);
   // an island joining or leaving is where mission control takes its place again; between those it holds its row

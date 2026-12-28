@@ -822,11 +822,18 @@ describe('home', () => {
 });
 
 describe('a new island or robot', () => {
+  it('puts Settings away and waits for the island dialog before creating anything', () => {
+    const c = ctx();
+    c.store.getState().toggleSettings(true);
+    newIsland(c);
+    expect(c.store.getState()).toMatchObject({ settingsOpen: false, namingIsland: { name: 'Island 4' } });
+    expect(c.calls).toEqual([]);
+  });
+
   const made: [string, (c: ReturnType<typeof ctx>) => unknown][] = [
     ['a robot on an island', (c) => newRobotOn(c, 'i_a')],
     ['a named robot', (c) => newNamedRobot(c, { name: 'n', note: '', refs: [] })],
     ['a crew member on mission control', (c) => startHomeRobot(c, { prompt: 'hi' })],
-    ['an island', (c) => newIsland(c)],
     ['an island around a dragged robot', (c) => newIslandAround(c, 'c0', { x: 40, y: 0 })],
   ];
   it.each(made)('puts Settings away so it can be seen: %s', async (_what, make) => {

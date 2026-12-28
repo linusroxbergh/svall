@@ -143,6 +143,8 @@ export const Island = z.object({
   order: z.number().int().optional(),
   // where its new robots start, `~/` for the home of whichever machine starts one
   folder: z.string().optional(),
+  // preferred worker for new robots, omitted for the fleet home
+  machine: MachineId.optional(),
   // set by a person's edit; absent, the scribe may rewrite it
   folderSource: z.literal('manual').optional(),
 });

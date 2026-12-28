@@ -44,6 +44,7 @@ test('a double click on a map button makes no island, even right after a press o
   press(crew);
   press(crew);
   fireEvent.doubleClick(crew);
+  expect(store.getState().namingIsland).toBeUndefined();
   expect(methods()).not.toContain('island.create');
 });
 
@@ -140,14 +141,15 @@ test('a card names the worker its robot runs on', () => {
   expect(screen.getByTestId('token-machine-c0').textContent).toBe('on linus-vault');
 });
 
-test('a double click on open water makes an island there', async () => {
+test('a double click on open water opens New island at the chosen position', async () => {
   render(<Map />);
   await act(async () => {});
   const sea = document.querySelector('.map-sea')!;
   press(sea);
   press(sea);
   fireEvent.doubleClick(sea);
-  expect(methods()).toContain('island.create');
+  expect(store.getState().namingIsland?.position).toBeDefined();
+  expect(methods()).not.toContain('island.create');
 });
 
 test('a folded island is off the map, label, crew and all, and the map can only hide one', async () => {

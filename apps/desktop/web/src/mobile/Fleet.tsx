@@ -107,7 +107,11 @@ export function Fleet({ onOpen, onWaiting }: { onOpen(id: string): void; onWaiti
     setAdding(true);
     setFailed(undefined);
     try {
-      const c = await createRobot(phone.api(), { islandId, cwd: islandCwd(fleet, islandId), ...startOf(fleet, islandId) }, startCwds(fleet, islandId));
+      const { machine, folder } = fleet.islands[islandId];
+      const c = await createRobot(phone.api(), {
+        islandId, cwd: machine ? folder ?? fleet.defaultCwd : islandCwd(fleet, islandId),
+        ...(machine && { machine }), ...startOf(fleet, islandId),
+      }, machine ? [] : startCwds(fleet, islandId));
       onOpen(c.id);
     } catch (e) {
       setFailed({ islandId, message: (e as Error).message });
@@ -178,7 +182,7 @@ export function Fleet({ onOpen, onWaiting }: { onOpen(id: string): void; onWaiti
         </section>
         );
       })}
-      {sheet?.kind === 'island' && <NewIsland onClose={close} />}
+      {sheet?.kind === 'island' && <NewIsland key={via?.machine} onClose={close} />}
       {/* the folders it offers are those of the machine the page reaches, so a switch starts it over */}
       {sheet?.kind === 'robot' && <NewRobot key={via?.machine} islandId={sheet.islandId} onClose={close} onCreated={(id) => { close(); onOpen(id); }} />}
       {sheet?.kind === 'islandMenu' && !(via && fleet.islands[sheet.islandId]?.kind === 'home') && <IslandSheet islandId={sheet.islandId} onClose={close} onOpen={onOpen} onNewRobot={() => setSheet({ kind: 'robot', islandId: sheet.islandId })} />}

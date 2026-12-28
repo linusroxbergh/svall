@@ -223,11 +223,13 @@ test('the first launch on a machine opens the settings, and no launch after it',
   await expect(page.getByTestId('settings')).toHaveCount(0);
 });
 
-test('a new island made with the first-run settings open puts them away and shows the island', async ({ page, svall }) => {
-  await svall.open('map', { firstRun: true });
+test('a new island made with settings open puts them away and shows the island', async ({ page, svall }) => {
+  await svall.open('map');
+  await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('settings')).toBeVisible();
   await page.getByTestId('sidebar-new-island').click();
   await expect(page.getByTestId('settings')).toHaveCount(0);
+  await page.getByTestId('new-island-create').click();
   await expect(page.getByTestId('side-island-card')).toBeVisible();
 });
 

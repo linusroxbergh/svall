@@ -268,13 +268,34 @@ test('through a worker, an island folds as on the Mac, but mission control, whic
   expect(call).toHaveBeenCalledWith('island.update', { id: 'i_b', collapsed: false });
 });
 
+test('a phone picks a machine and its folder for an island and uses them for a new robot', async () => {
+  const f = fleet();
+  f.machines = { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 } };
+  f.robots.c0 = { ...f.robots.c0, machine: VAULT, cwd: '/home/me/docs' };
+  store.getState().setFleet(f);
+  render(<Fleet onWaiting={() => {}} onOpen={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: 'New island' }));
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'docs' } });
+  const folder = screen.getByLabelText<HTMLInputElement>('Folder');
+  fireEvent.change(folder, { target: { value: '/tmp' } });
+  fireEvent.click(screen.getByRole('radio', { name: 'linus-vault' }));
+  expect(folder.value).toBe('');
+  expect(Array.from(folder.list!.options, (o) => o.value)).toEqual(['/home/me/docs']);
+  fireEvent.change(folder, { target: { value: '/home/me/docs' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create' })); });
+  expect(call).toHaveBeenCalledWith('island.create', { name: 'docs', folder: '/home/me/docs', machine: VAULT });
+  act(() => store.getState().setFleet({ ...f, islands: { ...f.islands, i_e: { ...f.islands.i_e, machine: VAULT, folder: '~/docs' } } }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'New robot on empty' })); });
+  expect(call).toHaveBeenCalledWith('robot.create', { islandId: 'i_e', machine: VAULT, cwd: '~/docs' });
+});
+
 test('through a worker, a new island is made there, and an island\'s sheet renames it there', async () => {
   throughVault();
   render(<Fleet onWaiting={() => {}} onOpen={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: 'New island' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'docs' } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create' })); });
-  expect(call).toHaveBeenCalledWith('island.create', { name: 'docs' });
+  expect(call).toHaveBeenCalledWith('island.create', { name: 'docs', machine: VAULT });
   fireEvent.click(screen.getByRole('button', { name: 'empty options' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'notes' } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Rename' })); });

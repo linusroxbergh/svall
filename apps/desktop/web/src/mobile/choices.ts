@@ -4,13 +4,13 @@ import { robotsOf, startCwd } from '../selectors.js';
 
 export type CwdChoice = { path: string; label: string };
 
-/** Start directories offered without typing a path: the home cwd for home crew, then the island's folder and its robots', then the
- *  rest; on a worker, only the folders of the robots running there, as the Mac's paths mean nothing on it. */
-export function cwdChoices(f: FleetState, islandId: string, worker?: MachineId): CwdChoice[] {
-  const island = f.islands[islandId];
-  const there = (c: Robot) => !worker || c.machine === worker;
-  const first = worker ? [] : island?.kind === 'home' ? [f.home.cwd] : island?.folder ? [island.folder] : [];
-  const own = island ? robotsOf(f, islandId).filter(there).map(startCwd) : [];
+/** Only suggest paths on the chosen machine, with the island's own folder and crew first. */
+export function cwdChoices(f: FleetState, islandId: string | undefined, worker?: MachineId): CwdChoice[] {
+  const island = islandId ? f.islands[islandId] : undefined;
+  const there = (c: Robot) => c.machine === worker;
+  const folder = island?.kind === 'home' ? f.home.cwd : island?.folder;
+  const first = folder && island?.machine === worker ? [folder] : [];
+  const own = island ? robotsOf(f, island.id).filter(there).map(startCwd) : [];
   const rest = Object.values(f.robots).filter((c) => c.islandId !== islandId && there(c)).map(startCwd).sort();
   const fallback = worker ? [] : [f.defaultCwd, f.home.cwd];
   return [...new Set([...first, ...own, ...rest, ...fallback])].map((path) => ({ path, label: shortPath(path) }));

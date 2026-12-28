@@ -57,8 +57,9 @@ export async function newRobotOn(d: ActionDeps, islandId: string, column?: strin
   const { fleet: f, via } = d.store.getState();
   const ask = () => { d.store.getState().selectIsland(islandId); d.store.getState().setNamingRobot(true, column); return undefined; };
   const [dir, ...rest] = startCwds(f, islandId, via);
-  // a worker that answers is a choice to make, but for mission control, which stays on the home
-  if (dir === undefined || (f.islands[islandId]?.kind !== 'home' && startMachines(f, via).length > 1)) return ask();
+  // If the preferred worker is offline, confirm the new destination before starting on the home.
+  const island = f.islands[islandId];
+  if (dir === undefined || (island?.kind !== 'home' && (island?.machine || startMachines(f, via).length > 1))) return ask();
   const start = startOf(f, islandId);
   if (start.command) warnUnfound(d, start.command);
   try {
@@ -214,9 +215,7 @@ export function newIsland(d: ActionDeps, cell?: Cell): void {
   closeSettings(d);
   const n = Object.values(d.store.getState().fleet.islands).filter((i) => i.kind !== 'home').length + 1;
   const position = cell && { x: cell.x - Math.floor(DEFAULT_SIZE.w / 2), y: cell.y - Math.floor(DEFAULT_SIZE.h / 2) };
-  d.api.call('island.create', { name: `Island ${n}`, ...(position ? { position } : {}) })
-    .then((i) => d.store.getState().selectIsland(i.id))
-    .catch(toast(d));
+  d.store.getState().setNamingIsland({ name: `Island ${n}`, position });
 }
 
 const islandName = (cwd: string): string => (cwd === '~' ? 'island' : cwd.split('/').filter(Boolean).pop() ?? 'island');

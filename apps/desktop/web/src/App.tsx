@@ -20,7 +20,7 @@ import { MissionPrompt } from './MissionPrompt.js';
 import { HomeSheet } from './HomeSheet.js';
 import { SeedSheet } from './SeedSheet.js';
 import { MoveSheet } from './MoveSheet.js';
-import { NewRobot } from './NewRobot.js';
+import { CreationDialog } from './CreationDialog.js';
 import { PlacingAsk, ScribeAsk } from './ScribeAsk.js';
 import { SettingsCard } from './SettingsCard.js';
 import { Collapse, SideCard } from './SideCard.js';
@@ -115,7 +115,7 @@ function Screen() {
             aria-label="Show the side card" onClick={() => app.store.getState().toggleSideCard(true)}><Caret dir="left" /></button>
         )}
       </div>
-      <NewRobot />
+      <CreationDialog />
       <MissionPrompt />
       <CommandPalette />
       <ConfirmClose />
