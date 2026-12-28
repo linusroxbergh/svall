@@ -132,6 +132,8 @@ export function relabelHome(state: FleetState, o: Relabel): FleetState {
       r.placement = { generation: r.placement?.generation ?? 0 };
     }
   }
+  // the home is what an island that names no machine prefers
+  for (const i of Object.values(next.islands)) if (i.machine === o.to) delete i.machine;
   const machines = { ...next.machines };
   delete machines[o.to];
   machines[o.from] = { name: o.fromName, reachable: false, since: o.at, ...(o.fromHome && { home: o.fromHome }) };

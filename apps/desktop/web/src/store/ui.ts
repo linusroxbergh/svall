@@ -1,4 +1,4 @@
-import type { FeedbackKind, MachineId, MobileStatus, PhoneSession } from '@svall/protocol';
+import type { Cell, FeedbackKind, MachineId, MobileStatus, PhoneSession } from '@svall/protocol';
 import type { StateCreator } from 'zustand/vanilla';
 import type { NotifyPermission, Rect, ShellInfo } from '../bridge.js';
 import type { DropTarget } from '../drop.js';
@@ -40,6 +40,7 @@ export type UiState = {
   sideCardOpen: boolean;
   sideCardCollapsed: boolean;
   namingRobot: boolean;
+  namingIsland?: { name: string; position?: Cell };
   namingGeneration: number;
   // the board column New Robot places the robot in, when asked from one other than the first
   namingColumn?: string;
@@ -125,6 +126,7 @@ export type UiActions = {
   toggleCardSize(): void;
   toggleSideCard(open?: boolean): void;
   setNamingRobot(open: boolean, column?: string): void;
+  setNamingIsland(island: UiState['namingIsland']): void;
   setMissionPrompt(open: boolean): void;
   setPalette(open: boolean): void;
   setClosingRobot(id?: string): void;
@@ -269,7 +271,8 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     setStarredRow: (id) => set({ starredRow: id }),
     closeCard: () => set({ card: undefined }),
     toggleCardSize: () => set((s) => ({ cardSize: s.cardSize === 'half' ? 'full' : 'half' })),
-    setNamingRobot: (open, column) => set((s) => ({ namingRobot: open, namingColumn: column, namingGeneration: s.namingGeneration + 1 })),
+    setNamingRobot: (open, column) => set((s) => ({ namingRobot: open, namingIsland: undefined, namingColumn: column, namingGeneration: s.namingGeneration + 1 })),
+    setNamingIsland: (island) => set((s) => ({ namingIsland: island, namingRobot: false, namingColumn: undefined, namingGeneration: s.namingGeneration + 1 })),
     setMissionPrompt: (open) => set({ missionPrompt: open }),
     setPalette: (open) => set({ palette: open }),
     setClosingRobot: (id) => set({ closingRobot: id }),

@@ -8,8 +8,8 @@ import { call, freshStore, store } from './harness.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
-const { NewRobot } = await import('../../src/NewRobot.js');
-const { newRobotOn } = await import('../../src/actions.js');
+const { CreationDialog } = await import('../../src/CreationDialog.js');
+const { newIsland, newRobotOn } = await import('../../src/actions.js');
 const { deps } = await import('../../src/boot.js');
 
 const MAC = '11111111-1111-4111-8111-111111111111' as MachineId;
@@ -33,7 +33,7 @@ const asked = () => call.mock.calls.filter(([m]) => m === 'workspace.clones').le
 
 async function open(via?: Via) {
   act(() => { store.getState().setVia(via); store.getState().setNamingRobot(true); });
-  await act(async () => { render(<NewRobot />); });
+  await act(async () => { render(<CreationDialog />); });
 }
 // the list opens under the folder the dialog stands on
 const openList = () => { const at = screen.queryByTestId('new-robot-at'); if (at?.getAttribute('aria-expanded') === 'false') fireEvent.click(at); };
@@ -49,6 +49,61 @@ beforeEach(() => {
   call.mockReset();
   freshStore();
   act(() => store.getState().selectIsland('i_b'));
+});
+
+test('a new island asks for this Mac’s folders even with no workers and keeps the requested map position', async () => {
+  call.mockImplementation((m) => Promise.resolve(m === 'workspace.clones'
+    ? { machine: MAC, folders: FOLDERS, defaults: DEFAULTS } : { id: 'i_new' }));
+  newIsland(deps(), { x: 20, y: 10 });
+  await act(async () => { render(<CreationDialog />); });
+  expect(call.mock.calls).toEqual([['workspace.clones', {}]]);
+  expect(screen.queryByTestId('new-robot-more')).toBeNull();
+  expect(screen.getByTestId('new-island-name')).toBe(document.activeElement);
+  fireEvent.click(screen.getByTestId('new-island-at'));
+  fireEvent.click(screen.getByTestId('new-island-other'));
+  const path = screen.getByLabelText('Folder');
+  expect(screen.getByTestId('new-island-create').hasAttribute('disabled')).toBe(true);
+  fireEvent.change(path, { target: { value: '  ~/code/docs  ' } });
+  await act(async () => { fireEvent.keyDown(path, { key: 'Enter' }); });
+  expect(call.mock.calls.slice(1)).toEqual([['island.create', { name: 'Island 4', position: { x: 17, y: 8 }, folder: '~/code/docs' }]]);
+  expect(store.getState()).toMatchObject({ selectedIslandId: 'i_new', namingIsland: undefined });
+});
+
+test('an island made in a window this Mac serves prefers this Mac, whose folders it lists', async () => {
+  answers(MAC, [{ path: '/Users/ada/app', clone: true }]);
+  act(() => store.getState().setVia({ ...far, served: true }));
+  newIsland(deps());
+  await act(async () => { render(<CreationDialog />); });
+  expect(screen.getByTestId('new-island-where').textContent).toBe('folder on this Mac');
+  await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
+  expect(call).toHaveBeenCalledWith('island.create', { name: 'Island 4', folder: '/Users/ada/app', machine: MAC });
+});
+
+test('an island keeps the fleet\'s default folder as its own only once it is picked', async () => {
+  answers(STUDIO, [...FOLDERS, { path: DEFAULTS.cwd, clone: false }]);
+  act(() => store.getState().setVia(far));
+  newIsland(deps());
+  await act(async () => { render(<CreationDialog />); });
+  await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
+  expect(call).toHaveBeenLastCalledWith('island.create', { name: 'Island 4' });
+  act(() => newIsland(deps()));
+  await act(async () => {});
+  fireEvent.click(screen.getByTestId('new-island-at'));
+  fireEvent.click(screen.getByTestId(`new-island-pick-${DEFAULTS.cwd}`));
+  await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
+  expect(call).toHaveBeenLastCalledWith('island.create', { name: 'Island 4', folder: DEFAULTS.cwd });
+});
+
+test('an island cancelled while its folders load creates nothing', async () => {
+  let answer!: (r: unknown) => void;
+  call.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+  newIsland(deps());
+  render(<CreationDialog />);
+  fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'Enter' });
+  fireEvent.click(screen.getByText('Cancel'));
+  await act(async () => { answer({ machine: MAC, folders: FOLDERS, defaults: DEFAULTS }); });
+  expect(call.mock.calls).toEqual([['workspace.clones', {}]]);
+  expect(store.getState().selectedIslandId).toBe('i_b');
 });
 
 test('on a Mac home the dialog has no folder field, asks for no list, and starts as ever', async () => {
@@ -77,7 +132,7 @@ test('the + beside an island whose robot works on this Mac opens the dialog, and
   answers(STUDIO, FOLDERS);
   const f = store.getState().fleet;
   act(() => { store.getState().select('c0'); store.getState().setVia(far); store.getState().setFleet({ ...f, robots: { c3: { ...f.robots.c0, id: 'c3', islandId: 'i_e', machine: MAC, cwd: '/Users/ada/x' } } }); });
-  await act(async () => { await newRobotOn(deps(), 'i_e', 'k_review'); render(<NewRobot />); });
+  await act(async () => { await newRobotOn(deps(), 'i_e', 'k_review'); render(<CreationDialog />); });
   expect(creates()).toEqual([]);
   expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on studio');
   pick('/home/linus/notes');
@@ -529,6 +584,45 @@ describe('a fleet with a worker that answers', () => {
     return m === 'robot.create' ? create() : Promise.resolve({});
   }) as never);
   const name = () => screen.getByTestId('new-robot-name');
+
+  test('an island gets its own machine and folder, which the next robot starts with', async () => {
+    workers({ [VAULT]: link('linus-vault') });
+    act(() => store.getState().selectIsland('home'));
+    call.mockImplementation(((m: string, p: { machine?: MachineId }) => {
+      if (m === 'workspace.clones') return Promise.resolve({ machine: p.machine ?? MAC, folders: p.machine ? FOLDERS : HERE, defaults: DEFAULTS, start: p.machine ? FOLDERS[1].path : undefined });
+      return Promise.resolve({ id: m === 'island.create' ? 'i_e' : 'c_new' });
+    }) as never);
+    newIsland(deps());
+    await act(async () => { render(<CreationDialog />); });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' docs ' } });
+    await act(async () => { fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'ArrowDown' }); });
+    expect(lists()).toEqual([{}, { machine: VAULT }]);
+    fireEvent.click(screen.getByTestId('new-island-at'));
+    fireEvent.click(screen.getByTestId('new-island-pick-/home/linus/notes'));
+    await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
+    expect(call).toHaveBeenCalledWith('island.create', { name: 'docs', machine: VAULT, folder: '/home/linus/notes' });
+    expect(creates()).toEqual([]);
+    const f = store.getState().fleet;
+    act(() => store.getState().setFleet({ ...f, islands: { ...f.islands, i_e: { ...f.islands.i_e, machine: VAULT, folder: '~/notes' } } }));
+    await act(async () => { await newRobotOn(deps(), 'i_e'); });
+    expect(lists().at(-1)).toEqual({ islandId: 'i_e', machine: VAULT });
+    expect(picked()).toBe('/home/linus/notes');
+    await create();
+    expect(creates()).toEqual([{ islandId: 'i_e', cwd: '/home/linus/notes', machine: VAULT }]);
+  });
+
+  test('an offline preferred worker asks before starting on the home', async () => {
+    machines();
+    workers({ [VAULT]: link('linus-vault', { reachable: false }) });
+    const f = store.getState().fleet;
+    act(() => store.getState().setFleet({ ...f, islands: { ...f.islands, i_e: { ...f.islands.i_e, machine: VAULT, folder: '~/notes' } } }));
+    await act(async () => { await newRobotOn(deps(), 'i_e'); render(<CreationDialog />); });
+    expect(creates()).toEqual([]);
+    expect(screen.getByText('linus-vault is unavailable')).toBeTruthy();
+    expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on this Mac');
+    await create();
+    expect(creates()).toEqual([{ islandId: 'i_e', cwd: '/Users/ada/app' }]);
+  });
 
   test('a Mac home lists itself, chosen, and each worker that answers, and Return starts the robot here', async () => {
     machines();

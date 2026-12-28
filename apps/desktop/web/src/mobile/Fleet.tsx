@@ -6,8 +6,9 @@ import { Caret, Check, Gear, More, Plus } from '../icons.js';
 import { MachineLine } from '../indicators.js';
 import { elsewhere, homeName, machineName, machineOf } from '../placement.js';
 import { figureOf, figureUrl } from '../portraits.js';
-import { islandCwd, startCwds, startOf, statusOf, waitsOnPhone } from '../selectors.js';
+import { startOf, statusOf, waitsOnPhone } from '../selectors.js';
 import { phone } from './boot.js';
+import { islandStarts } from './choices.js';
 import { CloseRobot } from './CloseRobot.js';
 import { movedTo, sections, statusLabel, subtitle, waiting } from './list.js';
 import { dragOffset, isSwipe, REVEAL, settle } from './swipe.js';
@@ -107,7 +108,9 @@ export function Fleet({ onOpen, onWaiting }: { onOpen(id: string): void; onWaiti
     setAdding(true);
     setFailed(undefined);
     try {
-      const c = await createRobot(phone.api(), { islandId, cwd: islandCwd(fleet, islandId), ...startOf(fleet, islandId) }, startCwds(fleet, islandId));
+      const { machine } = fleet.islands[islandId];
+      const [cwd, ...rest] = islandStarts(fleet, islandId);
+      const c = await createRobot(phone.api(), { islandId, cwd, ...(machine && { machine }), ...startOf(fleet, islandId) }, rest);
       onOpen(c.id);
     } catch (e) {
       setFailed({ islandId, message: (e as Error).message });
@@ -178,7 +181,7 @@ export function Fleet({ onOpen, onWaiting }: { onOpen(id: string): void; onWaiti
         </section>
         );
       })}
-      {sheet?.kind === 'island' && <NewIsland onClose={close} />}
+      {sheet?.kind === 'island' && <NewIsland key={via?.machine} onClose={close} />}
       {/* the folders it offers are those of the machine the page reaches, so a switch starts it over */}
       {sheet?.kind === 'robot' && <NewRobot key={via?.machine} islandId={sheet.islandId} onClose={close} onCreated={(id) => { close(); onOpen(id); }} />}
       {sheet?.kind === 'islandMenu' && !(via && fleet.islands[sheet.islandId]?.kind === 'home') && <IslandSheet islandId={sheet.islandId} onClose={close} onOpen={onOpen} onNewRobot={() => setSheet({ kind: 'robot', islandId: sheet.islandId })} />}

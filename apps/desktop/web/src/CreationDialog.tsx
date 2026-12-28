@@ -7,17 +7,15 @@ import { AS_TYPED } from './Field.js';
 import { useApp } from './hooks.js';
 import { Caret } from './icons.js';
 import { shortPath } from './paths.js';
-import { homeName, startMachines, startsOn, type Via } from './placement.js';
+import { homeName, machineName, startMachines, startsOn, type Via } from './placement.js';
 import { Said } from './Said.js';
 
 // away from its home a worker starts a robot only inside a clone
 const offeredOf = (r: Result<'workspace.clones'>, via?: Via) => r.folders.filter((f) => !via || via.online || f.clone);
 
-// name is enough: Enter creates. A note and links are there when the name alone is not. A window on a home elsewhere has
-// no folder of its own to go by, so there the dialog asks for one of that machine's. A fleet with a worker that answers
-// asks which machine too, the home chosen, and the folder is then the chosen machine's.
-export function NewRobot() {
-  const open = useApp((s) => s.namingRobot);
+// Both flows use the same machine and folder picker. An island saves defaults for later, without starting a robot.
+export function CreationDialog() {
+  const open = useApp((s) => s.namingRobot || !!s.namingIsland);
   const generation = useApp((s) => s.namingGeneration);
   return open ? <NamingDialog key={generation} generation={generation} /> : null;
 }
@@ -25,8 +23,13 @@ export function NewRobot() {
 function NamingDialog({ generation }: { generation: number }) {
   const via = useApp((s) => s.via);
   const machines = useApp((s) => s.fleet.machines);
-  // mission control stays on the home
-  const onHome = useApp((s) => { const id = newRobotAsk(s).islandId; return !!id && s.fleet.islands[id]?.kind === 'home'; });
+  const island = useApp((s) => s.namingIsland);
+  const prefix = island ? 'new-island' : 'new-robot';
+  const title = island ? 'New island' : 'New robot';
+  const target = useApp((s) => {
+    const id = !island && newRobotAsk(s).islandId;
+    return id ? s.fleet.islands[id] : undefined;
+  });
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const [links, setLinks] = useState('');
@@ -38,8 +41,9 @@ function NamingDialog({ generation }: { generation: number }) {
   // null: the list could not be read
   const [listed, setListed] = useState<Result<'workspace.clones'> | null>();
   const [refused, setRefused] = useState<string>();
-  // a worker chosen in place of the machine a robot starts on unasked
-  const [machine, setMachine] = useState<MachineId>();
+  // Mission control stays on the home. Elsewhere, start with the island's preferred worker.
+  const choices = target?.kind === 'home' ? [] : startMachines({ machines }, via);
+  const [machine, setMachine] = useState<MachineId | undefined>(target?.machine);
   // the folder list, shown under the folder it stands on
   const [open, setOpen] = useState(false);
   // Create asked for before the list was read, which starts once it is
@@ -61,12 +65,11 @@ function NamingDialog({ generation }: { generation: number }) {
     field.current?.focus();
   }, []);
 
-  const choices = onHome ? [] : startMachines({ machines }, via);
   // a worker that stopped answering gives way to the home
   const chosen = choices.length > 1 ? choices.find((c) => c.machine === machine) : undefined;
   const worker = chosen?.machine;
   // a Mac home with no worker to choose starts where the window stands, and asks for no folder
-  const asks = !!via || choices.length > 1;
+  const asks = !!island || !!target?.machine || !!via || choices.length > 1;
 
   // answered by whichever machine a robot would start on now, so a window that changes source reads the list again
   const startsAt = via && startsOn(via);
@@ -77,14 +80,14 @@ function NamingDialog({ generation }: { generation: number }) {
     if (!asks) return;
     let left = false;
     setListed(undefined);
-    app.api().call('workspace.clones', { ...newRobotAsk(app.store.getState()), ...(worker && { machine: worker }) }).then((r) => {
+    app.api().call('workspace.clones', { ...(!island && newRobotAsk(app.store.getState())), ...(worker && { machine: worker }) }).then((r) => {
       if (left) return;
       setListed(r);
       const offered = offeredOf(r, via).map((f) => f.path);
       const s = app.store.getState();
-      const start = newRobotFolder(s);
+      const start = island ? s.fleet.defaultCwd : newRobotFolder(s);
       // state holds the fleet's own folders as they were typed, `~` and all
-      const wanted = start === s.fleet.home.cwd ? r.defaults.home : start === s.fleet.defaultCwd ? r.defaults.cwd : start;
+      const wanted = !island && start === s.fleet.home.cwd ? r.defaults.home : start === s.fleet.defaultCwd ? r.defaults.cwd : start;
       if (!picked.current) setCwd([r.start, wanted, r.defaults.cwd, offered[0]].find((p) => p !== undefined && offered.includes(p)) ?? '');
     }, () => { if (!left) setListed(null); });
     return () => { left = true; };
@@ -94,9 +97,16 @@ function NamingDialog({ generation }: { generation: number }) {
   useLayoutEffect(measure, [listed, open]);
   useEffect(() => { if (refocus.current) { refocus.current = false; at.current?.focus(); } });
 
-  const close = () => app.store.getState().setNamingRobot(false);
+  const close = () => {
+    const s = app.store.getState();
+    if (island) s.setNamingIsland(undefined); else s.setNamingRobot(false);
+  };
   const on = via && (listed?.machine ?? startsOn(via));
   const where = chosen?.name ?? (!via || on === via.machine ? 'this Mac' : homeName({ machines }, via));
+  const away = !!via && on === via.machine && !via.online;
+  const preferred = target?.machine;
+  const unavailable = preferred && !via?.served && !away && preferred !== via?.home
+    && !choices.some((c) => c.machine === preferred);
   const folders = listed ? offeredOf(listed, via) : [];
   const folder = cwd.trim();
   // a chosen folder a list read again no longer holds stays in the field
@@ -105,7 +115,7 @@ function NamingDialog({ generation }: { generation: number }) {
   const remote = typing ? undefined : folders.find((f) => f.path === folder)?.remote;
 
   // a worker starts a robot in a folder of its own, as a home elsewhere does
-  const needs = !!via || !!worker;
+  const needs = !!island || !!via || !!worker;
   const create = async () => {
     if (busy || refused) return;
     if (asks && listed === undefined) { setWaiting(true); return; }
@@ -115,8 +125,19 @@ function NamingDialog({ generation }: { generation: number }) {
     const d = deps();
     const column = d.store.getState().namingColumn;
     const current = () => d.store.getState().namingGeneration === generation;
-    const refs = links.split('\n').map((u) => u.trim()).filter(Boolean);
     try {
+      if (island) {
+        const destination = worker ?? (via && on === via.machine ? via.machine : undefined);
+        // the fleet's own default, left as it stands, is no choice of folder for the island
+        const chose = picked.current || folder !== listed?.defaults.cwd;
+        const { id } = await d.api.call('island.create', {
+          name: name.trim() || island.name, ...(chose && { folder }), ...(island.position && { position: island.position }),
+          ...(destination && { machine: destination }),
+        });
+        if (current()) { close(); d.store.getState().selectIsland(id); }
+        return;
+      }
+      const refs = links.split('\n').map((u) => u.trim()).filter(Boolean);
       const id = await newNamedRobot(d, { name: name.trim(), note: note.trim(), refs, ...(asks && folder && { cwd: folder }), ...(remote && { remote }), ...(worker && { machine: worker }) });
       if (current()) { close(); showCreated(d, id); }
       if (column) await placeRobot(d, id, column);
@@ -124,6 +145,7 @@ function NamingDialog({ generation }: { generation: number }) {
       const { code, data } = e as { code?: string; data?: { kind?: string } };
       // the field above holds the path, so the refusal does not say it again
       if (current() && asks && code === 'not_a_folder') setRefused(data?.kind === 'file' ? 'That is a file, not a folder' : `No such folder on ${where}`);
+      else if (current() && island && code === 'invalid' && (e as Error).message.startsWith('folder')) setRefused((e as Error).message);
       else d.store.getState().showToast(e as Error);
       if (current()) setBusy(false);
     }
@@ -171,68 +193,68 @@ function NamingDialog({ generation }: { generation: number }) {
     runOn(choices[to].machine);
     if (focus) (machineList.current?.children[to] as HTMLElement | undefined)?.focus();
   };
-  const away = on === via?.machine && !via?.online;
   const showList = folders.length > 0 && (open || typing);
 
   return (
-    <div className="modal-back" data-testid="new-robot" onPointerDown={close}>
-      <div className="modal dialog" onPointerDown={(e) => e.stopPropagation()}
+    <div className="modal-back" data-testid={prefix} onPointerDown={close}>
+      <div className="modal dialog" role="dialog" aria-modal="true" aria-label={title} onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;
           e.stopPropagation();
           if (open) { setOpen(false); refocus.current = !typing; } else close();
         }}>
-        <div className="kicker">New robot<CloseX onClose={close} testid="new-robot-close" /></div>
-        <input ref={field} className="h2" placeholder="name" aria-label="Name" value={name} data-testid="new-robot-name"
+        <div className="kicker">{title}<CloseX onClose={close} testid={`${prefix}-close`} /></div>
+        <input ref={field} className="h2" placeholder={island?.name ?? 'name'} aria-label="Name" value={name} data-testid={`${prefix}-name`}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } else step(e); }} />
         {choices.length > 1 && (
           <div className="new-machine">
-            <span className="modal-sub" id="new-robot-on">runs on</span>
-            <div className="new-machine-list" ref={machineList} role="listbox" aria-labelledby="new-robot-on" data-testid="new-robot-machines"
+            <span className="modal-sub" id={`${prefix}-on`}>{island ? 'new robots run on' : 'runs on'}</span>
+            <div className="new-machine-list" ref={machineList} role="listbox" aria-labelledby={`${prefix}-on`} data-testid={`${prefix}-machines`}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } else step(e, true); }}>
               {choices.map((c, n) => (
                 <button key={c.machine ?? 'home'} className="list-row sm" role="option" aria-selected={c.machine === worker} tabIndex={c.machine === worker ? 0 : -1}
-                  data-testid={`new-robot-machine-${c.machine ?? 'home'}`} onClick={() => { if (!busy) runOn(c.machine); }}>{c.name}{n === 0 && <span className="n">home</span>}</button>
+                  data-testid={`${prefix}-machine-${c.machine ?? 'home'}`} onClick={() => { if (!busy) runOn(c.machine); }}>{c.name}{n === 0 && <span className="n">home</span>}</button>
               ))}
             </div>
           </div>
         )}
         {asks && (
           <div className="new-folder">
-            {via && away && <div data-testid="new-robot-away"><Said line={`${homeName({ machines }, via)} is not reachable`} fix="This robot starts on this Mac." mark="warn" /></div>}
-            <span className="modal-sub" id="new-robot-where" data-testid="new-robot-where">folder on {where}</span>
+            {unavailable && <Said line={`${machineName({ machines }, preferred)} is unavailable`} fix={`This robot starts on ${where}.`} mark="warn" />}
+            {via && away && <div data-testid={`${prefix}-away`}><Said line={`${homeName({ machines }, via)} is not reachable`} fix={island ? 'Pick a folder on this Mac.' : 'This robot starts on this Mac.'} mark="warn" /></div>}
+            <span className="modal-sub" id={`${prefix}-where`} data-testid={`${prefix}-where`}>folder on {where}</span>
             {listed === undefined ? (
-              <div className="fld new-folder-at" aria-busy data-testid="new-robot-reading"><span className="new-folder-quiet"><span className="move-spin" aria-hidden />Reading {where}'s folders…</span></div>
+              <div className="fld new-folder-at" aria-busy data-testid={`${prefix}-reading`}><span className="new-folder-quiet"><span className="move-spin" aria-hidden />Reading {where}'s folders…</span></div>
             ) : typing ? (
-              <input className="fld mono" placeholder="~/code/project" aria-label="Folder" value={cwd} data-testid="new-robot-folder" {...AS_TYPED} autoFocus={other && !keyed.current}
+              <input className="fld mono" placeholder="~/code/project" aria-label="Folder" value={cwd} data-testid={`${prefix}-folder`} {...AS_TYPED} autoFocus={other && !keyed.current}
                 onChange={(e) => choose(e.target.value, true)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } }} />
             ) : (
-              <button ref={at} type="button" className="fld mono new-folder-at" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls="new-robot-folders"
-                aria-labelledby="new-robot-where" data-testid="new-robot-at" data-tip={folder} onClick={() => setOpen(!open)}>
+              <button ref={at} type="button" className="fld mono new-folder-at" role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={`${prefix}-folders`}
+                aria-labelledby={`${prefix}-where`} data-testid={`${prefix}-at`} data-tip={folder} onClick={() => setOpen(!open)}>
                 <span><bdi>{shortPath(folder)}</bdi>{remote && <span className="new-folder-clone"> will clone (first time)</span>}</span><Caret dir={open ? 'up' : 'down'} />
               </button>
             )}
             {listed === null && <span className="new-folder-quiet"><Said line={`${where === 'this Mac' ? 'This Mac' : where} did not list its folders`} mark="warn" /></span>}
-            {listed && !folders.length && !folder && <span className="new-folder-quiet" data-testid="new-robot-none">{!via || via.online ? `No clone or robot folder on ${where} yet.` : 'No clone listed here; type a path inside one.'}</span>}
+            {listed && !folders.length && !folder && <span className="new-folder-quiet" data-testid={`${prefix}-none`}>{!via || via.online ? `No clone or robot folder on ${where} yet.` : 'No clone listed here; type a path inside one.'}</span>}
             {showList && (
-              <div className="new-folder-list" ref={list} id="new-robot-folders" role="listbox" aria-labelledby="new-robot-where" data-testid="new-robot-folders"
+              <div className="new-folder-list" ref={list} id={`${prefix}-folders`} role="listbox" aria-labelledby={`${prefix}-where`} data-testid={`${prefix}-folders`}
                 data-more={below || undefined} onKeyDown={walk} onScroll={measure}>
                 {folders.map((f) => {
                   const lit = !typing && f.path === folder;
-                  return <button key={f.path} className="list-row sm mono" role="option" aria-selected={lit} tabIndex={lit ? 0 : -1} data-testid={`new-robot-pick-${f.path}`} data-tip={f.path} onClick={() => pick(f.path)}><bdi>{shortPath(f.path)}</bdi>{f.remote && <span className="new-folder-clone"> will clone (first time)</span>}</button>;
+                  return <button key={f.path} className="list-row sm mono" role="option" aria-selected={lit} tabIndex={lit ? 0 : -1} data-testid={`${prefix}-pick-${f.path}`} data-tip={f.path} onClick={() => pick(f.path)}><bdi>{shortPath(f.path)}</bdi>{f.remote && <span className="new-folder-clone"> will clone (first time)</span>}</button>;
                 })}
-                <button className="list-row sm new-folder-other" role="option" aria-selected={typing} tabIndex={typing ? 0 : -1} data-testid="new-robot-other" onClick={() => pick()}>Other folder…</button>
+                <button className="list-row sm new-folder-other" role="option" aria-selected={typing} tabIndex={typing ? 0 : -1} data-testid={`${prefix}-other`} onClick={() => pick()}>Other folder…</button>
               </div>
             )}
-            {refused && <div role="alert" data-testid="new-robot-refused"><Said line={refused} /></div>}
+            {refused && <div role="alert" data-testid={`${prefix}-refused`}><Said line={refused} /></div>}
           </div>
         )}
-        {!more && (
+        {!island && !more && (
           <button className="btn ghost" data-testid="new-robot-more" onClick={() => setMore(true)}>Add a note and links</button>
         )}
-        {more && (
+        {!island && more && (
           <>
             <textarea className="fld desc" placeholder="note" value={note} maxLength={ROBOT_NOTE_MAX} data-testid="new-robot-note"
               onChange={(e) => setNote(e.target.value)} />
@@ -241,7 +263,7 @@ function NamingDialog({ generation }: { generation: number }) {
           </>
         )}
         <div className="acts">
-          <button className="btn pri" data-testid="new-robot-create" disabled={busy || !!refused || (needs && listed !== undefined && !folder)}
+          <button className="btn pri" data-testid={`${prefix}-create`} disabled={busy || !!refused || (needs && listed !== undefined && !folder)}
             data-tip={needs && listed !== undefined && !folder ? `Choose a folder on ${where}` : refused ? `Choose another folder on ${where}` : undefined} onClick={() => void create()}>{busy && remote ? 'Cloning…' : 'Create'}</button>
           <button className="btn" onClick={close}>Cancel</button>
         </div>

@@ -248,6 +248,7 @@ test('makes an island by double-clicking the sea', async ({ page, svall }) => {
   const before = Object.keys((await svall.api.call('state.get', {})).islands).length;
   const sea = (await page.locator('.map-sea').boundingBox())!;
   await page.mouse.dblclick(sea.x + 40, sea.y + sea.height - 40);
+  await page.getByTestId('new-island-name').press('Enter');
   await expect.poll(async () => Object.keys((await svall.api.call('state.get', {})).islands).length).toBe(before + 1);
   await expect(page.getByTestId('side-island-card')).toBeVisible();
 });
@@ -260,10 +261,28 @@ test('makes an island from the mission control row and from the sidebar', async 
 
   const before = await count();
   await page.getByTestId('home-new-island').click();
+  await expect(page.getByTestId('new-island-name')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('new-island')).toHaveCount(0);
+  expect(await count()).toBe(before);
+  await page.getByTestId('home-new-island').click();
+  await page.getByTestId('new-island-create').click();
   await expect.poll(count).toBe(before + 1);
   await expect(page.getByTestId('side-island-card')).toBeVisible();
 
   await page.getByTestId('sidebar-new-island').click();
+  const name = svall.uniq('picked');
+  await page.getByTestId('new-island-name').fill(name);
+  await page.getByTestId('new-island-at').click();
+  await page.getByTestId('new-island-other').click();
+  await page.getByTestId('new-island-folder').fill('relative/path');
+  await page.getByTestId('new-island-create').click();
+  await expect(page.getByTestId('new-island-refused')).toContainText('absolute path');
+  expect(await count()).toBe(before + 1);
+  await page.getByTestId('new-island-folder').fill('/tmp');
+  await page.getByTestId('new-island-create').click();
+  await expect(page.getByTestId('side-island-name')).toHaveValue(name);
+  await expect(page.getByTestId('side-island-folder')).toHaveValue('/tmp');
   await expect.poll(count).toBe(before + 2);
 });
 

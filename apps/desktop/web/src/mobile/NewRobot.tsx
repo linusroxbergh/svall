@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react';
 import { createRobot } from '../actions.js';
 import { useApp } from '../hooks.js';
+import { shortPath } from '../paths.js';
 import { machineName } from '../placement.js';
 import { islandCwd, startCwds, startOf } from '../selectors.js';
 import { phone } from './boot.js';
@@ -11,9 +12,16 @@ export function NewRobot({ islandId, onClose, onCreated }: { islandId: string; o
   const fleet = useApp((s) => s.fleet);
   const via = useApp((s) => s.via);
   const island = fleet.islands[islandId];
-  const choices = cwdChoices(fleet, islandId, via?.machine);
+  const machine = via ? undefined : island?.machine;
+  const found = cwdChoices(fleet, islandId, via?.machine ?? machine);
+  // a preferred worker with no known folder takes the fleet's default, as + does
+  const choices = machine && !found.length ? [{ path: fleet.defaultCwd, label: shortPath(fleet.defaultCwd) }] : found;
   const [name, setName] = useState('');
-  const [cwd, setCwd] = useState(() => (via ? choices[0]?.path ?? '' : islandCwd(fleet, islandId)));
+  const [cwd, setCwd] = useState(() => {
+    if (via || machine) return choices[0]?.path ?? '';
+    const start = islandCwd(fleet, islandId);
+    return choices.some((c) => c.path === start) ? start : fleet.defaultCwd;
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -21,7 +29,10 @@ export function NewRobot({ islandId, onClose, onCreated }: { islandId: string; o
     if (busy) return;
     setBusy(true);
     try {
-      const c = await createRobot(phone.api(), { islandId, cwd, ...(name.trim() ? { name: name.trim() } : {}), ...startOf(fleet, islandId) }, fleet.islands[islandId]?.kind === 'home' ? [] : startCwds(fleet, islandId));
+      const fallbacks = via || machine || island?.kind === 'home' ? [] : startCwds(fleet, islandId);
+      const c = await createRobot(phone.api(), {
+        islandId, cwd, ...(machine && { machine }), ...(name.trim() && { name: name.trim() }), ...startOf(fleet, islandId),
+      }, fallbacks);
       onCreated(c.id);
     } catch (e) {
       setError((e as Error).message);
@@ -33,6 +44,7 @@ export function NewRobot({ islandId, onClose, onCreated }: { islandId: string; o
     <Sheet title={`New robot on ${island?.name ?? 'island'}`} onClose={onClose}>
       <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <input value={name} placeholder="name (optional)" aria-label="Name" enterKeyHint="done" autoCapitalize="off" onChange={(e) => setName(e.target.value)} />
+        {machine && <p className="sheet-note">Runs on {machineName(fleet, machine)}</p>}
         <div className="choices" role="radiogroup" aria-label="Directory">
           {choices.map((c) => (
             <label key={c.path} className="choice">

@@ -41,6 +41,12 @@ describe('relabelHome', () => {
     expect(robots.placed.placement).toEqual({ generation: 3 });
   });
 
+  it('leaves an island that preferred the new home naming no machine, and one that prefers another worker as it was', () => {
+    const other = MachineId.parse('77777777-8888-4999-8aaa-bbbbbbbbbbbb');
+    const s = { ...fleet(), islands: { a: { machine: STUDIO }, b: { machine: other }, c: {} } } as unknown as FleetState;
+    expect(relabelHome(s, out).islands).toEqual({ a: {}, b: { machine: other }, c: {} });
+  });
+
   it('takes the new home out of its own machines, and lists the old one as out of reach', () => {
     const { machines } = relabelHome(fleet(), out);
     expect(Object.keys(machines ?? {})).toEqual([MAC]);

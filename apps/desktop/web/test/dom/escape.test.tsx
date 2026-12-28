@@ -6,7 +6,7 @@ import { bridge, call, freshStore, store } from './harness.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
-const { NewRobot } = await import('../../src/NewRobot.js');
+const { CreationDialog } = await import('../../src/CreationDialog.js');
 const { MissionPrompt } = await import('../../src/MissionPrompt.js');
 const { ConfirmClose, ConfirmSleep, ConfirmDeleteIsland } = await import('../../src/Confirm.js');
 const { Sidebar } = await import('../../src/Sidebar.js');
@@ -21,7 +21,7 @@ afterEach(() => off());
 
 test('the new-robot dialog takes a note no longer than the fleet does', () => {
   store.getState().setNamingRobot(true);
-  render(<NewRobot />);
+  render(<CreationDialog />);
   fireEvent.click(screen.getByTestId('new-robot-more'));
   expect((screen.getByTestId('new-robot-note') as HTMLTextAreaElement).maxLength).toBe(ROBOT_NOTE_MAX);
 });
@@ -29,7 +29,7 @@ test('the new-robot dialog takes a note no longer than the fleet does', () => {
 test('Esc in the new-robot dialog closes the dialog and leaves the map card open', () => {
   store.getState().focus('c0');
   store.getState().setNamingRobot(true);
-  render(<NewRobot />);
+  render(<CreationDialog />);
   fireEvent.keyDown(screen.getByTestId('new-robot-name'), { key: 'Escape' });
   expect(store.getState().namingRobot).toBe(false);
   expect(store.getState().card).toBe('c0');
@@ -67,7 +67,7 @@ test('Esc in the mission prompt closes it and leaves the board side card open', 
 });
 
 test.each([
-  ['new-robot-close', () => store.getState().setNamingRobot(true), <NewRobot />, () => store.getState().namingRobot],
+  ['new-robot-close', () => store.getState().setNamingRobot(true), <CreationDialog />, () => store.getState().namingRobot],
   ['mission-prompt-close', () => store.getState().setMissionPrompt(true), <MissionPrompt />, () => store.getState().missionPrompt],
   ['confirm-close-close', () => store.getState().setClosingRobot('c0'), <ConfirmClose />, () => store.getState().closingRobot],
   ['confirm-sleep-close', () => store.getState().setSleepingRobot('c0'), <ConfirmSleep />, () => store.getState().sleepingRobot],

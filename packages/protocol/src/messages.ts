@@ -221,7 +221,7 @@ export type FleetEntry = z.infer<typeof FleetEntry>;
 export const methods = {
   'state.get': { params: z.object({}), result: FleetState },
   'island.create': {
-    params: z.object({ name: z.string(), position: Cell.optional(), size: NewSize.optional(), seed: z.number().int().optional(), description: z.string().optional(), context: z.array(ContextItem).optional(), instructions: Instructions.optional() }),
+    params: z.object({ name: z.string(), folder: z.string().optional(), machine: MachineId.optional(), position: Cell.optional(), size: NewSize.optional(), seed: z.number().int().optional(), description: z.string().optional(), context: z.array(ContextItem).optional(), instructions: Instructions.optional() }),
     result: Island,
   },
   'island.update': {

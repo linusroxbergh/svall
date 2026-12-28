@@ -117,7 +117,7 @@ function place(side: Side, b: Box | undefined, w: number, h: number, vw: number,
 
 export function Tour() {
   const [step, setStep] = useState(readStep);
-  const ready = useApp((s) => s.loaded && s.view === 'map' && !s.settingsOpen && !s.fleet.scribeAsk && !s.namingRobot && !s.fleetPicker);
+  const ready = useApp((s) => s.loaded && s.view === 'map' && !s.settingsOpen && !s.fleet.scribeAsk && !s.namingRobot && !s.namingIsland && !s.fleetPicker);
   const first = useApp((s) => firstRobot(s)?.id);
   const islandId = useApp((s) => firstRobot(s)?.islandId);
   const cwd = useApp((s) => shortPath(firstRobot(s)?.cwd ?? s.fleet.defaultCwd ?? '~'));
