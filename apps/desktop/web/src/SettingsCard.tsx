@@ -14,6 +14,7 @@ import { MachineActions } from './HostSetup.js';
 import { Close, Copy, Minus, Plus } from './icons.js';
 import { Group, Info } from './Info.js';
 import { Keybindings } from './Keybindings.js';
+import { LeaderOptions } from './Leadership.js';
 import { MachineLimits } from './Limits.js';
 import { chordLabel, chordsOf, keyLabel, keyTip } from './keys.js';
 import { MobilePanel, MobileSwitch, PhoneAway, PhoneProblem, useMobileSwitch, usePhoneAway } from './PhonePanel.js';
@@ -663,7 +664,8 @@ function Browser() {
 
 const PANES = [
   ['machine', 'This machine', Machine], ['browser', 'Browser', Browser], ['keyboard', 'Keyboard', Keybindings],
-  ['notifications', 'Notifications', Notifications], ['phone', 'Phone', Phone], ['fleet', 'The fleet', Scribe], ['machines', 'Machines', Machines], ['setup', 'Agent setup', AgentSetup],
+  ['notifications', 'Notifications', Notifications], ['phone', 'Phone', Phone], ['fleet', 'The fleet', Scribe],
+  ['leaders', 'Leaders', LeaderOptions], ['machines', 'Machines', Machines], ['setup', 'Agent setup', AgentSetup],
   ['updates', 'Updates', Update],
 ] as const;
 

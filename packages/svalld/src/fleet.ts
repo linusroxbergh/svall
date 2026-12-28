@@ -102,14 +102,11 @@ type LiveRobot = Robot & { tmux: NonNullable<Robot['tmux']> };
 // a revive onto a window still alive sends its prompt as any send goes, which a draft there can hold
 type Revived = Robot & { delivery?: Delivery };
 
-const UNAGREED = 'The user has not agreed to leaders yet. Enable Leader in the app or run svall robot leadership --agree outside a robot.';
-
-/** Refuses a leader nobody agreed to, one a robot may not start, and a robot past the leaders' cap; answers whether a leader is behind this one. */
+/** Check who can start a leader and enforce the shared cap. Return whether this start counts toward it. */
 function checkDelegation(d: FleetState, p: Pick<NewRobot, 'islandId' | 'leader' | 'startedBy'>, pending = 0): boolean {
   const l = leadershipOf(d);
   const by = p.startedBy !== undefined && Object.hasOwn(d.robots, p.startedBy) ? d.robots[p.startedBy] : undefined;
   if (p.startedBy !== undefined && !by) throw new NotFound(`no robot ${p.startedBy}`);
-  if (p.leader && !l.agreed) throw new Invalid(UNAGREED);
   if (p.leader && by && !(by.leader && l.subleaders)) {
     throw new Invalid(by.leader ? 'Leaders may not start leaders. The user can allow this in Leader settings.' : 'Only the user or a leader with permission can start a leader.');
   }
@@ -866,7 +863,6 @@ export class Fleet extends EventEmitter<Events> {
     const current = this.robot(id);
     if (patch.islandId) this.island(patch.islandId);
     if (patch.agentProfile) this.checkAgentProfile(patch.agentProfile);
-    if (patch.leader && !leadershipOf(this.deps.store.state).agreed) throw new Invalid(UNAGREED);
     // names resolve without regard to case, so a twin would leave both robots unreachable by name
     const clash = patch.name !== undefined && Object.values(this.deps.store.state.robots)
       .find((c) => c.id !== id && c.name.toLowerCase() === patch.name!.toLowerCase());
@@ -1505,7 +1501,7 @@ export class Fleet extends EventEmitter<Events> {
       const c = this.robot(id) && d.robots[id];
       const owed = c.report && (c.report.to !== from || c.report.prompt) && Object.hasOwn(d.robots, c.report.to) ? d.robots[c.report.to] : undefined;
       if (report && owed) throw new Invalid(`${c.name} owes ${owed.id === from ? 'you' : owed.name} a report; send without --report, or once it is done`);
-      if (report) c.report = { to: from, tagged: true, says: head, ...(after && { after }) };
+      if (report) c.report = { to: from, tagged: true, sender: robotSender(message), says: head, ...(after && { after }) };
       if (!holdRelayed(c) && !c.handover) return;
       const held = (c.inbox ?? []).filter((m) => robotSender(m.text));
       const bytes = Buffer.byteLength(message);
@@ -1520,10 +1516,11 @@ export class Fleet extends EventEmitter<Events> {
     const here = !this.deps.remote?.placedAt(id);
     let delivery: Delivery;
     try {
+      // A worker on an older release may not recognize a name-only header. Still require an agent.
       delivery = await this.run(id, message, true, undefined, (ok) => {
         if (!ok && report) unowe();
         else this.deps.store.update((d) => { const r = d.robots[id]?.report; if (r?.queued && r.says === head) delete r.queued; });
-      });
+      }, true);
     } catch (e) {
       if (report) unowe();
       throw e;
@@ -1544,10 +1541,10 @@ export class Fleet extends EventEmitter<Events> {
     // kept for the next start, which a revive now would refuse
     if (this.stopped) throw new ApiError('stopping', 'the fleet is stopping');
     this.still(id);
-    const far = this.deps.remote?.forward(id, 'robot.run', { id, text, enter: true });
+    const far = this.deps.remote?.forward(id, 'robot.run', { id, text, enter: true, agentOnly: true });
     if (far) { await far; return 'sent'; }
     return new Promise((resolve, reject) => {
-      this.prompts.run(id, text, true, undefined, (ok) => resolve(ok ? 'sent' : 'retry'))
+      this.prompts.run(id, text, true, undefined, (ok) => resolve(ok ? 'sent' : 'retry'), true)
         .then((d) => { if (d === 'delivered') resolve('sent'); }, reject);
     });
   }

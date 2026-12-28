@@ -344,7 +344,7 @@ and `input` are ignored.
     svall robot read <id> --transcript --detail tools --chars 20000
     svall robot read <id> --last-user              # latest user-side request, even outside the window
     svall robot read <id> --last                   # its agent's final answer, in full
-    svall robot send <id> "<text>"                 # from inside a robot: a message it can answer
+    svall robot send "<name>" "<text>"             # from inside a robot, by name or id
     svall robot new ... --run "<prompt>" --report  # from inside a robot: it hears when that one is done, blocked or stops
     svall robot workers [id]                      # direct workers and robots reporting to the caller or id
     svall robot leadership                        # preview Leader instructions and limits
@@ -366,9 +366,10 @@ and `input` are ignored.
   Settings lets you
   adjust or disable the first terminal's once-per-session context reminder
   (60% by default). A reminder never schedules a handover.
-- Choose Leader when creating a robot or use `svall robot update <id> --leader`.
-  A crown marks leaders. Confirm once per fleet to let them start and archive
-  workers they manage. In Settings you can preview the instructions, turn off
+- Robots start without the Leader role by default. Select Leader in the app or
+  use `--leader` with `svall robot new` or `svall robot update <id>`.
+  A crown marks leaders. They can start workers and archive their own workers
+  without asking each time. In Settings → Leaders you can preview instructions, turn off
   the built-in text, add your own and allow leaders to start other leaders.
   Leaders and their workers share a limit of eight unarchived robots they
   start per island by default. Merges, releases and deployments still require

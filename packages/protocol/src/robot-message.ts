@@ -1,3 +1,4 @@
+import { shq } from './shell.js';
 import type { Agent, FleetState, Robot } from './state.js';
 
 // a control byte would reach the agent as a key typed past the paste's end, as Esc [201~ ends a bracketed paste
@@ -6,24 +7,46 @@ const CONTROL = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
 const NAME_MAX = 200;
 const oneLine = (s: string, max = Infinity) => s.replace(/\s+/g, ' ').replace(CONTROL, '').slice(0, max);
 
+// Names are unique across the fleet. Keep the id when the displayed name would change,
+// look like an option or an id, or make the header exceed robot.send's 1024-character allowance.
+export function robotNameArg(name: string): string | undefined {
+  if (!name.trim() || name !== oneLine(name, NAME_MAX) || /^(?:-|c_[a-z0-9]{6}$)/.test(name)) return;
+  if (name.includes('; reply with svall robot send ')) return;
+  const word = shq(name);
+  return name.length + word.length + 64 <= 1024 ? word : undefined;
+}
+
 /** `text` as robot `from`'s message, after a line naming the sender and how to answer it. */
-export const robotMessage = (from: { name: string; id: string }, text: string): string =>
-  `[from robot ${oneLine(from.name, NAME_MAX)} (${from.id}); reply with svall robot send ${from.id}]\n${text.replace(/\r\n?/g, '\n').replace(CONTROL, '')}`;
+export function robotMessage(from: { name: string; id: string }, text: string): string {
+  const target = robotNameArg(from.name) ?? from.id;
+  const sender = target === from.id ? `${oneLine(from.name, NAME_MAX)} (${from.id})` : from.name;
+  return `[from robot ${sender}; reply with svall robot send ${target}]\n${text.replace(/\r\n?/g, '\n').replace(CONTROL, '')}`;
+}
 
 // Claude Code keeps a paste it shows collapsed inside <pasted_content id="…">
 const WRAPPED = String.raw`^\s*(?:<pasted_content id="[^"]*">\n)?`;
-// the header on the prompt's first line
-const HEADER = new RegExp(String.raw`${WRAPPED}\[from robot [^\n]* \((c_[a-z0-9]{6})\); reply with svall robot send \1\](?:\n|$)`);
-const NOTICE = new RegExp(String.raw`${WRAPPED}\[svall\] [^\n]* \(c_[a-z0-9]{6}\) `);
+const HEADER = new RegExp(String.raw`${WRAPPED}\[from robot ([^\n]{1,${NAME_MAX}}); reply with svall robot send ('[^\n]*')\](?:\n|$)`);
+const BY_ID = new RegExp(String.raw`${WRAPPED}\[from robot ([^\n]*) \((c_[a-z0-9]{6})\); reply with svall robot send \2\](?:\n|$)`);
+const NOTICE = new RegExp(String.raw`${WRAPPED}\[svall\] (?:robot "(?:[^"\\\n]|\\.)*"|[^\n]* \(c_[a-z0-9]{6}\)) `);
 
-/** The id of the robot whose message `prompt` is, as an agent's transcript holds it; undefined for anyone else's. */
-export const robotSender = (prompt: string): string | undefined => HEADER.exec(prompt)?.[1];
+/** Read the first line only, including the id-based format in older transcripts and inboxes. */
+export function parseRobotMessage(prompt: string) {
+  const named = HEADER.exec(prompt);
+  if (named && robotNameArg(named[1]) === named[2])
+    return { name: named[1], ref: named[1], body: prompt.slice(named[0].length) };
+  const old = BY_ID.exec(prompt);
+  if (old) return { name: old[1] || old[2], ref: old[2], body: prompt.slice(old[0].length) };
+}
+
+/** The sender as addressed in the message, which may have since been renamed. */
+export const robotSender = (prompt: string): string | undefined => parseRobotMessage(prompt)?.ref;
 
 /** svalld's line about robot `c`, one line whatever `rest` holds. */
-export const robotNotice = (c: { name: string; id: string }, rest: string): string => `[svall] ${oneLine(c.name, NAME_MAX)} (${c.id}) ${oneLine(rest)}`;
+export const robotNotice = (c: { name: string; id: string }, rest: string): string =>
+  `[svall] robot ${JSON.stringify(oneLine(c.name, NAME_MAX) || c.id)} ${oneLine(rest)}`;
 
 /** Whether a robot or svalld typed `prompt`, rather than the user. */
-export const isRobotSaid = (prompt: string): boolean => HEADER.test(prompt) || NOTICE.test(prompt);
+export const isRobotSaid = (prompt: string): boolean => !!robotSender(prompt) || NOTICE.test(prompt);
 
 /** The robot messages one robot takes with no prompt of the user's between them, past which the next waits on the user. */
 export const RELAY_LIMIT = 200;
@@ -45,7 +68,10 @@ export const reportBegan = (c: Robot): boolean => {
   const p = c.agent?.lastPrompt;
   if (!r || !p) return false;
   if (r.prompt) return (p.id === r.prompt && saysIn(r, p.text)) || isRobotSaid(p.text);
-  return saysIn(r, p.text) && p.id !== r.after && (!r.tagged || robotSender(p.text) === r.to);
+  if (p.id === r.after) return false;
+  if (!r.tagged) return saysIn(r, p.text);
+  const message = parseRobotMessage(p.text);
+  return !!message && message.ref === (r.sender ?? r.to) && saysIn(r, message.body);
 };
 
 /** The robot a report on `c`'s request goes to, while it is owed and that robot has an agent, live or dormant, to take it. */

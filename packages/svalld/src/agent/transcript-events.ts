@@ -2,7 +2,7 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { robotSender, type AgentKind } from '@svall/protocol';
+import { parseRobotMessage, type AgentKind } from '@svall/protocol';
 import { userSaid } from '../fleet/relay.js';
 import { redact } from '../retro/redact.js';
 import { answered, submitted } from './claude-transcript.js';
@@ -34,8 +34,8 @@ export type Entry = {
 export type RecordEvents = { at?: string; promptId?: string; entries: Entry[] };
 
 export function input(text: string): Entry {
-  const from = robotSender(text);
-  if (from) return { role: 'ROBOT', label: from, body: text.slice(text.indexOf('\n') + 1).replace(/^\[from robot [^\n]*\]\n/, '') };
+  const from = parseRobotMessage(text);
+  if (from) return { role: 'ROBOT', label: from.name, body: from.body };
   if (!userSaid(text) || /^(?:<task-notification>|<system-reminder>|<local-command-|<bash-(?:stdout|stderr|input)>|This session is being continued|Base directory for this skill: |\[Request interrupted by user)/.test(text))
     return { role: 'NOTICE', body: text };
   return { role: 'USER', body: text };

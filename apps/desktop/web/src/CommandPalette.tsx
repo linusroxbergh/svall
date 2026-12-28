@@ -19,6 +19,7 @@ const commandsOf = (b: Bindings): Command[] => [
   })),
   { label: 'Open archive', run: () => app.store.getState().toggleArchive(true) },
   { label: 'New fleet', run: () => openFleetPicker(app.store, 'new') },
+  { label: 'Leader settings', run: () => app.store.getState().toggleSettings(true, 'leaders') },
   { label: 'Keyboard shortcuts', run: () => app.store.getState().toggleSettings(true, 'keyboard') },
   { label: 'Send feedback', run: () => app.store.getState().toggleFeedback(true) },
 ];

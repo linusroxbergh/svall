@@ -56,7 +56,7 @@ runIf('Fleet prompts', () => {
     const lead = await fleet.createRobot({ islandId: island, cwd: '/tmp', name: 'lead' });
     const c = await fleet.createRobot({ islandId: island, cwd: '/tmp' });
     const message = fleet.message(c.id, lead.id, 'hi\nrm -rf build');
-    expect(message).toBe(`[from robot lead (${lead.id}); reply with svall robot send ${lead.id}]\nhi\nrm -rf build`);
+    expect(message).toBe(`[from robot lead; reply with svall robot send 'lead']\nhi\nrm -rf build`);
     expect(() => fleet.message(c.id, c.id, 'hi')).toThrow('a robot cannot message itself');
     const typed = vi.spyOn(tmux, 'sendLine');
     await expect(fleet.run(c.id, message, true)).rejects.toThrow(`${c.name} runs no agent; svall robot run types into its terminal`);
@@ -262,7 +262,7 @@ runIf('Fleet prompts', () => {
       await hook({ name: 'Stop' });
       expect(await fleet.send(c.id, lead.id, 'review it', true)).toBe('delivered');
       expect(typed).toEqual([robotMessage(lead, 'review it')]);
-      expect(store.state.robots[c.id].report).toEqual({ to: lead.id, tagged: true, says: 'review it', after: 'u1' });
+      expect(store.state.robots[c.id].report).toEqual({ to: lead.id, tagged: true, sender: 'lead', says: 'review it', after: 'u1' });
       expect(store.state.robots[c.id].relayed).toEqual({ n: 1, user: 'u1' });
       store.update((d) => { d.robots[c.id].relayed = { n: RELAY_LIMIT, user: 'u1' }; });
       expect(await fleet.send(c.id, lead.id, 'and again')).toBe('held');
@@ -279,7 +279,7 @@ runIf('Fleet prompts', () => {
       await fleet.answerPrompt(c.id, 'deny', 'h2');
       expect([store.state.robots[c.id].relayed, store.state.robots[c.id].inbox, store.state.robots[c.id].report]).toEqual([{ n: RELAY_LIMIT, user: 'u1' }, undefined, undefined]);
       // and tells their senders
-      expect(store.state.robots[lead.id].inbox).toEqual([{ from: c.id, text: `[svall] ${c.name} (${c.id}) did not take your message: the user dropped it` }]);
+      expect(store.state.robots[lead.id].inbox).toEqual([{ from: c.id, text: `[svall] robot "${c.name}" did not take your message: the user dropped it` }]);
       expect(await fleet.send(c.id, lead.id, 'once more')).toBe('held');
       // one report at a time, the sender's own too while it runs, and no more held for the user than HELD_MAX
       store.update((d) => { d.robots[c.id].report = { to: lead.id }; });
@@ -322,7 +322,7 @@ runIf('Fleet prompts', () => {
       await expect(fleet.send(c.id, other.id, 'mine too', true)).rejects.toThrow(`${c.name} owes lead a report`);
       shown();
       expect(await first).toBe('delivered');
-      expect(store.state.robots[c.id].report).toEqual({ to: lead.id, tagged: true, says: 'review it' });
+      expect(store.state.robots[c.id].report).toEqual({ to: lead.id, tagged: true, sender: 'lead', says: 'review it' });
     });
 
     it.each(['codex', 'opencode'] as const)('marks no prompt before a message to a working %s, which takes it into its turn', async (kind) => {
@@ -330,7 +330,7 @@ runIf('Fleet prompts', () => {
       const lead = await fleet.createRobot({ islandId: c.islandId, cwd: '/tmp', name: 'lead' });
       await hook({ name: 'UserPromptSubmit', prompt: { id: 'u1', text: 'mine' } });
       expect(await fleet.send(c.id, lead.id, 'review it', true)).toBe('delivered');
-      expect(store.state.robots[c.id].report).toEqual({ to: lead.id, tagged: true, says: 'review it' });
+      expect(store.state.robots[c.id].report).toEqual({ to: lead.id, tagged: true, sender: 'lead', says: 'review it' });
     });
 
     it('shows robot messages held for the user to a wait as blocked, and holds no more than 1 MiB of them', async () => {

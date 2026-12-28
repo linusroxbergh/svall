@@ -593,7 +593,7 @@ describe('the agent profile in the brief', () => {
 describe('the leader role in the brief', () => {
   const leader = robot({ leader: true });
   const profile = { name: 'architect', body: 'Consider the design.' };
-  const settings = { agreed: true, builtin: true, personal: 'Ask about scope.\n\nKeep this paragraph.', cap: 4, subleaders: true };
+  const settings = { builtin: true, personal: 'Ask about scope.\n\nKeep this paragraph.', cap: 4, subleaders: true };
   const brief = renderBrief(island(), leader, [], profile, true, undefined, undefined, settings);
 
   it('replaces conflicting generic rules only on the leading terminal', () => {

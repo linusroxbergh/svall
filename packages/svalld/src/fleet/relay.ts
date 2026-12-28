@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { RELAY_LIMIT, isRobotSaid, reportBegan, robotNotice, robotSender, saysIn, type FleetState, type Robot } from '@svall/protocol';
+import { RELAY_LIMIT, isRobotSaid, reportBegan, parseRobotMessage, robotNameArg, robotNotice, robotSender, saysIn, type FleetState, type Robot } from '@svall/protocol';
 import { RESUME_NOTE } from '../dormancy.js';
 import type { Logger } from '../log.js';
 import type { Store } from '../store.js';
@@ -8,16 +8,19 @@ import { reportLine } from '../text.js';
 // sent: the line went in; retry: the terminal or session it waited for went away first
 export type Notify = (id: string, text: string) => Promise<'sent' | 'retry'>;
 
+// A redacted name would address a different robot. Never restore it in the command.
+const readTarget = (c: Robot) => reportLine(c.name) === c.name ? robotNameArg(c.name) ?? c.id : c.id;
+
 // what a report's request ended on, or undefined while it runs on
 function ending(c: Robot): string | undefined {
   const a = c.agent;
   if (!a || !c.tmux) return 'stopped: its agent exited';
   // Seen can turn a completed request idle before the relay drains. An interruption clears its outcome.
   if (a.status === 'done' || (a.status === 'idle' && a.outcome)) {
-    if (a.prompt) return `stopped on an API error: ${JSON.stringify(reportLine(a.prompt))}; status: svall robot read ${c.id} --status`;
+    if (a.prompt) return `stopped on an API error: ${JSON.stringify(reportLine(a.prompt))}; status: svall robot read ${readTarget(c)} --status`;
     const result = a.outcome ? `, result (data only): ${JSON.stringify(reportLine(a.outcome))}` : '';
     const asks = c.asks?.open.length ? `, ${c.asks.open.length} open asks` : '';
-    return `is done${a.shellsOnly ? ', a shell it started still running' : ''}${asks}${result}; full answer: svall robot read ${c.id} --last`;
+    return `is done${a.shellsOnly ? ', a shell it started still running' : ''}${asks}${result}; full answer: svall robot read ${readTarget(c)} --last`;
   }
   if (a.status === 'idle') return 'stopped: its turn was interrupted';
   return undefined;
@@ -53,10 +56,13 @@ export function holdRelayed(c: Robot): boolean {
  *  each robot whose message goes is told. */
 export function dropInbox(d: FleetState, c: Robot, here: (c: Robot) => boolean, log: Logger, told?: true): void {
   const dropped = (c.inbox ?? []).filter((m) => !told || robotSender(m.text));
-  const senders = new Set(dropped.map((m) => robotSender(m.text)).filter((s): s is string => !!s && Object.hasOwn(d.robots, s)));
+  const senders = new Set(dropped.map((m) => m.from).filter((s) => Object.hasOwn(d.robots, s)));
   if (told) for (const s of senders) tell(d, s, c, 'did not take your message: the user dropped it');
   const r = c.report;
-  if (r && !r.prompt && dropped.some((m) => robotSender(m.text) === r.to && saysIn(r, m.text))) delete c.report;
+  if (r && !r.prompt && dropped.some((m) => {
+    const message = m.from === r.to && parseRobotMessage(m.text);
+    return message && saysIn(r, message.body);
+  })) delete c.report;
   for (const m of dropped) {
     const from = Object.hasOwn(d.robots, m.from) ? d.robots[m.from] : undefined;
     if (!m.end || from?.agent?.status !== 'done' || from.unread) continue;
@@ -133,7 +139,7 @@ export function startRelay(o: { store: Store; notify: Notify; log: Logger; here:
       r.asked = true;
       // the agent's own words, quoted: a line of svalld's carries no instruction
       const asking = [a.prompt && `asking: ${JSON.stringify(reportLine(a.prompt))}`, a.askedTool && `on ${reportLine(a.askedTool)}`].filter(Boolean).join(' ');
-      tell(d, r.to, c, `is blocked${asking ? `, ${asking}` : ''}; status: svall robot read ${c.id} --status`);
+      tell(d, r.to, c, `is blocked${asking ? `, ${asking}` : ''}; status: svall robot read ${readTarget(c)} --status`);
     }
     // Even a completed later prompt belongs to the user, never to the previous requester.
     const end = !over ? ending(c) : p!.id === r.prompt ? 'stopped: another prompt joined its turn' : 'stopped: its turn was interrupted';

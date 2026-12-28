@@ -274,10 +274,12 @@ export const Robot = TerminalSlot.extend({
   // the robot that ran `svall robot new` for it
   startedBy: z.string().optional(),
   // a report owed to robot `to` on the request whose text begins as `says`, the first after prompt `after`, robot `to`'s
-  // message when tagged; queued, its message waits in svalld's memory to go in; prompt, the one that began it; asked, the
+  // message when tagged. The header's sender is saved at send time in case of a rename. Older headers used the id in `to`.
+  // queued, its message waits in svalld's memory to go in; prompt, the one that began it; asked, the
   // robot's blocked spell is reported; resumed, a quit cut the request short and the resume's note carries it on
   report: z.object({
-    to: z.string(), after: z.string().optional(), tagged: z.literal(true).optional(), says: z.string().optional(), queued: z.literal(true).optional(),
+    to: z.string(), after: z.string().optional(), tagged: z.literal(true).optional(), sender: z.string().optional(),
+    says: z.string().optional(), queued: z.literal(true).optional(),
     prompt: z.string().optional(), asked: z.literal(true).optional(), resumed: z.literal(true).optional(), handoverAt: z.number().optional(),
   }).optional(),
   // lines owed to this robot, oldest first, which svalld types in as its prompt line frees; end, a line that closes a report
@@ -319,7 +321,8 @@ export const Archived = Robot.pick({ id: true, name: true, figure: true, portrai
 });
 export type Archived = z.infer<typeof Archived>;
 
-// agreed, the user's one-time yes to leaders; builtinOff, leaders get no built-in instructions; personal, the user's own for them;
+// Older clients still read and write agreed. The role itself is now enough to enable leadership.
+// builtinOff, leaders get no built-in instructions; personal, the user's own for them;
 // subleaders, a leader may start another; cap, the most delegated robots an island takes
 export const Leadership = z.object({
   agreed: z.literal(true).optional(), builtinOff: z.literal(true).optional(), personal: z.string().optional(),

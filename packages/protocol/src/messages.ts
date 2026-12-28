@@ -266,7 +266,7 @@ export const methods = {
     }),
     result: Robot,
   },
-  // what every leader of the fleet goes by; a field left out stays as it is, and an agreement is never taken back
+  // what every leader of the fleet goes by; a field left out stays as it is
   'robot.leadership.set': {
     params: z.object({
       agreed: z.literal(true).optional(), builtin: z.boolean().optional(), personal: Instructions.optional(),

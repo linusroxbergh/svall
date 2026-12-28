@@ -28,7 +28,7 @@ export function robotCommands(connect: () => Promise<Client>, json: () => boolea
     .option('--command <cmd>').option('--cell <x,y>')
     .option('--run <text>', 'type text and Enter once the agent has started; starts the main agent unless --agent or --command says otherwise; exits 2 when it could not be sent')
     .option('--agent-profile <name>', 'a role from the fleet\'s agent-profiles folder, e.g. reviewer')
-    .option('--leader', 'coordinate workers. The user agrees once per fleet. Only an opted-in leader can start another leader from a robot')
+    .option('--leader', 'let this robot start and archive its own workers. Only the user or a leader with permission can start a leader')
     .option('--report', `with --run, ${REPORT_HELP}`)
     .addHelpText('after', `
 Handing work to a new robot:
@@ -38,11 +38,11 @@ Handing work to a new robot:
   - Leaders and their workers can use --command "<agent> --model <name>" with the agent’s effort flags to choose a model and effort for the task. Otherwise the agent’s defaults apply.
   - Names: at most 24 characters, lower case: PR or ticket id, area, task, one or two words each: "#472 auth review", not "#472 deep review".
   - New island: svall island create "<name>" --description "<one line>".
-  - --report: svalld types "[svall] <name> (<id>) …" into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Keep workers available for likely follow-up. Leaders can use svall robot archive <id> for their inactive workers once no longer needed. Avoid destructive close.
+  - --report: svalld types '[svall] robot "<name>" …' into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Keep workers available for likely follow-up. Leaders can use svall robot archive <id> for their inactive workers once no longer needed. Avoid destructive close.
   - One overview: svall robot workers [id] lists direct workers and robots reporting to you.
   - Read once when you need context: svall robot read <id> --status for state or --transcript for recent messages.
   - Check execution with --transcript --detail tools or full. Find its cwd and branch in svall status --json.
-  - Message it, or any robot: svall robot send <id> "<text>" [--report]; it answers the same way. Its final message in full: svall robot read <id> --last.
+  - Message it, or any robot: svall robot send "<name>" "<text>" [--report]; it answers the same way. Its final message in full: svall robot read "<name>" --last.
   - Write ids out: a command holding $SVALL_ROBOT_ID asks the user for permission.`)
     .action(run('new'));
 
@@ -60,10 +60,10 @@ Handing work to a new robot:
     .addHelpText('after', '\nPut -- before text that contains flags, e.g. svall robot run <id> -- use --json.')
     .action(run('run'));
 
-  cmd.command('send <id> <text...>').description('message a robot as this one, which can answer the same way; prints delivered, queued or held, exits 2 when refused')
+  cmd.command('send <to> <text...>').description('message a robot as this one, which can answer the same way; prints delivered, queued or held, exits 2 when refused')
     .option('--report', REPORT_HELP)
     .allowUnknownOption()
-    .addHelpText('after', '\nPut -- before text that contains flags, e.g. svall robot send <id> -- use --report.')
+    .addHelpText('after', '\nUse the robot name or id for <to>.\nPut -- before text that contains flags, e.g. svall robot send "<name>" -- use --report.')
     .action(run('send'));
 
   cmd.command('read <id>').description("read a robot's screen, status, conversation or last answer")
@@ -90,7 +90,7 @@ Keep --after fixed when paging a range. Full includes recorded commands and resu
     .action(run('wait'));
 
   cmd.command('leadership').description('preview fleet Leader instructions and delegation limits')
-    .option('--agree', 'allow autonomous worker creation and archiving for this fleet, without granting merge authority (user only)')
+    .addOption(new Option('--agree').hideHelp()) // accepted for older scripts, no longer needed
     .action(run('leadership'));
 
   contextOptions(cmd.command('update <id>').description("change a robot's name, note, island, context, instructions or agent profile")

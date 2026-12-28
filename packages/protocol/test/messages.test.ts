@@ -199,8 +199,8 @@ describe('robot.transcript', () => {
 });
 
 describe('protocol version', () => {
-  it('is 56', () => {
-    expect(PROTOCOL_VERSION).toBe(56);
+  it('is 57 so older clients cannot mistake named robot messages for user prompts', () => {
+    expect(PROTOCOL_VERSION).toBe(57);
   });
 
   it('was 55 without a separate scribe agent choice', () => {

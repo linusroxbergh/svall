@@ -172,10 +172,10 @@ describe('a worker serving its robots while the home is away', () => {
       d.robots.c_1.agent = { kind: 'claude', sessionId: 's', status: 'idle', lastActivityAt: 1 };
     });
     w.worker.tmux.screen = async () => pane('claude-empty');
-    const text = '[from robot lead (c_lead); reply with svall robot send c_lead]\nreview it';
+    const text = "[from robot lead; reply with svall robot send 'lead']\nreview it";
     expect(await call('robot.send', { id: 'c_1', from: 'c_lead', text: 'review it' })).toEqual({ id: 1, result: { delivery: 'delivered' } });
     expect(typed).toEqual([text]);
-    expect(mutations()).toMatchObject([{ method: 'robot.run', params: { id: 'c_1', text, enter: true }, delivery: 'delivered' }]);
+    expect(mutations()).toMatchObject([{ method: 'robot.run', params: { id: 'c_1', text, enter: true, agentOnly: true }, delivery: 'delivered' }]);
   });
 
   it('refuses a report while the home that keeps reports is away, and sends without one', async () => {
@@ -405,7 +405,7 @@ describe('a robot the home starts on a worker', () => {
   it('keeps a delegated slot when the home times out before the worker opens its window', async () => {
     const { w, clone, create, call, opened } = setup();
     await w.link();
-    await call('robot.leadership.set', { agreed: true, cap: 1 });
+    await call('robot.leadership.set', { cap: 1 });
     const lead = madeIn(await create({ leader: true, cwd: clone }));
     const start = () => onWorker(w, { cwd: clone, startedBy: lead.id });
     let release!: () => void;
@@ -438,10 +438,10 @@ describe('a robot the home starts on a worker', () => {
     expect(opened).toHaveLength(2);
   });
 
-  it('applies the first agreement before starting a remote leader, and counts its local delegations at home', async () => {
+  it('starts a remote leader and counts its local delegations at home', async () => {
     const { w, clone, create, call, opened } = setup();
     await w.link();
-    expect(await call('robot.leadership.set', { agreed: true, cap: 1 })).toMatchObject({ result: {} });
+    expect(await call('robot.leadership.set', { cap: 1 })).toMatchObject({ result: {} });
     const result = await create({ leader: true, cwd: clone });
     expect(result).toMatchObject({ result: { machine: W, leader: true } });
     const lead = madeIn(result);
