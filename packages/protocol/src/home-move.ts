@@ -132,6 +132,10 @@ export function relabelHome(state: FleetState, o: Relabel): FleetState {
       r.placement = { generation: r.placement?.generation ?? 0 };
     }
   }
+  for (const a of Object.values(next.archived ?? {})) {
+    if (a.machine === o.to) delete a.machine;
+    else a.machine ??= o.from;
+  }
   const machines = { ...next.machines };
   delete machines[o.to];
   machines[o.from] = { name: o.fromName, reachable: false, since: o.at, ...(o.fromHome && { home: o.fromHome }) };

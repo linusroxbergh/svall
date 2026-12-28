@@ -17,6 +17,7 @@ const commandsOf = (b: Bindings): Command[] => [
     key: keyLabel(id, b),
     run: () => void dispatchKey(ACTIONS[id].action, keyDeps()).catch((e: Error) => app.store.getState().showToast(e)),
   })),
+  { label: 'Open archive', run: () => app.store.getState().toggleArchive(true) },
   { label: 'New fleet', run: () => openFleetPicker(app.store, 'new') },
   { label: 'Keyboard shortcuts', run: () => app.store.getState().toggleSettings(true, 'keyboard') },
   { label: 'Send feedback', run: () => app.store.getState().toggleFeedback(true) },

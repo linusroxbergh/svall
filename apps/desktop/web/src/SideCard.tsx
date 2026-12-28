@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { ROBOT_NOTE_MAX, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
+import { ROBOT_NOTE_MAX, archiveProblem, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
 import { AgentProfilePick } from './AgentProfilePick.js';
 import { app, deps } from './boot.js';
 import { saveRobot, saveRobotContext, setStar } from './actions.js';
@@ -95,6 +95,7 @@ export function SideCard({ id }: { id: string }) {
   // a robot on a worker: its folder buttons act there or step aside, and it moves back here
   const placed = machineOf(fleet, c, via);
   const away = awayLine(fleet, c, via, home);
+  const archiveTip = away ?? archiveProblem(c);
   const cwd = placed ? `${placed}:${c.cwd}` : c.cwd;
   // one on a worker moves back from wherever on the map it stands
   const onHome = c.machine === undefined || c.machine === via?.home;
@@ -207,7 +208,9 @@ export function SideCard({ id }: { id: string }) {
             onClick={() => openFolder(app.bridge, c.cwd, robotMachine(c, { via, shell }))}>Finder</button>
         )}
         <ResourcesButton root={c.repo?.mainRoot ?? c.cwd} machine={c.machine} testid="side-resources" />
-        <button className="btn sm pri" data-testid="side-open" disabled={!!away} data-tip={away} onClick={() => app.store.getState().focus(id)}>Open terminal</button>
+        <button className={c.agent?.transcriptPath ? 'btn sm pri side-wide' : 'btn sm pri'} data-testid="side-open" disabled={!!away} data-tip={away} onClick={() => app.store.getState().focus(id)}>Open terminal</button>
+        {c.agent?.transcriptPath && <button className="btn sm" data-testid="side-archive" disabled={!!archiveTip} data-tip={archiveTip ?? 'Keep this conversation in the archive'} {...buttonTry(refuse)}
+          onClick={() => app.store.getState().setArchivingRobot(id)}>Archive robot</button>}
         <button className="btn sm dan" data-testid="side-close" data-tip="Deletes the robot and kills its terminal" {...buttonTry(refuse)}
           onClick={() => app.store.getState().setClosingRobot(id)}>Delete robot</button>
       </div>

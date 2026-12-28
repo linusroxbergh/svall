@@ -31,7 +31,7 @@ function Confirm({ id, testid, title, name, note, act, focusAct, onCancel, onCon
         <div className="modal-note" data-testid={`${testid}-note`}>{note}</div>
         <div className="acts">
           {/* a double click's second press must not answer the dialog its first opened */}
-          <button ref={go} className="btn dan" data-testid={`${testid}-${act.toLowerCase()}`}
+          <button ref={go} className={act === 'Archive' ? 'btn pri' : 'btn dan'} data-testid={`${testid}-${act.toLowerCase()}`}
             onClick={(e) => { if (e.detail < 2) { onCancel(); onConfirm(id); } }}>{act}</button>
           <button ref={keep} className="btn" data-testid={`${testid}-cancel`} onClick={onCancel}>Cancel</button>
         </div>
@@ -112,4 +112,23 @@ function DeleteColumn({ id }: { id: string }) {
       </div>
     </div>
   );
+}
+
+export function ConfirmArchive() {
+  const id = useApp(s => s.archivingRobot);
+  const name = useApp(s => id && s.fleet.robots[id]?.name);
+  const enabled = useApp(s => !s.fleet.scribeAsk && !s.fleet.scribeOff);
+  const cancel = () => app.store.getState().setArchivingRobot(undefined);
+  return <Confirm id={id} testid="confirm-archive" title="Archive robot" name={name} act="Archive"
+    note={<>This stops both terminals and takes the robot off its island and board. Its conversation and file paths stay in Archive. Files stay in the project.
+      {enabled && ' Scribe can draft a summary without changing your note.'}</>}
+    onCancel={cancel} onConfirm={(id) => {
+      if (app.store.getState().ide[id]?.dirty.length) {
+        app.store.getState().showToast('Save or discard your unsaved changes before archiving.');
+        return;
+      }
+      void app.api().call('robot.archive', { id }).then(() => {
+        app.store.getState().showToast(`Archived ${name}`, 'ok', { label: 'View archive', run: () => app.store.getState().toggleArchive(true) });
+      }, (e: Error) => app.store.getState().showToast(e));
+    }} />;
 }

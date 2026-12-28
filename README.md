@@ -19,6 +19,12 @@ waiting on you or done.
   terminals; its next start resumes the agents not idle past their limit, and
   opening a robot resumes any other, with `claude --resume`, `codex resume` or
   `opencode -s`.
+- Right-click an idle or finished robot and choose **Archive**. It leaves its
+  island and the board. Switch to **Archive** at the top of the sidebar to
+  search conversations, edit summaries and copy file paths. Files stay in
+  your project. With the scribe enabled, it drafts a summary for you.
+  Restore to the original island or choose another one. Opening the terminal
+  resumes the session on its original machine.
 - Give an island or robot instructions, links, files or folders, and
   agents leave notes for the next agent. Each session starts with a short brief
   of all of it, plus its repository, PR and ticket, and gets

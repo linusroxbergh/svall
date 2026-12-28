@@ -20,7 +20,7 @@ export function UtilityDock() {
   const loadOpen = useApp((s) => s.loadOpen);
   const feedbackOpen = useApp((s) => s.feedbackOpen);
   const settingsOpen = useApp((s) => s.settingsOpen);
-  const sidebarOpen = useApp((s) => s.sidebarOpen);
+  const sidebarOpen = useApp((s) => s.sidebarOpen || s.archiveOpen);
   const width = usePanelWidth('sidebar');
   const usageTab = useApp((s) => s.settings.usageTab);
   const bindings = useApp((s) => s.settings.bindings);

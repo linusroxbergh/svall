@@ -1134,7 +1134,7 @@ describe('a crash at each boundary of the adopt', () => {
         expect(stateOf(w.studio).machines?.[MAC]?.snapshot?.version).toBe(7);
         return true;
       });
-      expect(files).toBe(15);
+      expect(files).toBe(16);
     }, 120_000);
 
     it('at every file, on a worker going by an id of its own: the folder holds the fleet the asker marked for, so its ask reaches the status that restores it', async () => {
@@ -1146,7 +1146,7 @@ describe('a crash at each boundary of the adopt', () => {
         expect(fleet).toBe(FLEET);
         return true;
       });
-      expect(files).toBe(15);
+      expect(files).toBe(16);
     }, 120_000);
 
     it('at every file: a start alone restores it', async () => {
@@ -1159,7 +1159,7 @@ describe('a crash at each boundary of the adopt', () => {
         expect(fs.readFileSync(w.studio.paths.epoch, 'utf8')).toBe('e1\n');
         return true;
       });
-      expect(files).toBe(15);
+      expect(files).toBe(16);
     }, 120_000);
   });
 
@@ -1209,7 +1209,7 @@ describe('a crash at each boundary of the adopt', () => {
       expect(fs.readFileSync(w.studio.paths.phone, 'utf8')).toContain('serving');
       return true;
     });
-    expect(files).toBe(15);
+    expect(files).toBe(16);
   }, 120_000);
 
   it('a crash between two files replaced, up to the last, comes back with the worker\'s own', async () => {
@@ -1226,7 +1226,7 @@ describe('a crash at each boundary of the adopt', () => {
       expect(fs.readFileSync(w.studio.paths.phone, 'utf8')).toContain('serving');
       return true;
     });
-    expect(files).toBe(12);
+    expect(files).toBe(13);
   }, 120_000);
 });
 

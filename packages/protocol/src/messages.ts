@@ -9,6 +9,9 @@ import { AgentKind, AgentStatus, BrowserTab, Cell, Column, Robot, ContextItem, F
 import { WAIT_DEFAULT_MS, WAIT_MAX_MS } from './wire.js';
 
 const Id = z.object({ id: z.string() });
+const ArchiveId = Id.extend({ key: z.string().uuid() });
+export const ArchiveMessage = z.object({ role: z.enum(['USER', 'AGENT', 'ROBOT']), at: z.string(), text: z.string(), second: z.boolean().optional() });
+export type ArchiveMessage = z.infer<typeof ArchiveMessage>;
 const TermSize = z.object({ cols: z.number().int().min(2), rows: z.number().int().min(1) });
 // which of a robot's terminals a call means; absent, the main one
 export const Term = z.literal(2).optional();
@@ -28,7 +31,7 @@ const TranscriptRequest = z.union([
   z.strictObject({ ...TranscriptBase, view: z.literal('last-user') }),
   z.strictObject({
     ...TranscriptBase, view: z.literal('page').default('page'), detail: z.enum(['messages', 'tools', 'full']).default('messages'),
-    before: Cursor.optional(), after: Cursor.optional(), includeLatestUser: z.boolean().default(false),
+    archive: z.literal(true).optional(), before: Cursor.optional(), after: Cursor.optional(), includeLatestUser: z.boolean().default(false),
   }),
 ]);
 const TranscriptResult = z.union([
@@ -36,6 +39,7 @@ const TranscriptResult = z.union([
     text: z.string(), start: Cursor, end: Cursor, before: Cursor.nullable(),
     latestUser: z.string().nullable().optional(), latestUserMeta: LatestUserMeta.optional(),
     partial: z.literal(true).optional(), warnings: z.array(z.string()).optional(),
+    archive: z.object({ entries: z.array(ArchiveMessage), files: z.array(z.string()) }).optional(),
     fragment: z.object({ role: z.string(), at: z.string() }).optional(),
   }),
   z.strictObject({ text: z.string(), latestUserMeta: LatestUserMeta }),
@@ -270,7 +274,15 @@ export const methods = {
   'robot.place': { params: z.object({ id: z.string(), columnId: z.string() }), result: Robot },
   'robot.release': { params: Id, result: Robot },
   'robot.close': { params: Id, result: z.object({}) },
-  'robot.sleep': { params: Id, result: z.object({}) },
+  'robot.archive': { params: Id, result: z.object({}) },
+  'robot.archiveRead': {
+    params: ArchiveId.extend({ before: z.number().int().positive().optional(), query: z.string().max(256).optional() }),
+    result: z.object({ messages: z.array(ArchiveMessage), matching: z.literal(true).optional(), before: z.number().nullable(), files: z.array(z.string()), partial: z.boolean() }),
+  },
+  'robot.archiveSearch': { params: z.object({ query: z.string().max(256) }), result: z.array(z.string()) },
+  'robot.archiveEdit': { params: ArchiveId.extend({ summary: z.string().trim().min(1).max(1200) }), result: z.object({}) },
+  'robot.restore': { params: ArchiveId.extend({ islandId: z.string().optional(), recreate: z.boolean().optional() }), result: Robot },
+  'robot.sleep': { params: Id.extend({ archiving: z.literal(true).optional() }), result: z.object({}) },
   'robot.revive': { params: Id, result: Robot },
   // starts a dormant terminal's agent in a new session, its first prompt a summary of the one it could not resume
   'robot.fresh': { params: Id.extend({ term: Term }), result: Robot },

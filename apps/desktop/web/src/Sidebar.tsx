@@ -5,7 +5,8 @@ import { app, deps } from './boot.js';
 import type { DropTarget } from './drop.js';
 import { memoByValue, stop, useApp, usePanelWidth } from './hooks.js';
 import { robotMenu, islandMenu } from './menus.js';
-import { Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
+import { Glide } from './Glide.js';
+import { ArchiveBox, Isles, Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
 import { MachineLine, reviewText } from './indicators.js';
 import { buttonTry, useRefusal } from './frozen.js';
 import { machineOf, type Via } from './placement.js';
@@ -268,7 +269,8 @@ function FeedbackLink() {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ children }: { children?: React.ReactNode }) {
+  const archive = useApp((s) => s.archiveOpen);
   const fleet = useApp((s) => s.fleet);
   const via = useApp((s) => s.via);
   const active = useApp((s) => s.active);
@@ -302,28 +304,34 @@ export function Sidebar() {
   return (
     <aside className="sb" style={width} data-testid="sidebar" data-paused={!active}>
       <div className="sb-head">
-        islands
-        <button className="ib sb-add" data-testid="sidebar-new-island" onClick={() => newIsland(deps())}><Plus size="xs" />New island</button>
+        <div className="seg even" role="group" aria-label="Sidebar view">
+          <Glide at={archive ? 'archive' : 'islands'} />
+          <button aria-pressed={!archive} onClick={() => app.store.getState().toggleArchive(false)}><Isles />Islands</button>
+          <button aria-pressed={archive} data-testid="sidebar-archive" onClick={() => app.store.getState().toggleArchive(true)}><ArchiveBox />Archive</button>
+        </div>
+        <button className="ib sb-add" data-testid="sidebar-new-island" data-tip="New island" aria-label="New island" onClick={() => newIsland(deps())}><Plus /></button>
       </div>
-      <button className="sb-collapse" data-testid="sidebar-hide" data-tip="Hide the islands" aria-label="Hide the islands"
-        onClick={() => app.store.getState().toggleSidebar(false)}><Caret dir="left" /></button>
-      <div className="sb-list">
-        <Starred />
-        {islandsSorted(fleet).map((i) => {
-          const robots = robotsOf(fleet, i.id);
-          return (
-            <div key={i.id} className="sb-folder" data-testid={`sb-folder-${i.id}`} {...reorderZone(i)}
-              data-drop-reorder={islandHover?.id === i.id} data-drop-after={islandHover?.id === i.id && islandHover.after}>
-              <IslandRow i={i} robots={robots} editing={editing === i.id} setEditing={setEditing} dragging={dragIsland === i.id} setDragging={setDragging} />
-              {!i.collapsed && robots.length === 0 && <div className="sb-kids"><button className="sb-row list-row sb-robot-empty" data-testid={`sb-island-new-${i.id}`}
-                aria-label={`New robot on ${i.name}`} onClick={() => void newRobotOn(deps(), i.id)}><i className="sb-plus" aria-hidden="true"><Plus /></i>New robot</button></div>}
-              {!i.collapsed && robots.length > 0 && (
-                <div className="sb-kids">{robots.map((c) => <RobotRow key={c.id} c={c} machine={machineOf(fleet, c, via)} editing={editing === c.id} setEditing={setEditing} />)}</div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {archive ? children : <>
+        <button className="sb-collapse" data-testid="sidebar-hide" data-tip="Hide the islands" aria-label="Hide the islands"
+          onClick={() => app.store.getState().toggleSidebar(false)}><Caret dir="left" /></button>
+        <div className="sb-list">
+          <Starred />
+          {islandsSorted(fleet).map((i) => {
+            const robots = robotsOf(fleet, i.id);
+            return (
+              <div key={i.id} className="sb-folder" data-testid={`sb-folder-${i.id}`} {...reorderZone(i)}
+                data-drop-reorder={islandHover?.id === i.id} data-drop-after={islandHover?.id === i.id && islandHover.after}>
+                <IslandRow i={i} robots={robots} editing={editing === i.id} setEditing={setEditing} dragging={dragIsland === i.id} setDragging={setDragging} />
+                {!i.collapsed && robots.length === 0 && <div className="sb-kids"><button className="sb-row list-row sb-robot-empty" data-testid={`sb-island-new-${i.id}`}
+                  aria-label={`New robot on ${i.name}`} onClick={() => void newRobotOn(deps(), i.id)}><i className="sb-plus" aria-hidden="true"><Plus /></i>New robot</button></div>}
+                {!i.collapsed && robots.length > 0 && (
+                  <div className="sb-kids">{robots.map((c) => <RobotRow key={c.id} c={c} machine={machineOf(fleet, c, via)} editing={editing === c.id} setEditing={setEditing} />)}</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </>}
       <UpdateRow />
       <FeedbackLink />
     </aside>

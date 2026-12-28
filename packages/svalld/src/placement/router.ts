@@ -1,6 +1,7 @@
 import os from 'node:os';
 import { z } from 'zod';
 import { AGENT_LABEL, AGENT_UPDATE, AGENT_UPDATE_MS, AgentKind, ApiError, Column, ContextItem, farRootOf, methods, serverWait, MachineId, type MethodName, type Params, type ParsedParams, type ResourceSource, type Result, type Robot } from '@svall/protocol';
+import { available } from '../archive.js';
 import { loseSecond, markDormant } from '../dormancy.js';
 import type { Fleet } from '../fleet.js';
 import type { HomeLinks } from '../link/home.js';
@@ -122,6 +123,11 @@ export class Router {
     return this.o.links.call<Result<M>>(at, method, params, { timeoutMs: callMs(method, params), signal });
   }
 
+  // An archived robot has no active placement to route by. Only the home supplies these saved paths.
+  async archiveAvailable(machine: MachineId, files: string[]): Promise<boolean> {
+    return (await this.o.links?.call(machine, 'archive.available', { files })) === true;
+  }
+
   /** On the home: the scribe's pass over a placed robot's transcript, made on its machine; undefined when that machine made none. */
   async scribe(id: string, only?: Only, columns?: Column[], sweep?: true): Promise<FarPass | undefined> {
     const at = this.placedAt(id);
@@ -173,7 +179,7 @@ export class Router {
         if (!c.note.includes(note)) c.note = c.note ? `${c.note}\n${note}` : note;
       }
     });
-    const closed = inv.robots.filter((r) => !Object.hasOwn(this.o.store.state.robots, r.robotId));
+    const closed = inv.robots.filter((r) => !Object.hasOwn(this.o.store.state.robots, r.robotId) && !this.o.store.state.archived?.[r.robotId]);
     await Promise.all(closed.map(({ robotId: id }) => links.call(machine, 'robot.forget', { id })
       .catch((e: Error) => this.o.log.error(`${name}: ${id} was closed here and not forgotten there: ${e.message}`))));
   }
@@ -247,13 +253,14 @@ export function workerCalls(o: {
     return {};
   };
   return {
+    'archive.available': async (raw) => available(z.object({ files: z.array(z.string()).max(2) }).parse(raw).files),
     'robot.run': on('robot.run', async (p) => ({ delivery: await fleet.run(p.id, p.text, p.enter, p.term, undefined, p.agentOnly) })),
     'robot.read': on('robot.read', async (p) => ({ text: p.source === 'screen' ? await fleet.readScreen(p.id, p.lines, p.term) : p.source === 'last' ? fleet.readLast(p.id, p.term) : fleet.readTranscript(p.id, p.lines, p.term) })),
     'robot.wait': on('robot.wait', async (p) => ({ status: await fleet.waitFor(p.id, p.until, p.timeoutMs, undefined, p.term) })),
     'robot.revive': on('robot.revive', (p) => fleet.reviveRobot(p.id)),
     'robot.fresh': on('robot.fresh', (p) => fleet.startFresh(p.id, p.term)),
     'robot.second': on('robot.second', (p) => fleet.openSecond(p.id)),
-    'robot.sleep': on('robot.sleep', async (p) => { await fleet.sleepRobot(p.id); return {}; }),
+    'robot.sleep': on('robot.sleep', async (p) => { await fleet.sleepRobot(p.id, p.archiving); return {}; }),
     'robot.seen': on('robot.seen', async (p) => fleet.markSeen(p.id, p.term)),
     'robot.transcript': on('robot.transcript', async (p) => {
       const robot = o.store.state.robots[p.id];
