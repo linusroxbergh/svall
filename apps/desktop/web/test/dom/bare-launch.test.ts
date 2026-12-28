@@ -35,7 +35,7 @@ beforeEach(() => {
     setTimeout(() => fromShell({ type: 'connection', host: '127.0.0.1', port, token: 't' }), 0);
   } } } };
 });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); delete window.webkit; delete window.__svallBare; });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); delete window.webkit; delete window.__svallBare; delete window.__svallHome; localStorage.clear(); });
 
 test('a bare launch offers the fleets once there are two, and asks again after a list that failed or went unanswered', async () => {
   port = 47001;
@@ -112,6 +112,36 @@ test('a bare launch with one fleet offers nothing, and a launch that named one n
   Socket.all.at(-1)!.hello();
   await vi.advanceTimersByTimeAsync(0);
   expect(Socket.all.at(-1)!.sent.some((m) => m.method === 'fleets.list')).toBe(false);
+});
+
+test('opening private explicitly counts even closed fleets for the Dock without offering the picker', async () => {
+  port = 47001;
+  window.__svallHome = FLEET.home;
+  const handler = window.webkit!.messageHandlers!.svall!;
+  const post = handler.postMessage;
+  const flags: string[] = [];
+  handler.postMessage = (json) => {
+    const m = JSON.parse(json);
+    if (m.type === 'dock.flag') flags.push(m.initials);
+    post(json);
+  };
+  const { initApp } = await import('../../src/boot.js');
+  const { store } = initApp();
+  await vi.advanceTimersByTimeAsync(1);
+  const socket = Socket.all[0];
+  socket.hello();
+  await vi.advanceTimersByTimeAsync(0);
+  const work = { home: '/u/.svall-work', name: 'work', current: false, windowOpen: false };
+  socket.reply({ id: socket.asked('fleets.list'), result: { fleets: [FLEET, work] } });
+  await vi.advanceTimersByTimeAsync(1);
+  expect(flags.at(-1)).toBe('P');
+  expect(store.getState().fleetPicker).toBeUndefined();
+
+  // The page can reload before the daemon is back.
+  vi.resetModules();
+  flags.length = 0;
+  (await import('../../src/boot.js')).initApp();
+  expect(flags).toEqual(['P']);
 });
 
 test('the menu bar offers its commands once the keys work, and a fleet the shell could not open closes the picker and says why', async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fleetNameProblem, type FleetEntry } from '@svall/protocol';
-import { app } from './boot.js';
+import { listFleets } from './actions.js';
+import { app, deps } from './boot.js';
 import { shim } from './bridge.js';
 import { CloseX } from './CloseX.js';
 import { AS_TYPED } from './Field.js';
@@ -14,8 +15,6 @@ export function FleetPicker() {
   return mode ? <Picker key={mode} mode={mode} /> : null;
 }
 
-const listFleets = (): Promise<FleetEntry[]> => app.api().call('fleets.list', {}).then((r) => r.fleets);
-
 function Picker({ mode }: { mode: 'bare' | 'menu' | 'new' }) {
   const online = useApp((s) => s.status === 'online');
   // a pick still running when the picker closes opens nothing
@@ -28,7 +27,7 @@ function Picker({ mode }: { mode: 'bare' | 'menu' | 'new' }) {
   const [name, setName] = useState('');
 
   useEffect(() => { shown.current = true; return () => { shown.current = false; }; }, []);
-  const load = () => { listFleets().then((f) => { setFleets(f); setListError(undefined); }, (e: Error) => setListError(e.message)); };
+  const load = () => { listFleets(deps()).then((f) => { setFleets(f); setListError(undefined); }, (e: Error) => setListError(e.message)); };
   useEffect(() => { if (online) load(); }, [online]);
   // offline there is no row or field to hold the focus, so the dialog takes it and hears Esc
   const panel = useRef<HTMLDivElement>(null);
@@ -60,7 +59,11 @@ function Picker({ mode }: { mode: 'bare' | 'menu' | 'new' }) {
   };
   const create = () => {
     if (!name || problem || busy) return;
-    void run('new', () => app.api().call('fleets.create', { name }).then((r) => r.home));
+    void run('new', async () => {
+      const { home } = await app.api().call('fleets.create', { name });
+      app.store.getState().setMultipleFleets(true);
+      return home;
+    });
   };
 
   return (

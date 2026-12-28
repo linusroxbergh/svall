@@ -11,9 +11,9 @@ export function flagColours() {
 }
 
 // The directory stays put on rename, so the colour does too. Only automatic initials follow the name.
-export function dockFlag(home: string, name: string | undefined, settings: Settings) {
+export function dockFlag(home: string, name: string | undefined, settings: Settings, multipleFleets = false) {
   const profile = directoryName(home);
-  const label = name ?? (profile === 'private' ? '' : profile);
+  const label = name ?? (profile === 'private' && !multipleFleets ? '' : profile);
   const initials = settings.dockInitials ?? label.split('-').filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
   const colour = settings.dockColour ?? flagColours()[Math.floor(seedNum(profile) * palette.length)].value;
   return { initials, colour };
@@ -23,11 +23,11 @@ export function followDockFlag(store: AppStore, bridge: Bridge) {
   const apply = (s: AppState) => {
     const home = s.shell?.home ?? window.__svallHome;
     const name = s.loaded ? s.fleet.name : window.__svallFleetName;
-    if (home) bridge.send({ type: 'dock.flag', ...dockFlag(home, name, s.settings) });
+    if (home) bridge.send({ type: 'dock.flag', ...dockFlag(home, name, s.settings, s.multipleFleets) });
   };
   apply(store.getState());
   store.subscribe((s, prev) => {
-    if (s.loaded !== prev.loaded || s.fleet.name !== prev.fleet.name || s.shell?.home !== prev.shell?.home ||
+    if (s.loaded !== prev.loaded || s.fleet.name !== prev.fleet.name || s.shell?.home !== prev.shell?.home || s.multipleFleets !== prev.multipleFleets ||
         s.settings.dockInitials !== prev.settings.dockInitials || s.settings.dockColour !== prev.settings.dockColour) apply(s);
   });
 }

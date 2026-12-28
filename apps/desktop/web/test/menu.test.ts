@@ -90,6 +90,7 @@ describe('followMenu', () => {
     c.bridge.emit({ type: 'menu.ask' });
     await settle();
     expect(c.sent.at(-1)).toEqual({ type: 'menu.fleets', fleets });
+    expect(c.store.getState().multipleFleets).toBe(true);
   });
 
   it('opens a fleet picked in File once it has started, and says so when it cannot', async () => {

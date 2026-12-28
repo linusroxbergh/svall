@@ -87,6 +87,14 @@ final class ShellRouter {
             return event
         }
 
+        // A second fleet opened from a terminal can give the private fleet a Dock flag while it is in the background.
+        if SvallHome.isPrivate {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] note in
+                guard let other = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                      other.processIdentifier != getpid(), other.bundleIdentifier == Bundle.main.bundleIdentifier else { return }
+                self?.bridge.send(.menuAsk)
+            }
+        }
         let center = NotificationCenter.default
         // a change made in System Settings shows as soon as the app is in front again
         center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in

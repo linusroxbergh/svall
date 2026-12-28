@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../src/settings.js';
 import { createAppStore, FILES_TREE_RANGE, RESOURCE_COL_RANGE, SIDE_WIDTH_RANGE, type AppStorage, type FilesTree, type HalfCard, type ResourceCols, type Section, type SideWidths, type View } from '../src/store/index.js';
 import { chr, fleet } from './fixtures.js';
 
-type Mem = AppStorage & { focus?: string; view?: View; sidebar?: boolean; half?: HalfCard; cols?: ResourceCols; size?: HalfCard; sides?: SideWidths; tree?: FilesTree; settings?: Settings; groups?: Tier[]; sections?: Record<string, Section>; drafts?: Record<string, string> };
+type Mem = AppStorage & { multipleFleets?: boolean; focus?: string; view?: View; sidebar?: boolean; half?: HalfCard; cols?: ResourceCols; size?: HalfCard; sides?: SideWidths; tree?: FilesTree; settings?: Settings; groups?: Tier[]; sections?: Record<string, Section>; drafts?: Record<string, string> };
 
 const memStorage = (): Mem => {
   const s: Mem = {
@@ -19,6 +19,7 @@ const memStorage = (): Mem => {
     getSideWidths: () => s.sides, setSideWidths: (v) => { s.sides = v; },
     getFilesTree: () => s.tree, setFilesTree: (v) => { s.tree = v; },
     getSettings: () => s.settings, setSettings: (v) => { s.settings = v; },
+    getMultipleFleets: () => s.multipleFleets ?? false, setMultipleFleets: (v) => { s.multipleFleets = v; },
     getSavedBindings: () => s.settings?.bindings,
     getResourceGroups: () => s.groups, setResourceGroups: (v) => { s.groups = v; },
     getSections: () => s.sections, setSections: (v) => { s.sections = v; },
