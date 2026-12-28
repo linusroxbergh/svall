@@ -101,10 +101,19 @@ export function lastWorkdir(text: string, home: string): string | undefined {
   return undefined;
 }
 
-/** The newest token_count line: how full the context is now, what the plan has left, and when it was written. */
-export function lastTokenCount(text: string): { pct: number; at: number; limits?: RawRateLimits } | undefined {
+// A compaction invalidates the context reading, but not the plan limits from that same line.
+export const lastTokenCount = (text: string) => tokenReading(text, false) ?? undefined;
+
+/** Null for a compaction, undefined if the tail says nothing new (e.g. one large tool response). */
+export function rolloutContext(text: string): number | null | undefined {
+  const t = tokenReading(text, true);
+  return t && t.pct;
+}
+
+function tokenReading(text: string, current: boolean): { pct: number; at: number; limits?: RawRateLimits } | null | undefined {
   for (const l of lines(text).reverse()) {
     const p = l.payload;
+    if (current && (l.type === 'compacted' || (l.type === 'event_msg' && p?.type === 'context_compacted'))) return null;
     if (l.type !== 'event_msg' || p?.type !== 'token_count') continue;
     // total_token_usage adds up the whole session; last_token_usage is what the context holds
     const used = p.info?.last_token_usage?.total_tokens;

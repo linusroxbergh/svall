@@ -1,4 +1,4 @@
-import { cellKey, columnOf, isHomeSlot, isLand, starredOf, type Cell, type Column, type FleetState, type Island, type Robot } from '@svall/protocol';
+import { leadershipOf, cellKey, columnOf, isHomeSlot, isLand, starredOf, type Cell, type Column, type FleetState, type Island, type Robot } from '@svall/protocol';
 import { Invalid, NotFound } from './errors.js';
 import { newId } from './ids.js';
 import { blockedCells, crewOf, placeOnIsland, unfold } from './layout.js';
@@ -17,8 +17,18 @@ const islandIn = (store: Store, id: string): Island => {
   return store.state.islands[id];
 };
 
+type Reservations = ReadonlyMap<string, number>;
+
+export function checkCapacity(d: FleetState, islandId: string, pending = 0): void {
+  const l = leadershipOf(d);
+  const n = pending + Object.values(d.robots).filter((c) => c.delegated && c.islandId === islandId).length;
+  if (n >= l.cap) throw new Invalid(`${d.islands[islandId]?.name ?? islandId} has reached the delegation limit of ${l.cap} robots. Archive finished workers or ask the user to raise the limit`);
+}
+
 // the cell before the islandId, or the robot's stale cell would count as occupied on the target island
-export function placeOn(d: FleetState, id: string, islandId: string, log: Logger): void {
+export function placeOn(d: FleetState, id: string, islandId: string, log: Logger, starts?: Reservations): void {
+  const robot = d.robots[id];
+  if (robot.delegated && robot.islandId !== islandId) checkCapacity(d, islandId, starts?.get(islandId));
   const cell = placeOnIsland(d, islandId, id, log);
   delete d.robots[id].sentAhead;
   d.robots[id].islandId = islandId;
@@ -31,12 +41,12 @@ export function checkCell(island: Island, cell: Cell): void {
 }
 
 // one store update: a swap must never be observed half done
-export function moveRobot({ store, log }: Deps, id: string, islandId: string, cell?: Cell): Robot {
+export function moveRobot({ store, log }: Deps, id: string, islandId: string, cell?: Cell, starts?: Reservations): Robot {
   robotIn(store, id);
   const island = islandIn(store, islandId);
   // without a cell the fleet picks one and grows the island to fit, even on the island the robot already stands on
   if (!cell) {
-    store.update((d) => placeOn(d, id, islandId, log));
+    store.update((d) => placeOn(d, id, islandId, log, starts));
     return robotIn(store, id);
   }
   checkCell(island, cell);
@@ -46,6 +56,11 @@ export function moveRobot({ store, log }: Deps, id: string, islandId: string, ce
   store.update((d) => {
     const c = d.robots[id];
     const other = occupant ? d.robots[occupant.id] : undefined;
+    // Only a net increase consumes a slot, including the reverse leg of a swap.
+    if (c.islandId !== islandId) {
+      if (c.delegated && !other?.delegated) checkCapacity(d, islandId, starts?.get(islandId));
+      if (other?.delegated && !c.delegated) checkCapacity(d, c.islandId, starts?.get(c.islandId));
+    }
     if (other) { other.islandId = c.islandId; other.cell = c.cell; }
     delete c.sentAhead;
     c.islandId = islandId;
@@ -56,12 +71,12 @@ export function moveRobot({ store, log }: Deps, id: string, islandId: string, ce
 }
 
 // a sidebar drop, in one update: the crew's occupied cells stay put and its robots rotate through them
-export function reorderRobot({ store, log }: Deps, id: string, targetId: string, after: boolean): Robot {
+export function reorderRobot({ store, log }: Deps, id: string, targetId: string, after: boolean, starts?: Reservations): Robot {
   const moving = robotIn(store, id);
   const target = robotIn(store, targetId);
   if (id === targetId) return moving;
   store.update((d) => {
-    if (moving.islandId !== target.islandId) placeOn(d, id, target.islandId, log);
+    if (moving.islandId !== target.islandId) placeOn(d, id, target.islandId, log, starts);
     const crew = crewOf(d, target.islandId).map((robotId) => d.robots[robotId]);
     const cells = crew.map((c) => c.cell);
     const order = crew.map((c) => c.id).filter((c) => c !== id);

@@ -48,6 +48,7 @@ const launcher = (p: Proc): boolean => path.basename(p.args.split(' ')[0]) === '
 function program(p: Proc): string {
   const [bin, script] = p.args.split(' ');
   const name = path.basename(bin).replace(/^-/, '').replace(/\.exe$/, '');
+  if (name === 'node' && script?.endsWith('/claude-code/cli.js')) return 'claude';
   return name === 'node' && script ? path.basename(script).replace(/\.[cm]?js$/, '') : name;
 }
 
@@ -69,6 +70,11 @@ export class ProcessTable {
   static async read(o: { signal?: AbortSignal; scripts?: readonly string[] } = {}): Promise<ProcessTable> {
     const { stdout } = await exec('ps', PS_ARGV, { maxBuffer: 64 * 1024 * 1024, signal: o.signal });
     return new ProcessTable(parsePs(stdout), o.scripts);
+  }
+
+  running(pid: number): boolean {
+    const p = this.byPid.get(pid);
+    return !!p && !zombie(p);
   }
 
   alive(group: number): boolean {

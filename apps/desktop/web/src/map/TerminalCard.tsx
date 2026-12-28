@@ -4,7 +4,7 @@ import { rectOf } from '../bridge.js';
 import { useApp } from '../hooks.js';
 import { RobotPanes } from '../RobotPanes.js';
 import { useHalfGrip } from '../halfGrip.js';
-import { Close, Expand, Shrink } from '../icons.js';
+import { Crown, Close, Expand, Shrink } from '../icons.js';
 import { statusOf } from '../selectors.js';
 import { theme } from '../theme.js';
 import { cardRect } from './card.js';
@@ -54,7 +54,7 @@ export function TerminalCard({ id, host }: Props) {
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
       <div className="card-body">
         <RobotPanes key={id} id={id} opacity={opacity}
-          lead={<span className="tname-row"><i className="sdot" data-status={status} /><span className="tname">{c.name}</span></span>}
+          lead={<span className="tname-row"><i className="sdot" data-status={status} /><span className="tname">{c.leader && <Crown />}{c.name}</span></span>}
           trail={
             <span className="tctl">
               <button className="ib bar ticon" data-testid="card-size" data-tip={size === 'half' ? 'Fill the window' : 'Back to the card'}

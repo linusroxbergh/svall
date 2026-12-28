@@ -101,7 +101,7 @@ export const HomeState = z.enum(['connected', 'connecting', 'unreachable', 'auth
 export type HomeState = z.infer<typeof HomeState>;
 
 /** The robot fields only the machine running the robot writes. */
-export const WORKER_OWNED = ['tmux', 'agent', 'unread', 'revive', 'resumeError', 'panePath', 'cwd', 'repo', 'second', 'shell', 'hint', 'codexDaemon'] as const;
+export const WORKER_OWNED = ['tmux', 'agent', 'unread', 'revive', 'resumeError', 'panePath', 'cwd', 'repo', 'second', 'shell', 'hint', 'codexDaemon', 'handover', 'handoverError', 'checkpoint', 'history'] as const;
 
 /**
  * A worker's fleet home: the home it serves, and the token that home proves itself with. A worker that dials its home

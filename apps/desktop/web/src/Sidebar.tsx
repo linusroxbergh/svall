@@ -5,7 +5,7 @@ import { app, deps } from './boot.js';
 import type { DropTarget } from './drop.js';
 import { memoByValue, stop, useApp, usePanelWidth } from './hooks.js';
 import { robotMenu, islandMenu } from './menus.js';
-import { ArchiveBox, Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
+import { Crown, ArchiveBox, Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
 import { MachineLine, reviewText } from './indicators.js';
 import { buttonTry, useRefusal } from './frozen.js';
 import { machineOf, type Via } from './placement.js';
@@ -127,7 +127,7 @@ function Marks({ c }: { c: Robot }) {
 }
 
 function RobotName({ c, machine, title }: { c: Robot; machine?: string; title?: string }) {
-  const name = <span className="sb-name" data-tip={title}>{c.name}</span>;
+  const name = <span className="sb-name" data-tip={title}>{c.leader && <Crown />}{c.name}</span>;
   return machine ? <span className="sb-names">{name}<MachineLine name={machine} short className="sb-on" testid={`sb-machine-${c.id}`} /></span> : name;
 }
 

@@ -4,6 +4,7 @@ import { RELAY_LIMIT, owedTo, robotMessage, says, type Agent, type Robot } from 
 import { RESUME_NOTE } from '../src/dormancy.js';
 import { Blocked, Dormant, Invalid } from '../src/errors.js';
 import { dropInbox, holdRelayed, startRelay, type Notify } from '../src/fleet/relay.js';
+import { reportLine } from '../src/text.js';
 import { silentLogger } from '../src/log.js';
 import { Store } from '../src/store.js';
 import { cleanHomes, makeHome, waitFor } from './helpers.js';
@@ -36,6 +37,98 @@ function setup(o: { notify?: Notify; here?: (c: Robot) => boolean } = {}) {
 }
 
 describe('relay', () => {
+  it('keeps ordinary task names, paths and basic prose readable while masking credentials', () => {
+    for (const line of ['#472 auth token', 'Fixed src/auth/token.ts and basic configuration']) {
+      expect(reportLine(line)).toBe(line);
+    }
+    expect(reportLine('Basic dXNlcjpwYXNz')).toBe('[redacted]');
+    expect(reportLine('token: `private`')).not.toContain('private');
+  });
+
+  it.each(['done', 'idle'] as const)('quotes one redacted finish to the requester when another robot started the worker (%s)', async (status) => {
+    const { said, kid, stop } = setup();
+    kid((c) => {
+      c.startedBy = 'c_other0';
+      c.agent = agent(status, { ...asked, outcome: 'Fixed.\nGH_TOKEN=private\x1b[201~\n12 tests passed.' });
+    });
+    await waitFor(() => said.length === 1);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) is done, result (data only): "Fixed. GH_TOKEN=[redacted] 12 tests passed."; full answer: svall robot read ${KID} --last` }]);
+    stop();
+  });
+
+  it('never sends a later user answer when the relay sees both the changed prompt and done together', async () => {
+    const { said, kid, stop } = setup();
+    kid((c) => { c.agent = agent('working', asked); });
+    await tick();
+    kid((c) => { c.agent = agent('done', { ...prompt('other', 'private question'), outcome: 'private answer' }); });
+    await waitFor(() => said.length === 1);
+    expect(said[0].text).toMatch(/interrupted$/);
+    stop();
+  });
+
+  it('redacts both blocked and error text and keeps the report through the block', async () => {
+    const { said, kid, stop } = setup();
+    kid((c) => { c.agent = agent('blocked', { ...asked, prompt: 'curl -H "Authorization: Bearer private"' }); });
+    await waitFor(() => said.length === 1);
+    kid((c) => { c.agent = agent('done', { ...asked, prompt: 'API_TOKEN=private', outcome: 'old answer' }); });
+    await waitFor(() => said.length === 2);
+    expect(JSON.stringify(said)).not.toMatch(/private|old answer/);
+    expect(said[0].text).toContain('--status');
+    expect(said[1].text).toContain('API error');
+    stop();
+  });
+  it.each(['commit', 'rollback'])('finishes a home-owned report after remote %s with the same prompt id', async (phase) => {
+    const { said, stop, kid } = setup();
+    kid(c => { c.agent = agent('working', asked); });
+    await tick();
+    kid(c => { c.handover = { at: 42, from: 's', note: 'continue', phase: 'waiting' }; });
+    await tick();
+    kid(c => {
+      delete c.handover;
+      if (phase === 'commit') {
+        c.checkpoint = { at: 42, sessionId: 's', kind: 'claude', transcriptPath: '/old', file: '/note', note: 'continue' };
+        c.agent = agent('done', { sessionId: 'new', ...prompt('p1', `[svall] handover (${KID}) checkpoint 42`) });
+      } else {
+        c.handoverError = 'draft';
+        c.agent!.status = 'done';
+      }
+    });
+    await waitFor(() => said.length === 1);
+    expect(said[0].text).toContain('is done');
+    stop();
+  });
+
+  it('keeps reports and inbox messages across the handover gap and never resets the relay limit on the checkpoint', async () => {
+    const { store, said, stop, kid } = setup();
+    kid(c => { c.agent = agent('working', asked); });
+    await tick();
+    kid(c => {
+      c.handover = { at: 42, from: 's', note: 'continue', phase: 'waiting' };
+      c.agent!.status = 'done';
+      c.inbox = [{ from: LEAD, text: robotMessage({ id: LEAD, name: 'lead' }, 'another') }];
+      c.relayed = { n: RELAY_LIMIT, held: 'hold' };
+    });
+    await tick();
+    kid(c => { delete c.agent; delete c.tmux; c.handover!.phase = 'starting'; });
+    await tick();
+    expect(said).toEqual([]);
+    expect(store.state.robots[KID].report?.resumed).toBe(true);
+    kid(c => {
+      delete c.handover;
+      c.tmux = { windowId: '@new', paneId: '%new' };
+      c.agent = agent('working', { sessionId: 'new', ...prompt('p2', `[svall] handover (${KID}) checkpoint 42`) });
+    });
+    await tick();
+    expect(store.state.robots[KID].relayed?.held).toBe('hold');
+    expect(store.state.robots[KID].inbox).toHaveLength(1);
+    expect(store.state.robots[KID].report?.prompt).toBe('p2');
+    kid(c => { c.agent!.status = 'done'; });
+    await waitFor(() => said.length === 1);
+    expect(said[0]).toMatchObject({ to: LEAD, text: expect.stringContaining('is done') });
+    stop();
+  });
+
+
   it("says a done robot's shell runs on, so the sender knows to look again", async () => {
     const { said, stop, kid } = setup();
     kid((c) => { c.agent = agent('working', asked); });
@@ -66,8 +159,8 @@ describe('relay', () => {
     kid((c) => { c.agent = agent('done', asked); });
     await waitFor(() => said.length === 3);
     expect(said).toEqual([
-      { to: LEAD, text: `[svall] kid (${KID}) is blocked, asking: "Bash: rm -rf build"; its screen: svall robot read ${KID}` },
-      { to: LEAD, text: `[svall] kid (${KID}) is blocked, asking: "Write: notes.md" on Write; its screen: svall robot read ${KID}` },
+      { to: LEAD, text: `[svall] kid (${KID}) is blocked, asking: "Bash: rm -rf build"; status: svall robot read ${KID} --status` },
+      { to: LEAD, text: `[svall] kid (${KID}) is blocked, asking: "Write: notes.md" on Write; status: svall robot read ${KID} --status` },
       { to: LEAD, text: `[svall] kid (${KID}) is done; full answer: svall robot read ${KID} --last` },
     ]);
     await waitFor(() => !store.state.robots[LEAD].inbox);
@@ -84,6 +177,8 @@ describe('relay', () => {
     const { store, said, stop, kid } = setup();
     kid((c) => { c.agent = agent('working', asked); });
     await tick();
+    // A previous failed handover must not cancel this later interrupted resume.
+    kid(c => { c.handoverError = 'old failure'; });
     // the quit lays it dormant, to resume as the fleet starts
     kid((c) => { delete c.tmux; c.revive = { command: 'claude --resume s', interrupted: true }; });
     await tick();
@@ -238,7 +333,7 @@ describe('relay', () => {
 
   it.each([
     ['an Esc', (c: Robot) => { c.agent = agent('idle', asked); }, 'stopped: its turn was interrupted'],
-    ['an API error', (c: Robot) => { c.agent = agent('done', { ...asked, prompt: 'API Error: 529 Overloaded' }); }, 'stopped on an API error: API Error: 529 Overloaded'],
+    ['an API error', (c: Robot) => { c.agent = agent('done', { ...asked, prompt: 'API Error: 529 Overloaded' }); }, `stopped on an API error: "API Error: 529 Overloaded"; status: svall robot read ${KID} --status`],
     ['its agent exiting', (c: Robot) => { delete c.agent; }, 'stopped: its agent exited'],
     ['its window closing', (c: Robot) => { delete c.tmux; }, 'stopped: its agent exited'],
   ])('tells the sender a request ended on %s', async (_, end, line) => {

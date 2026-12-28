@@ -221,6 +221,22 @@ test('the worktree switch reads the fleet and flips it', () => {
   expect(call).toHaveBeenCalledWith('worktrees.set', { enabled: true });
 });
 
+test('context reminders default to 60% and can be changed or disabled across the fleet', () => {
+  call.mockClear();
+  render(<SettingsCard />);
+  show('fleet');
+  const select = screen.getByLabelText('Context reminder') as HTMLSelectElement;
+  expect(select.value).toBe('60');
+  fireEvent.change(select, { target: { value: '75' } });
+  expect(call).toHaveBeenCalledWith('contextNotice.set', { pct: 75 });
+  act(() => store.getState().setFleet({ ...fleet(), contextNoticePct: 73 }));
+  expect(select.value).toBe('73');
+  fireEvent.change(select, { target: { value: '0' } });
+  expect(call).toHaveBeenCalledWith('contextNotice.set', { pct: 0 });
+  act(() => store.getState().setFleet({ ...fleet(), contextNoticePct: 0 }));
+  expect(select.value).toBe('0');
+});
+
 test('dormancy steps two hours at a time from 2 to 48, then never', () => {
   call.mockClear();
   render(<SettingsCard />);

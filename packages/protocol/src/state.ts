@@ -62,6 +62,9 @@ export const MODELS: Record<AgentKind, string[]> = { claude: ['haiku', 'sonnet',
 export const keptSession = (a: { kind: AgentKind; sessionId: string; transcriptPath?: string }): string =>
   `old session ${a.sessionId} kept ${a.kind === 'opencode' || !a.transcriptPath ? `in ${AGENT_LABEL[a.kind]}` : `at ${a.transcriptPath}`}`;
 
+export const CONTEXT_NOTICE_PCT = 60;
+export const ContextNoticePct = z.number().int().min(0).max(100);
+
 export const Agent = z.object({
   kind: AgentKind,
   sessionId: z.string(),
@@ -69,6 +72,10 @@ export const Agent = z.object({
   transcriptPath: z.string().optional(),
   status: AgentStatus,
   contextPct: z.number().optional(),
+  // this session has received its context reminder, even if usage drops again
+  contextTold: z.literal(true).optional(),
+  // a redacted preview of the latest Stop, cleared when work resumes
+  outcome: z.string().max(240).optional(),
   model: z.string().optional(),
   brief: z.string().optional(),
   // what a blocked agent asked, from the notification that blocked it, or why an API error ended its turn
@@ -212,6 +219,11 @@ export const Asks = z.object({
 });
 export type Asks = z.infer<typeof Asks>;
 
+// Only the current checkpoint travels as text. Older notes and transcripts stay on their original machine.
+const Checkpoint = z.object({
+  at: z.number(), kind: AgentKind, sessionId: z.string(), transcriptPath: z.string(), file: z.string(), machine: MachineId.optional(),
+});
+
 // a robot is its main terminal and all it knows beside it; its second terminal is a side shell beside the main one
 export const Robot = TerminalSlot.extend({
   id: z.string(),
@@ -232,6 +244,10 @@ export const Robot = TerminalSlot.extend({
   instructions: z.string(),
   // a file's name, without .md, in the fleet's agent-profiles folder; its text rides in the brief
   agentProfile: z.string().optional(),
+  // coordinates other robots, by the fleet's leadership settings
+  leader: z.literal(true).optional(),
+  // started by a leader, or by a robot that was itself delegated, which the leaders' cap counts
+  delegated: z.literal(true).optional(),
   // the tmux pane's own path when last read; cwd moves with it only when it changes, so a restart keeps where the hooks put it
   panePath: z.string().optional(),
   repo: Repo.optional(),
@@ -262,13 +278,21 @@ export const Robot = TerminalSlot.extend({
   // robot's blocked spell is reported; resumed, a quit cut the request short and the resume's note carries it on
   report: z.object({
     to: z.string(), after: z.string().optional(), tagged: z.literal(true).optional(), says: z.string().optional(), queued: z.literal(true).optional(),
-    prompt: z.string().optional(), asked: z.literal(true).optional(), resumed: z.literal(true).optional(),
+    prompt: z.string().optional(), asked: z.literal(true).optional(), resumed: z.literal(true).optional(), handoverAt: z.number().optional(),
   }).optional(),
   // lines owed to this robot, oldest first, which svalld types in as its prompt line frees; end, a line that closes a report
   inbox: z.array(z.object({ from: z.string(), text: z.string(), end: z.literal(true).optional() })).optional(),
   // robot messages typed in since prompt `user`, the user's; held, the question shown while the next ones wait on the user
   relayed: z.object({ n: z.number().int(), user: z.string().optional(), held: z.string().optional() }).optional(),
   asks: Asks.optional(),
+  checkpoint: Checkpoint.extend({ note: z.string() }).optional(),
+  history: z.array(Checkpoint).optional(),
+  // Written before closing the old pane. Until the new session takes the note the old resume is authoritative.
+  handover: z.object({
+    phase: z.enum(['waiting', 'closing', 'starting']), from: z.string(), note: z.string(), at: z.number(),
+    original: TerminalSlot.optional(), pids: z.array(z.number().int().positive()).optional(),
+  }).optional(),
+  handoverError: z.string().optional(),
 });
 export type Robot = z.infer<typeof Robot>;
 
@@ -295,6 +319,14 @@ export const Archived = Robot.pick({ id: true, name: true, figure: true, portrai
 });
 export type Archived = z.infer<typeof Archived>;
 
+// agreed, the user's one-time yes to leaders; builtinOff, leaders get no built-in instructions; personal, the user's own for them;
+// subleaders, a leader may start another; cap, the most delegated robots an island takes
+export const Leadership = z.object({
+  agreed: z.literal(true).optional(), builtinOff: z.literal(true).optional(), personal: z.string().optional(),
+  subleaders: z.literal(true).optional(), cap: z.number().int().min(1).optional(),
+});
+export type Leadership = z.infer<typeof Leadership>;
+
 export const FleetState = z.object({
   version: z.literal(STATE_SCHEMA_VERSION),
   // the name fleet.json gives the fleet; absent, its directory names it
@@ -320,6 +352,9 @@ export const FleetState = z.object({
   scribeError: z.object({ message: z.string(), at: z.number(), machine: MachineId.optional() }).optional(),
   // no robot is told to work in a worktree
   worktreesOff: z.literal(true).optional(),
+  leadership: Leadership.optional(),
+  // percent used before the main agent gets a reminder. Absent means CONTEXT_NOTICE_PCT, zero disables it
+  contextNoticePct: ContextNoticePct.optional(),
   // an agent idle this many hours is ended and its robot left dormant, to be resumed on revive;
   // 0 keeps every agent running, and absent is DORMANT_AFTER_HOURS
   dormantAfterHours: z.number().int().min(0).optional(),

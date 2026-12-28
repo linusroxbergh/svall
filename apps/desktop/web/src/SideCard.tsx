@@ -1,3 +1,4 @@
+import { LeaderPick } from './Leadership.js';
 import { useId } from 'react';
 import { ROBOT_NOTE_MAX, archiveProblem, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
 import { AgentProfilePick } from './AgentProfilePick.js';
@@ -8,7 +9,7 @@ import { AddLink, ContextPills } from './ContextList.js';
 import { FollowLine, FollowTextarea } from './Field.js';
 import { useApp, usePanelWidth, useTick } from './hooks.js';
 import { splitRaw } from './host.js';
-import { Caret, Mac, Machine, Star } from './icons.js';
+import { Crown, Caret, Mac, Machine, Star } from './icons.js';
 import { MachineLine } from './indicators.js';
 import { Info } from './Info.js';
 import { keyTip } from './keys.js';
@@ -101,6 +102,7 @@ export function SideCard({ id }: { id: string }) {
   // one on a worker moves back from wherever on the map it stands
   const onHome = c.machine === undefined || c.machine === via?.home;
   // and nothing moves while the page stands in for a home it cannot reach, or the robot's machine is out of reach, as the move's check asks both
+  const recover = !!c.handover?.original && !!c.handoverError;
   const checkable = (!via || via.online === true) && !away;
   const movable = (!onHome || fleet.islands[c.islandId]?.kind !== 'home') && !c.moving;
   const workers = Object.entries(fleet.machines ?? {}).filter(([, m]) => answers(m));
@@ -118,6 +120,7 @@ export function SideCard({ id }: { id: string }) {
       <div className="side-id">
         <div className="side-head">
           <PortraitPicker id={id} portrait={c.portrait} figure={c.figure} refuse={refuse} />
+          {c.leader && <Crown />}
           <FollowLine className="h2" aria-label="Name" key={`name-${id}`} value={c.name} {...fieldTry(refuse, whyId)} data-testid="side-name"
             onSave={(v) => { const name = v.trim(); if (!name || name === c.name) return false; return save({ name }); }} />
           <button className="ib side-star" data-testid="side-star" aria-pressed={starred} data-tip={starred ? 'Unstar' : 'Star'}
@@ -146,6 +149,7 @@ export function SideCard({ id }: { id: string }) {
             onSave={(v) => (v !== c.note ? save({ note: v }) : undefined)} />
         </Section>
         <Section name="robot.instructions" title="Agent instructions" shut head={<Info id="robot-instructions">Sent to the agent when it starts; your change mid-session reaches it with your next prompt. A new profile is sent whole.</Info>}>
+          <LeaderPick key={id} robot={c} refuse={refuse} />
           <AgentProfilePick id={id} refuse={refuse} />
           <FollowTextarea className="fld desc" rows={3} placeholder="Anything else this agent should know" key={`instructions-${id}`} value={c.instructions} {...fieldTry(refuse, whyId)} data-testid="side-instructions"
             onSave={(v) => (v !== c.instructions ? save({ instructions: v }) : undefined)} />
@@ -186,6 +190,7 @@ export function SideCard({ id }: { id: string }) {
                 </div>
               </div>
             )}
+            {c.handoverError && <div className="row" data-testid="side-handover-error"><span>Handover stopped</span><div className="set-said" data-error><Said {...splitRaw(c.handoverError)} /></div></div>}
             <LastActivity at={c.agent ? lastActive(c.agent) : c.shell.lastOutputAt} />
             {failed && <div className="row" data-testid="side-resume-error"><span>resume failed</span><div className="set-said" data-error><Said {...splitRaw(failed)} /></div></div>}
           </div>
@@ -210,6 +215,14 @@ export function SideCard({ id }: { id: string }) {
         )}
         <ResourcesButton root={c.repo?.mainRoot ?? c.cwd} machine={c.machine} testid="side-resources" />
         <button className={c.agent?.transcriptPath ? 'btn sm pri side-wide' : 'btn sm pri'} data-testid="side-open" disabled={!!away} data-tip={away} onClick={() => app.store.getState().focus(id)}>Open terminal</button>
+        {(c.agent || c.handover) && <button className="btn sm side-wide" data-testid="side-handover"
+          disabled={!checkable || !!c.moving || (!recover && (!!c.handover || c.agent?.status === 'blocked'))}
+          data-tip={away ?? (recover ? 'Keep the acknowledged session or restore the original when safe' : 'Ask the agent to save a checkpoint and continue in a fresh session in this workspace')} {...buttonTry(refuse)}
+          onClick={() => void app.api().call('robot.handover', recover ? { id, recover: true } : { id, sessionId: c.agent?.sessionId }).then(
+            r => app.store.getState().showToast(r.status === 'recovered' ? 'Handover recovered' : r.status === 'queued' ? 'Handover request queued' : 'Asked the agent to prepare a handover', 'ok'),
+            (e: Error) => app.store.getState().showToast(e.message, 'error'))}>
+          {recover ? 'Recover handover' : c.handover ? c.handoverError ? 'Handover stalled' : c.handover.phase === 'waiting' ? 'Waiting for turn to finish…' : 'Handing over…' : 'Request handover'}
+        </button>}
         {c.agent?.transcriptPath && <button className="btn sm" data-testid="side-archive" disabled={!!archiveTip} data-tip={archiveTip ?? 'Keep this conversation in the archive'} {...buttonTry(refuse)}
           onClick={() => app.store.getState().setArchivingRobot(id)}>Archive robot</button>}
         <button className="btn sm dan" data-testid="side-close" data-tip="Deletes the robot and kills its terminal" {...buttonTry(refuse)}

@@ -342,12 +342,33 @@ and `input` are ignored.
     svall robot read <id> --last                   # its agent's final answer, in full
     svall robot send <id> "<text>"                 # from inside a robot: a message it can answer
     svall robot new ... --run "<prompt>" --report  # from inside a robot: it hears when that one is done, blocked or stops
+    svall robot workers [id]                      # direct workers and robots reporting to the caller or id
+    svall robot leadership                        # preview Leader instructions and limits
     svall robot revive <id>                        # a dormant robot, resumed
     svall robot show <id>                          # the brief its agent gets
     svall robot ask --title "Launch" --question "Ship today?" --recommendation "Wait for QA."
     svall robot resolve 1                         # from the same robot, once answered or no longer needed
     svall robot asks <id> [--clear]                # open questions for you, or drop them
 
+- Run `svall robot handover <id>` to ask for a fresh session on the same robot.
+  At a safe checkpoint the agent runs `svall robot handover --note "goal, changes, checks, next steps"`
+  as its last command and ends the turn. Keep secrets out of notes. Check progress
+  with `svall robot handover <id> --status`. Use `--history` to find earlier
+  sessions and `svall robot read <id> --transcript --previous <session>` to read one.
+  History stays on the original machine. The robot keeps its worktree, role,
+  asks, messages and pending reports. OpenCode 2 chooses its own model.
+  If a switch stalls, check the terminal for work in progress and follow
+  the status message before running `svall robot handover <id> --recover`.
+  Settings lets you
+  adjust or disable the first terminal's once-per-session context reminder
+  (60% by default). A reminder never schedules a handover.
+- Choose Leader when creating a robot or use `svall robot update <id> --leader`.
+  A crown marks leaders. Confirm once per fleet to let them start and archive
+  workers they manage. In Settings you can preview the instructions, turn off
+  the built-in text, add your own and allow leaders to start other leaders.
+  Leaders and their workers share a limit of eight unarchived robots they
+  start per island by default. Merges, releases and deployments still require
+  separate authorization.
 - Start with messages for context. Add `--detail tools` for commands, outcomes
   and short previews, or `--detail full` for recorded input and output.
   `--chars` sets the limit (1–100000). Large entries can span pages.
@@ -368,8 +389,8 @@ and `input` are ignored.
   `--context "<url or ~/path>[ label]"`, which sets the links, files or folders
   it gets; `--pin <ref>` marks one to read first.
 - `--agent-profile <name>` gives a robot's agent a role from the fleet's
-  `agent-profiles` folder. Seven ship with a new fleet (architect, debugger,
-  explorer, island-leader, planner, reviewer, verifier); edit them or add your own in
+  `agent-profiles` folder. Six ship with a new fleet (architect, debugger,
+  explorer, planner, reviewer, verifier); edit them or add your own in
   Resources.
 - `svall <command> --help` lists the rest.
 

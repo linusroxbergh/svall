@@ -45,7 +45,7 @@ const FREEZE_MS = 60_000;
 
 // how long the daemon may hold a call before it answers, which a client adds to its own timeout
 export const serverWait = (method: MethodName, params: unknown): number => {
-  if (method === 'robot.archive') return 120_000;
+  if (method === 'robot.archive' || method === 'robot.handover') return 120_000;
   if (method === 'robot.wait') return (params as { timeoutMs?: number }).timeoutMs ?? WAIT_DEFAULT_MS;
   if (method === 'robot.create') return ((params as { run?: string }).run ? RUN_TIMEOUT_MS : 0) + ((params as { remote?: string }).remote ? CLONE_TIMEOUT_MS : 0);
   if (method === 'scribe.sweep') return SWEEP_TIMEOUT_MS;
@@ -83,4 +83,4 @@ export type HelloResult = z.infer<typeof HelloResult>;
 export const HelloReply = z.object({ id: z.literal(0), result: HelloResult });
 export type HelloReply = z.infer<typeof HelloReply>;
 // bump on any change an older app or daemon would misread; the handshake reply carries it
-export const PROTOCOL_VERSION = 54;
+export const PROTOCOL_VERSION = 55;

@@ -1,3 +1,4 @@
+import { checkCapacity } from './arrange.js';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,7 +69,7 @@ export class Archive {
   // the latest search of each connection, which a newer one ends
   private searches = new WeakMap<AbortSignal, AbortController>();
 
-  constructor(private store: Store, private home: string, private log: Logger, private remote?: Router) {}
+  constructor(private store: Store, private home: string, private log: Logger, private remote?: Router, private starts?: ReadonlyMap<string, number>) {}
 
   private file(key: string) {
     return path.join(this.home, 'archive', key + '.json');
@@ -191,6 +192,7 @@ export class Archive {
         target = addIsland(d, { name: a.origin.name }).id;
       }
       if (!Object.hasOwn(d.islands, target)) throw new NotFound('Choose a destination island.');
+      if (robot.delegated) checkCapacity(d, target, this.starts?.get(target));
       robot.name = uniqueName(Object.values(d.robots).map(r => r.name), robot.name);
       if (a.agentProfile) robot.agentProfile = a.agentProfile;
       robot.cell = placeOnIsland(d, target, undefined, this.log);

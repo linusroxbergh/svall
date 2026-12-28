@@ -99,7 +99,7 @@ async function setup(ctx) {
   const logOf = (id) => path.join(logDir, `${id}.jsonl`);
   const log = (id, entry) => { try { fs.appendFileSync(logOf(id), JSON.stringify({ timestamp: new Date().toISOString(), ...entry }) + '\n'); } catch {} };
 
-  // one connection carries every line in order; svalld answers SessionStart and UserPromptSubmit on it, in turn
+  // one connection carries every line in order; svalld answers starts, prompts and context requests on it, in turn
   let conn;
   const replies = [];
   const connect = () => {
@@ -141,7 +141,7 @@ async function setup(ctx) {
   const hook = (name, session, fields = {}) => send({
     robotId, term, backend: 'opencode', pid,
     hook: { hook_event_name: name, session_id: session, transcript_path: logOf(session), cwd: workdir ?? directory, ...fields },
-  }, name === 'SessionStart' || name === 'UserPromptSubmit');
+  }, name === 'SessionStart' || name === 'UserPromptSubmit' || name === 'Context');
 
   // a subagent works in a child session; its parent is looked up once, '' for a top-level session
   const parents = new Map();
@@ -156,6 +156,8 @@ async function setup(ctx) {
   const models = new Map();
   // top-level sessions whose turn svalld has heard start and not end, each with its prompt's number
   const turns = new Map();
+  // Only the assistant's last text after the last tool can be a final answer.
+  const answers = new Map();
   let prompts = 0;
   // questions open anywhere in the session tree, each with what it asks; a tool another subagent runs meanwhile does not
   // answer them
@@ -265,13 +267,15 @@ async function setup(ctx) {
       drop(id);
       return subagent(id, 'SubagentStop');
     }
+    const answer = answers.get(id);
+    answers.delete(id);
     turns.delete(id);
     drop(id);
     // the turn's end settles the card, so a question still open shows again, unless svalld holds the card on a subagent's
     // while one runs on
     const held = name !== 'Interrupt' && shown?.agent && [...running.values()].some((run) => run.root === id);
     if (!held) shown = undefined;
-    void hook(name, id, { ...fields, ...watching(id) });
+    void hook(name, id, { ...fields, ...watching(id), ...(name === 'Stop' && answer && { last_assistant_message: answer }) });
     show();
   };
   // a robot's server serves its own TUI alone, whose session is the one running a turn, else the last to report in
@@ -293,7 +297,10 @@ async function setup(ctx) {
       case 'session.execution.started':
         return begin(p.sessionID);
       case 'session.text.ended':
-        if (started.has(p.sessionID) && p.text?.trim()) log(p.sessionID, { kind: 'agent', text: p.text.trim() });
+        if (started.has(p.sessionID) && p.text?.trim()) {
+          log(p.sessionID, { kind: 'agent', text: p.text.trim() });
+          if (!term && turns.has(p.sessionID)) answers.set(p.sessionID, p.text.trim().slice(0, MAX_PROMPT));
+        }
         return;
       case 'permission.asked':
         return ask(p.id, p.sessionID, { tool_name: p.action, message: clip(p.resources?.join(' ') || p.action, 500) });
@@ -384,6 +391,7 @@ async function setup(ctx) {
     const text = e.prompt?.text?.trim() ?? '';
     if (text) log(id, { kind: 'user', text });
     const model = models.get(id)?.id;
+    answers.delete(id);
     const reply = await hook('UserPromptSubmit', id, { prompt: text.slice(0, MAX_PROMPT), prompt_id: e.messageID, ...(model && { model }) });
     // svalld answers each prompt with the brief there is, an empty one included; a lost answer changes nothing
     if (reply !== undefined) brief.set(id, reply);
@@ -396,6 +404,11 @@ async function setup(ctx) {
     if (!started.has(e.sessionID) && !(await parentOf(e.sessionID))) await start(e.sessionID);
     const text = brief.get(e.sessionID);
     if (text) e.system.push({ type: 'text', text });
+    // A one-time reminder belongs to this request alone, never the cached brief.
+    if (!term && turns.has(e.sessionID)) {
+      const notice = await hook('Context', e.sessionID);
+      if (notice) e.system.push({ type: 'text', text: notice });
+    }
   });
   await ctx.tool.hook('execute.before', async (e) => {
     const root = await rootOf(e.sessionID);
@@ -405,6 +418,7 @@ async function setup(ctx) {
   await ctx.tool.hook('execute.after', async (e) => {
     const root = await rootOf(e.sessionID);
     if (root === e.sessionID) {
+      answers.delete(root);
       const call = randomUUID();
       const given = clip(e.input, MAX_TOOL + 1);
       const printed = clip(e.result?.content?.map((c) => c.text ?? '').join('\n') ?? e.error?.message, MAX_TOOL + 1);

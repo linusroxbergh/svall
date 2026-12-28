@@ -417,3 +417,11 @@ describe('trimHome', () => {
     expect(narrow.islands.home.size).toEqual({ w: 6, h: 4 });
   });
 });
+
+it('leaves a replacement pane to handover until its workspace has been checked', () => {
+  const c = robot({ handover: { phase: 'starting', at: 1, from: SID, note: 'continue' } });
+  const before = snapshot({ ...emptyState(), robots: { c_a: c } });
+  syncWindow(c, new Map([['c_a', live('c_a')]]), before);
+  expect(c.cwd).toBe('/old');
+  expect(c.tmux).toBeUndefined();
+});

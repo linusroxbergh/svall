@@ -151,6 +151,7 @@ export class Placement {
       if (link && link.connected() && !link.outboxDrained()) throw new ApiError('busy', `${this.name(there)} is still catching up with ${homeWord()}; try again in a moment`);
       const checked = await this.check(robotId, to, o);
       if (!checked.ok) throw refused(checked.refusal);
+      if (this.robot(robotId).handover) throw new ApiError('busy', 'Wait for the handover to finish.');
       id = newMoveId();
       // journaled before the robot is marked, so a move a crash cut short is always found
       const j = this.enter({

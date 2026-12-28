@@ -2,13 +2,13 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RUN_TIMEOUT_MS, archiveProblem, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type Island, type ParsedParams, type SendDelivery, type TerminalSlot } from '@svall/protocol';
+import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RUN_TIMEOUT_MS, archiveProblem, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, leadershipOf, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type FleetState, type Island, type ParsedParams, type Result, type SendDelivery, type TerminalSlot } from '@svall/protocol';
 import { AGENTS, mainAgent } from './agents.js';
 import { listAgentProfiles, readAgentProfile, seedAgentProfiles } from './agent-profiles.js';
 import { markSeen as markSeenPure, settle } from './agent/reducer.js';
 import { readTranscriptPage } from './agent/transcript-page.js';
 import { condenseTurns, lastMessage, readTail, recordedCwd, userPrompts } from './agent/transcript.js';
-import { addColumn, checkCell, deleteColumn, moveRobot, placeOn, placeRobot, releaseRobot, renameColumn, reorderColumn, reorderRobot, starRobot, unstarRobot } from './arrange.js';
+import { addColumn, checkCapacity, checkCell, deleteColumn, moveRobot, placeOn, placeRobot, releaseRobot, renameColumn, reorderColumn, reorderRobot, starRobot, unstarRobot } from './arrange.js';
 import { robotKeyEnv, rendererEnv } from './claude.js';
 import { codexModelList, codexPaths } from './codex/install.js';
 import { codexBashEnv, codexZshEnv } from './codex/zsh.js';
@@ -26,6 +26,7 @@ import { takenNames } from './fleets.js';
 import { AgentEvents } from './fleet/agent-events.js';
 import { ControlLink, type PaneEvents } from './fleet/control.js';
 import { Poll, resumeOf, type Resume } from './fleet/poll.js';
+import { Handovers, prepareHandover } from './fleet/handover.js';
 import { Prompts, type WaitResult } from './fleet/prompts.js';
 import { askMessage } from './fleet/asks.js';
 import { countRelayed, dropInbox, holdRelayed } from './fleet/relay.js';
@@ -85,7 +86,7 @@ type Deps = {
   cloneGit?: GitRunner;
 };
 // a note given at the start is the user's; report, robot `startedBy` is owed a report on `run`
-type NewRobot = { islandId: string; cwd: string; name?: string; command?: string; cell?: Cell; run?: string; agentProfile?: string; note?: string; startedBy?: string; report?: boolean; remote?: string };
+type NewRobot = { islandId: string; cwd: string; name?: string; command?: string; cell?: Cell; run?: string; agentProfile?: string; leader?: true; note?: string; startedBy?: string; report?: boolean; remote?: string };
 const STALE_SNAPSHOT_MS = 3_600_000;
 const RESUME_GAP_MS = 2000;
 const isDir = (p: string) => !!fs.statSync(p, { throwIfNoEntry: false })?.isDirectory();
@@ -101,6 +102,22 @@ type LiveRobot = Robot & { tmux: NonNullable<Robot['tmux']> };
 // a revive onto a window still alive sends its prompt as any send goes, which a draft there can hold
 type Revived = Robot & { delivery?: Delivery };
 
+const UNAGREED = 'The user has not agreed to leaders yet. Enable Leader in the app or run svall robot leadership --agree outside a robot.';
+
+/** Refuses a leader nobody agreed to, one a robot may not start, and a robot past the leaders' cap; answers whether a leader is behind this one. */
+function checkDelegation(d: FleetState, p: Pick<NewRobot, 'islandId' | 'leader' | 'startedBy'>, pending = 0): boolean {
+  const l = leadershipOf(d);
+  const by = p.startedBy !== undefined && Object.hasOwn(d.robots, p.startedBy) ? d.robots[p.startedBy] : undefined;
+  if (p.startedBy !== undefined && !by) throw new NotFound(`no robot ${p.startedBy}`);
+  if (p.leader && !l.agreed) throw new Invalid(UNAGREED);
+  if (p.leader && by && !(by.leader && l.subleaders)) {
+    throw new Invalid(by.leader ? 'Leaders may not start leaders. The user can allow this in Leader settings.' : 'Only the user or a leader with permission can start a leader.');
+  }
+  if (!by?.leader && !by?.delegated) return false;
+  checkCapacity(d, p.islandId, pending);
+  return true;
+}
+
 export class Fleet extends EventEmitter<Events> {
   private reviving = new Map<string, Promise<Revived>>();
   // the windows of agents ended for idleness or put to sleep, or of a revive or second terminal that failed, until tmux
@@ -115,6 +132,8 @@ export class Fleet extends EventEmitter<Events> {
   private openingSecond = new Map<string, Promise<Robot>>();
   // new robots between opening their window and typing their start command
   private creating = new Set<Promise<unknown>>();
+  // The home counts a delegation sent to another machine until that machine's journal brings the robot back.
+  private remoteStarts = new Map<string, number>();
   // each revived terminal's resume, by window name, until its session starts
   private resuming = new Map<string, Resume>();
   private stopped = false;
@@ -134,6 +153,7 @@ export class Fleet extends EventEmitter<Events> {
   private poll: Poll;
   private agentEvents: AgentEvents;
   private prompts: Prompts;
+  private handovers: Handovers;
   // a new server comes up only as the control client attaches afresh
   private tmuxPid?: number;
 
@@ -143,7 +163,7 @@ export class Fleet extends EventEmitter<Events> {
     const run = deps.runScribe ?? perPass(() => this.scribeRunner());
     const runsHere = (c: Robot) => this.runsHere(c);
     const far = remote && ((id: string, only?: Only, columns?: Column[], sweep?: true) => remote.scribe(id, only, columns, sweep));
-    this.archive = new Archive(store, deps.paths.home, log, remote);
+    this.archive = new Archive(store, deps.paths.home, log, remote, this.remoteStarts);
     this.scribe = new Scribe({ store, log, run, awake: fullWake, brief: (island, c) => this.render(island, c), runsHere, far, tasks: deps.paths.tasks });
     this.sleep = { store, tmux: deps.tmux, log, processes: deps.processes ?? processes, ending: this.ending, runsHere };
     const track = (work: Promise<unknown>, what: string) => this.track(work, what);
@@ -158,6 +178,16 @@ export class Fleet extends EventEmitter<Events> {
       track, processes: this.sleep.processes, sessions: deps.paths.retroSessions, tasks: deps.paths.tasks,
     });
     this.prompts = new Prompts({ fleet: this, store, tmux: deps.tmux, config, log, reviving: this.reviving });
+    this.handovers = new Handovers({
+      ...deps, open: c => deps.tmux.newWindow(c.id, c.cwd, this.robotEnv(c.id), this.robotKeys()),
+      line: (c, cmd, prompt) => this.launchLine(c.id, withAddDirs(cmd, [...store.state.islands[c.islandId].context, ...c.context], config.svallPermissions), prompt),
+      available: id => {
+        const c = store.state.robots[id];
+        return !!c && !this.stopped && !this.held && !c.moving && runsHere(c) && !this.archiving.has(id)
+          && !this.reviving.has(id) && !this.ending.has(id) && !this.openingSecond.has(id) && !this.prompts.busy(id)
+          && !this.sendingAsks.has(id) && !(c.second?.tmux && c.second.agent) && !c.report?.queued && c.asks?.sent?.delivery !== 'queued';
+      },
+    });
     this.on('control-reset', () => { this.tmuxPid = undefined; });
     if (deps.report) this.unwatch = watchOwned(store, runsHere, deps.report);
   }
@@ -175,8 +205,11 @@ export class Fleet extends EventEmitter<Events> {
   private async begin(): Promise<void> {
     await this.deps.tmux.ensureServer();
     // the agents a reboot or crash ended are the ones on record as awake that the listing no longer shows
-    const awake = Object.values(this.deps.store.state.robots).flatMap((c) => (c.tmux && c.agent && this.runsHere(c) ? [[c.id, restFrom(c.agent)] as const] : []));
+    const awake = Object.values(this.deps.store.state.robots).flatMap((c) => (c.tmux && c.agent && !c.handover && this.runsHere(c) ? [[c.id, restFrom(c.agent)] as const] : []));
     await this.reconcileNow();
+    for (const c of Object.values(this.deps.store.state.robots)) {
+      if (c.handover && this.runsHere(c)) await this.handovers.recover(c.id).catch(e => this.deps.log.error(`handover ${c.id}: ${String(e)}`));
+    }
     this.deps.store.update((d) => { for (const [id, since] of awake) if (d.robots[id] && !d.robots[id].tmux) keepResting(d.robots[id], since); });
     // when the user last looked is not kept across a restart, so every agent awake now gets a whole rest from here
     const now = Date.now();
@@ -230,6 +263,7 @@ export class Fleet extends EventEmitter<Events> {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    await this.handovers.shutdown();
     this.unwatch?.();
     this.scribe.stop();
     this.prompts.stop();
@@ -253,7 +287,7 @@ export class Fleet extends EventEmitter<Events> {
   // a profile that is missing or cannot be used is left out, and the side card says why
   private render(island: Island, c?: Robot, term?: 2): string {
     const p = c?.agentProfile ? readAgentProfile(this.deps.paths.agentProfiles, c.agentProfile) : undefined;
-    return renderBrief(island, c, docFolders(this.deps.paths.docs, island, c, c && this.deps.repoRoot?.(c)), p && !('error' in p) ? p : undefined, !this.deps.store.state.worktreesOff, this.asOf(), term);
+    return renderBrief(island, c, docFolders(this.deps.paths.docs, island, c, c && this.deps.repoRoot?.(c)), p && !('error' in p) ? p : undefined, !this.deps.store.state.worktreesOff, this.asOf(), term, leadershipOf(this.deps.store.state));
   }
 
   // on a worker whose home is away, the snapshot the brief is rendered from, once it is over an hour old
@@ -285,7 +319,8 @@ export class Fleet extends EventEmitter<Events> {
 
   live(id: string): LiveRobot {
     const c = this.local(id);
-    this.still(id);
+    // An unverified agent can need a user to inspect it. Automation still goes through still() in run and notify.
+    if (!c.handover || (!c.handoverError && c.handover.phase !== 'waiting')) this.still(id);
     if (!c.tmux) throw new Dormant(`${c.name} is dormant; revive it first`);
     return c as LiveRobot;
   }
@@ -306,6 +341,7 @@ export class Fleet extends EventEmitter<Events> {
 
   // a robot on its way to another machine opens no terminal, takes no prompt and is not closed unless its move stalled; only `move`, the move carrying it, revives it
   private still(id: string, move?: string): void {
+    if (this.deps.store.state.robots[id]?.handover) throw new ApiError('busy', 'Wait for the handover to finish.');
     if (this.archiving.has(id)) throw new Invalid('This robot is being archived.');
     const { robots, machines } = this.deps.store.state;
     const m = Object.hasOwn(robots, id) ? robots[id].moving : undefined;
@@ -437,7 +473,7 @@ export class Fleet extends EventEmitter<Events> {
 
   private endIdleAgents(): Promise<void> {
     // a stop while ps ran or an earlier agent closed leaves every agent be
-    return endIdleAgents(this.sleep, this.seen, () => this.stopped, (id) => this.prompts.holds(id));
+    return endIdleAgents(this.sleep, this.seen, () => this.stopped, (id) => this.prompts.holds(id) || !!this.deps.store.state.robots[id]?.handover);
   }
 
   /** While the fleet moves to another home, its scribe holds still. */
@@ -460,6 +496,21 @@ export class Fleet extends EventEmitter<Events> {
 
   setWorktrees(enabled: boolean): void {
     this.deps.store.update((d) => { if (enabled) delete d.worktreesOff; else d.worktreesOff = true; });
+  }
+
+  setLeadership(p: ParsedParams<'robot.leadership.set'>): void {
+    this.deps.store.update((d) => {
+      const l = (d.leadership ??= {});
+      if (p.agreed) l.agreed = true;
+      if (p.builtin !== undefined) { if (p.builtin) delete l.builtinOff; else l.builtinOff = true; }
+      if (p.personal !== undefined) { if (p.personal.trim()) l.personal = p.personal; else delete l.personal; }
+      if (p.subleaders !== undefined) { if (p.subleaders) l.subleaders = true; else delete l.subleaders; }
+      if (p.cap !== undefined) l.cap = p.cap;
+    });
+  }
+
+  setContextNotice(pct: number): void {
+    this.deps.store.update((d) => { d.contextNoticePct = pct; });
   }
 
   setDormancy(hours: number): void {
@@ -591,12 +642,60 @@ export class Fleet extends EventEmitter<Events> {
     deleteIsland(this.deps, id);
   }
 
-  async createRobot(p: NewRobot): Promise<Robot & { runSent?: boolean }> {
+  /** Reserve a place while the worker starts the robot and journals it back. */
+  async startRemote<T extends Pick<Robot, 'id'>>(
+    p: NewRobot,
+    start: (dispatch?: () => string) => Promise<T>,
+    status: (id: string) => Promise<'pending' | 'created' | 'absent'>,
+  ): Promise<T> {
+    const pending = this.remoteStarts.get(p.islandId) ?? 0;
+    if (!checkDelegation(this.deps.store.state, p, pending)) return start();
+    this.remoteStarts.set(p.islandId, pending + 1);
+    const release = () => {
+      const left = this.remoteStarts.get(p.islandId)! - 1;
+      if (left) this.remoteStarts.set(p.islandId, left);
+      else this.remoteStarts.delete(p.islandId);
+    };
+    const { store } = this.deps;
+    let dispatched: string | undefined;
+    const hold = (id: string, uncertain: boolean) => {
+      const landed = () => Object.hasOwn(store.state.robots, id) || Object.hasOwn(store.state.archived ?? {}, id);
+      if (landed()) return release();
+      let timer: NodeJS.Timeout | undefined;
+      const finish = () => {
+        stop();
+        clearTimeout(timer);
+        release();
+      };
+      const stop = store.subscribe(() => { if (landed()) finish(); });
+      // A missing journal entry alone cannot rule out a slow clone or a disconnected worker.
+      const reconcile = async () => {
+        if (landed() || this.stopped) return;
+        const answer = await status(id).catch(() => 'pending');
+        if (landed() || this.stopped) return;
+        if (answer === 'absent') finish();
+        else if (answer === 'pending') timer = setTimeout(reconcile, 5_000).unref();
+      };
+      if (uncertain) void reconcile();
+    };
+    try {
+      const made = await start(() => (dispatched = newId('c')));
+      hold(made.id, false);
+      return made;
+    } catch (error) {
+      if (dispatched && error instanceof ApiError && (error.code === 'timeout' || error.code === 'not_reachable')) {
+        hold(dispatched, true);
+      } else release();
+      throw error;
+    }
+  }
+
+  async createRobot(p: NewRobot, reservedId?: string): Promise<Robot & { runSent?: boolean }> {
     if (p.run && !p.command) throw new Invalid('run needs a command to start the agent');
     if (p.report && !(p.run && p.startedBy)) throw new Invalid('a report needs the robot starting it and a run to report on');
-    if (p.startedBy) this.robot(p.startedBy);
     this.island(p.islandId);
     if (p.agentProfile) this.checkAgentProfile(p.agentProfile);
+    checkDelegation(this.deps.store.state, p, this.remoteStarts.get(p.islandId));
     if (p.cell) {
       checkCell(this.island(p.islandId), p.cell);
       if (occupiedCells(this.deps.store.state, p.islandId).has(cellKey(p.cell))) throw new Invalid(`cell ${cellKey(p.cell)} is occupied`);
@@ -610,7 +709,7 @@ export class Fleet extends EventEmitter<Events> {
     if (!path.isAbsolute(cwd)) throw new NotAFolder(`cwd ${p.cwd} is not an absolute path`);
     if (p.remote) await cloneHere(p.remote, cwd, this.deps.cloneGit);
     if (!isFolder(cwd)) throw new NotAFolder(`cwd ${p.cwd} is not a directory`, { kind: fs.existsSync(cwd) ? 'file' : 'missing' });
-    const id = newId('c');
+    const id = reservedId ?? newId('c');
     // the path tmux reports for a pane started here, as for /tmp, so a poll moves the robot only once the pane moves
     const panePath = fs.realpathSync(cwd);
     const prompt = p.command && isAgentCommand(p.command) ? p.run : undefined;
@@ -647,6 +746,8 @@ export class Fleet extends EventEmitter<Events> {
       this.deps.store.update((d) => {
         // the island can have gone while the window opened
         if (!Object.hasOwn(d.islands, p.islandId)) throw new NotFound(`no island ${p.islandId}`);
+        // as can the last place under the cap
+        const delegated = checkDelegation(d, p, this.remoteStarts.get(p.islandId));
         // a name asked for twice, as a button pressed twice does, gets a number
         const names = Object.values(d.robots).map((c) => c.name);
         d.robots[id] = {
@@ -654,6 +755,7 @@ export class Fleet extends EventEmitter<Events> {
           name: uniqueName(names, p.name ?? randomName(new Set(names))),
           portrait: randomPortrait(new Set(Object.values(d.robots).map((c) => c.portrait))),
           note: p.note ?? '', ...(p.note && { noteSource: 'manual' as const }), instructions: '', ...(p.agentProfile && { agentProfile: p.agentProfile }), cwd, panePath, context: [],
+          ...(p.leader && { leader: true as const }), ...(delegated && { delegated: true as const }),
           ...(p.startedBy && { startedBy: p.startedBy }), ...(p.report && p.startedBy && p.run && { report: { to: p.startedBy, says: says(p.run) } }),
           tmux: { windowId: w.windowId, paneId: w.paneId },
           shell: { lastOutputAt: Date.now() }, unread: false,
@@ -744,11 +846,12 @@ export class Fleet extends EventEmitter<Events> {
 
   /** `settled`: the context as the robot's own machine settled it, when that is another one. */
   updateRobot(id: string, patch: {
-    name?: string; note?: string; instructions?: string; agentProfile?: string; islandId?: string; context?: ContextItem[]; removed?: string[]; figure?: number;
+    name?: string; note?: string; instructions?: string; agentProfile?: string; islandId?: string; context?: ContextItem[]; removed?: string[]; figure?: number; leader?: boolean;
   }, settled?: ContextItem[]): Robot {
     const current = this.robot(id);
     if (patch.islandId) this.island(patch.islandId);
     if (patch.agentProfile) this.checkAgentProfile(patch.agentProfile);
+    if (patch.leader && !leadershipOf(this.deps.store.state).agreed) throw new Invalid(UNAGREED);
     // names resolve without regard to case, so a twin would leave both robots unreachable by name
     const clash = patch.name !== undefined && Object.values(this.deps.store.state.robots)
       .find((c) => c.id !== id && c.name.toLowerCase() === patch.name!.toLowerCase());
@@ -762,18 +865,20 @@ export class Fleet extends EventEmitter<Events> {
       if (patch.instructions !== undefined) c.instructions = patch.instructions;
       if (patch.agentProfile) c.agentProfile = patch.agentProfile;
       else if (patch.agentProfile === '') delete c.agentProfile;
+      if (patch.leader) c.leader = true;
+      else if (patch.leader === false) delete c.leader;
       if (context) setContext(c, context, patch.removed);
-      if (patch.islandId && patch.islandId !== c.islandId) placeOn(d, id, patch.islandId, this.deps.log);
+      if (patch.islandId && patch.islandId !== c.islandId) placeOn(d, id, patch.islandId, this.deps.log, this.remoteStarts);
     });
     return this.robot(id);
   }
 
   moveRobot(id: string, islandId: string, cell?: Cell): Robot {
-    return moveRobot(this.deps, id, islandId, cell);
+    return moveRobot(this.deps, id, islandId, cell, this.remoteStarts);
   }
 
   reorderRobot(id: string, targetId: string, after: boolean): Robot {
-    return reorderRobot(this.deps, id, targetId, after);
+    return reorderRobot(this.deps, id, targetId, after, this.remoteStarts);
   }
 
   starRobot(id: string, targetId?: string, after = false): Robot {
@@ -813,7 +918,7 @@ export class Fleet extends EventEmitter<Events> {
     // out of the state before any await, so a revive or second terminal opening meanwhile kills its own window
     const c = this.robot(id);
     // a move that stalled past its commit may never end, as when its worker is gone
-    if (!told && !c.moving?.error) this.still(id);
+    if (c.handover || (!told && !c.moving?.error)) this.still(id);
     const far = this.deps.remote?.forward(id, 'robot.close', { id });
     if (far) {
       this.deps.store.update((d) => { delete d.robots[id]; });
@@ -895,6 +1000,7 @@ export class Fleet extends EventEmitter<Events> {
   /** Ends the agent and everything it started, closes the second terminal, dormant if it ran an agent, and leaves the
    * robot dormant without a carry-on note; the session resumes on the next open. */
   async sleepRobot(id: string, archiving = false): Promise<void> {
+    if (!archiving) this.still(id);
     const far = this.deps.remote?.forward(id, 'robot.sleep', { id, ...(archiving && { archiving: true }) });
     if (far) { await far; return; }
     await Promise.all([this.reviving.get(id), this.ending.get(id)].map((p) => p?.catch(() => {})));
@@ -915,6 +1021,7 @@ export class Fleet extends EventEmitter<Events> {
     this.deps.store.update((d) => {
       const cur = d.robots[id];
       if (!cur) throw new NotFound(`no robot ${id}`);
+      if (cur.handover) throw new Invalid('Wait for the handover to finish.');
       if (archiving) {
         const problem = archiveProblem(cur, d.robots);
         if (problem) throw new Invalid(problem);
@@ -1066,6 +1173,33 @@ export class Fleet extends EventEmitter<Events> {
       throw e;
     }
     return this.robot(id);
+  }
+
+  async handover(p: ParsedParams<'robot.handover'>): Promise<Result<'robot.handover'>> {
+    const { id, note, self, recover } = p;
+    const c = this.robot(id);
+    if (!recover) this.still(id);
+    if (c.moving || this.held || this.stopped) throw new Invalid('The fleet or robot is moving or stopping.');
+    if (!recover && (!c.agent || (p.sessionId && c.agent.sessionId !== p.sessionId))) throw new Invalid('The robot has no matching agent session.');
+    if (c.asks?.sent?.delivery === 'queued' || this.sendingAsks.has(id) || c.report?.queued) throw new Invalid('A message is still being delivered.');
+    const far = this.deps.remote?.forward(id, 'robot.handover', p);
+    if (far) return far;
+    if (!this.runsHere(c)) throw new Invalid('The robot is on another machine.');
+    if (recover) {
+      if (!c.handover?.original || !c.handoverError) throw new Invalid('No stalled handover to recover.');
+      await this.handovers.recover(id);
+      return { status: 'recovered' };
+    }
+    if (note === undefined) return { status: await this.run(id, prepareHandover(c), true, undefined, undefined, true) };
+    const working = c.agent?.status === 'working';
+    if (working && !self) throw new Invalid('This agent is working. Ask it to prepare a handover without --note.');
+    const run = this.handovers.begin(c, note);
+    if (working) {
+      this.track(run, `handover ${id}`);
+      return { status: 'waiting' };
+    }
+    await run;
+    return { status: 'started', sessionId: this.robot(id).agent?.sessionId };
   }
 
   /** Starts a new session of a dormant terminal's agent with its resume's launch flags and, as its first prompt, a
@@ -1353,7 +1487,7 @@ export class Fleet extends EventEmitter<Events> {
       const owed = c.report && (c.report.to !== from || c.report.prompt) && Object.hasOwn(d.robots, c.report.to) ? d.robots[c.report.to] : undefined;
       if (report && owed) throw new Invalid(`${c.name} owes ${owed.id === from ? 'you' : owed.name} a report; send without --report, or once it is done`);
       if (report) c.report = { to: from, tagged: true, says: head, ...(after && { after }) };
-      if (!holdRelayed(c)) return;
+      if (!holdRelayed(c) && !c.handover) return;
       const held = (c.inbox ?? []).filter((m) => robotSender(m.text));
       const bytes = Buffer.byteLength(message);
       if (bytes > HELD_BYTES) throw new ApiError('too_large', `the message is too large to hold for the user: ${bytes} bytes, and ${c.name} holds at most ${HELD_BYTES}`);
@@ -1363,7 +1497,7 @@ export class Fleet extends EventEmitter<Events> {
       waits = true;
       (c.inbox ??= []).push({ from, text: message });
     });
-    if (waits) return 'held';
+    if (waits) return this.robot(id).relayed?.held ? 'held' : 'queued';
     const here = !this.deps.remote?.placedAt(id);
     let delivery: Delivery;
     try {
@@ -1430,7 +1564,14 @@ export class Fleet extends EventEmitter<Events> {
 
   async readPage(p: ParsedParams<'robot.transcript'>, signal?: AbortSignal) {
     const robot = this.robot(p.id);
-    const select = (r: Robot) => p.term === 2 ? r.second?.agent : r.agent;
+    const select = (r: Robot) => {
+      if (p.view !== 'page' || !p.previous) return p.term === 2 ? r.second?.agent : r.agent;
+      if (p.term || p.archive) throw new Invalid('Previous sessions can only be read from the main terminal.');
+      const old = [r.checkpoint, ...(r.history ?? [])].find(a => a?.sessionId === p.previous);
+      if (!old) throw new Invalid('No such handover session on this robot.');
+      if (old.machine !== r.machine) throw new Invalid('That transcript is on the previous machine. See handover --history for its path.');
+      return old;
+    };
     const agent = select(robot);
     if (!agent) throw new Invalid(`${robot.name} has no agent${p.term === 2 ? ' in its second terminal' : ''}`);
     const result = await readTranscriptPage(agent, this.deps.paths.tasks, p, signal);
@@ -1484,7 +1625,7 @@ export class Fleet extends EventEmitter<Events> {
     const target = this.deps.store.state.robots[('hook' in e ? e.hook : e.status).robotId];
     if (target && !this.runsHere(target)) return undefined;
     const reply = await this.agentEvents.apply(e);
-    if ('hook' in e && target) this.emit('hook', e.hook.robotId, e.hook.name);
+    if ('hook' in e && target && e.hook.name !== 'Context') this.emit('hook', e.hook.robotId, e.hook.name);
     if ('hook' in e && e.hook.name === 'SessionStart') {
       const { robotId, term, sessionId, pid } = e.hook;
       this.resuming.delete(term === 2 ? secondName(robotId) : robotId);

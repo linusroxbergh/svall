@@ -193,7 +193,7 @@ describe('svall argument parsing', () => {
 
   it('reports its release, machine, protocol and state schema, and no transfer or authority schema', async () => {
     const v = JSON.parse((await run({}, 'version', '--json')).stdout);
-    expect(v.protocol).toBe(54);
+    expect(v.protocol).toBe(55);
     expect(v).not.toHaveProperty('transferSchema');
     expect(v).not.toHaveProperty('authoritySchema');
   });
@@ -682,7 +682,7 @@ runIf('svall CLI', () => {
     expect((await svall('robot', 'show', c.id)).stdout).toContain('Agent profile: reviewer — follow this role.\nYou are an independent code reviewer.');
     const unknown = await svall('robot', 'update', c.id, '--agent-profile', 'nobody');
     expect(unknown.code).toBe(1);
-    expect(unknown.stderr).toMatch(/no agent profile nobody; there are: architect, debugger, explorer, island-leader, planner, reviewer, verifier/);
+    expect(unknown.stderr).toMatch(/no agent profile nobody; there are: architect, debugger, explorer, planner, reviewer, verifier/);
     expect(JSON.parse((await svall('robot', 'update', c.id, '--agent-profile', '', '--json')).stdout).agentProfile).toBeUndefined();
 
     const status = (await svall('status')).stdout;

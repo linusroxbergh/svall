@@ -42,7 +42,7 @@ import { WorkspaceError } from '../workspace/errors.js';
 import type { Workspace } from '../workspace/workspace.js';
 import { classification } from './classify.js';
 
-export type Ctx = { store: Store; fleet: Fleet; fleets: Fleets; systemInfo: () => Promise<SystemInfo>; diagnostics?: () => Promise<string>; terminals: TerminalHub; workspace: Workspace; usage: FetchUsage; spend?: FetchSpend; load: () => Promise<LoadMachine>; mobile: Mobile; push: PushStore; vapidPublicKey: string; viewer: Viewer; claude: ClaudePaths; codex?: CodexPaths; docs?: string; agentProfiles?: string; router?: Router; placement?: Placement; links?: Pick<HomeLinks, 'refresh' | 'call' | 'connectedWorkers' | 'for'>; mirror?: Mirror; drops?: Drops; fleetFlag?: (machine: MachineId) => string; mutations?: WorkerMutations; remoteWatches?: RemoteWatches; retro?: Retro; apps?: AppWindows; signal?: AbortSignal;
+export type Ctx = { store: Store; fleet: Fleet; fleets: Fleets; systemInfo: () => Promise<SystemInfo>; diagnostics?: () => Promise<string>; terminals: TerminalHub; workspace: Workspace; usage: FetchUsage; spend?: FetchSpend; load: () => Promise<LoadMachine>; mobile: Mobile; push: PushStore; vapidPublicKey: string; viewer: Viewer; claude: ClaudePaths; codex?: CodexPaths; docs?: string; agentProfiles?: string; router?: Router; placement?: Placement; links?: Pick<HomeLinks, 'refresh' | 'call' | 'connectedWorkers' | 'for' | 'pushSnapshot'>; mirror?: Mirror; drops?: Drops; fleetFlag?: (machine: MachineId) => string; mutations?: WorkerMutations; remoteWatches?: RemoteWatches; retro?: Retro; apps?: AppWindows; signal?: AbortSignal;
   // the home's: each worker's phone link
   phone?: PhoneFallbacks;
   // on Linux: what this fleet may use of this machine
@@ -66,7 +66,7 @@ const LANDS_MS = 10_000;
 const SPEND_ASK_MS = 30_000;
 
 // what starts launchd agents and names fleets stays with the Mac, and so does what its window shows
-const DESKTOP_ONLY = new Set<string>(['fleets.list', 'fleets.create', 'fleets.start', 'fleet.rename', 'fleet.stop', 'machines.setup', 'machines.consent', 'machines.updateAgents', 'machines.setVar', 'machines.limits', 'machines.setLimits', 'machines.copySetupFrom', 'machines.holdsSetup', 'home.setup', 'home.setupConsent', 'app.show', 'feedback.preview', 'drop.part', 'robot.drop', 'fleet.home', 'home.connection', 'home.fallback', 'fleet.config', 'workspace.clones', 'fleet.freeze', 'fleet.thaw', 'fleet.homeCheck', 'fleet.homeMove'] satisfies MethodName[]);
+const DESKTOP_ONLY = new Set<string>(['robot.leadership.set', 'fleets.list', 'fleets.create', 'fleets.start', 'fleet.rename', 'fleet.stop', 'machines.setup', 'machines.consent', 'machines.updateAgents', 'machines.setVar', 'machines.limits', 'machines.setLimits', 'machines.copySetupFrom', 'machines.holdsSetup', 'home.setup', 'home.setupConsent', 'app.show', 'feedback.preview', 'drop.part', 'robot.drop', 'fleet.home', 'home.connection', 'home.fallback', 'fleet.config', 'workspace.clones', 'fleet.freeze', 'fleet.thaw', 'fleet.homeCheck', 'fleet.homeMove'] satisfies MethodName[]);
 // what hands over the home's token never leaves this machine, whatever node.json's host says
 const LOOPBACK_ONLY = new Set<string>(['home.connection', 'fleet.homeMove', 'fleet.freeze', 'fleet.thaw'] satisfies MethodName[]);
 // the fleets beside this one are a Mac's: a Linux daemon has no launchd to start them with
@@ -158,6 +158,7 @@ const handlers: Handlers = {
   'island.reorder': (p, { fleet }) => fleet.reorderIsland(p.id, p.targetId, p.after),
   'robot.create': ({ machine, ...p }, ctx) => (machine && machine !== ctx.fleetHome?.().me ? startOn(ctx, machine, p) : ctx.fleet.createRobot(p)),
   'robot.update': async (p, { fleet, router }) => fleet.updateRobot(p.id, p, p.context && await router?.settleContext(p.id, p.context, fleet.robot(p.id).context)),
+  'robot.leadership.set': (p, { fleet }) => { fleet.setLeadership(p); return {}; },
   'robot.move': (p, { fleet }) => fleet.moveRobot(p.id, p.islandId, p.cell),
   'robot.reorder': (p, { fleet }) => fleet.reorderRobot(p.id, p.targetId, p.after),
   'robot.star': (p, { fleet }) => fleet.starRobot(p.id, p.targetId, p.after),
@@ -179,6 +180,7 @@ const handlers: Handlers = {
   'robot.restore': (p, { fleet }) => fleet.archive.restore(p),
   'robot.sleep': async (p, { fleet }) => { await fleet.sleepRobot(p.id, p.archiving); return {}; },
   'robot.revive': (p, { fleet }) => fleet.reviveRobot(p.id),
+  'robot.handover': (p, { fleet }) => fleet.handover(p),
   'robot.fresh': (p, { fleet }) => fleet.startFresh(p.id, p.term),
   // `unread` is the machine's the robot runs on
   'robot.seen': (p, { fleet, router }) => router?.forward(p.id, 'robot.seen', p) ?? fleet.markSeen(p.id, p.term),
@@ -299,6 +301,7 @@ const handlers: Handlers = {
   'retro.apply': (p, ctx) => retroOf(ctx).apply(p.id),
   'placing.set': (p, { fleet }) => { fleet.setPlacing(p.enabled); return {}; },
   'worktrees.set': (p, { fleet }) => { fleet.setWorktrees(p.enabled); return {}; },
+  'contextNotice.set': (p, { fleet }) => { fleet.setContextNotice(p.pct); return {}; },
   'dormancy.set': (p, { fleet }) => { fleet.setDormancy(p.hours); return {}; },
   'robotPreferences.set': (p, { fleet }) => { fleet.setRobotPreferences(p); return {}; },
   'mainAgent.set': (p, { fleet }) => { fleet.setMainAgent(p.agent); return {}; },
@@ -498,11 +501,34 @@ async function limitsOf(ctx: Ctx, machine: MachineId | undefined, call: 'limits.
 async function startOn(ctx: Ctx, machine: MachineId, p: Omit<ParsedParams<'robot.create'>, 'machine'>): Promise<Result<'robot.create'>> {
   if (!ctx.links) throw new ApiError('not_found', 'only the home starts a robot on another machine');
   if (ctx.fleet.island(p.islandId).kind === 'home') throw new Invalid(notHome(ctx.fleetHome?.().name ?? 'its home'));
-  const made = await ctx.links.call<Result<'robot.create'>>(machine, 'robot.create', p, { timeoutMs: 30_000 + serverWait('robot.create', p) });
-  // it reaches this store by the worker's journal, a moment after the worker's answer
-  await awaits(ctx.store, (s) => Object.hasOwn(s.robots, made.id), LANDS_MS);
-  const { robots } = ctx.store.state;
-  return { ...(Object.hasOwn(robots, made.id) ? robots[made.id] : made), ...(made.runSent !== undefined && { runSent: made.runSent }) };
+  const links = ctx.links;
+  const start = async (dispatch?: () => string) => {
+    // A role, agreement or limit just changed at home must reach the worker before it launches the agent.
+    const by = p.startedBy && ctx.store.state.robots[p.startedBy];
+    if (p.leader || (by && (by.leader || by.delegated))) {
+      const link = links.for(machine);
+      if (!link?.connected()) throw new ApiError('not_reachable', 'Reconnect the worker to start a leader or delegate work.');
+      let timer: NodeJS.Timeout | undefined;
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new ApiError('not_reachable', 'The worker has not received the Leader settings. Try again.')), LANDS_MS);
+      });
+      try { await Promise.race([links.pushSnapshot().then((v) => link.took(v)), late]); }
+      finally { clearTimeout(timer); }
+    }
+    // The snapshot wait can outlive the link. Before dispatch no creation can land.
+    if (dispatch && !links.for(machine)?.connected()) throw new ApiError('not_reachable', 'Reconnect the worker to delegate work.');
+    const id = dispatch?.();
+    const options = { timeoutMs: 30_000 + serverWait('robot.create', p) };
+    const made = id
+      ? await links.call<Result<'robot.create'>>(machine, 'robot.createDelegated', { id, params: p }, options)
+      : await links.call<Result<'robot.create'>>(machine, 'robot.create', p, options);
+    // it reaches this store by the worker's journal, a moment after the worker's answer
+    await awaits(ctx.store, (s) => Object.hasOwn(s.robots, made.id), LANDS_MS);
+    const { robots } = ctx.store.state;
+    return { ...(Object.hasOwn(robots, made.id) ? robots[made.id] : made), ...(made.runSent !== undefined && { runSent: made.runSent }) };
+  };
+  return p.leader || p.startedBy ? ctx.fleet.startRemote(p, start,
+    id => links.call(machine, 'robot.creationStatus', { id }, { timeoutMs: LANDS_MS })) : start();
 }
 
 /** What this machine is and runs, as system.info answers here and a worker answers its home. */
@@ -547,6 +573,15 @@ export async function dispatch(req: Request, ctx: Ctx): Promise<Response> {
     const frozen = ctx.freeze?.refusal(req.method as MethodName);
     if (frozen) throw frozen;
     admitted = ctx.freeze?.admit(req.method as MethodName);
+    // A worker can start ordinary robots offline. A leader needs the home's current agreement and
+    // a place under the island-wide limit, even when its new robot runs on the same worker.
+    if (req.method === 'robot.create' && ctx.router?.onWorker) {
+      const p = parsed.data as ParsedParams<'robot.create'>;
+      const by = p.startedBy && ctx.store.state.robots[p.startedBy];
+      if (p.leader || (by && (by.leader || by.delegated)) || (p.startedBy && ctx.router.homeConnected)) {
+        return { id: req.id, result: await ctx.router.toHome('robot.create', { machine: ctx.router.me, ...p }, ctx.signal) };
+      }
+    }
     if (ctx.mutations?.serves(req.method as MethodName, parsed.data, ctx.viewer.kind === 'phone' || ctx.viewer.fallback === true)) return { id: req.id, result: await ctx.mutations.serve(req.method as MethodName, parsed.data as ParsedParams<MethodName>, ctx.viewer.fallback === true) };
     if (homeAnswers(ctx, req.method as MethodName, parsed.data)) return { id: req.id, result: await ctx.router!.toHome(req.method as MethodName, parsed.data, ctx.signal) };
     const handler = handlers[req.method as MethodName] as (p: unknown, ctx: Ctx) => unknown;

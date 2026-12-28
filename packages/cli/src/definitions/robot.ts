@@ -14,6 +14,10 @@ export function robotCommands(connect: () => Promise<Client>, json: () => boolea
   cmd.command('list').description("list every robot, or one island's").option('--island <id>').option('--started-by <id>', 'only the robots that robot started')
     .action(run('list'));
 
+  cmd.command('workers [id]').description('show the robots started by or reporting to this robot (or id), with the current report recipient')
+    .addHelpText('after', '\nOne snapshot. State and context are for terminal 1, with terminal 2 shown separately. Use --report on new or send for alerts.')
+    .action(run('workers'));
+
   cmd.command('new').description('make a robot: a terminal on an island')
     .requiredOption('--island <id>').requiredOption('--cwd <path>')
     .option('--name <name>')
@@ -24,16 +28,18 @@ export function robotCommands(connect: () => Promise<Client>, json: () => boolea
     .option('--command <cmd>').option('--cell <x,y>')
     .option('--run <text>', 'type text and Enter once the agent has started; starts the main agent unless --agent or --command says otherwise; exits 2 when it could not be sent')
     .option('--agent-profile <name>', 'a role from the fleet\'s agent-profiles folder, e.g. reviewer')
+    .option('--leader', 'coordinate workers. The user agrees once per fleet. Only an opted-in leader can start another leader from a robot')
     .option('--report', `with --run, ${REPORT_HELP}`)
     .addHelpText('after', `
 Handing work to a new robot:
   svall robot new --island <id> --cwd <path> --name "<name>" --run "<prompt>" --report
   - In a git repo, a robot is told to start in a new worktree unless Settings turns that off; --cwd can name a worktree whose branch is the work and no other agent is in.
   - The prompt is all it knows: goal, paths, links, what done looks like.
-  - From a robot, Claude starts on opus and Codex on its newest Terra; --command "<agent> --model <name>" only for a model the user names.
+  - Leaders and their workers use agent defaults. Use --command "<agent> --model <name>" for a model the user requests.
   - Names: at most 24 characters, lower case: PR or ticket id, area, task, one or two words each: "#472 auth review", not "#472 deep review".
   - New island: svall island create "<name>" --description "<one line>".
-  - --report: svalld types "[svall] <name> (<id>) …" into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Closing it is the user's call.
+  - --report: svalld types "[svall] <name> (<id>) …" into your prompt line when it is done, blocked or stops, so neither of you waits or polls. Leaders can retire finished workers they started with svall robot archive <id>. Avoid destructive close.
+  - One overview: svall robot workers [id] lists direct workers and robots reporting to you.
   - Read once when you need context: svall robot read <id> --status for state or --transcript for recent messages.
   - Check execution with --transcript --detail tools or full. Find its cwd and branch in svall status --json.
   - Message it, or any robot: svall robot send <id> "<text>" [--report]; it answers the same way. Its final message in full: svall robot read <id> --last.
@@ -67,6 +73,7 @@ Handing work to a new robot:
     .addOption(new Option('--last-user', 'latest user-side request, even outside the recent window').conflicts(['transcript', 'last', 'lines']))
     .addOption(new Option('--detail <level>', 'messages (default), tools with previews, or full recorded text').choices(['messages', 'tools', 'full']))
     .option('--chars <n>', 'character limit for --transcript or --last-user (default 10000, max 100000)')
+    .option('--previous <session>', 'with --transcript, read a session listed by handover --history')
     .option('--before <cursor>', 'read older history up to this position')
     .option('--after <cursor>', 'read changes since this position')
     .option('--lines <n>', 'screen lines (default 50), or legacy turns with --transcript')
@@ -82,7 +89,12 @@ Keep --after fixed when paging a range. Full includes recorded commands and resu
   cmd.command('wait <id>').description('wait for a status; exits 0 on a match, 2 on timeout, 3 when the robot has no terminal (deleted or dormant)').requiredOption('--until <statuses>').option('--timeout <seconds>', '', '600').option('--term <n>', 'terminal to wait on: 1 (default) or 2')
     .action(run('wait'));
 
+  cmd.command('leadership').description('preview fleet Leader instructions and delegation limits')
+    .option('--agree', 'allow autonomous worker creation and archiving for this fleet, without granting merge authority (user only)')
+    .action(run('leadership'));
+
   contextOptions(cmd.command('update <id>').description("change a robot's name, note, island, context, instructions or agent profile")
+    .option('--leader', 'make this robot a leader (user only)').option('--no-leader', 'remove its Leader role (user only)')
     .option('--name <n>').option('--note <n>').option('--note-file <path>', 'read the note from a file, for text a shell would mangle')
     .option('--island <id>').option('--agent-profile <name>', 'a role from the fleet\'s agent-profiles folder; \'\' clears it'))
     .action(run('update'));
@@ -104,10 +116,21 @@ Keep --after fixed when paging a range. Full includes recorded commands and resu
 
   cmd.command('seen <id>').description("mark a robot's last turn seen: done turns idle").action(run('seen'));
 
+  cmd.command('handover [id]').description('ask the agent to prepare a fresh session, defaulting to this robot')
+    .addOption(new Option('--note <text>', 'continue from this checkpoint, or read it from stdin with -').conflicts(['noteFile', 'history', 'status', 'recover']))
+    .addOption(new Option('--note-file <path>', 'read the checkpoint from a file').conflicts(['history', 'status', 'recover']))
+    .addOption(new Option('--history', 'list saved checkpoints and previous transcript paths').conflicts(['status', 'recover']))
+    .addOption(new Option('--status', 'show handover progress or failure').conflicts('recover'))
+    .option('--recover', 'recheck a stalled switch before restoring its original session')
+    .addHelpText('after', 'At a safe checkpoint, run svall robot handover --note "<goal, changes, tests, next steps>" as your last command, then end the turn. Keep secrets out of the note.')
+    .action(run('handover'));
+
   cmd.command('revive <id>').description("resume a dormant robot's session in a new terminal")
     .option('--fresh', "start a new session instead, told what the one that could not resume held; that session's files stay")
     .option('--term <n>', 'with --fresh, the terminal: 1 (default) or 2')
     .action(run('revive'));
+
+  cmd.command('archive <id>').description('retire a finished robot and keep its conversation for restore').action(run('archive'));
 
   cmd.command('close <id>').description('delete a robot, its terminal and its docs').action(run('close'));
 

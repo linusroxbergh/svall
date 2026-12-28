@@ -136,7 +136,7 @@ const PLAIN = /^[\w.:@/[\]-]+$/;
 
 /** The flags a resume needs again from `args`, the command line ps prints for the agent's pid, quoted for a shell;
  * undefined when that process is not the agent or its launch can't be repeated. */
-export function startFlags(args: string, kind: AgentKind): string[] | undefined {
+export function startFlags(args: string, kind: AgentKind, fresh = false): string[] | undefined {
   const { kept, keptSwitches, dropped, droppedSwitches } = FLAGS[kind];
   const words = args.trim().split(/\s+/);
   if (!runsAgent(args, kind)) return undefined;
@@ -165,7 +165,11 @@ export function startFlags(args: string, kind: AgentKind): string[] | undefined 
       if (OPTIONAL.includes(flag)) continue;
       return undefined;
     }
-    if (!kept.includes(flag) && !(flag === '--permission-mode' && value === 'bypassPermissions')) continue;
+    // A fresh Claude session cannot recover its role, permissions or model from the old conversation.
+    const repeat = fresh && (kind === 'claude' && ['--model', '--agent', '--permission-mode'].includes(flag)
+      || kind === 'codex' && ['-c', '--config'].includes(flag) && !/^(tui\.resume_cwd|check_for_update_on_startup)=/.test(value));
+    if (repeat && kind === 'codex' && /^[\w.-]+=[\w.:@/\[\]-]+$/.test(value)) { out.push(flag, shq(value)); continue; }
+    if (!repeat && !kept.includes(flag) && !(flag === '--permission-mode' && value === 'bypassPermissions')) continue;
     if (!PLAIN.test(value)) return undefined;
     out.push(flag, shq(value));
   }

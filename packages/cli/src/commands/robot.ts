@@ -3,6 +3,8 @@ import path from 'node:path';
 import { homeWord } from '@svall/svalld/machine';
 import { codexPaths } from '@svall/svalld/codex/install';
 import { expandHome } from '@svall/svalld/paths';
+import { leaderAgreement, leaderLines, leadershipOf, type LeaderSettings } from '@svall/protocol/leadership';
+import { ask } from '../prompt.js';
 import type { AgentStatus, Blocker, MoveSheet, Robot, SendDelivery } from '@svall/protocol';
 import { Refusal, WORKTREE_ACTION, convertLine, moveSummary } from '@svall/protocol/placement';
 import { RELAY_LIMIT } from '@svall/protocol/robot-message';
@@ -12,7 +14,7 @@ import type { Client } from '../client.js';
 import { LOCAL } from '../controller/registry.js';
 import { editContext, type ContextFlags } from '../context.js';
 import { printResult, table } from '../format.js';
-import { readStatus, statusText, contextOf, resumeFailures, stateOf } from '../render.js';
+import { readStatus, statusText, contextOf, resumeFailures, stateOf, workerRow, workerStatus } from '../render.js';
 import type { There } from './host.js';
 import { int, interruptChoice, point } from './parse.js';
 import { robotId, islandId, machineId, NoMatch } from './resolve.js';
@@ -35,6 +37,18 @@ function robotStart(agent: string): string | undefined {
 
 // the robot this CLI runs in; a session an older svalld started carries SVALL_CHAR_ID
 const callerRobot = (): string | undefined => process.env.SVALL_ROBOT_ID ?? process.env.SVALL_CHAR_ID;
+
+// Agreement belongs to the user. A robot never reads a yes from stdin or changes its own role.
+async function agree(c: Client, l: LeaderSettings, explicit = false): Promise<void> {
+  if (callerRobot()) throw new Error('only the user can agree to leaders, outside a robot');
+  if (l.agreed) return;
+  const terms = leaderAgreement(l).join('\n');
+  if (!explicit) {
+    if (!process.stdin.isTTY) throw new Error(`${terms}\nRun svall robot leadership --agree outside a robot first.`);
+    if (!/^y(es)?$/i.test((await ask(`${terms}\nAllow leaders in this fleet? [y/N] `)).trim())) throw new Error('Leader setup cancelled');
+  }
+  await c.call('robot.leadership.set', { agreed: true });
+}
 
 function askingRobot(): string {
   const id = callerRobot();
@@ -99,13 +113,23 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     const by = o.startedBy ? robotId(state, o.startedBy) : undefined;
     const robots = Object.values(state.robots).filter((ch) => (!island || ch.islandId === island) && (!by || ch.startedBy === by));
     printResult(robots, json(), () => [table(robots.map((ch) => ({
-      id: ch.id, island: state.islands[ch.islandId]?.name ?? ch.islandId, name: ch.name, state: stateOf(ch),
+      id: ch.id, island: state.islands[ch.islandId]?.name ?? ch.islandId, name: ch.leader ? `♛ ${ch.name}` : ch.name, state: stateOf(ch),
       ctx: contextOf(ch), branch: ch.repo?.branch ?? '', cwd: ch.cwd,
       cell: `${ch.cell.x},${ch.cell.y}`,
     }))), ...robots.flatMap(resumeFailures)].join('\n'));
     }),
 
-    new: async (o: { island: string; cwd: string; name?: string; agent?: string | true; claude?: boolean; codex?: boolean; opencode?: boolean; command?: string; cell?: string; run?: string; agentProfile?: string; report?: boolean }) => {
+    workers: (ref?: string) => withFleet(connect, async (_c, state) => {
+      const caller = ref ?? callerRobot();
+      if (!caller) throw new Error('name a robot or run svall robot workers inside one');
+      const id = robotId(state, caller);
+      const workers = Object.values(state.robots)
+        .filter((c) => c.id !== id && (c.startedBy === id || c.report?.to === id))
+        .map((c) => workerStatus(state, c));
+      printResult(workers, json(), () => table(workers.map(workerRow)));
+    }),
+
+    new: async (o: { island: string; cwd: string; name?: string; agent?: string | true; claude?: boolean; codex?: boolean; opencode?: boolean; command?: string; cell?: string; run?: string; agentProfile?: string; report?: boolean; leader?: true }) => {
       if (typeof o.agent === 'string' && !AgentKind.safeParse(o.agent).success) throw new Error(`unknown agent ${o.agent}; use claude, codex or opencode`);
       const by = callerRobot();
       if (o.report && !o.run) throw new Error('--report needs --run: it reports on that prompt');
@@ -120,10 +144,18 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
         const name = o.name?.toLowerCase();
         const taken = name !== undefined && Object.values(state.robots).find((ch) => ch.name.toLowerCase() === name);
         if (taken) throw new Error(`robot "${taken.name}" already exists (${taken.id}); pick another name`);
+        const island = islandId(state, o.island);
+        const caller = by && Object.hasOwn(state.robots, by) ? state.robots[by] : undefined;
+        if (process.env.SVALL_TERM === '2' && (caller?.leader || o.leader)) throw new Error("delegate from the leader's first terminal");
+        if (o.leader && by && !caller) throw new Error(`robot ${by} is no longer in this fleet and cannot start a leader`);
+        if (o.leader && !by) await agree(c, leadershipOf(state));
+        // Leader instructions can request a model with --command. Otherwise use the agent's own default.
+        const command = agent ? (by && !caller?.leader && !caller?.delegated && robotStart(agent)) || agent : o.command;
         const ch = await c.call('robot.create', {
-          islandId: islandId(state, o.island), cwd: path.resolve(expandHome(o.cwd)), name: o.name, command: agent ? (by && robotStart(agent)) || agent : o.command, cell, run: o.run, agentProfile: o.agentProfile,
-          ...(by && Object.hasOwn(state.robots, by) && { startedBy: by }), ...(o.report && { report: true }),
+          islandId: island, cwd: path.resolve(expandHome(o.cwd)), name: o.name, command, cell, run: o.run, agentProfile: o.agentProfile,
+          ...(o.leader && { leader: true }), ...(caller && { startedBy: caller.id }), ...(o.report && { report: true }),
         });
+        if (o.leader && !ch.leader) throw new Error(`robot ${ch.id} was created without the requested Leader role. Check the fleet version before continuing.`);
         printResult(ch, json(), () => ch.id);
         if (ch.runSent === false) {
           process.stderr.write(o.report ? `prompt not sent; svall robot send ${ch.id} "<prompt>" --report sends it\n` : `prompt not sent; svall robot run ${ch.id} "<prompt>" sends it\n`);
@@ -198,8 +230,10 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     read: (ref: string, o: {
       transcript?: boolean; last?: boolean; status?: boolean; lastUser?: boolean; lines?: string; term?: string;
       detail?: 'messages' | 'tools' | 'full'; chars?: string; before?: string; after?: string;
+      previous?: string;
     }) => withFleet(connect, async (c, state) => {
       const id = robotId(state, ref);
+      if (o.previous && (!o.transcript || o.lines !== undefined || o.term === '2')) throw new Error('--previous requires --transcript on the main terminal without --lines');
       const term = termOf(o.term);
       const range = o.detail !== undefined || o.before !== undefined || o.after !== undefined;
       if (range && !o.transcript) throw new Error('--detail, --before and --after require --transcript');
@@ -215,7 +249,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       }
       const chars = int(o.chars ?? '10000', '--chars', { min: 1, max: 100000 });
       const r = await c.call('robot.transcript', o.lastUser ? { id, term, chars, view: 'last-user' }
-        : { id, term, chars, detail: o.detail, before: o.before, after: o.after }).catch((e: unknown) => {
+        : { id, term, chars, detail: o.detail, before: o.before, after: o.after, ...(o.previous && { previous: o.previous }) }).catch((e: unknown) => {
         if (e instanceof ApiError && e.code === 'unknown_method')
           throw new Error('upgrade the Svall machines on this route for bounded reads, or use --transcript --lines 50 for legacy output');
         throw e;
@@ -249,15 +283,27 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       if (r.status === 'gone') process.exitCode = 3;
     },
 
-    update: async (id: string, o: { name?: string; note?: string; noteFile?: string; island?: string; agentProfile?: string } & ContextFlags & { instructions?: string }) => {
+    leadership: (o: { agree?: boolean }) => withFleet(connect, async (c, state) => {
+      const l = leadershipOf(state);
+      if (o.agree) { await agree(c, l, true); l.agreed = true; }
+      const instructions = leaderLines(l).join('\n');
+      printResult({ ...l, instructions }, json(), () => [
+        ...leaderAgreement(l), l.agreed ? 'Leaders allowed' : 'To allow leaders, run svall robot leadership --agree outside a robot.', '', instructions,
+      ].join('\n'));
+    }),
+
+    update: async (id: string, o: { name?: string; note?: string; noteFile?: string; island?: string; agentProfile?: string; leader?: boolean } & ContextFlags & { instructions?: string }) => {
+      if (o.leader !== undefined && callerRobot()) throw new Error('only the user can change a Leader role, outside a robot');
       if (o.note !== undefined && o.noteFile) throw new Error('use --note or --note-file, not both');
       await withFleet(connect, async (c, state) => {
         const current = state.robots[robotId(state, id)];
+        if (o.leader) await agree(c, leadershipOf(state));
         const ch = await c.call('robot.update', {
-          id: current.id, name: o.name,
+          id: current.id, leader: o.leader, name: o.name,
           note: o.noteFile ? fs.readFileSync(expandHome(o.noteFile), 'utf8').trim() : o.note,
           islandId: o.island && islandId(state, o.island), context: editContext(current.context, o), removed: o.drop.length ? o.drop : undefined, instructions: o.instructions, agentProfile: o.agentProfile,
         });
+        if (o.leader !== undefined && !!ch.leader !== o.leader) throw new Error(`the Leader role on ${ch.id} did not change. Check the fleet version.`);
         printResult(ch, json(), () => `${ch.id} ${ch.name}`);
       });
     },
@@ -306,6 +352,37 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     printResult(ch, json(), () => `${ch.id} ${stateOf(ch)}`);
     }),
 
+    handover: (id: string | undefined, o: { note?: string; noteFile?: string; history?: boolean; status?: boolean; recover?: boolean }) =>
+      withFleet(connect, async (c, state) => {
+        const by = callerRobot();
+        if (!id && !by) throw new Error('give a robot id or run inside a robot');
+        const target = robotId(state, id ?? by!);
+        const r = state.robots[target];
+        if (o.history) {
+          const entries = [...(r.checkpoint ? [r.checkpoint] : []), ...(r.history ?? []).slice().reverse()];
+          return printResult(entries, json(), () => entries.map((e, i) => [
+            `${!i ? 'Current' : 'Previous'} checkpoint ${new Date(e.at).toISOString()} · ${e.kind} ${e.sessionId}`,
+            e.machine && `Machine ${state.machines?.[e.machine]?.name ?? e.machine}`, `Note ${e.file}`, `Conversation ${e.transcriptPath}`,
+            `svall robot read ${target} --transcript --previous ${e.sessionId}`,
+            'note' in e && e.note,
+          ].filter(Boolean).join('\n')).join('\n\n') || 'No handovers yet');
+        }
+        if (o.status) {
+          const status = r.handoverError ? (r.handover ? 'stalled' : 'failed') : r.handover?.phase ?? (r.checkpoint ? 'started' : 'none');
+          return printResult({ status, error: r.handoverError }, json(), () => [status, r.handoverError].filter(Boolean).join(' · '));
+        }
+        if (target === by && process.env.SVALL_TERM === '2') throw new Error("hand over from the robot's first terminal");
+        const note = o.noteFile !== undefined ? fs.readFileSync(expandHome(o.noteFile), 'utf8') : o.note === '-' ? fs.readFileSync(0, 'utf8') : o.note;
+        if (note !== undefined && !note.trim()) throw new Error('the checkpoint is empty');
+        const result = await c.call('robot.handover', { id: target, ...(note !== undefined && { note }),
+          ...(r.agent && { sessionId: r.agent.sessionId }), ...(target === by && { self: true }), ...(o.recover && { recover: true }) });
+        printResult(result, json(), () => ({
+          delivered: 'Asked the agent to prepare a checkpoint.', queued: 'Queued the request to prepare a checkpoint.',
+          waiting: 'Checkpoint queued. End this turn now. The handover will wait for it to finish.',
+          started: `Started fresh session ${result.sessionId}.`, recovered: 'Recovered the handover.',
+        })[result.status]);
+      }),
+
     revive: (id: string, o: { fresh?: boolean; term?: string }) => {
       if (o.term !== undefined && !o.fresh) throw new Error('--term goes with --fresh');
       const term = termOf(o.term);
@@ -316,6 +393,17 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
         printResult(ch, json(), () => `${ch.id} ${stateOf(ch)}${o.fresh && old ? `; ${keptSession(old)}` : ''}`);
       });
     },
+
+    archive: (id: string) => withFleet(connect, async (c, state) => {
+      const target = robotId(state, id);
+      const by = callerRobot();
+      if (by && (!state.robots[by]?.leader || by === target)) throw new Error('only a leader can archive another robot from inside a robot');
+      if (by && (process.env.SVALL_TERM === '2' || state.robots[target]?.startedBy !== by)) {
+        throw new Error("archive only workers you started, from the leader's first terminal");
+      }
+      await c.call('robot.archive', { id: target });
+      printResult({}, json(), () => 'archived');
+    }),
 
     close: (id: string) => withFleet(connect, async (c, state) => {
       await c.call('robot.close', { id: robotId(state, id) });

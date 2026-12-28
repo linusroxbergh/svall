@@ -200,22 +200,137 @@ describe('AgentEvents and the retro\'s record of sessions', () => {
   });
 });
 
+describe('context reminders', () => {
+  const active = () => {
+    const f = events([], 0);
+    f.store.update((d) => {
+      d.robots.c_a.tmux = { windowId: '@1', paneId: '%1' };
+      d.robots.c_a.second = { tmux: { windowId: '@2', paneId: '%2' }, cwd: '/tmp', unread: false };
+    });
+    return { ...f, agent: () => f.store.state.robots.c_a.agent,
+      status: (contextPct: number, sessionId = SID, term?: 2) => f.ev.apply({ status: { robotId: 'c_a', sessionId, contextPct, term } }) };
+  };
+
+  it('reminds after an approved tool returns to work', async () => {
+    const { agent, hook, status } = active();
+    const tool = { backend: 'codex' as const, toolName: 'Bash' };
+    await hook('SessionStart', process.pid, tool);
+    await hook('UserPromptSubmit', process.pid, tool);
+    await status(65);
+    await hook('PermissionRequest', process.pid, tool);
+    expect(agent()?.status).toBe('blocked');
+    expect(await hook('PostToolUse', process.pid, { ...tool, contextReply: true })).toContain('65% used');
+  });
+
+  it('returns one notice in the active main hook, never on status, stop, resume or a nested run', async () => {
+    const { agent, hook, status, paths } = active();
+    const post = (extra?: Partial<HookEvent>) => hook('PostToolUse', process.pid, { backend: 'claude', contextReply: true, ...extra });
+    await hook('SessionStart', process.pid, { backend: 'claude' });
+    await hook('UserPromptSubmit', process.pid, { backend: 'claude', prompt: { id: 'p', text: 'go' } });
+    await status(59);
+    expect(await post()).toBeUndefined();
+    expect(await status(60)).toBeUndefined();
+    expect(await post({ agentId: 'sub' })).toBeUndefined();
+    expect(await post({ contextReply: undefined })).toBeUndefined();
+    expect(await post({ sessionId: 'stale' })).toBeUndefined();
+    expect(await hook('PostToolUse', process.ppid, { backend: 'claude', contextReply: true })).toBeUndefined();
+    expect(agent()?.contextTold).toBeUndefined();
+    const replies = await Promise.all([post(), post()]);
+    expect(replies[0]).toMatch(/60% used.*svall robot handover.*safe/);
+    expect(replies[1]).toBeUndefined();
+    expect(agent()?.lastPrompt?.text).toBe('go');
+    expect(Store.load(paths.state, () => {}).state.robots.c_a.agent?.contextTold).toBe(true);
+    expect(await hook('Stop', process.pid, { backend: 'claude' })).toBeUndefined();
+    await status(20);
+    await status(80);
+    await hook('SessionStart', process.pid, { backend: 'claude' });
+    expect(await hook('UserPromptSubmit', process.pid, { backend: 'claude' })).toBeUndefined();
+    await hook('SessionStart', process.pid, { backend: 'claude', sessionId: 'fresh' });
+    await status(100);
+    await status(100, '');
+    expect(agent()?.contextPct).toBeUndefined();
+    expect(agent()?.contextTold).toBeUndefined();
+    await status(95, 'fresh');
+    await hook('SessionStart', process.pid, { backend: 'claude', sessionId: 'fresh', compacted: true });
+    expect(agent()?.contextPct).toBeUndefined();
+    await status(65, 'fresh');
+    expect(agent()?.status).toBe('idle');
+    expect(await hook('UserPromptSubmit', process.pid, { backend: 'claude', sessionId: 'fresh' })).toContain('65% used');
+  });
+
+  it('uses the current fleet threshold, waits for active work and keeps asks and the second terminal separate', async () => {
+    const { store, hook, status, agent } = active();
+    const prompt = { id: 'p', text: 'go' };
+    await hook('SessionStart', 0, { backend: 'claude', term: 2 });
+    await status(99, SID, 2);
+    expect(await hook('UserPromptSubmit', 0, { backend: 'claude', term: 2, prompt })).toBeUndefined();
+    expect(store.state.robots.c_a.second?.agent?.contextTold).toBeUndefined();
+    await hook('SessionStart', 0, { backend: 'claude' });
+    await status(75);
+    store.update((d) => { d.contextNoticePct = 0; });
+    expect(await hook('UserPromptSubmit', 0, { backend: 'claude', prompt })).toBeUndefined();
+    store.update((d) => { d.contextNoticePct = 80; });
+    expect(await hook('PostToolUse', 0, { backend: 'claude', contextReply: true })).toBeUndefined();
+    await hook('Stop', 0, { backend: 'claude' });
+    await status(81);
+    expect(agent()).toMatchObject({ status: 'done', contextPct: 81 });
+    expect(agent()?.contextTold).toBeUndefined();
+    store.update((d) => { d.robots.c_a.asks = { next: 2, open: [{ n: 1, label: 'Deploy', text: 't', at: 1 }] }; });
+    expect(await hook('UserPromptSubmit', 0, { backend: 'claude', prompt })).toMatch(/Your open asks: 1 Deploy[\s\S]*81% used/);
+    expect(store.state.robots.c_a.inbox).toBeUndefined();
+    expect(store.state.robots.c_a.relayed).toBeUndefined();
+  });
+
+  it('picks up Codex usage from this hook’s rollout without returning tool output', async () => {
+    const { hook, paths, store } = active();
+    const transcriptPath = path.join(path.dirname(paths.state), 'rollout.jsonl');
+    await hook('SessionStart', 0, { transcriptPath });
+    await hook('UserPromptSubmit', 0);
+    fs.writeFileSync(transcriptPath, JSON.stringify({ type: 'event_msg', payload: { type: 'token_count',
+      info: { last_token_usage: { total_tokens: 61 }, model_context_window: 100 } } }) + '\nprivate output\n');
+    const reply = await hook('PostToolUse', 0, { contextReply: true });
+    expect(reply).toContain('61% used');
+    expect(reply).not.toContain('private output');
+    fs.appendFileSync(transcriptPath, '{"type":"compacted"}\n');
+    expect(await hook('PostToolUse', 0, { contextReply: true })).toBeUndefined();
+    expect(store.state.robots.c_a.agent?.contextPct).toBeUndefined();
+    expect(store.state.robots.c_a.agent?.contextTold).toBe(true);
+  });
+
+  it('gives OpenCode a single request-only notice without changing turn activity', async () => {
+    const { hook, status, agent } = active();
+    const oc = { backend: 'opencode' as const };
+    await hook('SessionStart', 0, oc);
+    await status(68);
+    expect(await hook('Context', 0, oc)).toBeUndefined();
+    expect(await hook('UserPromptSubmit', 0, oc)).toBeUndefined();
+    const before = agent();
+    expect(await hook('Context', 0, { ...oc, sessionId: 'old' })).toBeUndefined();
+    expect(await hook('Context', 0, oc)).toContain('68% used');
+    expect(await hook('Context', 0, oc)).toBeUndefined();
+    expect(agent()).toEqual({ ...before, contextTold: true });
+  });
+});
+
 describe('AgentEvents and reports', () => {
   it("brings in seen a finish a robot asked for, and unread one the user's own turn made", async () => {
     const { store, hook } = events([]);
     const lead: Robot = { ...store.state.robots.c_a, id: 'c_lead00', name: 'lead', cell: { x: 3, y: 1 }, agent: { kind: 'claude', sessionId: 's', status: 'idle', lastActivityAt: 0 } };
-    store.update((d) => { d.robots.c_lead00 = lead; d.robots.c_a.report = { to: 'c_lead00' }; });
+    store.update((d) => { d.robots.c_lead00 = lead; d.robots.c_a.tmux = { windowId: '@1', paneId: '%1' }; d.robots.c_a.report = { to: 'c_lead00' }; });
     await hook('SessionStart', 0, { backend: 'claude' });
     const shell = store.state.robots.c_a.shell.lastOutputAt;
     await hook('UserPromptSubmit', 0, { backend: 'claude', prompt: { id: 'p1', text: 'review PR 472' } });
-    await hook('Stop', 0, { backend: 'claude' });
+    await hook('Stop', 0, { backend: 'claude', outcome: 'Tests passed' });
+    expect(store.state.robots.c_a.agent?.outcome).toBe('Tests passed');
     expect(store.state.robots.c_a.agent?.status).toBe('done');
     expect(store.state.robots.c_a.unread).toBe(false);
     // an agent's hooks are no shell activity
     expect(store.state.robots.c_a.shell.lastOutputAt).toBe(shell);
     store.update((d) => { delete d.robots.c_a.report; });
     await hook('UserPromptSubmit', 0, { backend: 'claude', prompt: { id: 'p2', text: 'and again' } });
-    await hook('Stop', 0, { backend: 'claude' });
+    expect(store.state.robots.c_a.agent?.outcome).toBeUndefined();
+    await hook('Stop', 0, { backend: 'claude', outcome: 'private' });
+    expect(store.state.robots.c_a.agent?.outcome).toBeUndefined();
     expect(store.state.robots.c_a.unread).toBe(true);
     // a report on a robot message yet to come leaves the user's own turn theirs
     store.update((d) => { d.robots.c_a.report = { to: 'c_lead00', after: 'p2', tagged: true }; });

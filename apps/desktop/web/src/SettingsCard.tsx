@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AGENT_LABEL, AGENT_LOGIN, AgentKind, DORMANT_AFTER_HOURS, MODELS, fleetNameProblem, placingOn, type MachineId, type PushStatus, type Result } from '@svall/protocol';
+import { AGENT_LABEL, AGENT_LOGIN, AgentKind, CONTEXT_NOTICE_PCT, DORMANT_AFTER_HOURS, MODELS, fleetNameProblem, placingOn, type MachineId, type PushStatus, type Result } from '@svall/protocol';
 import { AgentSetup } from './AgentSetup.js';
-import { loadMobileStatus, renameFleet, setDormancy, setMainAgent, setModel, setPlacing, setScribe, setWorktrees } from './actions.js';
+import { loadMobileStatus, renameFleet, setContextNotice, setDormancy, setMainAgent, setModel, setPlacing, setScribe, setWorktrees } from './actions.js';
 import { app, deps } from './boot.js';
 import { copyText, openConfig, openUrl, shim, type MachineRow } from './bridge.js';
 import { holdCutout } from './cutout.js';
@@ -111,6 +111,19 @@ function PhoneRows() {
 const DORMANCY = [...Array.from({ length: 24 }, (_, n) => 2 * (n + 1)), 0];
 const dormancyLabel = (h: number) => (h === 0 ? 'never' : h % 24 ? `${h} hours` : h === 24 ? '1 day' : `${h / 24} days`);
 const rank = (h: number) => (h === 0 ? Infinity : h);
+
+function ContextNotice() {
+  const pct = useApp((s) => s.fleet.contextNoticePct ?? CONTEXT_NOTICE_PCT);
+  return (
+    <div className="row">
+      <span>context reminder<Info id="context-notice">Remind each robot in its first terminal once per session when it uses this much context. The agent decides when to hand over. Idle robots stay idle.</Info></span>
+      <b><select className="fld inline" aria-label="Context reminder" value={pct} onChange={(e) => setContextNotice(deps(), Number(e.target.value))}>
+        <option value={0}>off</option>
+        {Array.from({ length: 100 }, (_, i) => i + 1).filter((n) => n % 5 === 0 || n === pct).map((n) => <option key={n} value={n}>{n}%</option>)}
+      </select></b>
+    </div>
+  );
+}
 
 function Dormancy() {
   const hours = useApp((s) => s.fleet.dormantAfterHours ?? DORMANT_AFTER_HOURS);
@@ -425,6 +438,7 @@ function Scribe() {
         <FleetName />
         <MainAgent />
         <HomeModel />
+        <ContextNotice />
       </Group>
       {app.bridge.present && <DockFlag />}
       <Group name="New robots">

@@ -9,3 +9,7 @@
 .caret[data-dir="up"] { rotate: 180deg; }
 .caret[data-dir="left"] { rotate: 90deg; }
 .caret[data-dir="right"] { rotate: -90deg; }
+
+.leader-crown { display: inline-flex; vertical-align: -.08em; color: var(--sand); flex: none; }
+:is(.sb-name, .nm, .kc-nm, .tname) .leader-crown { margin-right: var(--sp-xs); }
+.tok .leader-crown { color: inherit; }

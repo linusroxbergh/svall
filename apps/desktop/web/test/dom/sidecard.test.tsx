@@ -61,6 +61,25 @@ beforeEach(() => {
   store.getState().select('c0', true);
 });
 
+test('asks the selected agent to prepare a handover, and prevents a second switch', async () => {
+  const f = store.getState().fleet;
+  const c: Robot = { ...f.robots.c0!, agent: { kind: 'codex', sessionId: 'active', status: 'working', lastActivityAt: 0 } };
+  store.getState().setFleet({ ...f, robots: { ...f.robots, c0: c } });
+  render(<Side />);
+  await act(async () => { fireEvent.click(screen.getByTestId('side-handover')); });
+  expect(call).toHaveBeenCalledWith('robot.handover', { id: 'c0', sessionId: 'active' });
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: {
+    ...c, handover: { phase: 'waiting', from: 'active', at: 1, note: 'carry on' },
+  } } }));
+  expect((screen.getByTestId('side-handover') as HTMLButtonElement).disabled).toBe(true);
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: {
+    ...c, handoverError: 'Interrupted', handover: { phase: 'starting', from: 'active', at: 1, note: 'carry on',
+      original: { cwd: c.cwd, unread: false, agent: c.agent } },
+  } } }));
+  await act(async () => { fireEvent.click(screen.getByText('Recover handover')); });
+  expect(call).toHaveBeenCalledWith('robot.handover', { id: 'c0', recover: true });
+});
+
 test('a robot names the robot that started it and lists those it started, each selecting its robot', () => {
   const f = store.getState().fleet;
   store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, startedBy: 'c1' }, c2: { ...f.robots.c2!, startedBy: 'c0', report: { to: 'c0' }, agent: { kind: 'claude', sessionId: 's', status: 'working', lastActivityAt: 0 } } } });
