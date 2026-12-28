@@ -180,6 +180,7 @@ const handlers: Handlers = {
   'robot.restore': (p, { fleet }) => fleet.archive.restore(p),
   'robot.sleep': async (p, { fleet }) => { await fleet.sleepRobot(p.id, p.archiving); return {}; },
   'robot.revive': (p, { fleet }) => fleet.reviveRobot(p.id),
+  'robot.handover': (p, { fleet }) => fleet.handover(p),
   'robot.fresh': (p, { fleet }) => fleet.startFresh(p.id, p.term),
   // `unread` is the machine's the robot runs on
   'robot.seen': (p, { fleet, router }) => router?.forward(p.id, 'robot.seen', p) ?? fleet.markSeen(p.id, p.term),

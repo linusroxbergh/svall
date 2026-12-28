@@ -219,6 +219,11 @@ export const Asks = z.object({
 });
 export type Asks = z.infer<typeof Asks>;
 
+// Only the current checkpoint travels as text. Older notes and transcripts stay on their original machine.
+const Checkpoint = z.object({
+  at: z.number(), kind: AgentKind, sessionId: z.string(), transcriptPath: z.string(), file: z.string(), machine: MachineId.optional(),
+});
+
 // a robot is its main terminal and all it knows beside it; its second terminal is a side shell beside the main one
 export const Robot = TerminalSlot.extend({
   id: z.string(),
@@ -280,6 +285,14 @@ export const Robot = TerminalSlot.extend({
   // robot messages typed in since prompt `user`, the user's; held, the question shown while the next ones wait on the user
   relayed: z.object({ n: z.number().int(), user: z.string().optional(), held: z.string().optional() }).optional(),
   asks: Asks.optional(),
+  checkpoint: Checkpoint.extend({ note: z.string() }).optional(),
+  history: z.array(Checkpoint).optional(),
+  // Written before closing the old pane. Until the new session takes the note the old resume is authoritative.
+  handover: z.object({
+    phase: z.enum(['waiting', 'closing', 'starting']), from: z.string(), note: z.string(), at: z.number(),
+    original: TerminalSlot.optional(), pids: z.array(z.number().int().positive()).optional(),
+  }).optional(),
+  handoverError: z.string().optional(),
 });
 export type Robot = z.infer<typeof Robot>;
 

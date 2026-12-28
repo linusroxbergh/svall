@@ -45,7 +45,7 @@ const FREEZE_MS = 60_000;
 
 // how long the daemon may hold a call before it answers, which a client adds to its own timeout
 export const serverWait = (method: MethodName, params: unknown): number => {
-  if (method === 'robot.archive') return 120_000;
+  if (method === 'robot.archive' || method === 'robot.handover') return 120_000;
   if (method === 'robot.wait') return (params as { timeoutMs?: number }).timeoutMs ?? WAIT_DEFAULT_MS;
   if (method === 'robot.create') return ((params as { run?: string }).run ? RUN_TIMEOUT_MS : 0) + ((params as { remote?: string }).remote ? CLONE_TIMEOUT_MS : 0);
   if (method === 'scribe.sweep') return SWEEP_TIMEOUT_MS;

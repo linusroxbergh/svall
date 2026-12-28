@@ -71,6 +71,11 @@ export class ProcessTable {
     return new ProcessTable(parsePs(stdout), o.scripts);
   }
 
+  running(pid: number): boolean {
+    const p = this.byPid.get(pid);
+    return !!p && !zombie(p);
+  }
+
   alive(group: number): boolean {
     for (const p of this.byPid.values()) if (p.pgid === group && !zombie(p)) return true;
     return false;

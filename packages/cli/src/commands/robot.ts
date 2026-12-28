@@ -229,8 +229,10 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     read: (ref: string, o: {
       transcript?: boolean; last?: boolean; status?: boolean; lastUser?: boolean; lines?: string; term?: string;
       detail?: 'messages' | 'tools' | 'full'; chars?: string; before?: string; after?: string;
+      previous?: string;
     }) => withFleet(connect, async (c, state) => {
       const id = robotId(state, ref);
+      if (o.previous && (!o.transcript || o.lines !== undefined || o.term === '2')) throw new Error('--previous requires --transcript on the main terminal without --lines');
       const term = termOf(o.term);
       const range = o.detail !== undefined || o.before !== undefined || o.after !== undefined;
       if (range && !o.transcript) throw new Error('--detail, --before and --after require --transcript');
@@ -246,7 +248,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       }
       const chars = int(o.chars ?? '10000', '--chars', { min: 1, max: 100000 });
       const r = await c.call('robot.transcript', o.lastUser ? { id, term, chars, view: 'last-user' }
-        : { id, term, chars, detail: o.detail, before: o.before, after: o.after }).catch((e: unknown) => {
+        : { id, term, chars, detail: o.detail, before: o.before, after: o.after, ...(o.previous && { previous: o.previous }) }).catch((e: unknown) => {
         if (e instanceof ApiError && e.code === 'unknown_method')
           throw new Error('upgrade the Svall machines on this route for bounded reads, or use --transcript --lines 50 for legacy output');
         throw e;
@@ -348,6 +350,37 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     const ch = await c.call('robot.seen', { id: robotId(state, id) });
     printResult(ch, json(), () => `${ch.id} ${stateOf(ch)}`);
     }),
+
+    handover: (id: string | undefined, o: { note?: string; noteFile?: string; history?: boolean; status?: boolean; recover?: boolean }) =>
+      withFleet(connect, async (c, state) => {
+        const by = callerRobot();
+        if (!id && !by) throw new Error('give a robot id or run inside a robot');
+        const target = robotId(state, id ?? by!);
+        const r = state.robots[target];
+        if (o.history) {
+          const entries = [...(r.checkpoint ? [r.checkpoint] : []), ...(r.history ?? []).slice().reverse()];
+          return printResult(entries, json(), () => entries.map((e, i) => [
+            `${!i ? 'Current' : 'Previous'} checkpoint ${new Date(e.at).toISOString()} · ${e.kind} ${e.sessionId}`,
+            e.machine && `Machine ${state.machines?.[e.machine]?.name ?? e.machine}`, `Note ${e.file}`, `Conversation ${e.transcriptPath}`,
+            `svall robot read ${target} --transcript --previous ${e.sessionId}`,
+            'note' in e && e.note,
+          ].filter(Boolean).join('\n')).join('\n\n') || 'No handovers yet');
+        }
+        if (o.status) {
+          const status = r.handoverError ? (r.handover ? 'stalled' : 'failed') : r.handover?.phase ?? (r.checkpoint ? 'started' : 'none');
+          return printResult({ status, error: r.handoverError }, json(), () => [status, r.handoverError].filter(Boolean).join(' · '));
+        }
+        if (target === by && process.env.SVALL_TERM === '2') throw new Error("hand over from the robot's first terminal");
+        const note = o.noteFile !== undefined ? fs.readFileSync(expandHome(o.noteFile), 'utf8') : o.note === '-' ? fs.readFileSync(0, 'utf8') : o.note;
+        if (note !== undefined && !note.trim()) throw new Error('the checkpoint is empty');
+        const result = await c.call('robot.handover', { id: target, ...(note !== undefined && { note }),
+          ...(r.agent && { sessionId: r.agent.sessionId }), ...(target === by && { self: true }), ...(o.recover && { recover: true }) });
+        printResult(result, json(), () => ({
+          delivered: 'Asked the agent to prepare a checkpoint.', queued: 'Queued the request to prepare a checkpoint.',
+          waiting: 'Checkpoint queued. End this turn now. The handover will wait for it to finish.',
+          started: `Started fresh session ${result.sessionId}.`, recovered: 'Recovered the handover.',
+        })[result.status]);
+      }),
 
     revive: (id: string, o: { fresh?: boolean; term?: string }) => {
       if (o.term !== undefined && !o.fresh) throw new Error('--term goes with --fresh');

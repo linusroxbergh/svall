@@ -350,6 +350,14 @@ and `input` are ignored.
     svall robot resolve 1                         # from the same robot, once answered or no longer needed
     svall robot asks <id> [--clear]                # open questions for you, or drop them
 
+- Run `svall robot handover <id>` to ask for a fresh session on the same robot.
+  At a safe checkpoint the agent runs `svall robot handover --note "goal, changes, checks, next steps"`
+  as its last command and ends the turn. Keep secrets out of notes. Check progress
+  with `svall robot handover <id> --status`. Use `--history` to find earlier
+  sessions and `svall robot read <id> --transcript --previous <session>` to read one.
+  The robot keeps its worktree, role, asks and messages. Settings lets you
+  adjust or disable the first terminal's once-per-session context reminder
+  (60% by default). A reminder never schedules a handover.
 - Choose Leader when creating a robot or use `svall robot update <id> --leader`.
   A crown marks leaders. Confirm once per fleet to let them start and archive
   workers they manage. In Settings you can preview the instructions, turn off

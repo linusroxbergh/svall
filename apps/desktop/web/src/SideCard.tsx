@@ -189,6 +189,7 @@ export function SideCard({ id }: { id: string }) {
                 </div>
               </div>
             )}
+            {c.handoverError && <div className="row" data-testid="side-handover-error"><span>Handover stopped</span><div className="set-said" data-error><Said {...splitRaw(c.handoverError)} /></div></div>}
             <LastActivity at={c.agent ? lastActive(c.agent) : c.shell.lastOutputAt} />
             {failed && <div className="row" data-testid="side-resume-error"><span>resume failed</span><div className="set-said" data-error><Said {...splitRaw(failed)} /></div></div>}
           </div>
@@ -213,6 +214,14 @@ export function SideCard({ id }: { id: string }) {
         )}
         <ResourcesButton root={c.repo?.mainRoot ?? c.cwd} machine={c.machine} testid="side-resources" />
         <button className={c.agent?.transcriptPath ? 'btn sm pri side-wide' : 'btn sm pri'} data-testid="side-open" disabled={!!away} data-tip={away} onClick={() => app.store.getState().focus(id)}>Open terminal</button>
+        {(c.agent || c.handover) && <button className="btn sm side-wide" data-testid="side-handover"
+          disabled={!checkable || !!c.moving || !!c.handover || c.agent?.status === 'blocked'}
+          data-tip={away ?? 'Ask the agent to save a checkpoint and continue in a fresh session in this workspace'} {...buttonTry(refuse)}
+          onClick={() => void app.api().call('robot.handover', { id, sessionId: c.agent?.sessionId }).then(
+            r => app.store.getState().showToast(r.status === 'queued' ? 'Handover request queued' : 'Asked the agent to prepare a handover', 'ok'),
+            (e: Error) => app.store.getState().showToast(e.message, 'error'))}>
+          {c.handover ? c.handoverError ? 'Handover stalled' : c.handover.phase === 'waiting' ? 'Waiting for turn to finish…' : 'Handing over…' : 'Request handover'}
+        </button>}
         {c.agent?.transcriptPath && <button className="btn sm" data-testid="side-archive" disabled={!!archiveTip} data-tip={archiveTip ?? 'Keep this conversation in the archive'} {...buttonTry(refuse)}
           onClick={() => app.store.getState().setArchivingRobot(id)}>Archive robot</button>}
         <button className="btn sm dan" data-testid="side-close" data-tip="Deletes the robot and kills its terminal" {...buttonTry(refuse)}

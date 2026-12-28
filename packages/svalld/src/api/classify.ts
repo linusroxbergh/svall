@@ -27,6 +27,7 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'robot.restore': 'mutation',
   'robot.sleep': 'mutation',
   'robot.revive': 'terminal',
+  'robot.handover': 'terminal',
   'robot.fresh': 'terminal',
   'robot.seen': 'mutation',
   'robot.second': 'terminal',

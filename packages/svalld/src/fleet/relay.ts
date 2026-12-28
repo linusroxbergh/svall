@@ -89,6 +89,14 @@ export function startRelay(o: { store: Store; notify: Notify; log: Logger; here:
     if (c.relayed && p && userSaid(p.text) && p.id !== c.relayed.user) delete c.relayed;
     const r = c.report;
     if (!r || c.moving) return;
+    // The old Stop and the gap between panes are part of the request. Carry only a report already begun,
+    // never one waiting on a robot message in the inbox.
+    if (c.handover) {
+      if (!r.prompt && p && reportBegan(c)) { r.prompt = p.id; delete r.queued; }
+      if (r.prompt) r.resumed = true;
+      return;
+    }
+    if (r.resumed && c.handoverError && !c.revive?.interrupted) delete r.resumed;
     if (!Object.hasOwn(d.robots, r.to)) { delete c.report; return; }
     if (!r.prompt) {
       if (!p || !reportBegan(c)) return;
@@ -121,7 +129,7 @@ export function startRelay(o: { store: Store; notify: Notify; log: Logger; here:
 
   const drain = (id: string): void => {
     const to = o.store.state.robots[id];
-    if (!to?.inbox?.length || sending.has(id)) return;
+    if (!to?.inbox?.length || to.handover || (to.handoverError && to.resumeError && !to.tmux) || sending.has(id)) return;
     if (!to.agent) {
       o.log.info(`${to.inbox.length} line(s) for ${to.name} dropped: it runs no agent`);
       o.store.update((d) => dropInbox(d, d.robots[id], o.here, o.log));

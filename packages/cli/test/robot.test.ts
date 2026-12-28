@@ -434,6 +434,30 @@ describe('a resume that failed', () => {
   });
 });
 
+describe('robot handover', () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+  it('prepares by id, checkpoints itself and reads status and history without requesting a switch', async () => {
+    vi.stubEnv('SVALL_ROBOT_ID', base.id);
+    vi.stubEnv('SVALL_TERM', '1');
+    const call = vi.fn(async (method: string) => method === 'state.get'
+      ? { robots: { [base.id]: { ...base, agent: agent('working') } }, islands: {} }
+      : { status: 'waiting' });
+    const connect = async () => ({ call, close() {} } as unknown as Client);
+    const run = (...args: string[]) => robotCommands(connect, () => false, THERE).parseAsync(['handover', ...args], { from: 'user' });
+    vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    await run('a');
+    await run('--note', 'continue');
+    await run('--status');
+    await run('--history');
+    expect(call.mock.calls.filter(([m]) => m === 'robot.handover')).toEqual([
+      ['robot.handover', { id: base.id, sessionId: 's', self: true }],
+      ['robot.handover', { id: base.id, sessionId: 's', self: true, note: 'continue' }],
+    ]);
+    vi.stubEnv('SVALL_TERM', '2');
+    await expect(run('--note', 'continue')).rejects.toThrow('first terminal');
+  });
+});
+
 describe('robot revive', () => {
   const ada: Robot = { ...base, id: 'c_ada', name: 'ada', tmux: undefined };
   function daemon(held = ada) {
