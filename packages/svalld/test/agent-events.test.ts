@@ -211,6 +211,17 @@ describe('context reminders', () => {
       status: (contextPct: number, sessionId = SID, term?: 2) => f.ev.apply({ status: { robotId: 'c_a', sessionId, contextPct, term } }) };
   };
 
+  it('reminds after an approved tool returns to work', async () => {
+    const { agent, hook, status } = active();
+    const tool = { backend: 'codex' as const, toolName: 'Bash' };
+    await hook('SessionStart', process.pid, tool);
+    await hook('UserPromptSubmit', process.pid, tool);
+    await status(65);
+    await hook('PermissionRequest', process.pid, tool);
+    expect(agent()?.status).toBe('blocked');
+    expect(await hook('PostToolUse', process.pid, { ...tool, contextReply: true })).toContain('65% used');
+  });
+
   it('returns one notice in the active main hook, never on status, stop, resume or a nested run', async () => {
     const { agent, hook, status, paths } = active();
     const post = (extra?: Partial<HookEvent>) => hook('PostToolUse', process.pid, { backend: 'claude', contextReply: true, ...extra });

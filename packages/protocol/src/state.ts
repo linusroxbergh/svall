@@ -278,7 +278,7 @@ export const Robot = TerminalSlot.extend({
   // robot's blocked spell is reported; resumed, a quit cut the request short and the resume's note carries it on
   report: z.object({
     to: z.string(), after: z.string().optional(), tagged: z.literal(true).optional(), says: z.string().optional(), queued: z.literal(true).optional(),
-    prompt: z.string().optional(), asked: z.literal(true).optional(), resumed: z.literal(true).optional(),
+    prompt: z.string().optional(), asked: z.literal(true).optional(), resumed: z.literal(true).optional(), handoverAt: z.number().optional(),
   }).optional(),
   // lines owed to this robot, oldest first, which svalld types in as its prompt line frees; end, a line that closes a report
   inbox: z.array(z.object({ from: z.string(), text: z.string(), end: z.literal(true).optional() })).optional(),

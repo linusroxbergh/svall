@@ -4,6 +4,7 @@ import { RELAY_LIMIT, owedTo, robotMessage, says, type Agent, type Robot } from 
 import { RESUME_NOTE } from '../src/dormancy.js';
 import { Blocked, Dormant, Invalid } from '../src/errors.js';
 import { dropInbox, holdRelayed, startRelay, type Notify } from '../src/fleet/relay.js';
+import { reportLine } from '../src/text.js';
 import { silentLogger } from '../src/log.js';
 import { Store } from '../src/store.js';
 import { cleanHomes, makeHome, waitFor } from './helpers.js';
@@ -36,6 +37,14 @@ function setup(o: { notify?: Notify; here?: (c: Robot) => boolean } = {}) {
 }
 
 describe('relay', () => {
+  it('keeps ordinary task names, paths and basic prose readable while masking credentials', () => {
+    for (const line of ['#472 auth token', 'Fixed src/auth/token.ts and basic configuration']) {
+      expect(reportLine(line)).toBe(line);
+    }
+    expect(reportLine('Basic dXNlcjpwYXNz')).toBe('[redacted]');
+    expect(reportLine('token: `private`')).not.toContain('private');
+  });
+
   it.each(['done', 'idle'] as const)('quotes one redacted finish to the requester when another robot started the worker (%s)', async (status) => {
     const { said, kid, stop } = setup();
     kid((c) => {
@@ -68,6 +77,27 @@ describe('relay', () => {
     expect(said[1].text).toContain('API error');
     stop();
   });
+  it.each(['commit', 'rollback'])('finishes a home-owned report after remote %s with the same prompt id', async (phase) => {
+    const { said, stop, kid } = setup();
+    kid(c => { c.agent = agent('working', asked); });
+    await tick();
+    kid(c => { c.handover = { at: 42, from: 's', note: 'continue', phase: 'waiting' }; });
+    await tick();
+    kid(c => {
+      delete c.handover;
+      if (phase === 'commit') {
+        c.checkpoint = { at: 42, sessionId: 's', kind: 'claude', transcriptPath: '/old', file: '/note', note: 'continue' };
+        c.agent = agent('done', { sessionId: 'new', ...prompt('p1', `[svall] handover (${KID}) checkpoint 42`) });
+      } else {
+        c.handoverError = 'draft';
+        c.agent!.status = 'done';
+      }
+    });
+    await waitFor(() => said.length === 1);
+    expect(said[0].text).toContain('is done');
+    stop();
+  });
+
   it('keeps reports and inbox messages across the handover gap and never resets the relay limit on the checkpoint', async () => {
     const { store, said, stop, kid } = setup();
     kid(c => { c.agent = agent('working', asked); });

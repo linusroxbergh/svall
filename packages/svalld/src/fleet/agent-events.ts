@@ -142,7 +142,7 @@ export class AgentEvents {
         const a = next.agent;
         if ('hook' in e && a && c.tmux && next !== c) {
           const h = e.hook;
-          if (h.backend !== 'opencode' && (h.name === 'UserPromptSubmit' || (h.contextReply && c.agent?.status === 'working'))) {
+          if (h.backend !== 'opencode' && (h.name === 'UserPromptSubmit' || (h.contextReply && (c.agent?.status === 'working' || c.agent?.status === 'blocked')))) {
             const notice = contextNotice(a, h, d.contextNoticePct);
             if (notice) {
               a.contextTold = true;

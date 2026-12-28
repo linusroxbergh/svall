@@ -93,8 +93,22 @@ export function startRelay(o: { store: Store; notify: Notify; log: Logger; here:
     // never one waiting on a robot message in the inbox.
     if (c.handover) {
       if (!r.prompt && p && reportBegan(c)) { r.prompt = p.id; delete r.queued; }
-      if (r.prompt) r.resumed = true;
+      if (r.prompt) {
+        r.resumed = true;
+        r.handoverAt = c.handover.at;
+      }
       return;
+    }
+    // A remote pane owns the checkpoint, but only home can bind or release its report.
+    if (r.handoverAt !== undefined) {
+      if (c.checkpoint?.at === r.handoverAt && p) {
+        r.prompt = p.id;
+        delete r.says;
+        delete r.resumed;
+      } else if (c.handoverError && !c.revive?.interrupted) {
+        delete r.resumed;
+      }
+      delete r.handoverAt;
     }
     if (!Object.hasOwn(d.robots, r.to)) { delete c.report; return; }
     if (!r.prompt) {
