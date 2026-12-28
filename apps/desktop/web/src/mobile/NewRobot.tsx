@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react';
 import { createRobot } from '../actions.js';
 import { useApp } from '../hooks.js';
+import { shortPath } from '../paths.js';
 import { machineName } from '../placement.js';
 import { islandCwd, startCwds, startOf } from '../selectors.js';
 import { phone } from './boot.js';
@@ -12,9 +13,15 @@ export function NewRobot({ islandId, onClose, onCreated }: { islandId: string; o
   const via = useApp((s) => s.via);
   const island = fleet.islands[islandId];
   const machine = via ? undefined : island?.machine;
-  const choices = cwdChoices(fleet, islandId, via?.machine ?? machine);
+  const found = cwdChoices(fleet, islandId, via?.machine ?? machine);
+  // a preferred worker with no known folder takes the fleet's default, as + does
+  const choices = machine && !found.length ? [{ path: fleet.defaultCwd, label: shortPath(fleet.defaultCwd) }] : found;
   const [name, setName] = useState('');
-  const [cwd, setCwd] = useState(() => (via || machine ? choices[0]?.path ?? '' : islandCwd(fleet, islandId)));
+  const [cwd, setCwd] = useState(() => {
+    if (via || machine) return choices[0]?.path ?? '';
+    const start = islandCwd(fleet, islandId);
+    return choices.some((c) => c.path === start) ? start : fleet.defaultCwd;
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 

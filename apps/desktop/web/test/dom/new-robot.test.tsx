@@ -69,6 +69,31 @@ test('a new island asks for this Mac’s folders even with no workers and keeps 
   expect(store.getState()).toMatchObject({ selectedIslandId: 'i_new', namingIsland: undefined });
 });
 
+test('an island made in a window this Mac serves prefers this Mac, whose folders it lists', async () => {
+  answers(MAC, [{ path: '/Users/ada/app', clone: true }]);
+  act(() => store.getState().setVia({ ...far, served: true }));
+  newIsland(deps());
+  await act(async () => { render(<CreationDialog />); });
+  expect(screen.getByTestId('new-island-where').textContent).toBe('folder on this Mac');
+  await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
+  expect(call).toHaveBeenCalledWith('island.create', { name: 'Island 4', folder: '/Users/ada/app', machine: MAC });
+});
+
+test('an island keeps the fleet\'s default folder as its own only once it is picked', async () => {
+  answers(STUDIO, [...FOLDERS, { path: DEFAULTS.cwd, clone: false }]);
+  act(() => store.getState().setVia(far));
+  newIsland(deps());
+  await act(async () => { render(<CreationDialog />); });
+  await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
+  expect(call).toHaveBeenLastCalledWith('island.create', { name: 'Island 4' });
+  act(() => newIsland(deps()));
+  await act(async () => {});
+  fireEvent.click(screen.getByTestId('new-island-at'));
+  fireEvent.click(screen.getByTestId(`new-island-pick-${DEFAULTS.cwd}`));
+  await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
+  expect(call).toHaveBeenLastCalledWith('island.create', { name: 'Island 4', folder: DEFAULTS.cwd });
+});
+
 test('an island cancelled while its folders load creates nothing', async () => {
   let answer!: (r: unknown) => void;
   call.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));

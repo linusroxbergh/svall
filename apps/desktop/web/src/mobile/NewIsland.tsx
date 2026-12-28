@@ -38,7 +38,7 @@ export function NewIsland({ onClose }: { onClose(): void }): JSX.Element {
   return (
     <Sheet title="New island" onClose={onClose}>
       <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        <input value={name} placeholder="name" aria-label="Name" autoFocus enterKeyHint="next" {...AS_TYPED} onChange={(e) => setName(e.target.value)} />
+        <input value={name} placeholder="name" aria-label="Name" autoFocus enterKeyHint="done" {...AS_TYPED} onChange={(e) => setName(e.target.value)} />
         {(machines.length > 1 || missing) && (
           <div className="choices" role="radiogroup" aria-label="New robots run on">
             {machines.map((m) => (

@@ -289,6 +289,39 @@ test('a phone picks a machine and its folder for an island and uses them for a n
   expect(call).toHaveBeenCalledWith('robot.create', { islandId: 'i_e', machine: VAULT, cwd: '~/docs' });
 });
 
+test('on a phone, an island that prefers a worker with no known folder starts a robot in the fleet\'s default', async () => {
+  const f = fleet();
+  f.machines = { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 } };
+  f.islands.i_e = { ...f.islands.i_e, machine: VAULT };
+  store.getState().setFleet(f);
+  render(<NewRobot islandId="i_e" onClose={() => {}} onCreated={() => {}} />);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create' })); });
+  expect(call).toHaveBeenCalledWith('robot.create', { islandId: 'i_e', cwd: f.defaultCwd, machine: VAULT });
+});
+
+test('on a phone, + starts beside the crew on the preferred worker, then in the default folder', async () => {
+  const f = fleet();
+  f.machines = { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 } };
+  f.islands.i_b = { ...f.islands.i_b, machine: VAULT };
+  f.robots.c0 = { ...f.robots.c0, machine: VAULT, cwd: '/home/me/docs' };
+  store.getState().setFleet(f);
+  call.mockRejectedValueOnce(new Error('not a directory'));
+  render(<Fleet onWaiting={() => {}} onOpen={() => {}} />);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'New robot on beta' })); });
+  expect(call.mock.calls).toEqual([
+    ['robot.create', { islandId: 'i_b', cwd: '/home/me/docs', machine: VAULT }],
+    ['robot.create', { islandId: 'i_b', cwd: f.defaultCwd, machine: VAULT }],
+  ]);
+});
+
+test('on a phone, New robot on the home never holds a worker\'s folder it does not list', () => {
+  const f = fleet();
+  f.robots = { c0: { ...f.robots.c0, machine: VAULT, cwd: '/home/me/docs' } };
+  store.getState().setFleet(f);
+  render(<NewRobot islandId="i_b" onClose={() => {}} onCreated={() => {}} />);
+  expect(screen.getAllByRole<HTMLInputElement>('radio').filter((r) => r.checked).map((r) => r.value)).toEqual([f.defaultCwd]);
+});
+
 test('through a worker, a new island is made there, and an island\'s sheet renames it there', async () => {
   throughVault();
   render(<Fleet onWaiting={() => {}} onOpen={() => {}} />);

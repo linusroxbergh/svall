@@ -127,9 +127,11 @@ function NamingDialog({ generation }: { generation: number }) {
     const current = () => d.store.getState().namingGeneration === generation;
     try {
       if (island) {
-        const destination = away ? via.machine : worker;
+        const destination = worker ?? (via && on === via.machine ? via.machine : undefined);
+        // the fleet's own default, left as it stands, is no choice of folder for the island
+        const chose = picked.current || folder !== listed?.defaults.cwd;
         const { id } = await d.api.call('island.create', {
-          name: name.trim() || island.name, folder, ...(island.position && { position: island.position }),
+          name: name.trim() || island.name, ...(chose && { folder }), ...(island.position && { position: island.position }),
           ...(destination && { machine: destination }),
         });
         if (current()) { close(); d.store.getState().selectIsland(id); }

@@ -1,6 +1,14 @@
 import type { FleetState, MachineId, Robot } from '@svall/protocol';
 import { shortPath } from '../paths.js';
-import { robotsOf, startCwd } from '../selectors.js';
+import { robotsOf, startCwd, startCwds } from '../selectors.js';
+
+/** Where a new robot on an island starts unasked, the first that is there: on its preferred worker, never a folder of a robot elsewhere. */
+export function islandStarts(f: FleetState, islandId: string): string[] {
+  const { machine, folder } = f.islands[islandId];
+  if (!machine) return startCwds(f, islandId);
+  const beside = robotsOf(f, islandId).find((c) => c.machine === machine);
+  return [...new Set([folder, beside && startCwd(beside), f.defaultCwd].filter((p): p is string => !!p))];
+}
 
 export type CwdChoice = { path: string; label: string };
 
