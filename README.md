@@ -24,9 +24,9 @@ waiting on you or done.
   search conversations, edit summaries and copy file paths. Files stay in
   your project. With the scribe enabled, it drafts a summary for you.
   Restore to the original island or choose another one. Opening the terminal
-  resumes the session on its original machine. That needs the agent's own
-  session file, which Claude Code deletes after 30 days by default; the
-  archived conversation stays readable until you delete it.
+  resumes the session on its original machine. If the agent's session file
+  has expired, you can still read the conversation in Archive. **Delete
+  from archive** permanently removes the saved conversation and robot notes.
 - Give an island or robot instructions, links, files or folders, and
   agents leave notes for the next agent. Each session starts with a short brief
   of all of it, plus its repository, PR and ticket, and gets
