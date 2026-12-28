@@ -62,8 +62,10 @@ enum AttachCommand {
     static func build(attach: WebAttach, tmux: String, masterAnswers: (String) -> Bool = ControlSocket.answers) -> String? {
         let target = "=" + attach.session
         let session = "-S \(quote(attach.socket)) attach -t \(quote(target))"
-        // the tmux, socket and session are quoted a second time for the far shell
-        let far = "\(attach.tmux.map { quote(quote($0)) } ?? "tmux") -S \(quote(quote(attach.socket))) attach -t \(quote(quote(target)))"
+        // xterm-256color can lack the Sync capability. Advertise it so Ghostty waits for tmux to
+        // restore the cursor before drawing a Codex frame split across SSH reads.
+        // The tmux, socket and session are quoted a second time for the far shell.
+        let far = "\(attach.tmux.map { quote(quote($0)) } ?? "tmux") -T sync -S \(quote(quote(attach.socket))) attach -t \(quote(quote(target)))"
         switch route(attach) {
         case .local:
             return "\(quote(tmux)) \(session)"
