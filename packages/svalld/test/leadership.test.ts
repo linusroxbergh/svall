@@ -106,13 +106,28 @@ describe('leadership', () => {
     expect(fleet.robot(b.id).islandId).toBe(p.islandId);
   });
 
+  it('holds a successful remote start after the journal wait expires until it lands', async () => {
+    const { fleet, p, store } = setup();
+    fleet.setLeadership({ agreed: true, cap: 1 });
+    const lead = await fleet.createRobot({ ...p, leader: true });
+    const child = { ...p, startedBy: lead.id };
+    const made = await fleet.startRemote(child, async () => ({ id: 'c_delayed' }));
+    await expect(fleet.createRobot(child)).rejects.toThrow(/limit of 1/);
+    store.update(d => {
+      d.robots[made.id] = { ...lead, id: made.id, name: 'Delayed', delegated: true };
+    });
+    await expect(fleet.createRobot(child)).rejects.toThrow(/limit of 1/);
+    store.update(d => { delete d.robots[made.id]; });
+    await expect(fleet.createRobot(child)).resolves.toMatchObject({ delegated: true });
+  });
+
   it('counts a remote start while the journal catches up, releases on failure and rechecks concurrent local starts', async () => {
     const { fleet, p, tmux } = setup();
     fleet.setLeadership({ agreed: true, cap: 1 });
     const lead = await fleet.createRobot({ ...p, leader: true });
     const child = { ...p, startedBy: lead.id };
     let reject!: (reason: Error) => void;
-    const far = fleet.startRemote(child, () => new Promise<void>((_, fail) => { reject = fail; }));
+    const far = fleet.startRemote(child, () => new Promise<never>((_, fail) => { reject = fail; }));
     await expect(fleet.createRobot(child)).rejects.toThrow(/limit of 1/);
     reject(new Error('unreachable'));
     await expect(far).rejects.toThrow('unreachable');

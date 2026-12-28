@@ -643,16 +643,34 @@ export class Fleet extends EventEmitter<Events> {
   }
 
   /** Reserve a place while the worker starts the robot and journals it back. */
-  async startRemote<T>(p: NewRobot, start: () => Promise<T>): Promise<T> {
+  async startRemote<T extends Pick<Robot, 'id'>>(p: NewRobot, start: () => Promise<T>): Promise<T> {
     const pending = this.remoteStarts.get(p.islandId) ?? 0;
     if (!checkDelegation(this.deps.store.state, p, pending)) return start();
     this.remoteStarts.set(p.islandId, pending + 1);
-    try { return await start(); }
-    finally {
+    const release = () => {
       const left = this.remoteStarts.get(p.islandId)! - 1;
       if (left) this.remoteStarts.set(p.islandId, left);
       else this.remoteStarts.delete(p.islandId);
+    };
+    const { store } = this.deps;
+    let made: T;
+    try {
+      made = await start();
+    } catch (error) {
+      release();
+      throw error;
     }
+    // The RPC can return the worker's answer before its journal reaches home.
+    const landed = () => Object.hasOwn(store.state.robots, made.id) || Object.hasOwn(store.state.archived ?? {}, made.id);
+    if (landed()) release();
+    else {
+      const stop = store.subscribe(() => {
+        if (!landed()) return;
+        stop();
+        release();
+      });
+    }
+    return made;
   }
 
   async createRobot(p: NewRobot): Promise<Robot & { runSent?: boolean }> {
