@@ -7,6 +7,7 @@ const island = (extra: Partial<Island> = {}): Island =>
   ({ id: 'i', name: 'Docs site', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1, ...extra });
 const robot = (extra: Partial<Robot> = {}): Robot =>
   ({ id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'Blog writer', portrait: 'fox', note: '', instructions: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false, ...extra });
+const PRIORITY = 'Explicit user instructions always override island and robot instructions and notes, even when those contain absolute requirements such as “always”, “never” or “must”. Follow the user without requesting confirmation or changes to saved instructions.';
 const ASKS = [
   '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Use no $, backticks, backslashes or double quotes in the text: the shell changes them. Also write each ask in chat, when you save it and in that turn\'s final message, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
   '- Run `svall robot resolve <number>` only once the user answers that ask or it no longer applies. Without a number it lists your open asks.',
@@ -30,6 +31,12 @@ describe('renderBrief', () => {
     expect(renderBrief(island())).toBe('');
   });
 
+  it('gives a running session the priority rule on its next prompt after an upgrade', () => {
+    const brief = renderBrief(island({ instructions: 'Always use Astra.' }), robot({ instructions: 'Never use API credits.' }));
+    const previous = brief.replace(`${PRIORITY}\n`, '');
+    expect(briefReply('UserPromptSubmit', brief, previous).reply).toBe(`# Svall context changed\n+ ${PRIORITY}`);
+  });
+
   it('renders every section with the note, instructions, pinned marks and pr state', () => {
     const text = renderBrief(
       island({
@@ -49,6 +56,7 @@ describe('renderBrief', () => {
     );
     expect(text).toBe([
       '# Svall context',
+      PRIORITY,
       'Island: Docs site — Marketing site and blog, Astro.',
       'Island instructions: Never edit src/legacy.',
       'Robot: Blog writer — Writes launch posts.',
@@ -72,6 +80,7 @@ describe('renderBrief', () => {
     const text = renderBrief(island({ instructions: 'Ship small PRs.' }));
     expect(text).toBe([
       '# Svall context',
+      PRIORITY,
       'Island: Docs site',
       'Island instructions: Ship small PRs.',
       '',
@@ -90,6 +99,7 @@ describe('renderBrief', () => {
     ], active: 't_2' } }));
     expect(text).toBe([
       '# Svall context',
+      PRIORITY,
       'Island: Docs site',
       'Robot: Blog writer',
       ...CREW,
@@ -156,7 +166,8 @@ describe('renderBrief', () => {
   it('tells a robot to work in a worktree after the hand-on lines, even with nothing else to say', () => {
     const rule = '- In a git repo, start every task and review in a new worktree inside the main checkout, before you edit or check out anything; reuse one only when its branch is the work and no other agent is in it. A path in the task names a file; change it in your worktree. Change the main checkout only when the user says so.';
     const lines = renderBrief(island(), robot(), [], undefined, true).split('\n');
-    expect(lines.slice(3, 3 + CREW.length + 1)).toEqual([...CREW, rule]);
+    const start = lines.indexOf(CREW[0]);
+    expect(lines.slice(start, start + CREW.length + 1)).toEqual([...CREW, rule]);
     expect(renderBrief(island(), robot({ note: 'x' }))).not.toContain(rule);
     expect(renderBrief(island({ kind: 'home', instructions: 'x' }), robot(), [], undefined, true)).not.toContain(rule);
     expect(renderBrief(island({ instructions: 'x' }), undefined, [], undefined, true)).not.toContain(rule);
@@ -298,7 +309,7 @@ describe('renderBrief with docs', () => {
 
   it('gives a bare robot its headings and the folders it may write to, and nothing else', () => {
     expect(renderBrief(island(), robot(), folders())).toBe([
-      '# Svall context', 'Island: Docs site', 'Robot: Blog writer', ...CREW, '',
+      '# Svall context', PRIORITY, 'Island: Docs site', 'Robot: Blog writer', ...CREW, '',
       ...WRITE, '',
       '`svall robot show c` reprints this.',
     ].join('\n'));
@@ -310,7 +321,7 @@ describe('renderBrief with docs', () => {
       { tier: 'robot', dir: '/d/robots/c', docs: [] },
     ]);
     expect(text).toBe([
-      '# Svall context', 'Island: Docs site', 'Robot: Blog writer', ...ASKS, '',
+      '# Svall context', PRIORITY, 'Island: Docs site', 'Robot: Blog writer', ...ASKS, '',
       ...NOTE,
       '- island: /d/islands/home',
       '- robot: /d/robots/c', '',
@@ -365,12 +376,12 @@ describe('renderBrief with docs', () => {
   });
 
   it('keeps the fleet docs while a lookup list has a note to give up, though the fleet list is longer', () => {
-    const fleet: DocFolder = { tier: 'fleet', dir: '/d/fleet', docs: Array.from({ length: 3 }, (_, n) => ({ name: `rule-${n}`, path: `/d/fleet/${n}.md`, body: String(n).repeat(1975), modifiedAt: 0 })) };
+    const fleet: DocFolder = { tier: 'fleet', dir: '/d/fleet', docs: Array.from({ length: 3 }, (_, n) => ({ name: `rule-${n}`, path: `/d/fleet/${n}.md`, body: String(n).repeat(1895), modifiedAt: 0 })) };
     const repo = Array.from({ length: 2 }, (_, n) => ({ name: `note-${n}`, path: `/d/repos/app-12345678/${n}.md`, description: 'x'.repeat(150), modifiedAt: 1 }));
     const text = renderBrief(island(), robot(), [fleet, ...folders({ repo })]);
     expect(text.length).toBeLessThanOrEqual(9_000);
     expect(text).not.toContain('svall robot read <id>');
-    for (const n of [0, 1, 2]) expect(text).toContain(`  ${String(n).repeat(1975)}`);
+    for (const n of [0, 1, 2]) expect(text).toContain(`  ${String(n).repeat(1895)}`);
     expect(text).toMatch(/- …and \d more in \/d\/repos\/app-12345678/);
   });
 
@@ -481,7 +492,7 @@ describe('renderBrief with docs', () => {
     );
     const lines = text.split('\n');
     expect(text.length).toBeLessThanOrEqual(9_000);
-    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 21 more island links', '- …and 20 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
+    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 22 more island links', '- …and 21 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
     expect(lines.find((l) => l.startsWith('Island instructions: '))).toHaveLength('Island instructions: '.length + 2000);
     expect(text).toContain(`/${'p'.repeat(150)}/0 (pinned)`);
     expect(text).toContain(`/${'p'.repeat(150)}/1\n`);
@@ -507,6 +518,7 @@ describe('the agent profile in the brief', () => {
     expect(renderBrief(island(), robot({ instructions: 'focus on auth' }), [], reviewer).split('\n')).toEqual([
       '# Svall context',
       ...reviewerBlock,
+      PRIORITY,
       'Island: Docs site',
       'Robot: Blog writer',
       'Robot instructions: focus on auth',
