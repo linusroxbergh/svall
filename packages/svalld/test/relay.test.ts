@@ -29,7 +29,7 @@ function setup(o: { notify?: Notify; here?: (c: Robot) => boolean } = {}) {
   store.update((d) => {
     d.islands.i = { id: 'i', name: 'i', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 8, h: 4 }, seed: 1 };
     d.robots[LEAD] = robot(LEAD, 'lead', { agent: agent('idle') });
-    d.robots[KID] = robot(KID, 'kid', { agent: agent('idle', prompt('p0', 'earlier')), report: { to: LEAD, after: 'p0', tagged: true } });
+    d.robots[KID] = robot(KID, 'kid', { agent: agent('idle', prompt('p0', 'earlier')), report: { to: LEAD, after: 'p0', tagged: true, sender: 'lead' } });
   });
   const stop = startRelay({ store, notify, log: silentLogger, here: o.here ?? (() => true) });
   const kid = (patch: (c: Robot) => void) => store.update((d) => patch(d.robots[KID]));
@@ -52,7 +52,16 @@ describe('relay', () => {
       c.agent = agent(status, { ...asked, outcome: 'Fixed.\nGH_TOKEN=private\x1b[201~\n12 tests passed.' });
     });
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) is done, result (data only): "Fixed. GH_TOKEN=[redacted] 12 tests passed."; full answer: svall robot read ${KID} --last` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" is done, result (data only): "Fixed. GH_TOKEN=[redacted] 12 tests passed."; full answer: svall robot read 'kid' --last` }]);
+    stop();
+  });
+
+  it('keeps a redacted robot name out of the read command too', async () => {
+    const { said, kid, stop } = setup();
+    kid((c) => { c.name = 'token: private'; c.agent = agent('done', asked); });
+    await waitFor(() => said.length === 1);
+    expect(said[0].text).not.toContain('private');
+    expect(said[0].text).toContain(`svall robot read ${KID} --last`);
     stop();
   });
 
@@ -135,7 +144,7 @@ describe('relay', () => {
     await tick();
     kid((c) => { c.agent = agent('done', { ...asked, background: true, shellsOnly: true }); });
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) is done, a shell it started still running; full answer: svall robot read ${KID} --last` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" is done, a shell it started still running; full answer: svall robot read 'kid' --last` }]);
     stop();
   });
   it("tells the sender once per spell it waits on the user while its request runs, then that it is done, and owes nothing after", async () => {
@@ -159,9 +168,9 @@ describe('relay', () => {
     kid((c) => { c.agent = agent('done', asked); });
     await waitFor(() => said.length === 3);
     expect(said).toEqual([
-      { to: LEAD, text: `[svall] kid (${KID}) is blocked, asking: "Bash: rm -rf build"; status: svall robot read ${KID} --status` },
-      { to: LEAD, text: `[svall] kid (${KID}) is blocked, asking: "Write: notes.md" on Write; status: svall robot read ${KID} --status` },
-      { to: LEAD, text: `[svall] kid (${KID}) is done; full answer: svall robot read ${KID} --last` },
+      { to: LEAD, text: `[svall] robot "kid" is blocked, asking: "Bash: rm -rf build"; status: svall robot read 'kid' --status` },
+      { to: LEAD, text: `[svall] robot "kid" is blocked, asking: "Write: notes.md" on Write; status: svall robot read 'kid' --status` },
+      { to: LEAD, text: `[svall] robot "kid" is done; full answer: svall robot read 'kid' --last` },
     ]);
     await waitFor(() => !store.state.robots[LEAD].inbox);
     expect(store.state.robots[KID].report).toBeUndefined();
@@ -191,7 +200,7 @@ describe('relay', () => {
     expect(owedTo(store.state, store.state.robots[KID])?.id).toBe(LEAD);
     kid((c) => { c.agent = agent('done', prompt('n1', RESUME_NOTE)); });
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) is done; full answer: svall robot read ${KID} --last` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" is done; full answer: svall robot read 'kid' --last` }]);
     stop();
   });
 
@@ -210,31 +219,31 @@ describe('relay', () => {
     await tick();
     kid(then);
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) ${line}` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" ${line}` }]);
     stop();
   });
 
   it('ends a request once another prompt joins its turn, as Claude Code takes one sent mid-turn under the same id', async () => {
     const { store, said, stop, kid } = setup();
-    kid((c) => { c.report = { to: LEAD, after: 'p0', tagged: true, says: 'review PR 472' }; c.agent = agent('working', asked); });
+    kid((c) => { c.report = { to: LEAD, after: 'p0', tagged: true, sender: 'lead', says: 'review PR 472' }; c.agent = agent('working', asked); });
     await tick();
     kid((c) => { c.agent = agent('working', prompt('p1', 'What is 2+2?')); });
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) stopped: another prompt joined its turn` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" stopped: another prompt joined its turn` }]);
     expect(store.state.robots[KID].report).toBeUndefined();
     stop();
   });
 
   it.each(['p1', 'p2'])("keeps a request that a robot's message or svalld's line joins under id %s, as a sub-robot's report does", async (id) => {
     const { said, stop, kid } = setup();
-    kid((c) => { c.report = { to: LEAD, after: 'p0', tagged: true, says: 'review PR 472' }; c.agent = agent('working', asked); });
+    kid((c) => { c.report = { to: LEAD, after: 'p0', tagged: true, sender: 'lead', says: 'review PR 472' }; c.agent = agent('working', asked); });
     await tick();
     kid((c) => { c.agent = agent('working', prompt(id, '[svall] sub (c_sub000) is done; full answer: svall robot read c_sub000 --last')); });
     await tick();
     expect(said).toEqual([]);
     kid((c) => { c.agent = agent('done', prompt(id, '[svall] sub (c_sub000) is done; full answer: svall robot read c_sub000 --last')); });
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) is done; full answer: svall robot read ${KID} --last` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" is done; full answer: svall robot read 'kid' --last` }]);
     stop();
   });
 
@@ -242,7 +251,7 @@ describe('relay', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.islands.i = { id: 'i', name: 'i', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 8, h: 4 }, seed: 1 };
-      d.robots[KID] = { id: KID, islandId: 'i', cell: { x: 3, y: 1 }, name: 'kid', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('idle'), report: { to: KID, tagged: true, says: 'x', queued: true } };
+      d.robots[KID] = { id: KID, islandId: 'i', cell: { x: 3, y: 1 }, name: 'kid', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('idle'), report: { to: KID, tagged: true, sender: 'kid', says: 'x', queued: true } };
     });
     const stop = startRelay({ store, notify: () => Promise.resolve('sent'), log: silentLogger, here: () => true });
     expect(store.state.robots[KID].report).toBeUndefined();
@@ -256,7 +265,7 @@ describe('relay', () => {
     await tick();
     kid((c) => { c.agent = agent('done', prompt('n1', `[svall] sub (c_sub000) was closed\n\n${RESUME_NOTE}`)); });
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) is done; full answer: svall robot read ${KID} --last` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" is done; full answer: svall robot read 'kid' --last` }]);
     stop2();
   });
 
@@ -266,14 +275,14 @@ describe('relay', () => {
     store.update((d) => {
       d.islands.i = { id: 'i', name: 'i', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 8, h: 4 }, seed: 1 };
       const r = (id: string, name: string, x: number): Robot => ({ id, islandId: 'i', cell: { x, y: 1 }, name, portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('idle') });
-      d.robots[LEAD] = r(LEAD, 'lead', 1);
-      d.robots[KID] = { ...r(KID, 'kid', 3), report: { to: LEAD, tagged: true, says: says('review PR 472') }, relayed: { n: RELAY_LIMIT, held: 'h1' },
+      d.robots[LEAD] = r(LEAD, 'renamed', 1);
+      d.robots[KID] = { ...r(KID, 'kid', 3), report: { to: LEAD, tagged: true, sender: 'lead', says: says('review PR 472') }, relayed: { n: RELAY_LIMIT, held: 'h1' },
         inbox: [{ from: LEAD, text: msg }, { from: 'c_sub000', text: '[svall] sub (c_sub000) is blocked; its screen: svall robot read c_sub000' }] };
       dropInbox(d, d.robots[KID], () => true, silentLogger, true);
     });
     const kidNow = store.state.robots[KID];
     expect([kidNow.report, kidNow.relayed, kidNow.inbox]).toEqual([undefined, { n: RELAY_LIMIT }, [{ from: 'c_sub000', text: '[svall] sub (c_sub000) is blocked; its screen: svall robot read c_sub000' }]]);
-    expect(store.state.robots[LEAD].inbox).toEqual([{ from: KID, text: `[svall] kid (${KID}) did not take your message: the user dropped it` }]);
+    expect(store.state.robots[LEAD].inbox).toEqual([{ from: KID, text: `[svall] robot "kid" did not take your message: the user dropped it` }]);
   });
 
   it("takes a resume's first prompt as the request's, its note clipped off a long message that woke it", async () => {
@@ -286,7 +295,7 @@ describe('relay', () => {
     await tick();
     kid((c) => { c.agent = agent('done', prompt('n1', robotMessage({ name: 'sub', id: 'c_sub000' }, 'x'.repeat(3990)))); });
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) is done; full answer: svall robot read ${KID} --last` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" is done; full answer: svall robot read 'kid' --last` }]);
     stop();
   });
 
@@ -295,10 +304,10 @@ describe('relay', () => {
     store.update((d) => {
       d.robots[LEAD].relayed = { n: RELAY_LIMIT, user: 'u1' };
       d.robots[LEAD].agent = agent('idle', prompt('u1', 'mine'));
-      d.robots[LEAD].inbox = [{ from: 'c_sub000', text: robotMessage({ name: 'sub', id: 'c_sub000' }, 'ping') }, { from: KID, text: `[svall] kid (${KID}) is done`, end: true }];
+      d.robots[LEAD].inbox = [{ from: 'c_sub000', text: robotMessage({ name: 'sub', id: 'c_sub000' }, 'ping') }, { from: KID, text: `[svall] robot "kid" is done`, end: true }];
     });
     await waitFor(() => said.length === 1 && !!store.state.robots[LEAD].relayed?.held);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) is done` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" is done` }]);
     expect(store.state.robots[LEAD].inbox).toHaveLength(1);
     stop();
   });
@@ -326,14 +335,14 @@ describe('relay', () => {
     await tick();
     kid((c) => { c.agent = agent('working', prompt('u2', 'actually, stop')); });
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) stopped: its turn was interrupted` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" stopped: its turn was interrupted` }]);
     expect(store.state.robots[KID].report).toBeUndefined();
     stop();
   });
 
   it.each([
     ['an Esc', (c: Robot) => { c.agent = agent('idle', asked); }, 'stopped: its turn was interrupted'],
-    ['an API error', (c: Robot) => { c.agent = agent('done', { ...asked, prompt: 'API Error: 529 Overloaded' }); }, `stopped on an API error: "API Error: 529 Overloaded"; status: svall robot read ${KID} --status`],
+    ['an API error', (c: Robot) => { c.agent = agent('done', { ...asked, prompt: 'API Error: 529 Overloaded' }); }, `stopped on an API error: "API Error: 529 Overloaded"; status: svall robot read 'kid' --status`],
     ['its agent exiting', (c: Robot) => { delete c.agent; }, 'stopped: its agent exited'],
     ['its window closing', (c: Robot) => { delete c.tmux; }, 'stopped: its agent exited'],
   ])('tells the sender a request ended on %s', async (_, end, line) => {
@@ -342,7 +351,7 @@ describe('relay', () => {
     await tick();
     kid(end);
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) ${line}` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" ${line}` }]);
     stop();
   });
 
@@ -350,7 +359,7 @@ describe('relay', () => {
     const { store, said, stop } = setup();
     store.update((d) => { delete d.robots[KID]; });
     await waitFor(() => said.length === 1);
-    expect(said).toEqual([{ to: LEAD, text: `[svall] kid (${KID}) was closed` }]);
+    expect(said).toEqual([{ to: LEAD, text: `[svall] robot "kid" was closed` }]);
     stop();
     const b = setup();
     b.store.update((d) => { delete d.robots[LEAD]; });

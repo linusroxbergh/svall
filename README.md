@@ -344,7 +344,7 @@ and `input` are ignored.
     svall robot read <id> --transcript --detail tools --chars 20000
     svall robot read <id> --last-user              # latest user-side request, even outside the window
     svall robot read <id> --last                   # its agent's final answer, in full
-    svall robot send <id> "<text>"                 # from inside a robot: a message it can answer
+    svall robot send "<name>" "<text>"             # from inside a robot, by name or id
     svall robot new ... --run "<prompt>" --report  # from inside a robot: it hears when that one is done, blocked or stops
     svall robot workers [id]                      # direct workers and robots reporting to the caller or id
     svall robot leadership                        # preview Leader instructions and limits

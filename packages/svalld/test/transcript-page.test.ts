@@ -162,7 +162,7 @@ describe('recorded evidence', () => {
     const from = robotMessage({ name: 'peer', id: 'c_aaaaaa' }, 'on it');
     put(user('first'), user('latest'), user(from), user('[svall] peer (c_aaaaaa) is done'), say('working'));
     const p = await page({ includeLatestUser: true }, 'opencode', from);
-    expect(p.text).toContain('ROBOT c_aaaaaa: on it');
+    expect(p.text).toContain('ROBOT peer: on it');
     expect(p.text).not.toContain('is done');
     expect(p).toMatchObject({ latestUser: 'latest', latestUserMeta: { inPage: true, source: 'log' } });
     expect(await call({ view: 'last-user' }, 'opencode', 'new')).toMatchObject({ text: 'new', latestUserMeta: { source: 'hook' } });

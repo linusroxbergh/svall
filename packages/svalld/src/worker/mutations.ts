@@ -39,14 +39,14 @@ export class WorkerMutations {
       return {};
     },
     'robot.run': async (p) => {
-      const delivery = await this.o.fleet.run(p.id, p.text, p.enter, p.term);
+      const delivery = await this.o.fleet.run(p.id, p.text, p.enter, p.term, undefined, p.agentOnly);
       this.journal({ method: 'robot.run', params: p, delivery });
       return { delivery };
     },
     // journaled as the run it types, which the home applies as any other; the home keeps reports
     'robot.send': async (p, where) => {
       if (p.report) throw new ApiError('not_reachable', `${unreachableLine(this.name, this.o.homeWord())}, and it keeps the report`);
-      return this.handlers['robot.run']({ id: p.id, text: this.o.fleet.message(p.id, p.from, p.text), enter: true }, where);
+      return this.handlers['robot.run']({ id: p.id, text: this.o.fleet.message(p.id, p.from, p.text), enter: true, agentOnly: true }, where);
     },
     // `unread` is this machine's, which its report carries
     'robot.seen': async (p) => this.o.fleet.markSeen(p.id, p.term),

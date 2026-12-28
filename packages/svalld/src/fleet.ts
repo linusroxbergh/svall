@@ -1505,7 +1505,7 @@ export class Fleet extends EventEmitter<Events> {
       const c = this.robot(id) && d.robots[id];
       const owed = c.report && (c.report.to !== from || c.report.prompt) && Object.hasOwn(d.robots, c.report.to) ? d.robots[c.report.to] : undefined;
       if (report && owed) throw new Invalid(`${c.name} owes ${owed.id === from ? 'you' : owed.name} a report; send without --report, or once it is done`);
-      if (report) c.report = { to: from, tagged: true, says: head, ...(after && { after }) };
+      if (report) c.report = { to: from, tagged: true, sender: robotSender(message), says: head, ...(after && { after }) };
       if (!holdRelayed(c) && !c.handover) return;
       const held = (c.inbox ?? []).filter((m) => robotSender(m.text));
       const bytes = Buffer.byteLength(message);
@@ -1520,10 +1520,11 @@ export class Fleet extends EventEmitter<Events> {
     const here = !this.deps.remote?.placedAt(id);
     let delivery: Delivery;
     try {
+      // A worker on an older release may not recognize a name-only header. Still require an agent.
       delivery = await this.run(id, message, true, undefined, (ok) => {
         if (!ok && report) unowe();
         else this.deps.store.update((d) => { const r = d.robots[id]?.report; if (r?.queued && r.says === head) delete r.queued; });
-      });
+      }, true);
     } catch (e) {
       if (report) unowe();
       throw e;
@@ -1544,10 +1545,10 @@ export class Fleet extends EventEmitter<Events> {
     // kept for the next start, which a revive now would refuse
     if (this.stopped) throw new ApiError('stopping', 'the fleet is stopping');
     this.still(id);
-    const far = this.deps.remote?.forward(id, 'robot.run', { id, text, enter: true });
+    const far = this.deps.remote?.forward(id, 'robot.run', { id, text, enter: true, agentOnly: true });
     if (far) { await far; return 'sent'; }
     return new Promise((resolve, reject) => {
-      this.prompts.run(id, text, true, undefined, (ok) => resolve(ok ? 'sent' : 'retry'))
+      this.prompts.run(id, text, true, undefined, (ok) => resolve(ok ? 'sent' : 'retry'), true)
         .then((d) => { if (d === 'delivered') resolve('sent'); }, reject);
     });
   }
