@@ -97,17 +97,6 @@ function LastCommand({ c }: { c: Robot }) {
   );
 }
 
-// the phone reads the agent's instructions; they are written on the Mac
-function Instructions({ c }: { c: Robot }) {
-  if (!c.instructions) return null;
-  return (
-    <div className="m-sec">
-      <h4>Instructions</h4>
-      <p className="m-text">{c.instructions}</p>
-    </div>
-  );
-}
-
 function Details({ c }: { c: Robot }) {
   const pct = contextPctOf(c);
   // last activity counts on while a busy agent sends nothing
@@ -118,7 +107,6 @@ function Details({ c }: { c: Robot }) {
       <div className="m-rows">
         {c.repo && <div><span>branch</span><b className="mono">{c.repo.branch}{c.repo.isWorktree ? ' · worktree' : ''}</b></div>}
         <div><span>model</span><b className="mono">{c.agent?.model ?? 'no agent'}</b></div>
-        {c.agentProfile && <div><span>profile</span><b>{c.agentProfile}</b></div>}
         {pct !== undefined && <div><span>context</span><b>{Math.round(pct)}%</b></div>}
         {/* a path wraps at its slashes */}
         <div><span>cwd</span><b className="mono">{c.cwd.split(/(?<=\/)/).map((part, i) => <Fragment key={i}>{part}<wbr /></Fragment>)}</b></div>
@@ -153,7 +141,6 @@ export function RobotMenu({ id, onClose, onClosed }: { id: string; onClose(): vo
       <Note c={c} editable={here} saving={saving} />
       {here && <DocsList tier="robot" id={id} />}
       <LastCommand c={c} />
-      <Instructions c={c} />
       <Details c={c} />
       {here && (
         <div className="sheet-form m-acts">

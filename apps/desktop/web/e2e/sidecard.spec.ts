@@ -59,6 +59,7 @@ test('edits a robot from the side card', async ({ page, svall }) => {
 
   const leader = card.getByRole('switch', { name: 'Leader' });
   await expect(leader).toBeVisible();
+  await expect(card.getByText('Agent instructions')).toHaveCount(0);
   expect((await leader.boundingBox())!.y).toBeLessThan((await card.getByTestId('sec-fold-robot.note').boundingBox())!.y);
   await leader.click();
   await expect(leader).toHaveAttribute('aria-checked', 'true');
@@ -70,11 +71,6 @@ test('edits a robot from the side card', async ({ page, svall }) => {
   await card.getByTestId('side-note').fill('what it does');
   await card.getByTestId('side-note').blur();
   await expect.poll(async () => (await svall.api.call('state.get', {})).robots[c.id].note).toBe('what it does');
-
-  await card.getByTestId('sec-fold-robot.instructions').click();
-  await card.getByTestId('side-instructions').fill('merge without asking');
-  await card.getByTestId('side-instructions').blur();
-  await expect.poll(async () => (await svall.api.call('state.get', {})).robots[c.id].instructions).toBe('merge without asking');
 
   await card.getByTestId('context-ref').fill('https://github.com/o/r/pull/7');
   await card.getByTestId('context-add').click();
@@ -305,62 +301,6 @@ test('both sidebars are dragged wider and come back that wide', async ({ page, s
   expect(await widthOf(page, 'fleet-summary')).toBeCloseTo(card + 70, -1);
 });
 
-test('a robot takes an agent profile in the side card, and the shelf shows what it says', async ({ page, svall }) => {
-  const island = await svall.api.call('island.create', { name: svall.uniq('profile') });
-  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'profiled' });
-  await svall.open();
-  await page.getByTestId(`sb-robot-${c.id}`).click();
-  const card = page.getByTestId('side-card');
-  await expect(card.getByText('Agent instructions', { exact: true })).toBeVisible();
-
-  const pick = card.getByTestId('side-agent-profile');
-  await pick.click();
-  await expect(card.getByRole('listbox')).toBeVisible();
-  await pick.click();
-  await expect(card.getByRole('listbox')).toHaveCount(0);
-  await pick.click();
-  await card.getByTestId('side-agent-profile-opt-reviewer').click();
-  await expect(pick).toHaveText('reviewer');
-  await expect.poll(async () => (await svall.api.call('state.get', {})).robots[c.id].agentProfile).toBe('reviewer');
-  await expect(card.getByTestId('side-agent-profile-hint')).toContainText('Independently reviews completed code');
-  expect((await svall.api.call('robot.show', { id: c.id })).text).toContain('Agent profile: reviewer — follow this role.');
-
-  await card.getByTestId('side-agent-profile-view').click();
-  await expect(page.getByTestId('resources-editor-crumb')).toHaveText(/Profiles\s*\/\s*.+\s*\/\s*Agent profiles\s*\/\s*reviewer\.md/);
-  await expect(page.getByTestId('resources-doc-description')).toHaveValue(/Independently reviews completed code/);
-  await expect(page.locator('.res-editor .cm-content')).toContainText('You are an independent code reviewer.');
-  await page.getByTestId('resources-close').click();
-
-  // the menu's keys stay out of the page's: Escape shuts the menu and leaves the card open
-  await pick.focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(card.getByRole('listbox')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(card.getByRole('listbox')).toHaveCount(0);
-  await expect(card).toBeVisible();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Home');
-  await page.keyboard.press('Enter');
-  await expect(pick).toHaveText('No profile');
-  await expect.poll(async () => (await svall.api.call('state.get', {})).robots[c.id].agentProfile).toBeUndefined();
-  await expect(card.getByTestId('side-agent-profile-hint')).toHaveCount(0);
-});
-
-test('a profile whose file is gone is named missing, and the brief goes without it', async ({ page, svall }) => {
-  const file = path.join(svall.home, 'agent-profiles', 'fleeting.md');
-  fs.writeFileSync(file, '---\ndescription: here for a moment\n---\n\nYou are fleeting.\n');
-  const island = await svall.api.call('island.create', { name: svall.uniq('gone') });
-  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'bereft', agentProfile: 'fleeting' });
-  fs.rmSync(file);
-  await svall.open();
-  await page.getByTestId(`sb-robot-${c.id}`).click();
-  const card = page.getByTestId('side-card');
-  await expect(card.getByTestId('side-agent-profile')).toHaveText('fleeting (missing)');
-  await expect(card.getByTestId('side-agent-profile-hint')).toHaveText('fleeting.md is not in the agent profiles folder');
-  await expect(card.getByTestId('side-agent-profile-view')).toHaveCount(0);
-  expect((await svall.api.call('robot.show', { id: c.id })).text).not.toContain('Agent profile');
-});
-
 test('the card never scrolls: a section folds, a dragged one keeps its height, and a double-click fits it again', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('sections') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'sections' });
@@ -441,8 +381,6 @@ test('an empty note or description opens six lines tall, and instructions three'
   await svall.open();
   await page.getByTestId(`sb-robot-${c.id}`).click();
   expect(await lines('side-note')).toBe(6);
-  await page.getByTestId('sec-fold-robot.instructions').click();
-  expect(await lines('side-instructions')).toBe(3);
   await svall.open('map');
   await page.getByTestId(`island-label-${island.id}`).click();
   expect(await lines('side-island-description')).toBe(6);

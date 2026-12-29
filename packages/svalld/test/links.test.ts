@@ -177,7 +177,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [{ kind: 'other', ref: 'https://keep', label: 'keep', source: 'manual' }, { kind: 'pr', ref: 'https://old', label: 'old', source: 'auto' }],
         shell: { lastOutputAt: 0 }, unread: false,
       };
@@ -193,7 +193,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [], removedLinks: ['linear.app/acme/issue/eng-1907/'], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -207,7 +207,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [{ kind: 'other', ref: 'https://doc', label: 'doc', source: 'scribe' }, { kind: 'pr', ref: 'https://old', label: 'old', source: 'auto' }],
         shell: { lastOutputAt: 0 }, unread: false,
       };
@@ -221,7 +221,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [{ kind: 'other', ref: 'https://keep', label: 'keep', source: 'manual' }, { kind: 'other', ref: 'https://doc', label: 'doc', source: 'scribe' }],
         shell: { lastOutputAt: 0 }, unread: false,
       };
@@ -236,7 +236,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [{ kind: 'linear', ref: 'https://linear.app/acme/issue/ENG-1907', label: 'ENG-1907', source: 'auto', pinned: true }],
         shell: { lastOutputAt: 0 }, unread: false,
       };
@@ -252,7 +252,7 @@ describe('refreshLinks', () => {
     const mine = { kind: 'github' as const, ref: 'https://github.com/o/r', label: 'the repo', source: 'manual' as const, pinned: true as const };
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [mine], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -270,7 +270,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [{ kind: 'github', ref: 'github.com/o/r/', label: 'the repo', source: 'manual' }],
         shell: { lastOutputAt: 0 }, unread: false,
       };
@@ -285,7 +285,7 @@ describe('refreshLinks', () => {
     const review = { kind: 'pr' as const, ref: 'https://github.com/o/r/pull/5', label: 'my review', source: 'scribe' as const };
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [review], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -302,7 +302,7 @@ describe('refreshLinks', () => {
     const mine = { kind: 'pr' as const, ref: 'https://github.com/o/r/pull/5', label: 'mine', source: 'manual' as const };
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [mine], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -318,7 +318,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     const pr = { kind: 'pr' as const, ref: 'https://github.com/o/r/pull/7', label: '#7', source: 'auto' as const, prState: 'open' as const, pinned: true as const };
     const robot = (id: string, context: ContextItem[]) => ({
-      id, islandId: 'i', cell: { x: 0, y: 1 }, name: id, portrait: 'fox' as const, note: '', instructions: '', cwd: wt, repo, context, shell: { lastOutputAt: 0 }, unread: false,
+      id, islandId: 'i', cell: { x: 0, y: 1 }, name: id, portrait: 'fox' as const, note: '', cwd: wt, repo, context, shell: { lastOutputAt: 0 }, unread: false,
     });
     store.update((d) => { d.robots.c_a = robot('c_a', [pr]); d.robots.c_b = robot('c_b', []); });
     const deps = { lookupPr: async () => { throw new Error('gh: offline'); }, originUrl: async () => 'https://github.com/o/r' };
@@ -335,7 +335,7 @@ describe('refreshLinks', () => {
     const pr = { kind: 'pr' as const, ref: 'https://github.com/o/r/pull/7', label: '#7', source: 'auto' as const, prState: 'open' as const };
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt, repo: { root: main, mainRoot: main, branch: 'main', isWorktree: false },
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt, repo: { root: main, mainRoot: main, branch: 'main', isWorktree: false },
         context: [pr], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -350,7 +350,7 @@ describe('refreshLinks', () => {
     const pr = { kind: 'pr' as const, ref: 'https://github.com/o/r/pull/7', label: '#7', source: 'auto' as const, prState: 'open' as const, pinned: true as const };
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt, repo,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt, repo,
         context: [pr], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -369,7 +369,7 @@ describe('refreshLinks', () => {
     const repo = await resolveRepo(wt);
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt, repo,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt, repo,
         context, shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -392,7 +392,7 @@ describe('refreshLinks', () => {
     const repo = await resolveRepo(wt);
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: main, repo,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: main, repo,
         context: [
           { kind: 'pr', ref: 'https://github.com/o/r/pull/7', label: '#7', source: 'auto', prState: 'open' },
           { kind: 'linear', ref: 'https://linear.app/acme/issue/ENG-1907', label: 'ENG-1907', source: 'auto' },
@@ -413,7 +413,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -426,7 +426,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -446,7 +446,7 @@ describe('refreshLinks', () => {
     const pr = { kind: 'pr' as const, ref: 'https://github.com/o/r/pull/42', label: '#42', source: 'scribe' as const };
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [pr], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -459,7 +459,7 @@ describe('refreshLinks', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: wt,
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: wt,
         context: [], shell: { lastOutputAt: 0 }, unread: false,
       };
     });
@@ -476,7 +476,7 @@ describe('refreshLinks', () => {
 
 describe('refreshMany', () => {
   const robot = (id: string, cwd: string) => ({
-    id, islandId: 'i', cell: { x: 0, y: 1 }, name: id, portrait: 'fox' as const, note: '', instructions: '', cwd,
+    id, islandId: 'i', cell: { x: 0, y: 1 }, name: id, portrait: 'fox' as const, note: '', cwd,
     context: [], shell: { lastOutputAt: 0 }, unread: false,
   });
 

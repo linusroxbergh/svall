@@ -97,10 +97,10 @@ test('a note the fleet refuses keeps the sheet up beside its error, and a second
 });
 
 test('the sheet shows where the robot works, not where it could move', () => {
-  open({ agentProfile: 'reviewer', instructions: 'Keep replies short.' });
+  open({});
   expect(screen.queryByRole('group', { name: 'Move to' })).toBeNull();
-  expect(screen.getByText('profile').nextSibling!.textContent).toBe('reviewer');
-  expect(screen.getByText('Keep replies short.')).toBeTruthy();
+  expect(screen.queryByText('profile')).toBeNull();
+  expect(screen.queryByText('Instructions')).toBeNull();
 });
 
 test('a refused edit says why beside it, and a refused ref goes back in the field', async () => {

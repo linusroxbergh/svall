@@ -11,10 +11,12 @@ export function islandCommands(connect: () => Promise<Client>, json: () => boole
 
   contextOptions(cmd.command('create <name>').description('make an island')
     .option('--at <x,y>').option('--size <w,h>').option('--description <d>'))
+    .option('--instructions <text>', 'agent-only instructions')
     .action(run('create'));
 
   contextOptions(cmd.command('update <id>').description("change an island's name, description, place, size, context or instructions")
     .option('--name <n>').option('--description <d>').option('--at <x,y>').option('--size <w,h>'))
+    .option('--instructions <text>', 'agent-only instructions')
     .action(run('update'));
 
   cmd.command('arrange').description('resize every island to its crew and pack the fleet together')

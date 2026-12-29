@@ -39,7 +39,6 @@ export function macHome() {
   const claudeDir = path.join(homedir, '.claude');
   const codexDir = path.join(homedir, '.codex');
   const opencodeDir = path.join(homedir, '.config/opencode');
-  const agentProfiles = path.join(homedir, '.svall/agent-profiles');
   put(path.join(claudeDir, 'CLAUDE.md'), '# how I work\n');
   put(path.join(claudeDir, 'skills/review/SKILL.md'), 'review it\n');
   put(path.join(claudeDir, 'skills/review/.env'), 'TOKEN=secret\n');
@@ -95,8 +94,7 @@ export function macHome() {
   put(path.join(opencodeDir, `plugins/${SHIM}.js`), '// svall here\n');
   put(path.join(opencodeDir, 'plugins/mine.js'), 'export default {}\n');
   put(path.join(homedir, '.agents/skills/lint/SKILL.md'), 'lint\n');
-  put(path.join(agentProfiles, 'reviewer.md'), 'a reviewer\n');
-  return { homedir, claudeDir, codexDir, agentProfiles, claudeJson: path.join(homedir, '.claude.json'), opencodeDir };
+  return { homedir, claudeDir, codexDir, claudeJson: path.join(homedir, '.claude.json'), opencodeDir };
 }
 
 export const ACME = 'claude/plugins/cache/mp/acme/1.0.0';
@@ -111,7 +109,7 @@ export function farHome() {
   const claudeDir = path.join(homedir, '.claude');
   const far = {
     homedir, claudeDir, codexDir: path.join(homedir, '.codex'), claudeJson: configOf(claudeDir), opencodeDir: path.join(homedir, '.config/opencode'),
-    agentProfiles: path.join(homedir, '.svall/agent-profiles'), overrides: path.join(homedir, '.svall/mirror-overrides'),
+    overrides: path.join(homedir, '.svall/mirror-overrides'),
   };
   put(path.join(far.claudeDir, 'settings.json'), JSON.stringify({
     model: 'haiku', cleanupPeriodDays: 7, hooks: FAR_HOOKS, statusLine: FAR_STATUS, env: { HTTPS_PROXY: 'http://proxy:3128' }, apiKeyHelper: '/home/ada/bin/key',

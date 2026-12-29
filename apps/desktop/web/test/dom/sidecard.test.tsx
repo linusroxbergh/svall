@@ -52,8 +52,6 @@ function IslandSide() {
 const updates = () => calls().filter(([m]) => m === 'robot.update' || m === 'island.update');
 const field = (testId: string) => screen.getByTestId(testId) as HTMLTextAreaElement;
 const type = (el: HTMLTextAreaElement, value: string) => { el.focus(); fireEvent.change(el, { target: { value } }); };
-// the instructions start folded, so a test typing there unfolds them first
-const instructions = () => { fireEvent.click(screen.getByTestId('sec-fold-robot.instructions')); return field('side-instructions'); };
 
 beforeEach(() => {
   refuse = undefined;
@@ -118,20 +116,11 @@ test('the note takes no more than the fleet does', () => {
   expect(field('side-note').maxLength).toBe(ROBOT_NOTE_MAX);
 });
 
-test('the agent instructions start folded', () => {
+test('the Leader switch is the only robot role control', () => {
   render(<Side />);
-  expect(screen.getByTestId('sec-fold-robot.instructions').getAttribute('aria-expanded')).toBe('false');
-  expect(screen.queryByTestId('side-instructions')).toBeNull();
-});
-
-test('a draft in one robot\'s instructions never shows or saves on the next one', () => {
-  render(<Side />);
-  type(instructions(), 'run the tests first');
-  // the selection moves without the field hearing a blur, as a removed field in WebKit never does
-  act(() => store.getState().select('c1', true));
-  expect(field('side-instructions').value).toBe('');
-  fireEvent.blur(field('side-instructions'));
-  expect(updates()).not.toContainEqual(['robot.update', { id: 'c1', instructions: 'run the tests first' }]);
+  expect(screen.getByRole('switch', { name: 'Leader' }).getAttribute('aria-checked')).toBe('false');
+  expect(screen.queryByText('Agent instructions')).toBeNull();
+  expect(screen.queryByTestId('side-agent-profile')).toBeNull();
 });
 
 test('walking the sidebar across robots reads the docs listing once', async () => {
@@ -210,25 +199,25 @@ test('a press on another token saves the rename to the robot it was typed for', 
 
 test('the next-robot key saves the draft to the robot it was typed for', async () => {
   render(<Side />);
-  type(instructions(), 'never push to main');
+  type(field('side-note'), 'never push to main');
   await act(() => dispatchKey({ type: 'nextRobot' }, { store, api: { call } as never, bridge }));
   expect(store.getState().selectedId).toBe('c1');
-  expect(updates()).toEqual([['robot.update', { id: 'c0', instructions: 'never push to main' }]]);
+  expect(updates()).toEqual([['robot.update', { id: 'c0', note: 'never push to main' }]]);
 });
 
 // the shell swallows the chord, so the field is removed without the blur a click would have sent
 test.each(['toggleSideCard', 'toggleView'] as const)('%s saves the draft before the card goes', async (chord) => {
   render(<MapCard />);
-  type(instructions(), 'never push to main');
+  type(field('side-note'), 'never push to main');
   await act(() => dispatchKey({ type: chord }, { store, api: { call } as never, bridge }));
-  expect(screen.queryByTestId('side-instructions')).toBeNull();
-  expect(updates()).toEqual([['robot.update', { id: 'c0', instructions: 'never push to main' }]]);
+  expect(screen.queryByTestId('side-note')).toBeNull();
+  expect(updates()).toEqual([['robot.update', { id: 'c0', note: 'never push to main' }]]);
 });
 
 // the shell asks before it quits, and nothing blurs the field on the way out
 test('a quit saves the draft before it answers', async () => {
   render(<Side />);
-  type(instructions(), 'never push to main');
+  type(field('side-note'), 'never push to main');
   let ask = (_: FromShell) => {};
   let savedFirst: boolean | undefined;
   const stop = followQuit({ store, api: () => undefined, bridge: {
@@ -236,7 +225,7 @@ test('a quit saves the draft before it answers', async () => {
     onMessage: (h) => { ask = h; return () => {}; },
   } });
   await act(async () => { ask({ type: 'quit.ask' }); });
-  expect(updates()).toEqual([['robot.update', { id: 'c0', instructions: 'never push to main' }]]);
+  expect(updates()).toEqual([['robot.update', { id: 'c0', note: 'never push to main' }]]);
   expect(savedFirst).toBe(true);
   stop();
 });

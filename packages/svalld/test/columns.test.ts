@@ -11,7 +11,7 @@ import { cleanHomes, makeHome } from './helpers.js';
 afterEach(cleanHomes);
 
 const robot = (id: string, x: number, extra: Partial<Robot> = {}): Robot => ({
-  id, islandId: 'i_a', cell: { x, y: 1 }, name: id, note: '', portrait: 'owl', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, ...extra,
+  id, islandId: 'i_a', cell: { x, y: 1 }, name: id, note: '', portrait: 'owl', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, ...extra,
 });
 
 describe('the board', () => {

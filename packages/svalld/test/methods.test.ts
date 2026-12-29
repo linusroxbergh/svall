@@ -88,7 +88,7 @@ describe('names every object has', () => {
     const store = Store.load(paths.state, () => {});
     store.update((d) => {
       d.islands.i_a = { id: 'i_a', name: 'a', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 7, h: 5 }, seed: 1 };
-      d.robots.c_a = { id: 'c_a', islandId: 'i_a', cell: { x: 3, y: 2 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
+      d.robots.c_a = { id: 'c_a', islandId: 'i_a', cell: { x: 3, y: 2 }, name: 'a', portrait: 'fox', note: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
     });
     const ctx = { store, ...unstarted(store, paths) } as unknown as Ctx;
     for (const islandId of ['__proto__', 'constructor']) {

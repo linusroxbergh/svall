@@ -88,7 +88,7 @@ runIf('svalld --worker', () => {
       const transcriptPath = path.join(home, `${sessionId}.jsonl`);
       fs.writeFileSync(transcriptPath, '');
       return {
-        id, islandId: 'i_a', cell: { x: 0, y: 0 }, name: id, portrait: 'fox', note: '', instructions: '', cwd: home, context: [], shell: { lastOutputAt: 0 }, unread: false,
+        id, islandId: 'i_a', cell: { x: 0, y: 0 }, name: id, portrait: 'fox', note: '', cwd: home, context: [], shell: { lastOutputAt: 0 }, unread: false,
         tmux: { windowId: '@9', paneId: '%9' }, agent: { kind: 'claude', sessionId, transcriptPath, status: 'idle', lastActivityAt: Date.now() }, ...o,
       };
     };
@@ -133,7 +133,7 @@ runIf('svalld --worker', () => {
     try {
       expect(d.store.state.scribeOff).toBe(true);
       expect(Store.load(paths.state, () => {}).state.scribeOff).toBe(true);
-      expect(await api.call('state.get')).toMatchObject({ result: { version: 12 } });
+      expect(await api.call('state.get')).toMatchObject({ result: { version: 13 } });
       expect(await api.call('fleet.config')).toMatchObject({ error: { code: 'not_on_worker' } });
       expect(await api.call('workspace.clones')).toMatchObject({ result: { machine: machineId(), folders: expect.any(Array) } });
       expect(await api.call('mobile.get')).toMatchObject({ error: { code: 'not_on_worker', message: 'not on a worker' } });

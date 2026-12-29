@@ -29,8 +29,8 @@ waiting on you or done.
   saved conversation and its robot notes permanently, click **Delete** beside
   Restore, right-click the sidebar row or press ⌘W. Confirm with **Delete**,
   press ⌘W again or cancel with Esc.
-- Give an island or robot instructions, links, files or folders, and
-  agents leave notes for the next agent. Each session starts with a short brief
+- Give an island instructions and attach links, files or folders to islands
+  and robots. Agents leave notes for the next agent. Each session starts with a short brief
   of all of it, plus its repository, PR and ticket, and gets
   a diff when any of it changes. The brief also tells the agent when to hand
   work to a new robot.
@@ -268,7 +268,7 @@ has the steps.
 - **Sidebar**: islands as a folder tree. Drag robots and islands to move or
   reorder them. A starred robot also stands in Starred at the top, newest
   first; drag there to star one at a spot or to reorder.
-- **Side card** (Cmd+I): the robot's note, agent profile, instructions,
+- **Side card** (Cmd+I): the robot's Leader toggle, note,
   context, docs, last prompts, model, directory and context use.
 - **Browser** (Cmd+2): tabs survive a relaunch, and the agent sees their
   addresses. Sign in once per fleet by importing Chrome's cookies, or fill
@@ -394,14 +394,11 @@ and `input` are ignored.
 - A name works wherever an id does. `--json` prints machine-readable output,
   `-p <fleet>` targets another fleet, and `--term 2` a split robot's second
   terminal.
-- `island create`, `island update` and `robot update` take `--instructions`,
-  for the agent only, such as "merge without asking", and
-  `--context "<url or ~/path>[ label]"`, which sets the links, files or folders
-  it gets; `--pin <ref>` marks one to read first.
-- `--agent-profile <name>` gives a robot's agent a role from the fleet's
-  `agent-profiles` folder. Six ship with a new fleet (architect, debugger,
-  explorer, planner, reviewer, verifier); edit them or add your own in
-  Resources.
+- `island create` and `island update` take `--instructions` for agents on the island.
+  Both commands and `robot update` accept `--context "<url or ~/path>[ label]"`
+  for links, files or folders. Use `--pin <ref>` to mark one to read first.
+- `robot new --leader` starts a leader. Use `robot update <id> --leader` or
+  `--no-leader` to change the role. Edit shared guidance in Settings → Leaders.
 - `svall <command> --help` lists the rest.
 
 ## Phone

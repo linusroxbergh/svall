@@ -200,7 +200,6 @@ export class Replay {
       const r = d.robots[p.id];
       if (next.name !== undefined) r.name = next.name;
       if (next.note !== undefined) setNote(r, next.note);
-      if (next.instructions !== undefined) r.instructions = next.instructions;
       if (next.context) r.context = next.context;
       for (const line of lost) addLine(r, line);
     });

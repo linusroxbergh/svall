@@ -11,7 +11,7 @@ const OSID = 'ses_0f3a5b7c9d1eAbCdEfGhIjKlMn';
 const HOUR = 3_600_000;
 const agent = (over: Partial<Agent> = {}): Agent => ({ kind: 'claude', sessionId: SID, status: 'idle', lastActivityAt: 0, ...over });
 const robot = (over: Partial<Robot> = {}): Robot => ({
-  id: 'c_a', islandId: 'i_1', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: '/repo', context: [],
+  id: 'c_a', islandId: 'i_1', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: '/repo', context: [],
   tmux: { windowId: '@1', paneId: '%1' }, shell: { lastOutputAt: 0 }, unread: false, agent: agent(), ...over,
 });
 

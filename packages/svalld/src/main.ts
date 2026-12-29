@@ -251,7 +251,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
   const replay = worker ? undefined : new Replay({ store, paths, log, synced: (m): boolean => links?.for(m)?.synced === true, homedir: os.homedir() });
   // the home's agent configuration, which each worker takes
   const agentHomes = {
-    claudeDir: claudePaths().dir, codexDir: codexPaths().dir, homedir: os.homedir(), claudeJson: claudePaths().json, opencodeDir: opencodePaths().dir, agentProfiles: paths.agentProfiles,
+    claudeDir: claudePaths().dir, codexDir: codexPaths().dir, homedir: os.homedir(), claudeJson: claudePaths().json, opencodeDir: opencodePaths().dir,
   };
   // what a push lands in here, whichever way it comes
   const mirrorPlace = { ...agentHomes, overrides: paths.mirrorOverrides, stage: paths.cache, stateFile: paths.mirrorState, varsFile: paths.mirrorVars, envFile: paths.env, log };
@@ -415,7 +415,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
     ...homes().flatMap((h) => fleetRefused(resolvePaths(h)))];
   // a robot's folders are on the machine it runs on
   const rootOf = rootHere((c) => router.runsHere(c));
-  const workspace = new Workspace((id) => workspaceRoot(id, store.state, claude, codex, paths.docs, paths.agentProfiles, (c) => router.runsHere(c), rootOf, docsRoot), log, refused, [paths.docs, paths.agentProfiles], paths.trash,
+  const workspace = new Workspace((id) => workspaceRoot(id, store.state, claude, codex, paths.docs, (c) => router.runsHere(c), rootOf, docsRoot), log, refused, [paths.docs], paths.trash,
     () => homes().map((h) => resolvePaths(h).mirrorBackup));
   if (farViewers) Object.assign(calls, fileCalls({ workspace, viewers: farViewers, terminals, resources: () => repoSources(store.state, claude, paths.docs, rootOf) }));
   const phones = new Phones();
@@ -562,7 +562,7 @@ async function start(opts: Omit<Options, 'worker'> & { worker?: true }): Promise
     const port = opts.port ?? config.port;
     const listen = (at: number) => startApi({
       host: opts.host ?? config.host, port: at, token, store, fleet, fleets: off.has('fleets') ? workerStubs.fleets : fleetControl(paths.home, realFleetDeps()), terminals, workspace, usage, spend, load: loadHere, mobileControl: off.has('mobile') ? mobile : phoneWithReason(mobile, paths), log,
-      origins: () => [...config.mobile.origins, ...workerPhone?.origins() ?? []], logins: workerPhone ? () => workerPhone.logins() : mobile.logins, key: key.get, pass, push, vapidPublicKey: vapid.publicKey, phones, claude, codex, docs: paths.docs, agentProfiles: paths.agentProfiles, systemInfo: info,
+      origins: () => [...config.mobile.origins, ...workerPhone?.origins() ?? []], logins: workerPhone ? () => workerPhone.logins() : mobile.logins, key: key.get, pass, push, vapidPublicKey: vapid.publicKey, phones, claude, codex, docs: paths.docs, systemInfo: info,
       // diagnostics read the last minute's agent probe
       diagnostics: () => diagnostics({ info: () => systemInfo({ machineId: me, agents: () => agents() }), log: paths.log, home: os.homedir(), macos }),
       fleetName: () => store.state.name ?? (profile !== PRIVATE && isProfileName(profile) ? profile : undefined), router, placement, links, remoteWatches,

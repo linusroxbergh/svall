@@ -255,7 +255,7 @@ describe('svall worker', () => {
 
   // a state.json as a daemon writes it, which is read through its migrations
   const robot = (id: string, machine?: string) => ({
-    id, islandId: 'i_a', cell: { x: 0, y: 0 }, name: id, portrait: 'fox', note: '', instructions: '', cwd: '/home/ada/app', context: [], shell: { lastOutputAt: 0 }, unread: false,
+    id, islandId: 'i_a', cell: { x: 0, y: 0 }, name: id, portrait: 'fox', note: '', cwd: '/home/ada/app', context: [], shell: { lastOutputAt: 0 }, unread: false,
     ...(machine && { machine, placement: { generation: 1 } }),
   });
   const island = (id: string, o: object = {}) => ({ id, name: id, description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 4, h: 3 }, seed: 1, ...o });

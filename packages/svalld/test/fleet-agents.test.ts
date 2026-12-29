@@ -6,7 +6,6 @@ import type { Agent } from '@svall/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { markDormant, markSlotDormant } from '../src/dormancy.js';
 import type { HookEvent } from '../src/hooks/receiver.js';
-import { resolvePaths } from '../src/paths.js';
 import { secondName } from '../src/reconcile.js';
 import { boot, cleanup, pane, stopFleets } from './fleet-boot.js';
 import { cleanHomes, hasTmux, makeHome, waitFor, waitForPolls } from './helpers.js';
@@ -402,9 +401,9 @@ runIf('Fleet agents', () => {
     expect(start).toContain('Island instructions: ship small');
     expect(fleet.robot(c.id).agent?.brief).toBe(start);
     expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'UserPromptSubmit' } })).toBeUndefined();
-    fleet.updateRobot(c.id, { instructions: 'in Spanish' });
+    fleet.updateIsland(c.islandId, { instructions: 'in Spanish' });
     const diff = await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'UserPromptSubmit' } });
-    expect(diff).toContain('+ Robot instructions: in Spanish');
+    expect(diff).toContain('+ Island instructions: in Spanish');
     expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'UserPromptSubmit' } })).toBeUndefined();
   });
 
@@ -413,31 +412,9 @@ runIf('Fleet agents', () => {
     const c = await fleet.createRobot({ islandId: fleet.createIsland({ name: 'x' }).id, cwd: '/tmp' });
     await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'SessionStart', sessionId: 's', transcriptPath: '/t.jsonl' } });
     fleet.addAsk(c.id, 'Deploy target', 'Staging or production?');
-    fleet.updateRobot(c.id, { instructions: 'in Spanish' });
+    fleet.updateIsland(c.islandId, { instructions: 'in Spanish' });
     expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'UserPromptSubmit', prompt: { id: 'p1', text: 'staging' } } }))
-      .toBe('# Svall context changed\n+ Robot instructions: in Spanish\n\nYour open asks: 1 Deploy target. Run `svall robot resolve <number>` for each that this message answers or that no longer applies.');
-  });
-
-  it('gives a robot its agent profile from its first SessionStart, and the whole new one when it changes', async () => {
-    const { fleet, home } = await boot();
-    const profiles = resolvePaths(home).agentProfiles;
-    const c = await fleet.createRobot({ islandId: fleet.createIsland({ name: 'x' }).id, cwd: '/tmp', agentProfile: 'reviewer' });
-    const start = await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'codex', name: 'SessionStart', sessionId: 's' } });
-    expect(start).toContain('Agent profile: reviewer — follow this role.\nYou are an independent code reviewer.');
-    fleet.updateRobot(c.id, { agentProfile: 'verifier' });
-    const switched = await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'codex', name: 'UserPromptSubmit' } });
-    expect(switched).toContain('Your agent profile changed; follow this one instead of any before:\nAgent profile: verifier');
-    expect(switched).toContain('Report:');
-    // an edit to the file reaches the session with its next prompt
-    fs.appendFileSync(path.join(profiles, 'verifier.md'), '\nNever trust a green check alone.\n');
-    expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'codex', name: 'UserPromptSubmit' } })).toContain('Never trust a green check alone.\n(end of agent profile)');
-    // gone from disk, it leaves the brief, and the robot keeps its name for the side card to say so
-    fs.rmSync(path.join(profiles, 'verifier.md'));
-    expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'codex', name: 'UserPromptSubmit' } })).toContain('Your agent profile was removed');
-    expect(fleet.robot(c.id).agentProfile).toBe('verifier');
-    expect(() => fleet.updateRobot(c.id, { agentProfile: 'verifier' })).toThrow(/no agent profile verifier/);
-    expect(fleet.updateRobot(c.id, { agentProfile: '' }).agentProfile).toBeUndefined();
-    await expect(fleet.createRobot({ islandId: 'home', cwd: '/tmp', agentProfile: '../x' })).rejects.toThrow(/no agent profile/);
+      .toBe('# Svall context changed\n+ Island instructions: in Spanish\n\nYour open asks: 1 Deploy target. Run `svall robot resolve <number>` for each that this message answers or that no longer applies.');
   });
 
   it('keeps the brief and its changes for the agent, not for a claude -p run inside it', async () => {
@@ -446,12 +423,12 @@ runIf('Fleet agents', () => {
     const outer = '11111111-1111-4111-8111-111111111111';
     const nested = '22222222-2222-4222-8222-222222222222';
     await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'SessionStart', sessionId: outer, pid: process.pid } });
-    fleet.updateRobot(c.id, { instructions: 'in Spanish' });
+    fleet.updateIsland(c.islandId, { instructions: 'in Spanish' });
     // two live processes: the agent is this test, the nested claude its parent
     expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'SessionStart', sessionId: nested, pid: process.ppid } })).toBeUndefined();
     expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'UserPromptSubmit', sessionId: nested, pid: process.ppid } })).toBeUndefined();
     expect(await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'UserPromptSubmit', sessionId: outer, pid: process.pid } }))
-      .toContain('+ Robot instructions: in Spanish');
+      .toContain('+ Island instructions: in Spanish');
   });
 
   it('says so when a window runs codex and no hook comes from it, until one does', async () => {

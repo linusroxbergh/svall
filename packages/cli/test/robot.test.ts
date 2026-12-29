@@ -17,7 +17,7 @@ import { contextOf, readStatus, stateOf, statusText } from '../src/render.js';
 const THERE = (name: string) => ({ ssh: `linus@${name}`, svall: 'svall' });
 
 const base: Robot = {
-  id: 'c_a', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: '/r', context: [],
+  id: 'c_a', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'a', portrait: 'fox', note: '', cwd: '/r', context: [],
   tmux: { windowId: '@1', paneId: '%1' }, shell: { lastOutputAt: 0 }, unread: false,
 };
 const agent = (status: 'working' | 'idle' | 'blocked' | 'done') => ({ kind: 'claude' as const, sessionId: 's', transcriptPath: '/t', status, lastActivityAt: 1 });
@@ -198,7 +198,7 @@ describe('robot list --started-by', () => {
     let out = '';
     vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
     const robots = { c_lead: { ...base, id: 'c_lead', name: 'lead' }, c_kid: { ...base, id: 'c_kid', name: 'kid', startedBy: 'c_lead' }, c_x: { ...base, id: 'c_x', name: 'other' } };
-    const client = { call: async () => ({ version: 12, islands: {}, robots }), close() {} };
+    const client = { call: async () => ({ version: 13, islands: {}, robots }), close() {} };
     await robotCommands(async () => client as unknown as Client, () => true, THERE).parseAsync(['list', '--started-by', 'lead'], { from: 'user' });
     expect((JSON.parse(out) as Robot[]).map((c) => c.id)).toEqual(['c_kid']);
   });
@@ -291,7 +291,7 @@ describe('robot send', () => {
     vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
     vi.spyOn(process.stderr, 'write').mockImplementation((s) => { err += String(s); return true; });
     const calls: [string, unknown][] = [];
-    const client = { call: async (m: string, p: unknown) => { calls.push([m, p]); return m === 'state.get' ? { version: 12, islands: {}, robots: { c_a: { ...base, name: 'chat tone' }, c_lead: lead } } : answer(); }, close() {} };
+    const client = { call: async (m: string, p: unknown) => { calls.push([m, p]); return m === 'state.get' ? { version: 13, islands: {}, robots: { c_a: { ...base, name: 'chat tone' }, c_lead: lead } } : answer(); }, close() {} };
     await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['node', 'robot', 'send', 'chat tone', 'review', 'it', ...flags]);
     return { out, err, sent: calls.filter(([m]) => m === 'robot.send').map(([, p]) => p) };
   };
@@ -337,7 +337,7 @@ describe('robot read --last', () => {
   const read = async (...flags: string[]) => {
     vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const asked: unknown[] = [];
-    const client = { call: async (m: string, p: unknown) => { if (m !== 'state.get') asked.push(p); return m === 'state.get' ? { version: 12, islands: {}, robots: { c_a: base } } : { text: 'done', start: 'a', end: 'b', before: null }; }, close() {} };
+    const client = { call: async (m: string, p: unknown) => { if (m !== 'state.get') asked.push(p); return m === 'state.get' ? { version: 13, islands: {}, robots: { c_a: base } } : { text: 'done', start: 'a', end: 'b', before: null }; }, close() {} };
     const cmd = robotCommands(async () => client as unknown as Client, () => false, THERE);
     cmd.commands.find((c) => c.name() === 'read')!.exitOverride().configureOutput({ writeErr: () => {} });
     await cmd.parseAsync(['node', 'robot', 'read', 'a', ...flags]);
@@ -368,7 +368,7 @@ describe('robot read --last', () => {
 describe('a robot command that stops on an error', () => {
   it('closes its connection to the fleet', async () => {
     const close = vi.fn();
-    const client = { call: async () => ({ version: 12, islands: {}, robots: { c_a: base } }), close };
+    const client = { call: async () => ({ version: 13, islands: {}, robots: { c_a: base } }), close };
     await expect(robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['node', 'robot', 'show', 'nobody'])).rejects.toThrow('no robot "nobody"');
     expect(close).toHaveBeenCalledOnce();
   });
@@ -379,7 +379,7 @@ describe('robot wait', () => {
   const wait = async (ref: string, robots: Record<string, Robot>, flags: string[] = []) => {
     vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const calls: string[] = [];
-    const client = { call: async (m: string) => { calls.push(m); return m === 'state.get' ? { version: 12, islands: {}, robots } : { status: 'gone' }; }, close() {} };
+    const client = { call: async (m: string) => { calls.push(m); return m === 'state.get' ? { version: 13, islands: {}, robots } : { status: 'gone' }; }, close() {} };
     await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['node', 'robot', 'wait', ref, '--until', 'idle', ...flags]);
     return calls;
   };
@@ -503,7 +503,7 @@ describe('robot move to a machine', () => {
     ...base, id: 'c_1', name: 'kanban',
     repo: { root: '/Users/ada/code/svall/.claude/worktrees/kanban-board', mainRoot: '/Users/ada/code/svall', branch: 'kanban-board', isWorktree: true },
   };
-  const state = { version: 12, islands: { i_1: { id: 'i_1', name: 'work' } }, robots: { c_1: kanban }, machines: { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 } } };
+  const state = { version: 13, islands: { i_1: { id: 'i_1', name: 'work' } }, robots: { c_1: kanban }, machines: { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 } } };
   const sheet: MoveSheet = {
     sessionBytes: 4_200_000, branch: 'kanban-board', commits: 2, changedFiles: 2, untrackedFiles: 1, clone: 'clone', credentialFiles: ['.env'], stays: ['.env stays here'],
     interrupts: false, question: false, notInRepo: false,
@@ -685,7 +685,7 @@ describe('robot ask and resolve', () => {
     let out = '';
     vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
     const open = [{ n: 7, label: 'Deploy', text: 'Deploy early?', at: 1 }];
-    const call = vi.fn(async (m: string, _p: unknown) => m === 'state.get' ? { version: 12, islands: {}, robots: { c_a: { ...base, asks: { next: 8, open } } } }
+    const call = vi.fn(async (m: string, _p: unknown) => m === 'state.get' ? { version: 13, islands: {}, robots: { c_a: { ...base, asks: { next: 8, open } } } }
       : m === 'robot.asks.add' ? { n: 7 } : { resolved });
     const client = { call, close() {} };
     await robotCommands(async () => client as unknown as Client, () => json, THERE).parseAsync(args, { from: 'user' });
@@ -734,7 +734,7 @@ describe('robot asks', () => {
     vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out += String(s); return true; });
     const calls: [string, unknown][] = [];
     const robots = { c_a: { ...base, asks: { ...asks, ...(sent && { sent }) } } };
-    const client = { call: async (m: string, p: unknown) => { calls.push([m, p]); return m === 'state.get' ? { version: 12, islands: {}, robots } : cleared; }, close() {} };
+    const client = { call: async (m: string, p: unknown) => { calls.push([m, p]); return m === 'state.get' ? { version: 13, islands: {}, robots } : cleared; }, close() {} };
     await robotCommands(async () => client as unknown as Client, () => false, THERE).parseAsync(['node', 'robot', 'asks', 'a', ...args]);
     return { out, calls: calls.map(([m, p]) => (m === 'state.get' ? m : [m, p])) };
   };

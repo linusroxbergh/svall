@@ -116,7 +116,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       printResult(workers, json(), () => table(workers.map(workerRow)));
     }),
 
-    new: async (o: { island: string; cwd: string; name?: string; agent?: string | true; claude?: boolean; codex?: boolean; opencode?: boolean; command?: string; cell?: string; run?: string; agentProfile?: string; report?: boolean; leader?: true }) => {
+    new: async (o: { island: string; cwd: string; name?: string; agent?: string | true; claude?: boolean; codex?: boolean; opencode?: boolean; command?: string; cell?: string; run?: string; report?: boolean; leader?: true }) => {
       if (typeof o.agent === 'string' && !AgentKind.safeParse(o.agent).success) throw new Error(`unknown agent ${o.agent}; use claude, codex or opencode`);
       const by = callerRobot();
       if (o.report && !o.run) throw new Error('--report needs --run: it reports on that prompt');
@@ -138,7 +138,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
         // Leader instructions can request a model with --command. Otherwise use the agent's own default.
         const command = agent ? (by && !caller?.leader && !caller?.delegated && robotStart(agent)) || agent : o.command;
         const ch = await c.call('robot.create', {
-          islandId: island, cwd: path.resolve(expandHome(o.cwd)), name: o.name, command, cell, run: o.run, agentProfile: o.agentProfile,
+          islandId: island, cwd: path.resolve(expandHome(o.cwd)), name: o.name, command, cell, run: o.run,
           ...(o.leader && { leader: true }), ...(caller && { startedBy: caller.id }), ...(o.report && { report: true }),
         });
         if (o.leader && !ch.leader) throw new Error(`robot ${ch.id} was created without the requested Leader role. Check the fleet version before continuing.`);
@@ -275,7 +275,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
       printResult({ ...l, instructions }, json(), () => [...leaderSummary(l), '', instructions].join('\n'));
     }),
 
-    update: async (id: string, o: { name?: string; note?: string; noteFile?: string; island?: string; agentProfile?: string; leader?: boolean } & ContextFlags & { instructions?: string }) => {
+    update: async (id: string, o: { name?: string; note?: string; noteFile?: string; island?: string; leader?: boolean } & ContextFlags) => {
       if (o.leader !== undefined && callerRobot()) throw new Error('only the user can change a Leader role, outside a robot');
       if (o.note !== undefined && o.noteFile) throw new Error('use --note or --note-file, not both');
       await withFleet(connect, async (c, state) => {
@@ -283,7 +283,7 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
         const ch = await c.call('robot.update', {
           id: current.id, leader: o.leader, name: o.name,
           note: o.noteFile ? fs.readFileSync(expandHome(o.noteFile), 'utf8').trim() : o.note,
-          islandId: o.island && islandId(state, o.island), context: editContext(current.context, o), removed: o.drop.length ? o.drop : undefined, instructions: o.instructions, agentProfile: o.agentProfile,
+          islandId: o.island && islandId(state, o.island), context: editContext(current.context, o), removed: o.drop.length ? o.drop : undefined,
         });
         if (o.leader !== undefined && !!ch.leader !== o.leader) throw new Error(`the Leader role on ${ch.id} did not change. Check the fleet version.`);
         printResult(ch, json(), () => `${ch.id} ${ch.name}`);

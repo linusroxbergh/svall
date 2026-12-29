@@ -26,7 +26,7 @@ describe('startAskReplies', () => {
     const sent: Asks['sent'] = { text: '1 yes', labels, at: 10, delivery: 'delivered', deliveredAt: 11 };
     store.update((d) => {
       d.robots.c_a = {
-        id: 'c_a', islandId: 'i', cell: { x: 0, y: 0 }, name: 'kit', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [],
+        id: 'c_a', islandId: 'i', cell: { x: 0, y: 0 }, name: 'kit', portrait: 'fox', note: '', cwd: '/tmp', context: [],
         tmux: { windowId: '@1', paneId: '%1' }, shell: { lastOutputAt: 0 }, unread: false,
         agent: { kind: 'claude', sessionId: 's', status: 'working', lastActivityAt: 11, lastPrompt: { id: 'p1', text: askMessage(labels, '1 yes'), at: 11 } },
         asks: { next: 3, open: [], sent: before ?? sent },

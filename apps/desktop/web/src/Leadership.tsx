@@ -9,7 +9,6 @@ import { Group, Info } from './Info.js';
 
 const ROLE_HINT = 'Let this robot start, archive and delete its own workers. Edit instructions in Settings → Leaders.';
 
-// On an existing robot, the role and its agent profile can be changed independently.
 export function LeaderPick({ robot, refuse }: { robot: Robot; refuse?: () => void }) {
   const [busy, setBusy] = useState(false);
   const change = async () => {
@@ -23,15 +22,14 @@ export function LeaderPick({ robot, refuse }: { robot: Robot; refuse?: () => voi
     } catch (e) { store.getState().showToast(e as Error); }
     finally { setBusy(false); }
   };
-  return <>
+  return (
     <div className="row leader-pick">
       <span>Leader</span>
       <button type="button" className="set-switch" role="switch" aria-label="Leader" aria-checked={!!robot.leader}
         aria-description={ROLE_HINT} data-tip={ROLE_HINT}
         disabled={busy} {...buttonTry(refuse)} onClick={change}>{robot.leader ? 'on' : 'off'}</button>
     </div>
-    {robot.agentProfile === 'island-leader' && <div className="set-note">The island-leader profile is separate from the Leader switch.</div>}
-  </>;
+  );
 }
 
 // Each control saves just its own field, so concurrent edits elsewhere in the fleet survive.

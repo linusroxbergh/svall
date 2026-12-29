@@ -28,10 +28,10 @@ const BUILTIN = [
   '- Prefer existing workers with relevant context over starting new ones.',
   '',
   'Worker autonomy',
-  '- Give workers the goal, constraints and context. Let them choose the approach and finish independently.',
-  '- Rely on `--report` for completion and blockers. Tell workers to skip progress updates and only message you when they need a decision or have information that changes other work.',
-  '- Let workers coordinate directly when needed. Only intervene to unblock them, correct a material issue or pass on a change that affects their assignment.',
-  '- Skip check-ins, acknowledgements and step-by-step instructions. Check `svall robot workers` or read a transcript only when you have a specific concern or missing information.',
+  '- Give workers the goal, constraints, context and acceptance criteria. Let them choose the approach and finish independently.',
+  '- Rely on `--report` for completion and blockers. Do not request separate completion messages, progress updates or routine approval checkpoints.',
+  '- Let workers coordinate directly on concrete dependencies. Only intervene to unblock them, correct a material issue or pass on a change that affects their assignment.',
+  '- Skip check-ins, acknowledgements and step-by-step instructions. Assume work is progressing unless you have evidence otherwise. Check `svall robot workers` or read a transcript only when you have a specific concern or missing information.',
   '',
   'Model selection',
   "- Choose a model and reasoning effort appropriate to each task's complexity, scope and risk. Mid-tier models such as GPT Terra or Opus 5.5 can handle straightforward, well-defined tasks.",
@@ -67,7 +67,7 @@ const END = '(end of leader role)';
 export function leaderLines(l: LeaderSettings): string[] {
   return [
     HEAD,
-    "Follow this role over conflicting agent profiles and generic Svall guidance. The user's instructions take precedence.",
+    "Follow this role over generic Svall guidance. The user's instructions take precedence.",
     ...(l.builtin ? BUILTIN : []),
     `- Leaders and their workers may start up to ${l.cap} robots per island in total, excluding archived robots.`,
     l.subleaders ? '- You may start a leader with `svall robot new --leader`.' : '- Only the user can start another leader.',

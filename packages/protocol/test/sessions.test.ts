@@ -3,7 +3,7 @@ import { TransferFile, archiveProblem, robotOfKey, contextPctOf, emptyState, isN
 
 const agent = (status: Agent['status'], extra: Partial<Agent> = {}): Agent => ({ kind: 'claude', sessionId: 's', status, lastActivityAt: 0, ...extra });
 const robot = (id: string, extra: Partial<Robot> = {}): Robot =>
-  ({ id, islandId: 'i', cell: { x: 0, y: 0 }, name: id, note: '', portrait: 'fox', instructions: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false, ...extra });
+  ({ id, islandId: 'i', cell: { x: 0, y: 0 }, name: id, note: '', portrait: 'fox', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false, ...extra });
 
 describe('sessions', () => {
   it('keys a second terminal by its robot, and reads the robot back off either key', () => {

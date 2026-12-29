@@ -158,7 +158,7 @@ Mission control's robots stay on the home and have no move button.
   there, one way and only what changed since the last copy. That is Claude's `settings.json`, `CLAUDE.md`, `skills/`,
   `rules/`, `agents/`, `commands/`, `keybindings.json`, plugins and the MCP servers in `~/.claude.json`; Codex's
   `config.toml`, `AGENTS.md` and `~/.agents/skills`; OpenCode's config, commands, skills, agents, plugins and
-  `AGENTS.md`; and the fleet's agent profiles. A key in them, such as an MCP server's `env` value, travels only once
+  `AGENTS.md`. A key in them, such as an MCP server's `env` value, travels only once
   you tick it for that worker; until then the rest travels without it. A file whose keys Svall cannot leave out, such
   as a plugin's LSP config with a key in its `env` or a subagent defining an MCP server with one, stays on the home
   until you tick it, and then travels as it is. Logins never travel. Nor do Claude Code's `hooks` and `statusLine` settings, which
@@ -256,7 +256,7 @@ the worker:
   worker has ("/home/ada/notes is not in a clone on linus-vault; while this Mac is away a new robot starts in one"), the robot's note says
   "started on linus-vault while this Mac was away", and the worker starts at most five robots until the home answers
   again; the sixth: "linus-vault has started 5 robots since this Mac last answered; wait for it".
-- `svall robot update` changes the name, note, context and instructions of a robot on the worker; `svall robot seen`,
+- `svall robot update` changes the name, note and context of a robot on the worker; `svall robot seen`,
   `svall robot close` and `svall robot run`, `send` and `read` reach the robots on it. `--report` on `robot new` or
   `robot send` gets the sentence below, as the home keeps the reports.
 - `svall island create` makes an island on the worker, and `svall island update` changes an island's name and

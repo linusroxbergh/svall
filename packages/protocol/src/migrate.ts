@@ -92,11 +92,13 @@ export function migrateState(raw: unknown): { state: FleetState; migrated: boole
   const version = (raw as { version?: unknown } | null)?.version;
   if (typeof version === 'number' && version > CURRENT) throw new NewerStateVersion(version);
   if (typeof version === 'number' && version < OLDEST) throw new OlderStateVersion(version);
-  if (version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== CURRENT) throw new Error(`unsupported state version ${String(version)}`);
+  if (version !== 7 && version !== 8 && version !== 9 && version !== 10 && version !== 11 && version !== 12 && version !== CURRENT) throw new Error(`unsupported state version ${String(version)}`);
   if (version === CURRENT) return { ...salvage(raw as object), migrated: false };
   let lifted = raw as object;
   if (version < 9) lifted = liftV9(lifted);
   if (version < 10) lifted = liftV10(lifted);
   if (version < 11) lifted = liftV11(lifted);
-  return { ...salvage({ ...liftV12(lifted), version: CURRENT }), migrated: true };
+  if (version < 12) lifted = liftV12(lifted);
+  // In v13 the Robot and Archived schemas strip old profile assignments and per-robot instructions.
+  return { ...salvage({ ...lifted, version: CURRENT }), migrated: true };
 }

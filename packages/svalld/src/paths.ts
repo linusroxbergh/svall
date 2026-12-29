@@ -72,7 +72,6 @@ export function resolvePaths(home: string = svallHome()) {
     phoneFallbacks: path.join(home, 'phone-fallbacks.json'),
     docs: path.join(home, 'docs'),
     tasks: path.join(home, 'tasks'),
-    agentProfiles: path.join(home, 'agent-profiles'),
     // a worker's own settings and files, in the mirror's layout, over what the home's agent configuration brings
     mirrorOverrides: path.join(home, 'mirror-overrides'),
     // which keys each machine's mirror may copy, field by field: the home's for its workers, a worker's for its home

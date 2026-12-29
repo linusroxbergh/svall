@@ -90,7 +90,7 @@ carries and under which licences, and which risks are accepted. Tests are named 
 
 ### A move of the fleet's home
 
-A move carries `fleet.json`, `state.json`, `archive/` (archived robots' conversations), `docs/`, `agent-profiles/`, `push.json`, `vapid.json`, `mobile-pass`,
+A move carries `fleet.json`, `state.json`, `archive/` (archived robots' conversations), `docs/`, `push.json`, `vapid.json`, `mobile-pass`,
 `mirror-consent.json`, `retro/` and the journals of finished robot moves, so the new home can push to the paired phone.
 Each machine keeps its own `mobile-key` so the new home can recognise and update the worker's existing Tailscale route.
 A move never carries an agent's login, `.env`, an ssh key, `node.json`, the API token, the hooks, the cache or the outbox. The archive goes over the

@@ -11,7 +11,7 @@ const PLANNED = [
   'claude/CLAUDE.md', 'claude/agents/planner.md', 'claude/commands/ship.md', 'claude/keybindings.json',
   `${ACME}/.mcp.json`, `${ACME}/skills/pdf/SKILL.md`, 'claude/plugins/installed_plugins.json', 'claude/plugins/known_marketplaces.json',
   'claude/plugins/marketplaces/mp/.claude-plugin/marketplace.json', 'claude/rules/style.md', 'claude/skills/review/SKILL.md', 'codex/AGENTS.md',
-  'home/.agents/skills/lint/SKILL.md', 'opencode/plugins/mine.js', 'profiles/reviewer.md',
+  'home/.agents/skills/lint/SKILL.md', 'opencode/plugins/mine.js',
 ];
 
 describe('the agent configuration mirror', () => {

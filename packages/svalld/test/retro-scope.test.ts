@@ -298,7 +298,7 @@ describe('discover', () => {
     const root = makeHome();
     const claudeDir = path.join(root, 'claude');
     const island = (o: Partial<Island>): Island => ({ id: 'i_x', name: 'Work', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1, ...o });
-    const robot: Robot = { id: 'c_a', islandId: 'i_x', cell: { x: 1, y: 1 }, name: 'r', portrait: 'fox', note: 'todo\n- island: /h/note/docs/islands/i_note', instructions: '', context: [], cwd: '/w', shell: { lastOutputAt: 0 }, unread: false };
+    const robot: Robot = { id: 'c_a', islandId: 'i_x', cell: { x: 1, y: 1 }, name: 'r', portrait: 'fox', note: 'todo\n- island: /h/note/docs/islands/i_note', context: [], cwd: '/w', shell: { lastOutputAt: 0 }, unread: false };
     const brief = (on: Island) => renderBrief(on, robot, [{ tier: 'island', dir: `/h/real/docs/islands/${on.id}`, docs: [] }, { tier: 'robot', dir: '/h/real/docs/robots/c_a', docs: [] }]);
     const added = (text: string) => JSON.stringify({ type: 'attachment', attachment: { type: 'hook_additional_context', hookEvent: 'UserPromptSubmit', content: [text] } });
     const project = path.join(claudeDir, 'projects', '-w');

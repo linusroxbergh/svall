@@ -4,7 +4,7 @@ import { crewAway, emptyState, homeMoveStands, MachineId, relabelHome, type Flee
 const MAC = MachineId.parse('42aa0b1c-2d3e-4f50-8617-9a0b1c2d3e4f');
 const STUDIO = MachineId.parse('66666666-7777-8888-9999-aaaaaaaaaaaa');
 const robot = (id: string, machine?: MachineId, generation?: number): Robot => ({
-  id, islandId: 'i_a', cell: { x: 0, y: 0 }, name: id, portrait: 'fox', note: '', instructions: '', cwd: '/x', context: [], shell: { lastOutputAt: 0 }, unread: false,
+  id, islandId: 'i_a', cell: { x: 0, y: 0 }, name: id, portrait: 'fox', note: '', cwd: '/x', context: [], shell: { lastOutputAt: 0 }, unread: false,
   ...(machine && { machine }), ...(generation !== undefined && { placement: { generation } }),
 } as unknown as Robot);
 const fleet = (): FleetState => ({

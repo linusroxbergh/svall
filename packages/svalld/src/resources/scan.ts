@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseToml } from 'smol-toml';
 import { ApiError, deletable, frontmatter, type FleetState, type ResourceGroup, type ResourceItem, type ResourceKind, type ResourceSource, type Robot } from '@svall/protocol';
-import { listAgentProfiles } from '../agent-profiles.js';
 import type { CodexPaths } from '../codex/install.js';
 import { docsDir, fleetDir, listDocs, repoRootOf, repoSlug } from '../docs.js';
 import { NotFound } from '../errors.js';
@@ -48,23 +47,23 @@ function isDocsRoot(root: string, state: FleetState, docs: string, docsRootOf: R
 /** The folders on this machine of the robots `here` says run on it; a robot that runs elsewhere has none. */
 export const rootHere = (here: (c: Robot) => boolean) => (c: Robot): string | undefined => (here(c) ? repoRootOf(c) : undefined);
 
-/** The folder a resource root id names, when it is the Claude dir, the Codex dir, a folder the fleet works in now, a docs folder or the agent profiles;
+/** The folder a resource root id names, when it is the Claude dir, the Codex dir, a folder the fleet works in now, or a docs folder;
  *  `docsRootOf` names the clone a robot's repository docs are kept for. */
 export function resourceRoot(
-  id: string, state: FleetState, claude: ClaudePaths, codex?: CodexPaths, docs?: string, agentProfiles?: string, rootOf?: RootOf, docsRootOf?: RootOf,
+  id: string, state: FleetState, claude: ClaudePaths, codex?: CodexPaths, docs?: string, rootOf?: RootOf, docsRootOf?: RootOf,
 ): string | undefined {
   if (!id.startsWith('r:')) return undefined;
   const root = id.slice(2);
-  if (root === claude.dir || root === codex?.dir || root === agentProfiles || fleetRoots(state, rootOf).some((r) => r.root === root)) return root;
+  if (root === claude.dir || root === codex?.dir || fleetRoots(state, rootOf).some((r) => r.root === root)) return root;
   return docs !== undefined && isDocsRoot(root, state, docs, docsRootOf) ? root : undefined;
 }
 
 // a resource root when the id is one, else the robot's own folder, refused for a robot `here` says runs on another machine
 export function workspaceRoot(
-  id: string, state: FleetState, claude: ClaudePaths, codex?: CodexPaths, docs?: string, agentProfiles?: string, here?: (c: Robot) => boolean,
+  id: string, state: FleetState, claude: ClaudePaths, codex?: CodexPaths, docs?: string, here?: (c: Robot) => boolean,
   rootOf?: RootOf, docsRootOf?: RootOf,
 ): string {
-  const res = resourceRoot(id, state, claude, codex, docs, agentProfiles, rootOf, docsRootOf);
+  const res = resourceRoot(id, state, claude, codex, docs, rootOf, docsRootOf);
   if (res) return res;
   if (!Object.hasOwn(state.robots, id)) throw new NotFound(`no robot ${id}`);
   const c = state.robots[id];
@@ -159,11 +158,6 @@ function docRows(dir: string): Row[] {
 
 export const docsGroups = (dir: string): ResourceGroup[] => groupsOf([['docs', docRows(dir)]]);
 
-function agentProfileRows(dir: string): Row[] {
-  const b: Base = { rootId: rootIdOf(dir), root: dir };
-  return listAgentProfiles(dir).map((p) => ({ ...fileItem(b, `${p.name}.md`, { name: p.name, detail: 'description' in p ? p.description : undefined }), ...('error' in p && { error: p.error }) }));
-}
-
 function hookItems(b: Base, rels: string[]): Row[] {
   return rels.flatMap((rel) => {
     const json = readJson(path.join(b.root, rel));
@@ -250,7 +244,7 @@ export function repoSources(state: FleetState, claude: ClaudePaths, docs?: strin
   });
 }
 
-export function scanResources(state: FleetState, claude: ClaudePaths, codex?: CodexPaths, docs?: string, agentProfiles?: string, rootOf?: RootOf): ResourceSource[] {
+export function scanResources(state: FleetState, claude: ClaudePaths, codex?: CodexPaths, docs?: string, rootOf?: RootOf): ResourceSource[] {
   const user: Base = { rootId: rootIdOf(claude.dir), root: claude.dir };
   const cj = readClaudeJson(claude.json);
   const claudeJson = cj && !(cj instanceof Error) ? cj : {};
@@ -277,12 +271,6 @@ export function scanResources(state: FleetState, claude: ClaudePaths, codex?: Co
     return { rootId: rootIdOf(dir), root: dir, name: state.name ?? profileOf(path.dirname(docs)), tier: 'fleet', docs: rootIdOf(dir), islandIds: [], robotIds: [], groups: groupsOf([['docs', docRows(dir)]]) };
   })()];
 
-  // the roles a robot may be given, which none reads until one is picked for it
-  const profiles = agentProfiles === undefined ? [] : [((): ResourceSource => {
-    const id = rootIdOf(agentProfiles);
-    return { rootId: id, root: agentProfiles, name: state.name ?? profileOf(path.dirname(agentProfiles)), tier: 'profiles', agentProfiles: id, islandIds: [], robotIds: [], groups: groupsOf([['agentProfiles', agentProfileRows(agentProfiles)]]) };
-  })()];
-
   const entity = (tier: 'island' | 'robot', id: string, name: string, islandIds: string[], robotIds: string[]): ResourceSource[] => {
     if (!docs) return [];
     const dir = docsDir(docs, tier, id);
@@ -303,5 +291,5 @@ export function scanResources(state: FleetState, claude: ClaudePaths, codex?: Co
   });
 
   const everywhereCodex = codex && codexSource(codex);
-  return [everywhere, ...(everywhereCodex ? [everywhereCodex] : []), ...fleet, ...repos, ...orphans, ...islands, ...robots, ...profiles];
+  return [everywhere, ...(everywhereCodex ? [everywhereCodex] : []), ...fleet, ...repos, ...orphans, ...islands, ...robots];
 }

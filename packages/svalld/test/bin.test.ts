@@ -164,7 +164,7 @@ runIf('svalld bin', () => {
     const p = resolvePaths(home);
     const log = () => (fs.existsSync(p.log) ? fs.readFileSync(p.log, 'utf8') : '');
     fs.writeFileSync(p.legacyConfig, JSON.stringify({ shell: '/bin/sh', port: 0 }));
-    const state = JSON.stringify({ ...emptyState(), robots: { c_a: { id: 'c_a', islandId: 'i_a', cell: { x: 0, y: 0 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: '/x', context: [], shell: { lastOutputAt: 0 }, unread: false } } });
+    const state = JSON.stringify({ ...emptyState(), robots: { c_a: { id: 'c_a', islandId: 'i_a', cell: { x: 0, y: 0 }, name: 'a', portrait: 'fox', note: '', cwd: '/x', context: [], shell: { lastOutputAt: 0 }, unread: false } } });
     fs.writeFileSync(p.state, state);
     fs.writeFileSync(p.workerFile, JSON.stringify({ homeMachineId: crypto.randomUUID(), fleetId: crypto.randomUUID(), token: 't'.repeat(48), homeName: 'studio' }), { mode: 0o600 });
     const daemon = spawn(tsx, [bin], { env: { ...process.env, SVALL_HOME: home }, stdio: 'ignore' });
@@ -324,7 +324,7 @@ runIf('svalld bin', () => {
     fs.writeFileSync(transcriptPath, '');
     // awake on the old home, as a snapshot carried it: its window is that machine's
     const c_old = {
-      id: 'c_old', islandId: 'i_a', cell: { x: 0, y: 0 }, name: 'old', portrait: 'fox', note: '', instructions: '', cwd: home, context: [], shell: { lastOutputAt: 0 }, unread: false,
+      id: 'c_old', islandId: 'i_a', cell: { x: 0, y: 0 }, name: 'old', portrait: 'fox', note: '', cwd: home, context: [], shell: { lastOutputAt: 0 }, unread: false,
       tmux: { windowId: '@9', paneId: '%9' }, agent: { kind: 'claude', sessionId, transcriptPath, status: 'idle', lastActivityAt: Date.now() },
     };
     fs.writeFileSync(p.state, JSON.stringify({ ...emptyState(), islands: { i_a: described }, robots: { c_old }, machines: { [was]: { name: 'studio', reachable: false, since: 1, snapshot: { version: 1, at: 1 } } } }));

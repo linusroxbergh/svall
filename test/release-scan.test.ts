@@ -107,10 +107,10 @@ describe('secrets', () => {
   });
 
   test('a credential file is a hit by its name', () => {
-    expect(rules(release({ 'home/.credentials.json': '{}', 'agent-profiles/id_ed25519': 'x', 'release/signing.key': 'x' })).sort()).toEqual([
-      'releases/v1.0.0/agent-profiles/id_ed25519 credential file',
+    expect(rules(release({ 'home/.credentials.json': '{}', 'skills/id_ed25519': 'x', 'release/signing.key': 'x' })).sort()).toEqual([
       'releases/v1.0.0/home/.credentials.json credential file',
       'releases/v1.0.0/release/signing.key credential file',
+      'releases/v1.0.0/skills/id_ed25519 credential file',
     ]);
   });
 });

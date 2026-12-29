@@ -34,7 +34,7 @@ function fixture(runScribe?: () => Promise<string>) {
   ].map(o => JSON.stringify(o) + '\n').join(''));
   const robot: Robot = {
     id, islandId: island.id, name: 'Mockups', portrait: 'fox', note: 'A handwritten note', noteSource: 'manual',
-    instructions: '', context: [], cwd: '/tmp', unread: false, cell: { x: 1, y: 1 }, shell: { lastOutputAt: 1 }, star: 2,
+    context: [], cwd: '/tmp', unread: false, cell: { x: 1, y: 1 }, shell: { lastOutputAt: 1 }, star: 2,
     agent: { kind: 'opencode', sessionId: 'session', transcriptPath: file, status: 'idle', lastActivityAt: 1 },
     revive: { command: 'opencode -s session' },
   };
@@ -225,19 +225,16 @@ it('waits while another robot still has to report to it', async () => {
   expect(store.state.archived![id]).toBeDefined();
 });
 
-it('restores under a free name and with the profile its file is called now', async () => {
+it('restores under a free name', async () => {
   const { fleet, store } = fixture();
   store.update(d => {
-    d.robots[id].agentProfile = 'old';
     d.robots.c_other = { ...structuredClone(d.robots[id]), id: 'c_other', name: 'Other', cell: { x: 2, y: 1 } };
   });
   await fleet.archiveRobot(id);
   fleet.updateRobot('c_other', { name: 'mockups' });
-  fleet.renameAgentProfile('old', 'new');
   const restored = await fleet.archive.restore(store.state.archived![id]);
   expect(restored.name.toLowerCase()).not.toBe('mockups');
   expect(restored.name).toContain('Mockups');
-  expect(restored.agentProfile).toBe('new');
 });
 
 it('deletes a conversation that cannot be restored, with its notes and task files', async () => {

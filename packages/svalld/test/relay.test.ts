@@ -23,7 +23,7 @@ function setup(o: { notify?: Notify; here?: (c: Robot) => boolean } = {}) {
   const said: { to: string; text: string }[] = [];
   const notify: Notify = o.notify ?? ((to, text) => { said.push({ to, text }); return Promise.resolve('sent'); });
   const robot = (id: string, name: string, extra: Partial<Robot> = {}): Robot => ({
-    id, islandId: 'i', cell: { x: id === LEAD ? 1 : 3, y: 1 }, name, portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [],
+    id, islandId: 'i', cell: { x: id === LEAD ? 1 : 3, y: 1 }, name, portrait: 'fox', note: '', cwd: '/tmp', context: [],
     shell: { lastOutputAt: 0 }, unread: false, tmux: { windowId: `@${name}`, paneId: `%${name}` }, ...extra,
   });
   store.update((d) => {
@@ -251,7 +251,7 @@ describe('relay', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.islands.i = { id: 'i', name: 'i', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 8, h: 4 }, seed: 1 };
-      d.robots[KID] = { id: KID, islandId: 'i', cell: { x: 3, y: 1 }, name: 'kid', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('idle'), report: { to: KID, tagged: true, sender: 'kid', says: 'x', queued: true } };
+      d.robots[KID] = { id: KID, islandId: 'i', cell: { x: 3, y: 1 }, name: 'kid', portrait: 'fox', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('idle'), report: { to: KID, tagged: true, sender: 'kid', says: 'x', queued: true } };
     });
     const stop = startRelay({ store, notify: () => Promise.resolve('sent'), log: silentLogger, here: () => true });
     expect(store.state.robots[KID].report).toBeUndefined();
@@ -274,7 +274,7 @@ describe('relay', () => {
     const msg = robotMessage({ name: 'lead', id: LEAD }, 'review PR 472');
     store.update((d) => {
       d.islands.i = { id: 'i', name: 'i', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 8, h: 4 }, seed: 1 };
-      const r = (id: string, name: string, x: number): Robot => ({ id, islandId: 'i', cell: { x, y: 1 }, name, portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('idle') });
+      const r = (id: string, name: string, x: number): Robot => ({ id, islandId: 'i', cell: { x, y: 1 }, name, portrait: 'fox', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('idle') });
       d.robots[LEAD] = r(LEAD, 'renamed', 1);
       d.robots[KID] = { ...r(KID, 'kid', 3), report: { to: LEAD, tagged: true, sender: 'lead', says: says('review PR 472') }, relayed: { n: RELAY_LIMIT, held: 'h1' },
         inbox: [{ from: LEAD, text: msg }, { from: 'c_sub000', text: '[svall] sub (c_sub000) is blocked; its screen: svall robot read c_sub000' }] };
@@ -316,7 +316,7 @@ describe('relay', () => {
     const store = Store.load(path.join(makeHome(), 'state.json'), () => {});
     store.update((d) => {
       d.islands.i = { id: 'i', name: 'i', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 8, h: 4 }, seed: 1 };
-      d.robots[KID] = { id: KID, islandId: 'i', cell: { x: 3, y: 1 }, name: 'kid', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('working'), report: { to: KID, says: 'x', queued: true, prompt: 'p1' } };
+      d.robots[KID] = { id: KID, islandId: 'i', cell: { x: 3, y: 1 }, name: 'kid', portrait: 'fox', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('working'), report: { to: KID, says: 'x', queued: true, prompt: 'p1' } };
     });
     const stop = startRelay({ store, notify: () => Promise.resolve('sent'), log: silentLogger, here: () => true });
     expect(store.state.robots[KID].report?.prompt).toBe('p1');

@@ -117,7 +117,7 @@ runIf('startDaemon', () => {
     const logged: string[] = [];
     const again = await start({ home, port: 0, log: { info: (m) => logged.push(m), error: (m) => logged.push(m) } });
     try {
-      expect(again.store.state.version).toBe(12);
+      expect(again.store.state.version).toBe(13);
       expect(fs.readFileSync(p.fleetConfig, 'utf8')).toBe(fleet);
       expect(JSON.parse(fleet).mainAgent).toBe('codex');
       expect(fs.existsSync(p.legacyConfig)).toBe(false);
@@ -516,7 +516,7 @@ runIf('startDaemon', () => {
     const state = emptyState();
     state.islands.i_1 = { id: 'i_1', name: 'a', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1 };
     state.robots.c_old001 = {
-      id: 'c_old001', islandId: 'i_1', cell: { x: 1, y: 1 }, name: 'ada', portrait: 'owl', note: '', instructions: '', cwd: '/tmp', context: [],
+      id: 'c_old001', islandId: 'i_1', cell: { x: 1, y: 1 }, name: 'ada', portrait: 'owl', note: '', cwd: '/tmp', context: [],
       shell: { lastOutputAt: 0 }, unread: false, revive: { command: 'echo back-from-an-older-release', interrupted: true },
     };
     fs.writeFileSync(p.state, JSON.stringify(state));

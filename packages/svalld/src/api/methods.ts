@@ -42,7 +42,7 @@ import { WorkspaceError } from '../workspace/errors.js';
 import type { Workspace } from '../workspace/workspace.js';
 import { classification } from './classify.js';
 
-export type Ctx = { store: Store; fleet: Fleet; fleets: Fleets; systemInfo: () => Promise<SystemInfo>; diagnostics?: () => Promise<string>; terminals: TerminalHub; workspace: Workspace; usage: FetchUsage; spend?: FetchSpend; load: () => Promise<LoadMachine>; mobile: Mobile; push: PushStore; vapidPublicKey: string; viewer: Viewer; claude: ClaudePaths; codex?: CodexPaths; docs?: string; agentProfiles?: string; router?: Router; placement?: Placement; links?: Pick<HomeLinks, 'refresh' | 'call' | 'connectedWorkers' | 'for' | 'pushSnapshot'>; mirror?: Mirror; drops?: Drops; fleetFlag?: (machine: MachineId) => string; mutations?: WorkerMutations; remoteWatches?: RemoteWatches; retro?: Retro; apps?: AppWindows; signal?: AbortSignal;
+export type Ctx = { store: Store; fleet: Fleet; fleets: Fleets; systemInfo: () => Promise<SystemInfo>; diagnostics?: () => Promise<string>; terminals: TerminalHub; workspace: Workspace; usage: FetchUsage; spend?: FetchSpend; load: () => Promise<LoadMachine>; mobile: Mobile; push: PushStore; vapidPublicKey: string; viewer: Viewer; claude: ClaudePaths; codex?: CodexPaths; docs?: string; router?: Router; placement?: Placement; links?: Pick<HomeLinks, 'refresh' | 'call' | 'connectedWorkers' | 'for' | 'pushSnapshot'>; mirror?: Mirror; drops?: Drops; fleetFlag?: (machine: MachineId) => string; mutations?: WorkerMutations; remoteWatches?: RemoteWatches; retro?: Retro; apps?: AppWindows; signal?: AbortSignal;
   // the home's: each worker's phone link
   phone?: PhoneFallbacks;
   // on Linux: what this fleet may use of this machine
@@ -409,8 +409,8 @@ const handlers: Handlers = {
   },
   // each worker lists the clones its robots work in, read there
   'resources.get': async (_p, ctx) => {
-    const { store, claude, codex, docs, agentProfiles, links, router } = ctx;
-    const sources = scanResources(store.state, claude, codex, docs, agentProfiles, roots(ctx));
+    const { store, claude, codex, docs, links, router } = ctx;
+    const sources = scanResources(store.state, claude, codex, docs, roots(ctx));
     if (!links || docs === undefined) return { sources };
     const far = (await askWorkers(links, 'resources.get')).map((w) => ({ machine: w.machine, sources: w.answer.sources }));
     return { sources: mergeSources(sources, far, { docs, machines: store.state.machines, homedir: router?.homedir ?? os.homedir() }) };
@@ -430,17 +430,16 @@ const handlers: Handlers = {
     return ctx.workspace.write(p.id, p.path, p.text, p.mtimeMs, p.root);
   },
   'docs.create': (p, { workspace }) => workspace.create(p.id, p.path, p.text),
-  'docs.rename': (p, { workspace, fleet, agentProfiles }) => {
+  'docs.rename': (p, { workspace }) => {
     workspace.rename(p.id, p.path, p.to);
-    if (agentProfiles !== undefined && p.id === rootIdOf(agentProfiles)) fleet.renameAgentProfile(p.path.slice(0, -3), p.to.slice(0, -3));
     return {};
   },
   'docs.delete': (p, { workspace }) => { workspace.remove(p.id, p.path); return {}; },
   'docs.discard': (p, { workspace }) => { workspace.remove(p.id, p.path, p.expectedText); return {}; },
   'resources.delete': (p, ctx) => {
-    const { store, claude, codex, docs, agentProfiles, workspace } = ctx;
+    const { store, claude, codex, docs, workspace } = ctx;
     refuseRemote(ctx, p.id, p.path);
-    if (!listsDeletable(scanResources(store.state, claude, codex, docs, agentProfiles, roots(ctx)), p.id, p.path)) throw new WorkspaceError('invalid', `${p.path} is not a skill, agent, command or memory file the shelf lists`);
+    if (!listsDeletable(scanResources(store.state, claude, codex, docs, roots(ctx)), p.id, p.path)) throw new WorkspaceError('invalid', `${p.path} is not a skill, agent, command or memory file the shelf lists`);
     return { token: workspace.setAside(p.id, p.path) };
   },
   'resources.restore': (p, { workspace }) => { workspace.putBack(p.token); return {}; },

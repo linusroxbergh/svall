@@ -25,7 +25,7 @@ describe('the agent configuration mirror', () => {
 
     const { written } = await applyMirror(blob, o);
     expect(written.sort()).toEqual([
-      path.join(far, '.agents/skills/lint/SKILL.md'), path.join(worker.agentProfiles, 'reviewer.md'),
+      path.join(far, '.agents/skills/lint/SKILL.md'),
       ...[
         'CLAUDE.md', 'agents/planner.md', 'commands/ship.md', 'keybindings.json', 'rules/style.md', 'settings.json', 'skills/review/SKILL.md', '.claude.json',
         'plugins/installed_plugins.json', 'plugins/known_marketplaces.json', 'plugins/cache/mp/acme/1.0.0/.mcp.json', 'plugins/cache/mp/acme/1.0.0/skills/pdf/SKILL.md',

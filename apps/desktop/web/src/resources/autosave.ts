@@ -4,7 +4,6 @@ import { onSaved, saveFile } from '../ide/files.js';
 import { fileLocked } from '../store/ide.js';
 import { theme } from '../theme.js';
 import { reloadResources, type ResourcesDeps } from './load.js';
-import { isAgentProfiles } from './model.js';
 
 const watched = new WeakSet<Buffer>();
 // every doc watched, with the deps its saves go through
@@ -49,14 +48,13 @@ function schedule(d: ResourcesDeps, id: string, path: string): void {
   }, theme.docSaveMs));
 }
 
-// runs after every successful write; a watched doc's changed description sends the listing back for another read, and so does
-// any agent profile's write, since its body decides whether it can be used
+// runs after every successful write; a watched doc's changed description sends the listing back for another read
 function noticeSave(d: ResourcesDeps, id: string, path: string): void {
   const b = getBuffer(id, path);
   if (!b || !watched.has(b)) return;
   const k = key(id, path);
   const now = frontmatter(b.saved.toString()).description;
-  if (now === lastDescription.get(k) && !isAgentProfiles(d.store.getState().resources, id)) return;
+  if (now === lastDescription.get(k)) return;
   lastDescription.set(k, now);
   void reloadResources(d);
 }

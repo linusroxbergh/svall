@@ -43,7 +43,7 @@ const via = { ssh: 'w1', controlSocket: '/tmp/svall-501/1-abc' };
 
 export const island: Island = { id: 'i_1', name: 'a', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1 };
 export const robot = (o: Partial<Robot> & { id: string }): Robot => ({
-  islandId: 'i_1', cell: { x: 0, y: 0 }, name: o.id, note: '', portrait: 'owl', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, ...o,
+  islandId: 'i_1', cell: { x: 0, y: 0 }, name: o.id, note: '', portrait: 'owl', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, ...o,
 });
 export const placed = (o: Partial<Robot> & { id: string }): Robot => robot({ machine: W, placement: { generation: 1 }, ...o });
 
@@ -160,8 +160,8 @@ export function world(o: {
   const homeClaude = { dir: path.join(homePaths.home, 'claude'), json: path.join(homePaths.home, 'claude.json') };
   const homeRoots = rootHere((c) => homeRouter.runsHere(c));
   const homeWorkspace = new Workspace(
-    (id) => workspaceRoot(id, homeStore.state, homeClaude, undefined, homePaths.docs, homePaths.agentProfiles, (c) => homeRouter.runsHere(c), homeRoots, homeDocsRoot),
-    silentLogger, () => [], [homePaths.docs, homePaths.agentProfiles],
+    (id) => workspaceRoot(id, homeStore.state, homeClaude, undefined, homePaths.docs, (c) => homeRouter.runsHere(c), homeRoots, homeDocsRoot),
+    silentLogger, () => [], [homePaths.docs],
   );
   const remoteWatches = new RemoteWatches({ links, router: homeRouter });
   const homeTerminals = new TerminalHub(homeFleet, untouchable, homeStore, homeLog, { router: homeRouter, links });
@@ -169,7 +169,7 @@ export function world(o: {
   const tmp = { home: makeHome(), worker: makeHome() };
   const homeDrops = new Drops({ dir: path.join(homePaths.cache, 'drops'), store: homeStore, router: homeRouter, links, machine: () => 'mac', folder: { tmp: tmp.home } });
   const homeCtx = ctxOf(homeStore, homeFleet, homeRouter, {
-    usage: homeUsage, links, workspace: homeWorkspace, remoteWatches, terminals: homeTerminals, claude: homeClaude, docs: homePaths.docs, agentProfiles: homePaths.agentProfiles,
+    usage: homeUsage, links, workspace: homeWorkspace, remoteWatches, terminals: homeTerminals, claude: homeClaude, docs: homePaths.docs,
     mirror: homeMirror, drops: homeDrops, fleetFlag: () => '', setupCopy,
   });
 
@@ -211,8 +211,8 @@ export function world(o: {
   const workerClaude = { dir: path.join(workerPaths.home, 'claude'), json: path.join(workerPaths.home, 'claude.json') };
   const workerRoots = rootHere((c) => workerRouter.runsHere(c));
   const workerWorkspace = new Workspace(
-    (id) => workspaceRoot(id, workerStore.state, workerClaude, undefined, workerPaths.docs, workerPaths.agentProfiles, (c) => workerRouter.runsHere(c), workerRoots, workerDocsRoot),
-    silentLogger, () => [workerClaude.json], [workerPaths.docs, workerPaths.agentProfiles],
+    (id) => workspaceRoot(id, workerStore.state, workerClaude, undefined, workerPaths.docs, (c) => workerRouter.runsHere(c), workerRoots, workerDocsRoot),
+    silentLogger, () => [workerClaude.json], [workerPaths.docs],
   );
   const workerResources = () => repoSources(workerStore.state, workerClaude, workerPaths.docs, workerRoots);
   const workerDocs = o.docs && new WorkerDocs({

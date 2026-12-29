@@ -51,7 +51,7 @@ type Card = { description?: string; note?: string; instructions?: string; contex
 const link = (ref: string, pinned?: true): ContextItem => ({ kind: contextKind(ref), ref, label: '', source: 'manual', ...(pinned && { pinned }) });
 const state = (islands: Record<string, { name: string; kind?: 'home' } & Card>, robots: Record<string, { name: string; islandId: string; cwd: string; mainRoot?: string; branch?: string } & Card>): FleetState => ({
   islands: Object.fromEntries(Object.entries(islands).map(([id, i]) => [id, { id, ...i }])),
-  robots: Object.fromEntries(Object.entries(robots).map(([id, c]) => [id, { id, name: c.name, islandId: c.islandId, cwd: c.cwd, note: c.note ?? '', instructions: c.instructions ?? '', context: c.context ?? [], ...(c.mainRoot && { repo: { root: c.cwd, mainRoot: c.mainRoot, branch: c.branch ?? 'main', isWorktree: c.cwd !== c.mainRoot } }) }])),
+  robots: Object.fromEntries(Object.entries(robots).map(([id, c]) => [id, { id, name: c.name, islandId: c.islandId, cwd: c.cwd, note: c.note ?? '', context: c.context ?? [], ...(c.mainRoot && { repo: { root: c.cwd, mainRoot: c.mainRoot, branch: c.branch ?? 'main', isWorktree: c.cwd !== c.mainRoot } }) }])),
 }) as unknown as FleetState;
 
 const f = state(
@@ -75,14 +75,13 @@ const chr = (id: string, name: string, islandId: string) => src('robot', name, `
 const all = [claude, codex, repoA, repoP, orphan, isle('i1', 'ATLAS', ['c1', 'c2']), isle('i2', 'mobile', ['c3', 'c4']), isle('i3', 'empty', []), isle('home', 'Mission control', ['h1']),
   chr('c1', 'deep robin', 'i1'), chr('c2', 'violet tern', 'i1'), chr('c3', 'calm otter', 'i2'), chr('c4', 'brisk vole', 'i2'), chr('h1', 'pilot', 'home')];
 const ours = src('fleet', 'private', '/Users/l/.svall/docs/fleet', { docs: 'r:/Users/l/.svall/docs/fleet' });
-const roles = src('profiles', 'Agent profiles', '/Users/l/.svall/agent-profiles', { agentProfiles: 'r:/Users/l/.svall/agent-profiles' });
 
 describe('whereGroups', () => {
   it('groups sources by tier in ladder order, each with its count', () => {
-    expect(whereGroups(all, f, '').map((g) => [g.tier, g.count])).toEqual([['global', 2], ['fleet', 0], ['repo', 3], ['island', 4], ['robot', 5], ['profiles', 0]]);
+    expect(whereGroups(all, f, '').map((g) => [g.tier, g.count])).toEqual([['global', 2], ['fleet', 0], ['repo', 3], ['island', 4], ['robot', 5]]);
   });
-  it('stands the fleet between global and the repositories, and the agent profiles past the robots', () => {
-    expect(whereGroups([roles, ...all, ours], f, '').map((g) => [g.tier, g.count])).toEqual([['global', 2], ['fleet', 1], ['repo', 3], ['island', 4], ['robot', 5], ['profiles', 1]]);
+  it('stands the fleet between global and the repositories', () => {
+    expect(whereGroups([...all, ours], f, '').map((g) => [g.tier, g.count])).toEqual([['global', 2], ['fleet', 1], ['repo', 3], ['island', 4], ['robot', 5]]);
   });
   it('sub-groups robots by island and nothing else', () => {
     const groups = whereGroups(all, f, '');
@@ -101,7 +100,7 @@ describe('whereGroups', () => {
   });
   it('filters across every group by name and qualifier, keeping a group with no match at zero', () => {
     const groups = whereGroups(all, f, 'ATLAS');
-    expect(groups.map((g) => [g.tier, g.count])).toEqual([['global', 0], ['fleet', 0], ['repo', 1], ['island', 1], ['robot', 0], ['profiles', 0]]);
+    expect(groups.map((g) => [g.tier, g.count])).toEqual([['global', 0], ['fleet', 0], ['repo', 1], ['island', 1], ['robot', 0]]);
   });
 });
 
@@ -133,7 +132,6 @@ describe('qualifierOf', () => {
   });
   it('says the fleet holds for this window alone', () => {
     expect(qualifierOf(ours, f)).toBe('this window only');
-    expect(qualifierOf(roles, f)).toBe('read only by a robot given one');
   });
   it('names the worker a clone is on, and this Mac\'s own clone, which a far home lists as a worker\'s, as this Mac', () => {
     const onVault = { ...f, machines: { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 } } };
@@ -152,15 +150,9 @@ describe('kindRows', () => {
   });
   it('offers the card’s own kinds to an island and a robot, and to nothing else', () => {
     const card = ['note', 'agentInstructions', 'links'];
-    for (const s of [isle('i1', 'ATLAS', []), chr('c1', 'deep robin', 'i1')]) {
-      expect(kindRows(s).map((r) => r.what).slice(0, 5)).toEqual(['all', 'docs', ...card]);
-      expect(kindRows(s)).toHaveLength(14);
-    }
+    expect(kindRows(isle('i1', 'ATLAS', [])).map((r) => r.what).slice(0, 5)).toEqual(['all', 'docs', ...card]);
+    expect(kindRows(chr('c1', 'deep robin', 'i1')).map((r) => r.what).filter((w) => card.includes(w))).toEqual(['note', 'links']);
     for (const s of [claude, repoA]) expect(kindRows(s).map((r) => r.what).filter((w) => card.includes(w))).toEqual([]);
-  });
-  it('offers agent profiles to their own source alone, and nothing else to it', () => {
-    expect(kindRows(roles).map((r) => r.what)).toEqual(['all', 'agentProfiles']);
-    for (const s of [claude, ours, repoA, isle('i1', 'ATLAS', []), chr('c1', 'deep robin', 'i1')]) expect(kindRows(s).some((r) => r.what === 'agentProfiles')).toBe(false);
   });
   it('calls the note kind Description on an island, the way the row and the crumb do', () => {
     const label = (s: Parameters<typeof kindRows>[0]) => kindRows(s).find((r) => r.what === 'note')?.label;
@@ -173,16 +165,15 @@ describe('withCard', () => {
   // the card's own fields, on top of what the scan found
   const carded = state(
     { i1: { name: 'ATLAS', description: 'The repo and both worktrees.', instructions: 'Run the by-eye pass.', context: [link('https://github.com/l/svall')] } },
-    { c1: { name: 'deep robin', islandId: 'i1', cwd: '/c', note: 'Mobile pass owed.\nThen the docs.', instructions: '', context: [link('https://x.test/a', true), link('/c/plan.md')] } },
+    { c1: { name: 'deep robin', islandId: 'i1', cwd: '/c', note: 'Mobile pass owed.\nThen the docs.', context: [link('https://x.test/a', true), link('/c/plan.md')] } },
   );
-  it('gives a robot its note, its instructions and a row a link, in the What column’s order', () => {
+  it('gives a robot its note and a row per link, in the What column’s order', () => {
     const s = withCard(chr('c1', 'deep robin', 'i1'), carded);
     expect(s.groups.map((g) => [g.kind, g.items.map((i) => i.name)])).toEqual([
-      ['note', ['Note']], ['agentInstructions', ['Instructions']], ['links', ['x.test/a', 'plan.md']],
+      ['note', ['Note']], ['links', ['x.test/a', 'plan.md']],
     ]);
-    expect(countOf(s, 'all')).toBe(4);
+    expect(countOf(s, 'all')).toBe(3);
     expect(s.groups[0].items[0].detail).toBe('Mobile pass owed.');
-    expect(s.groups[1].items[0].detail).toBe('nothing written');
   });
   it('calls an island’s note its description, and keeps the scan’s docs among the card', () => {
     const docs = { kind: 'docs' as const, items: [{ id: 'd', name: 'plan', reveal: '/x', target: 'file' as const }] };
@@ -193,7 +184,7 @@ describe('withCard', () => {
   it('names the entity in a row id, so one island’s chosen row is not another’s', () => {
     const a = withCard(chr('c1', 'deep robin', 'i1'), carded).groups.flatMap((g) => g.items.map((i) => i.id));
     const b = withCard(src('island', 'ATLAS', '/d/islands/i1', { islandIds: ['i1'] }), carded).groups.flatMap((g) => g.items.map((i) => i.id));
-    expect(a).toEqual(['card:c1:note', 'card:c1:instructions', 'card:c1:link:0', 'card:c1:link:1']);
+    expect(a).toEqual(['card:c1:note', 'card:c1:link:0', 'card:c1:link:1']);
     expect(a.filter((id) => b.includes(id))).toEqual([]);
   });
   it('leaves a source with no card, and one whose entity the fleet has lost, as it found them', () => {
@@ -242,7 +233,6 @@ describe('chainOf', () => {
     expect(labels(chainOf([...all, ours], f, all[9]))).toEqual([['global', 'Claude'], ['fleet', 'private'], ['repo', 'atlas'], ['island', 'ATLAS'], ['robot', 'deep robin']]);
     expect(labels(chainOf([...all, ours], f, all[13]))).toEqual([['global', 'Claude'], ['fleet', 'private'], ['island', 'Mission control'], ['robot', 'pilot']]);
     expect(chainOf([...all, ours], f, ours)).toBeUndefined();
-    expect(chainOf([...all, ours, roles], f, all[9])?.chips.some((c) => c.tier === 'profiles')).toBe(false);
   });
   it('is nothing for a global or a repository source', () => {
     expect(chainOf(all, f, claude)).toBeUndefined();

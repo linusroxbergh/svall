@@ -288,7 +288,7 @@ export function moveWorld(o: {
   };
   const window = mac1.window('c_1', cwd, o.opencode ? 'opencode' : 'claude');
   const c1: Robot = {
-    id: 'c_1', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'kanban', note: '', portrait: 'owl', instructions: '', cwd, context: [], shell: { lastOutputAt: 0 }, unread: false,
+    id: 'c_1', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'kanban', note: '', portrait: 'owl', cwd, context: [], shell: { lastOutputAt: 0 }, unread: false,
     ...(!o.notInRepo && { repo: { root: wt, mainRoot: main, branch: 'kanban', isWorktree: true } }),
     agent: { ...agent(), ...o.agent },
     tmux: { windowId: window.windowId, paneId: window.paneId },
