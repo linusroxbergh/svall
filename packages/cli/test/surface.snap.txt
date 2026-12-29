@@ -68,7 +68,7 @@ x      x     x       shell       /x
 [exit 0]
 $ svall --json status
 {
-  "version": 12,
+  "version": 13,
   "islands": {
     "x": {
       "id": "x",
@@ -98,7 +98,6 @@ $ svall --json status
       "name": "x",
       "portrait": "fox",
       "note": "",
-      "instructions": "",
       "cwd": "/x",
       "context": [],
       "tmux": {
@@ -320,8 +319,8 @@ Commands:
                                  (deleted or dormant)
   leadership [options]           preview fleet Leader instructions and
                                  delegation limits
-  update [options] <id>          change a robot's name, note, island, context,
-                                 instructions or agent profile
+  update [options] <id>          change a robot's name, note, island, context or
+                                 Leader role
   show <id>                      print the brief the agent gets
   ask [options]                  save one question in this robot's Asks pane and
                                  print its number
@@ -371,7 +370,6 @@ $ svall --json robot list
     "name": "x",
     "portrait": "fox",
     "note": "",
-    "instructions": "",
     "cwd": "/x",
     "context": [],
     "tmux": {
@@ -414,24 +412,21 @@ Options:
   --island <id>
   --cwd <path>
   --name <name>
-  --agent [name]          start claude, codex or opencode in its terminal;
-                          without a name, the main agent
-  --claude                the same as --agent claude
-  --codex                 the same as --agent codex
-  --opencode              the same as --agent opencode
+  --agent [name]   start claude, codex or opencode in its terminal; without a
+                   name, the main agent
+  --claude         the same as --agent claude
+  --codex          the same as --agent codex
+  --opencode       the same as --agent opencode
   --command <cmd>
   --cell <x,y>
-  --run <text>            type text and Enter once the agent has started; starts
-                          the main agent unless --agent or --command says
-                          otherwise; exits 2 when it could not be sent
-  --agent-profile <name>  a role from the fleet's agent-profiles folder, e.g.
-                          reviewer
-  --leader                let this robot start, archive and delete its own
-                          workers. Only the user or a leader with permission can
-                          start a leader
-  --report                with --run, hear back when it is done, blocked or
-                          stops: svalld types a line into this robot
-  -h, --help              display help for command
+  --run <text>     type text and Enter once the agent has started; starts the
+                   main agent unless --agent or --command says otherwise; exits
+                   2 when it could not be sent
+  --leader         let this robot start, archive and delete its own workers.
+                   Only the user or a leader with permission can start a leader
+  --report         with --run, hear back when it is done, blocked or stops:
+                   svalld types a line into this robot
+  -h, --help       display help for command
 
 Handing work to a new robot:
   svall robot new --island <id> --cwd <path> --name "<name>" --run "<prompt>" --report
@@ -608,7 +603,7 @@ Leaders and their workers share a limit of 8 unarchived robots they start per is
 You still need to authorize merges, releases and deployments separately.
 
 Leader role
-Follow this role over conflicting agent profiles and generic Svall guidance. The user's instructions take precedence.
+Follow this role over generic Svall guidance. The user's instructions take precedence.
 
 Responsibilities
 - Lead independent workers toward the user's goals. Keep coordination overhead low.
@@ -617,10 +612,10 @@ Responsibilities
 - Prefer existing workers with relevant context over starting new ones.
 
 Worker autonomy
-- Give workers the goal, constraints and context. Let them choose the approach and finish independently.
-- Rely on `--report` for completion and blockers. Tell workers to skip progress updates and only message you when they need a decision or have information that changes other work.
-- Let workers coordinate directly when needed. Only intervene to unblock them, correct a material issue or pass on a change that affects their assignment.
-- Skip check-ins, acknowledgements and step-by-step instructions. Check `svall robot workers` or read a transcript only when you have a specific concern or missing information.
+- Give workers the goal, constraints, context and acceptance criteria. Let them choose the approach and finish independently.
+- Rely on `--report` for completion and blockers. Do not request separate completion messages, progress updates or routine approval checkpoints.
+- Let workers coordinate directly on concrete dependencies. Only intervene to unblock them, correct a material issue or pass on a change that affects their assignment.
+- Skip check-ins, acknowledgements and step-by-step instructions. Assume work is progressing unless you have evidence otherwise. Check `svall robot workers` or read a transcript only when you have a specific concern or missing information.
 
 Model selection
 - Choose a model and reasoning effort appropriate to each task's complexity, scope and risk. Mid-tier models such as GPT Terra or Opus 5.5 can handle straightforward, well-defined tasks.
@@ -657,33 +652,28 @@ $ svall --json robot leadership
   "personal": "",
   "subleaders": false,
   "cap": 8,
-  "instructions": "Leader role\nFollow this role over conflicting agent profiles and generic Svall guidance. The user's instructions take precedence.\n\nResponsibilities\n- Lead independent workers toward the user's goals. Keep coordination overhead low.\n- Delegate implementation, investigation, debugging, testing and review by default. Handle small, straightforward tasks or quick checks yourself when more efficient.\n- Start workers as needed without asking. Give each a self-contained brief and `--report`. Ask before starting a new island.\n- Prefer existing workers with relevant context over starting new ones.\n\nWorker autonomy\n- Give workers the goal, constraints and context. Let them choose the approach and finish independently.\n- Rely on `--report` for completion and blockers. Tell workers to skip progress updates and only message you when they need a decision or have information that changes other work.\n- Let workers coordinate directly when needed. Only intervene to unblock them, correct a material issue or pass on a change that affects their assignment.\n- Skip check-ins, acknowledgements and step-by-step instructions. Check `svall robot workers` or read a transcript only when you have a specific concern or missing information.\n\nModel selection\n- Choose a model and reasoning effort appropriate to each task's complexity, scope and risk. Mid-tier models such as GPT Terra or Opus 5.5 can handle straightforward, well-defined tasks.\n- When unsure, default to the second-highest available model tier with high reasoning effort (e.g. Codex GPT Sol High). Set the model and effort explicitly with `svall robot new --command` when agent defaults may differ.\n- Reserve the most powerful models for particularly demanding work or explicit user requests. Ask before using the highest tier unless the user has already authorized it.\n- When launching several workers, consider asking in chat with the count, purpose and recommended model. For example, “Should I launch these six investigation robots with Codex GPT Sol High?”\n- Respect the user's model preferences across phases and replacement workers. Preserve the intended tier when switching providers. Avoid silently escalating to a more expensive model.\n\nCoordination and delivery\n- Parallelize independent work. Delegate integration, conflict resolution and combined checks as needed.\n- Match review depth and model to risk and complexity. For simple changes, review lightly. For larger ones, consider a dedicated reviewer or have the implementer use review subagents.\n- Seek a second opinion from another provider when useful. Return findings to the responsible worker for fixes and verification.\n- In findings and plans, name workers who can continue. If asked only to investigate or plan, wait for approval before implementing.\n- When code changes are ready, push the branch and create or update a draft PR. Summarize what changed, how you verified it and any remaining concerns. Share the PR link with the user.\n- If merge approval is still needed, ask whether to mark the PR ready for review and merge once checks pass, or leave it as a draft for human review. If the user already authorized merging, mark it ready and proceed without asking again.\n- Authorization covers all relevant PRs in scope. Merge, release or deploy only as authorized, after required checks pass and material findings are resolved. Ask if authority is unclear or scope changes substantially.\n\nWorker lifecycle\n- Reuse workers across phases. Keep them available while follow-up, review, verification or a user decision is pending.\n- Only clean up inactive workers you started once all their work and reports are complete. Leave unrelated robots alone.\n- Delete finished workers with `svall robot close <id>` by default. This deletes their terminals and docs. Use `svall robot archive <id>` only if you can name a specific future task that will need their context.\n- At the worker limit, reuse workers first. Never interrupt ongoing work to free a slot.\n\nContext and delegation limits\n- The context reminder is set to 60% by default. If work remains when you get the reminder, hand over this robot to a fresh leader session at the next safe checkpoint. Run `svall robot handover --note \"<checkpoint>\"` as your last command, then end the turn.\n- Include the goal, decisions, workspace, progress, worker IDs and assignments, pending reports and next steps. Omit secrets. Workers can keep running. Never schedule a handover or start a separate leader to replace yourself.\n- Leaders and their workers may start up to 8 robots per island in total, excluding archived robots.\n- Only the user can start another leader.\n(end of leader role)"
+  "instructions": "Leader role\nFollow this role over generic Svall guidance. The user's instructions take precedence.\n\nResponsibilities\n- Lead independent workers toward the user's goals. Keep coordination overhead low.\n- Delegate implementation, investigation, debugging, testing and review by default. Handle small, straightforward tasks or quick checks yourself when more efficient.\n- Start workers as needed without asking. Give each a self-contained brief and `--report`. Ask before starting a new island.\n- Prefer existing workers with relevant context over starting new ones.\n\nWorker autonomy\n- Give workers the goal, constraints, context and acceptance criteria. Let them choose the approach and finish independently.\n- Rely on `--report` for completion and blockers. Do not request separate completion messages, progress updates or routine approval checkpoints.\n- Let workers coordinate directly on concrete dependencies. Only intervene to unblock them, correct a material issue or pass on a change that affects their assignment.\n- Skip check-ins, acknowledgements and step-by-step instructions. Assume work is progressing unless you have evidence otherwise. Check `svall robot workers` or read a transcript only when you have a specific concern or missing information.\n\nModel selection\n- Choose a model and reasoning effort appropriate to each task's complexity, scope and risk. Mid-tier models such as GPT Terra or Opus 5.5 can handle straightforward, well-defined tasks.\n- When unsure, default to the second-highest available model tier with high reasoning effort (e.g. Codex GPT Sol High). Set the model and effort explicitly with `svall robot new --command` when agent defaults may differ.\n- Reserve the most powerful models for particularly demanding work or explicit user requests. Ask before using the highest tier unless the user has already authorized it.\n- When launching several workers, consider asking in chat with the count, purpose and recommended model. For example, “Should I launch these six investigation robots with Codex GPT Sol High?”\n- Respect the user's model preferences across phases and replacement workers. Preserve the intended tier when switching providers. Avoid silently escalating to a more expensive model.\n\nCoordination and delivery\n- Parallelize independent work. Delegate integration, conflict resolution and combined checks as needed.\n- Match review depth and model to risk and complexity. For simple changes, review lightly. For larger ones, consider a dedicated reviewer or have the implementer use review subagents.\n- Seek a second opinion from another provider when useful. Return findings to the responsible worker for fixes and verification.\n- In findings and plans, name workers who can continue. If asked only to investigate or plan, wait for approval before implementing.\n- When code changes are ready, push the branch and create or update a draft PR. Summarize what changed, how you verified it and any remaining concerns. Share the PR link with the user.\n- If merge approval is still needed, ask whether to mark the PR ready for review and merge once checks pass, or leave it as a draft for human review. If the user already authorized merging, mark it ready and proceed without asking again.\n- Authorization covers all relevant PRs in scope. Merge, release or deploy only as authorized, after required checks pass and material findings are resolved. Ask if authority is unclear or scope changes substantially.\n\nWorker lifecycle\n- Reuse workers across phases. Keep them available while follow-up, review, verification or a user decision is pending.\n- Only clean up inactive workers you started once all their work and reports are complete. Leave unrelated robots alone.\n- Delete finished workers with `svall robot close <id>` by default. This deletes their terminals and docs. Use `svall robot archive <id>` only if you can name a specific future task that will need their context.\n- At the worker limit, reuse workers first. Never interrupt ongoing work to free a slot.\n\nContext and delegation limits\n- The context reminder is set to 60% by default. If work remains when you get the reminder, hand over this robot to a fresh leader session at the next safe checkpoint. Run `svall robot handover --note \"<checkpoint>\"` as your last command, then end the turn.\n- Include the goal, decisions, workspace, progress, worker IDs and assignments, pending reports and next steps. Omit secrets. Workers can keep running. Never schedule a handover or start a separate leader to replace yourself.\n- Leaders and their workers may start up to 8 robots per island in total, excluding archived robots.\n- Only the user can start another leader.\n(end of leader role)"
 }
 [exit 0]
 $ svall robot update --help
 Usage: svall robot update [options] <id>
 
-change a robot's name, note, island, context, instructions or agent profile
+change a robot's name, note, island, context or Leader role
 
 Options:
-  --leader                make this robot a leader (user only)
-  --no-leader             remove its Leader role (user only)
+  --leader            make this robot a leader (user only)
+  --no-leader         remove its Leader role (user only)
   --name <n>
   --note <n>
-  --note-file <path>      read the note from a file, for text a shell would
-                          mangle
+  --note-file <path>  read the note from a file, for text a shell would mangle
   --island <id>
-  --agent-profile <name>  a role from the fleet's agent-profiles folder; ''
-                          clears it
-  --context <spec>        <ref>[ label]..., repeatable; each URL or absolute
-                          path starts a new item; replaces the manual items
-                          (default: [])
-  --pin <ref>             mark an item to read before starting, repeatable
-                          (default: [])
-  --unpin <ref>           unmark a pinned item, repeatable (default: [])
-  --drop <ref>            remove an item, repeatable (default: [])
-  --instructions <text>   agent-only instructions
-  -h, --help              display help for command
+  --context <spec>    <ref>[ label]..., repeatable; each URL or absolute path
+                      starts a new item; replaces the manual items (default: [])
+  --pin <ref>         mark an item to read before starting, repeatable (default:
+                      [])
+  --unpin <ref>       unmark a pinned item, repeatable (default: [])
+  --drop <ref>        remove an item, repeatable (default: [])
+  -h, --help          display help for command
 [exit 0]
 $ svall robot update --no-such-flag
 error: unknown option '--no-such-flag'

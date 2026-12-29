@@ -1159,15 +1159,15 @@ describe('Workspace docs', () => {
     expect(fs.readdirSync(repoDir)).toEqual(['README.md']);
   });
 
-  it('answers for every tree it was given, the agent profiles as much as the docs', () => {
+  it('answers for every tree it was given, including a second docs folder', () => {
     const home = makeHome();
-    const profiles = path.join(home, 'agent-profiles');
-    const ws = new Workspace(() => profiles, silentLogger, () => [], [path.join(home, 'docs'), profiles]);
+    const extra = path.join(home, 'extra-docs');
+    const ws = new Workspace(() => extra, silentLogger, () => [], [path.join(home, 'docs'), extra]);
     ws.create('r:p', 'critic.md', 'You are a critic.');
-    expect(fs.readFileSync(path.join(profiles, 'critic.md'), 'utf8')).toBe('You are a critic.');
+    expect(fs.readFileSync(path.join(extra, 'critic.md'), 'utf8')).toBe('You are a critic.');
     ws.rename('r:p', 'critic.md', 'judge.md');
     ws.remove('r:p', 'judge.md');
-    expect(fs.readdirSync(profiles)).toEqual([]);
+    expect(fs.readdirSync(extra)).toEqual([]);
   });
 
   it('refuses a nested path, a climb, a name that is not .md and one carrying a control character', async () => {

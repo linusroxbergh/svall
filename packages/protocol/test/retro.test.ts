@@ -19,7 +19,7 @@ describe('retro contracts', () => {
 
   it('carries the tokens a run has used on its status and on the card', () => {
     expect(RetroStatus.parse({ run: 'r_1', stage: 'reading', done: 84, total: 194, used: 410_000 }).used).toBe(410_000);
-    const state = FleetState.parse({ version: 12, islands: {}, robots: {}, retro: { run: 'r_1', stage: 'reading', done: 1, total: 2, used: 9, robot: 'c_1' } });
+    const state = FleetState.parse({ version: 13, islands: {}, robots: {}, retro: { run: 'r_1', stage: 'reading', done: 1, total: 2, used: 9, robot: 'c_1' } });
     expect(state.retro).toEqual({ run: 'r_1', stage: 'reading', done: 1, total: 2, used: 9, robot: 'c_1' });
   });
 

@@ -106,7 +106,7 @@ describe('pusher', () => {
     };
     store.update((d) => {
       d.islands.i = { id: 'i', name: 'i', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1 };
-      d.robots.c = { id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'otter', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('working'), tmux: { windowId: '@1', paneId: '%1' } };
+      d.robots.c = { id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'otter', portrait: 'fox', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, agent: agent('working'), tmux: { windowId: '@1', paneId: '%1' } };
     });
     push.upsert({ endpoint: 'https://push.example/a', keys: { p256dh: 'p', auth: 'a' }, statuses: ['blocked'], login: 'me', addedAt: 1 });
     push.upsert({ endpoint: 'https://push.example/b', keys: { p256dh: 'p', auth: 'a' }, statuses: ['done'], login: 'me', addedAt: 1 });

@@ -148,7 +148,7 @@ describe('svall fleet join', () => {
   it('refuses a fleet that holds a robot before anything is written or asked', async () => {
     fs.mkdirSync(home, { recursive: true });
     const held = emptyState();
-    held.robots.c_1 = { id: 'c_1', islandId: 'i_a', cell: { x: 0, y: 0 }, name: 'shell', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false } as unknown as FleetState['robots'][string];
+    held.robots.c_1 = { id: 'c_1', islandId: 'i_a', cell: { x: 0, y: 0 }, name: 'shell', portrait: 'fox', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false } as unknown as FleetState['robots'][string];
     fs.writeFileSync(resolvePaths(home).state, JSON.stringify(held));
     const d = deps({});
     const out = await joinHome({ ssh: 'ada@studio' }, d);

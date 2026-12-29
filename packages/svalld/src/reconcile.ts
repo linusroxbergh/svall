@@ -118,7 +118,7 @@ export function reconcile(state: FleetState, live: LiveWindow[], now: number, be
       draft.robots[id] = {
         id, islandId: RECOVERED_ISLAND, cell, name: w.name,
         portrait: randomPortrait(new Set(Object.values(draft.robots).map((c) => c.portrait))),
-        note: '', instructions: '', cwd: w.path, context: [],
+        note: '', cwd: w.path, context: [],
         tmux: { windowId: w.windowId, paneId: w.paneId },
         shell: { lastOutputAt: w.activity || now }, unread: false,
       };

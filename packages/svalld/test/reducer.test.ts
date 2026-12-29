@@ -5,7 +5,7 @@ import { applyHook, applyStatus, markSeen } from '../src/agent/reducer.js';
 import type { HookEvent } from '../src/hooks/receiver.js';
 
 const base = (): Robot => ({
-  id: 'c_a', islandId: 'i_1', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', instructions: '', cwd: '/r', context: [],
+  id: 'c_a', islandId: 'i_1', cell: { x: 0, y: 1 }, name: 'a', portrait: 'fox', note: '', cwd: '/r', context: [],
   shell: { lastOutputAt: 0 }, unread: false,
 });
 const withAgent = (status: Robot['agent'] extends infer A ? (A extends { status: infer S } ? S : never) : never): Robot => ({

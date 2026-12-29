@@ -4,7 +4,7 @@ import { aside, asideLine, checksAgain, CONFIG_WORD, convertLine, keyLabel, keyM
 import { Robot } from '../src/state.js';
 
 const minimalRobot = {
-  id: 'c_1', islandId: 'home', cell: { x: 1, y: 1 }, name: 'n', portrait: 'owl', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false,
+  id: 'c_1', islandId: 'home', cell: { x: 1, y: 1 }, name: 'n', portrait: 'owl', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false,
 };
 
 describe('robot placement', () => {

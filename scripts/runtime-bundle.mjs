@@ -47,7 +47,7 @@ await build({
 for (const name of ['svalld', 'svall']) {
   fs.writeFileSync(path.join(out, `${name}.mjs`), `import module from 'node:module';\ntry { module.enableCompileCache(); } catch {}\nawait import('./${name}-main.mjs');\n`);
 }
-for (const dir of ['hooks', 'home', 'skills', 'agent-profiles']) {
+for (const dir of ['hooks', 'home', 'skills']) {
   fs.cpSync(path.join(root, 'packages/svalld', dir), path.join(out, dir), { recursive: true });
 }
 fs.cpSync(mobile, path.join(out, 'mobile'), { recursive: true });

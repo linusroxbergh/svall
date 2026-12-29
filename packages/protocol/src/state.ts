@@ -241,9 +241,6 @@ export const Robot = TerminalSlot.extend({
   columnSource: z.literal('manual').optional(),
   // the number of its robot-NN.svg in the desktop app's public/robots; absent, its portrait picks one
   figure: z.number().int().min(1).optional(),
-  instructions: z.string(),
-  // a file's name, without .md, in the fleet's agent-profiles folder; its text rides in the brief
-  agentProfile: z.string().optional(),
   // coordinates other robots, by the fleet's leadership settings
   leader: z.literal(true).optional(),
   // started by a leader, or by a robot that was itself delegated, which the leaders' cap counts
@@ -311,10 +308,10 @@ export const RetroStage = z.enum(['planned', 'reading', 'judging', 'done', 'fail
 export type RetroStage = z.infer<typeof RetroStage>;
 
 /** The state.json schema this release reads and writes, which a worker's link has to share with its home. */
-export const STATE_SCHEMA_VERSION = 12;
+export const STATE_SCHEMA_VERSION = 13;
 
 // Only the index travels in fleet snapshots. The home keeps the private transcript and resume data.
-export const Archived = Robot.pick({ id: true, name: true, figure: true, portrait: true, machine: true, agentProfile: true }).extend({
+export const Archived = Robot.pick({ id: true, name: true, figure: true, portrait: true, machine: true }).extend({
   key: z.string().uuid(), at: z.number(), origin: z.object({ id: z.string(), name: z.string() }),
   kind: AgentKind, files: z.number(), summary: z.string(), source: z.enum(['note', 'scribe', 'manual']),
   repoRoot: z.string().optional(), // as its machine names it

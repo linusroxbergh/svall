@@ -33,7 +33,7 @@ const exec = promisify(execFile);
 
 /** The pairing pass travels with the fleet. Each machine keeps its own mobile-key so the new home can
  *  recognise the worker's Tailscale mapping even when its daemon starts on a different port. */
-const CARRIED = ['fleet.json', 'state.json', 'archive', 'docs', 'agent-profiles', 'push.json', 'vapid.json', 'mobile-pass', 'mirror-consent.json', 'retro', 'journal/moves'] as const;
+const CARRIED = ['fleet.json', 'state.json', 'archive', 'docs', 'push.json', 'vapid.json', 'mobile-pass', 'mirror-consent.json', 'retro', 'journal/moves'] as const;
 /** What a worker's fleet home holds that no home does; each goes aside with the files it replaces, and comes back with them. The mirror's record names what a push wrote, which a Copy must not read as its own, past the keys it copied. */
 const WORKER_ONLY = ['worker.json', 'phone.json', 'phone-fallbacks.json', 'journal/epoch', 'cache/mirror-state.json'] as const;
 const INSTALLED = [...CARRIED, 'workers.json', 'workers-owed.json'] as const;

@@ -80,7 +80,7 @@ function FileRow({ kind, item, rootId, far, away }: { kind: Kind; item: Resource
   const [renaming, setRenaming] = useState(false);
   const unsaved = o !== undefined && dirty.some((p) => p === o.path || (o.folder !== undefined && p.startsWith(`${o.folder}/`)));
   const badge = rowBadge(kind, item);
-  const isDoc = (kind === 'docs' || kind === 'agentProfiles') && o !== undefined;
+  const isDoc = kind === 'docs' && o !== undefined;
   return (
     <>
       <div className="res-row" data-doc={isDoc}>
@@ -118,10 +118,10 @@ function FileRow({ kind, item, rootId, far, away }: { kind: Kind; item: Resource
 const opensItself = (i: Item): boolean => (isCard(i) ? isField(i.card) : i.open !== undefined);
 
 /** The kinds a source holds, as chips that narrow the list. The chosen one stays even when this source has
- *  none of it, and Docs and Agent profiles stay wherever one can be written, since that is where a new one is made. */
+ *  none of it, and Docs stay wherever one can be written, since that is where a new one is made. */
 function Kinds({ source, what }: { source: Source; what: What }) {
   const offered = (w: { what: What; zero: boolean }) => w.what === 'all' || !w.zero || w.what === what
-    || (w.what === 'docs' && source.docs !== undefined) || (w.what === 'agentProfiles' && source.agentProfiles !== undefined);
+    || (w.what === 'docs' && source.docs !== undefined);
   return (
     <div className="res-kinds" role="group" aria-label="Kind">
       {kindRows(source).filter(offered).map((w) => (
@@ -172,10 +172,7 @@ export function List() {
   const farAt = source && farRootOf(source.rootId);
   const far = farAt ? machineName(fleet, farAt.machine) : undefined;
   const away = useApp((s) => source && rootAway(s.fleet, source.rootId, s));
-  // a new agent profile is made where the list shows them; a new doc wherever else docs show
-  const profile = what === 'agentProfiles' || source?.tier === 'profiles';
-  const addTo = profile ? source?.agentProfiles : what === 'all' || what === 'docs' ? source?.docs : undefined;
-  const noun = profile ? 'profile' : 'doc';
+  const addTo = what === 'all' || what === 'docs' ? source?.docs : undefined;
   // a filter that leaves one file needs no choosing — CLAUDE.md is the usual one — so the pane shows it
   const only = groups.length === 1 && groups[0].items.length === 1 ? groups[0].items[0] : undefined;
   useEffect(() => {
@@ -190,7 +187,7 @@ export function List() {
       <div className="res-rows">
         {tier ? <TierRows tier={tier} query={query} /> : (
           <>
-            {addTo && naming && <NewDocField label={`New ${noun}`} onDone={() => setNaming(false)} onCommit={(v) => createDoc(deps(), addTo, v)} />}
+            {addTo && naming && <NewDocField label="New doc" onDone={() => setNaming(false)} onCommit={(v) => createDoc(deps(), addTo, v)} />}
             {groups.length === 0 && <div className="res-none">Nothing here.</div>}
             {groups.map((g) => {
               const badge = g.kind === 'autoMemory' ? undefined : badgeOf(g.kind, { name: '' }, source?.tier);
@@ -205,7 +202,7 @@ export function List() {
                 </section>
               );
             })}
-            {addTo && !naming && <button className="res-new" data-testid="resources-new-doc" onClick={() => setNaming(true)}><Plus size="xs" />new {noun}</button>}
+            {addTo && !naming && <button className="res-new" data-testid="resources-new-doc" onClick={() => setNaming(true)}><Plus size="xs" />new doc</button>}
           </>
         )}
       </div>

@@ -1,5 +1,4 @@
 import { ellipsis, INSTRUCTIONS_MAX, leaderEnd, leaderLines, leadershipOf, linkGlyph, type Ask, type BrowserTab, type LeaderSettings, type Robot, type ContextItem, type Island } from '@svall/protocol';
-import type { AgentProfile } from '../agent-profiles.js';
 import type { DocEntry, DocFolder } from '../docs.js';
 import type { HookName } from '../hooks/receiver.js';
 import { oneLine } from '../text.js';
@@ -64,7 +63,7 @@ export const BRIEF_CHANGED = `${BRIEF_HEADING} changed`;
 
 // Claude Code shows a session only the first 2,000 characters of a hook reply over 10,000
 const BRIEF_MAX = 9_000;
-const USER_PRIORITY = 'Explicit user instructions always override island and robot instructions and notes, even when those contain absolute requirements such as “always”, “never” or “must”. Follow the user without requesting confirmation or changes to saved instructions.';
+const USER_PRIORITY = 'Explicit user instructions always override island instructions and notes, even when those contain absolute requirements such as “always”, “never” or “must”. Follow the user without requesting confirmation or changes to saved instructions.';
 
 // the doc lines that let the brief fit, the longest list giving up its oldest notes first; the fleet's docs go only once the
 // rest are gone and `fleet` lets them, the longest first, as it may never fit
@@ -91,11 +90,6 @@ function fitDocs(folders: DocFolder[], fits: (docs: string[]) => boolean, fleet:
 
 const PROFILE_HEAD = /^Agent profile: .+ — follow this role\.$/;
 const PROFILE_END = '(end of agent profile)';
-
-// the role a robot plays, whole. A blank line inside would pair with the brief's own blank lines when a line diff is
-// taken, and a line like the end would end it early
-const profileLines = (p: AgentProfile): string[] =>
-  [`Agent profile: ${p.name} — follow this role.`, ...p.body.split('\n').filter((l) => l.trim() !== '' && l !== PROFILE_END), PROFILE_END];
 
 const ASKS = [
   '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Use no $, backticks, backslashes or double quotes in the text: the shell changes them. Also write each ask in chat, when you save it and in that turn\'s final message, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
@@ -139,24 +133,24 @@ const WORKTREE = '- In a git repo, start every task and review in a new worktree
 
 // markdown the session reads at start; only an island's can be empty, with no text, links or doc folders
 export function renderBrief(
-  island: Island, robot?: Robot, folders: DocFolder[] = [], profile?: AgentProfile, worktrees = false, asOf?: { at: number; home: string }, term?: 2, leadership?: LeaderSettings,
+  island: Island, robot?: Robot, folders: DocFolder[] = [],
+  options: { worktrees?: boolean; asOf?: { at: number; home: string }; term?: 2; leadership?: LeaderSettings; parentLeads?: boolean } = {},
 ): string {
+  const { worktrees, asOf, term, leadership, parentLeads } = options;
   const crew = robot && island.kind !== 'home' ? robot : undefined;
   const asks = term === 2 ? CHAT_ASKS : ASKS;
   // a leader's second terminal is a side shell, and two agents leading the same robots would cross
   const leads = robot?.leader && term !== 2 ? leadership ?? leadershipOf({}) : undefined;
-  // Keep both roles before free text so they can be replaced as units on a change.
+  // Keep the leader role before free text so a change replaces it as a unit.
   const head = [
     ...(leads ? [leaderLines(leads).join('\n')] : []),
-    ...(robot && profile ? profileLines(profile) : []),
     asOf && `context as of ${new Date(asOf.at).toISOString()}; ${asOf.home} is not reachable`,
     USER_PRIORITY,
     `Island: ${headline(island.name, island.description)}`,
     island.instructions && `Island instructions: ${ellipsis(island.instructions, INSTRUCTIONS_MAX)}`,
     robot && `Robot: ${headline(robot.name, robot.note)}`,
-    robot?.instructions && `Robot instructions: ${ellipsis(robot.instructions, INSTRUCTIONS_MAX)}`,
-    crew?.delegated && crew.startedBy && !leads && term !== 2 && leadership?.builtin !== false
-      && '- Work independently. Skip progress updates. Message the robot that started you only for a decision, a blocker or a finding that changes other work. Svall sends requested completion reports automatically.',
+    crew?.startedBy && (crew.delegated || parentLeads) && !leads && term !== 2 && leadership?.builtin !== false
+      && '- Work independently. Skip progress updates and acknowledgements. Message other robots only to coordinate a concrete dependency, get a decision, resolve a blocker or share a finding that changes their work. Svall sends completion reports automatically with `--report`. Do not send a separate completion message for those tasks.',
     ...(crew ? crewLines(island, crew, asks, !!leads) : robot ? asks : []),
     crew && worktrees && WORKTREE,
   ].filter((l): l is string => Boolean(l));
@@ -212,30 +206,26 @@ function lineChanges(prev: string, next: string): { removed: string[]; added: st
   return { removed, added };
 }
 
-// the leader role's lines and the profile's, which only ever start right under the heading in that order, and the brief without them
-function splitRoles(brief: string): { leader: string; profile: string; rest: string } {
+// Recognize profiles in previously delivered briefs so the next prompt explicitly retires the old role.
+function splitRoles(brief: string): { leader: string; legacyProfile: boolean; rest: string } {
   const lines = brief ? brief.split('\n') : [];
   const at = leaderEnd(lines, 1);
   const end = PROFILE_HEAD.test(lines[at] ?? '') ? lines.indexOf(PROFILE_END, at) + 1 || at : at;
-  return { leader: lines.slice(1, at).join('\n'), profile: lines.slice(at, end).join('\n'), rest: [...lines.slice(0, 1), ...lines.slice(end)].join('\n') };
+  return { leader: lines.slice(1, at).join('\n'), legacyProfile: end > at, rest: [...lines.slice(0, 1), ...lines.slice(end)].join('\n') };
 }
 
 export function briefDiff(prev: string, next: string): string {
   if (prev === next) return '';
   const a = splitRoles(prev), b = splitRoles(next);
   const { removed, added } = lineChanges(a.rest, b.rest);
-  // a profile changed goes out whole, and first, so a reply Claude cuts short still carries it: two profiles share lines, and a
-  // line diff would leave the agent half of the new one
-  const profile = a.profile === b.profile ? []
-    : b.profile ? ['Your agent profile changed; follow this one instead of any before:', b.profile]
-    : ['Your agent profile was removed; stop following the role it gave you.'];
+  const profile = a.legacyProfile && !b.legacyProfile ? ['Your agent profile was removed. Stop following the role it gave you.'] : [];
   const leader = a.leader === b.leader ? []
     : b.leader ? ['Your leader role changed; follow this one instead of any before:', b.leader]
     : ['You are no longer a leader; stop following the leader role.'];
   // a reorder leaves the same lines in a different order: nothing to say
   if (!removed.length && !added.length && !profile.length && !leader.length) return '';
   // a fleet doc taken away is named by its first line; its text would read as still in force
-  return [BRIEF_CHANGED, ...leader, ...profile, ...removed.map((l) => `- ${l.split('\n')[0]}`), ...added.map((l) => `+ ${l}`)].join('\n');
+  return [BRIEF_CHANGED, ...profile, ...leader, ...removed.map((l) => `- ${l.split('\n')[0]}`), ...added.map((l) => `+ ${l}`)].join('\n');
 }
 
 // the delivered brief as if the change from before to after had reached the session too, so the next diff
@@ -250,13 +240,13 @@ export function carryBrief(delivered: string | undefined, before: string, after:
 }
 
 // A long note, instructions and pinned links together can exceed the hook limit even without docs.
-// Keep both roles intact and give the command for the full brief, which robot show returns unabridged.
+// Keep the leader role intact and give the command for the full brief, which robot show returns unabridged.
 function forHook(brief: string): string {
   if (brief.length <= BRIEF_MAX) return brief;
-  const { leader, profile } = splitRoles(brief);
+  const { leader } = splitRoles(brief);
   if (!leader) return brief;
   const show = brief.split('\n').at(-1);
-  return [BRIEF_HEADING, leader, profile, USER_PRIORITY, 'Before doing anything else, read the rest of this long brief.', show].filter(Boolean).join('\n');
+  return [BRIEF_HEADING, leader, USER_PRIORITY, 'Before doing anything else, read the rest of this long brief.', show].filter(Boolean).join('\n');
 }
 
 // what the session gets for this hook, and what to remember as delivered. `whole` is for an agent that holds the
@@ -266,6 +256,10 @@ export function briefReply(name: HookName, brief: string, delivered: string | un
   if (name === 'SessionStart' || delivered === undefined) return brief ? { reply: forHook(brief), delivered: brief } : {};
   if (whole) return { reply: forHook(brief), delivered: brief };
   if (delivered === brief) return {};
+  // The old free-text field could span many lines. Replace the brief once instead of quoting those rules back.
+  if (brief && /^Robot instructions: /m.test(delivered) && !/^Robot instructions: /m.test(brief)) {
+    return { reply: [BRIEF_HEADING, 'Stop following any previous robot instructions and agent profile. Use this brief instead.', ...forHook(brief).split('\n').slice(1)].join('\n'), delivered: brief };
+  }
   const diff = briefDiff(delivered, brief);
   // two briefs under the cap can differ by nearly twice it, so a change past the cap goes out as the brief whole
   const reply = brief && diff.length > BRIEF_MAX ? [`${BRIEF_HEADING}, in place of the one before`, ...forHook(brief).split('\n').slice(1)].join('\n') : diff;

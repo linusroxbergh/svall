@@ -42,7 +42,7 @@ const filled = (c: Command): string[] => [
 
 const island: Island = { id: 'x', name: 'x', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 4, h: 3 }, seed: 0 };
 const robot: Robot = {
-  id: 'x', islandId: 'x', cell: { x: 0, y: 0 }, name: 'x', portrait: 'fox', note: '', instructions: '', cwd: '/x', context: [],
+  id: 'x', islandId: 'x', cell: { x: 0, y: 0 }, name: 'x', portrait: 'fox', note: '', cwd: '/x', context: [],
   tmux: { windowId: '@1', paneId: '%1' }, shell: { lastOutputAt: 0 }, unread: false,
 };
 

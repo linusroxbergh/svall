@@ -298,7 +298,7 @@ runIf('Fleet home', () => {
     const state = emptyState();
     state.islands.home = { id: 'home', kind: 'home', name: 'mission control', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 17, h: 4 }, seed: 7 };
     for (const [id, x] of [['c_aaaaaa', 1], ['c_bbbbbb', 7]] as const) {
-      state.robots[id] = { id, islandId: 'home', cell: { x, y: 1 }, name: id, portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false };
+      state.robots[id] = { id, islandId: 'home', cell: { x, y: 1 }, name: id, portrait: 'fox', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false };
     }
     const { store } = await boot({ state });
     expect(store.state.islands.home.size).toEqual({ w: 14, h: 4 });

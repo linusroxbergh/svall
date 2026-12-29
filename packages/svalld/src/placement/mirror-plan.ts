@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseToml } from 'smol-toml';
 import { NOT_NEEDED, type AgentKind } from '@svall/protocol';
-import { isStarterProfile } from '../agent-profiles.js';
 import { VAR_NAME } from '../claude.js';
 import { sha256Hex } from '../hash.js';
 import { clean, holds } from '../path-tools.js';
@@ -34,7 +33,7 @@ export type MirroredServer = {
   doc?: DocName; file?: string; place: string[];
 };
 
-/** Each file by where it lands: `to` starts with its home (`claude`, `codex`, `home`, `profiles` or `opencode`) and goes on under it. */
+/** Each file by where it lands: `to` starts with its home (`claude`, `codex`, `home` or `opencode`) and goes on under it. */
 export type MirrorPlan = {
   /** `data` stands in for `from`'s bytes where the mirror writes the file itself. */
   files: { from: string; to: string; mode: number; data?: string }[];
@@ -85,7 +84,6 @@ const CARRIED: Record<Root, (rel: string) => boolean> = {
   codex: (r) => r === 'AGENTS.md',
   home: (r) => r.startsWith('.agents/skills/'),
   opencode: (r) => r === 'AGENTS.md' || OPENCODE_TREES.some((t) => r.startsWith(`${t}/`)),
-  profiles: () => true,
 };
 /** Whether `to` is a file a plan could carry. */
 export const carriable = (to: string): boolean => {
@@ -285,8 +283,7 @@ function marketplaceKeys(found: string[]): { keyed: string[]; broken: string[]; 
  * What the agent configuration mirror carries to a worker: every agent's instructions, skills, plugins, settings and MCP servers
  * but the Mac-only ones, a project's only where the worker has it. A key travels only where ticked; logins never do.
  */
-// what `svall setup` leaves on every machine: the agent profiles a fleet starts with, as they ship, and Svall's own permission rules
-const leftBySetup = (f: { from: string; to: string }): boolean => f.to.startsWith('profiles/') && isStarterProfile(f.to.slice('profiles/'.length), f.from);
+// what `svall setup` leaves on every machine: Svall's own permission rules
 const svallAllows = (v: unknown): boolean => isDoc(v) && Object.keys(v).every((k) => k === 'allow') && Array.isArray(v.allow) && v.allow.every((r) => typeof r === 'string' && /^Bash\(svall [^)]*:\*\)$/.test(r));
 
 // what Claude Code writes unasked while no plugin is installed: its plugin lists, by where they land, and a marketplace it clones, by a path or a line that starts with one
@@ -301,7 +298,7 @@ export function holdsSetup(p: MirrorPlan): boolean {
   // Claude Code writes `theme` at its first start, unasked
   const { permissions, theme, ...settings } = p.settings;
   const { list, clone } = writtenUnasked(p);
-  return p.files.some((f) => !leftBySetup(f) && !list(f.to) && !clone(f.from)) || p.servers.length > 0 || p.plugins.some((r) => !r.files.every(clone)) || p.configs.length > 0 || Object.keys(settings).length > 0 || (permissions !== undefined && !svallAllows(permissions))
+  return p.files.some((f) => !list(f.to) && !clone(f.from)) || p.servers.length > 0 || p.plugins.some((r) => !r.files.every(clone)) || p.configs.length > 0 || Object.keys(settings).length > 0 || (permissions !== undefined && !svallAllows(permissions))
     || Object.keys(p.settingsEnv).length > 0 || Object.keys(p.codex ?? {}).length > 0 || p.opencode.some((d) => Object.keys(d.doc).length > 0) || !p.unreadable.every(clone) || !p.skipped.every(clone);
 }
 
@@ -508,7 +505,6 @@ export function mirrorPlan(o: MirrorHomes, consent: ReadonlySet<string> = new Se
   tree('home', path.join(o.homedir, '.agents/skills'), '.agents/skills');
   for (const t of OPENCODE_TREES) tree('opencode', path.join(o.opencodeDir, t), t);
   one('opencode', o.opencodeDir, 'AGENTS.md');
-  if (o.agentProfiles) tree('profiles', o.agentProfiles, '');
   // a file ticked whole holds its keys; a subagent's and a marketplace list's, which the agent needs, lie where an
   // uninstall takes them back, and a marketplace list that only runs a headersHelper holds none
   const tickedWhole = new Set(pluginRows.filter((r) => r.ticked).flatMap((r) => r.files));

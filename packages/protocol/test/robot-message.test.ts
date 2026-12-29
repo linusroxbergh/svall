@@ -74,7 +74,7 @@ describe('robotNotice', () => {
 describe('reports', () => {
   const agent = (lastPrompt?: string): Agent => ({ kind: 'claude', sessionId: 's', status: 'working', lastActivityAt: 0, ...(lastPrompt && { lastPrompt: { id: lastPrompt, text: lastPrompt === 'p2' ? robotMessage({ name: 'lead', id: 'c_lead00' }, 'go') : 'mine', at: 0 } }) });
   const robot = (extra: Partial<Robot>): Robot =>
-    ({ id: 'c_kid000', islandId: 'i', cell: { x: 0, y: 0 }, name: 'kid', note: '', portrait: 'fox', instructions: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false, ...extra });
+    ({ id: 'c_kid000', islandId: 'i', cell: { x: 0, y: 0 }, name: 'kid', note: '', portrait: 'fox', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false, ...extra });
   const lead = robot({ id: 'c_lead00', agent: agent() });
 
   it("begins with the first prompt after the one on record, the sender's own when the request was its message, and holds to it", () => {

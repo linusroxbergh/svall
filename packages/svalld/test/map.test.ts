@@ -198,10 +198,8 @@ runIf('Fleet layout', () => {
     const moved = fleet.updateRobot(c.id, { islandId: b.id });
     expect(moved.islandId).toBe(b.id);
     expect(inset(b.size, moved.cell)).toBeGreaterThanOrEqual(CREW_INSET);
-    const upd = fleet.updateRobot(c.id, { instructions: 'in Spanish', context: [{ kind: 'file', ref: '/tmp', label: '', source: 'manual' }] });
-    expect(upd.instructions).toBe('in Spanish');
+    const upd = fleet.updateRobot(c.id, { context: [{ kind: 'file', ref: '/tmp', label: '', source: 'manual' }] });
     expect(upd.context[0].kind).toBe('folder');
-    expect(fleet.brief(c.id)).toContain('Robot instructions: in Spanish');
   });
 
   it('remembers a scribe link a person takes off a robot or an island', async () => {

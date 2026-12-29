@@ -6,7 +6,7 @@ export const MutationId = z.string().regex(/^mu_[0-9a-z]{10}$/);
 /** The calls a worker serves itself while its home is away, journaled as mutations. */
 const MUTATIONS = ['robot.create', 'robot.update', 'robot.close', 'robot.run', 'island.create', 'island.update', 'island.delete'] as const;
 /** The robot fields an offline `robot update` may change. */
-export const UPDATE_FIELDS = ['name', 'note', 'context', 'instructions'] as const;
+export const UPDATE_FIELDS = ['name', 'note', 'context'] as const;
 /** The island fields an offline `island update` may change. */
 export const ISLAND_FIELDS = ['name', 'description', 'collapsed'] as const;
 

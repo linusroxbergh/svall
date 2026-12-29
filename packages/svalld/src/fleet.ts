@@ -4,7 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { ApiError, DORMANT_AFTER_HOURS, HOME_ISLAND, HOME_SEED, RUN_TEXT_MAX, RUN_TIMEOUT_MS, archiveProblem, cellKey, defaultHome, fleetNameProblem, homeSizeFor, isRobotSaid, leadershipOf, randomPortrait, robotMessage, robotSender, says, type Agent, type AgentKind, type AgentStatus, type BrowserTab, type Cell, type Column, type Asks, type Robot, type ContextItem, type Delivery, type FleetConfig, type FleetState, type Island, type ParsedParams, type Result, type SendDelivery, type TerminalSlot } from '@svall/protocol';
 import { AGENTS, mainAgent } from './agents.js';
-import { listAgentProfiles, readAgentProfile, seedAgentProfiles } from './agent-profiles.js';
 import { markSeen as markSeenPure, settle } from './agent/reducer.js';
 import { readTranscriptPage } from './agent/transcript-page.js';
 import { condenseTurns, lastMessage, readTail, recordedCwd, userPrompts } from './agent/transcript.js';
@@ -86,7 +85,7 @@ type Deps = {
   cloneGit?: GitRunner;
 };
 // a note given at the start is the user's; report, robot `startedBy` is owed a report on `run`
-type NewRobot = { islandId: string; cwd: string; name?: string; command?: string; cell?: Cell; run?: string; agentProfile?: string; leader?: true; note?: string; startedBy?: string; report?: boolean; remote?: string };
+type NewRobot = { islandId: string; cwd: string; name?: string; command?: string; cell?: Cell; run?: string; leader?: true; note?: string; startedBy?: string; report?: boolean; remote?: string };
 const STALE_SNAPSHOT_MS = 3_600_000;
 const RESUME_GAP_MS = 2000;
 const isDir = (p: string) => !!fs.statSync(p, { throwIfNoEntry: false })?.isDirectory();
@@ -233,8 +232,6 @@ export class Fleet extends EventEmitter<Events> {
         .catch((e) => this.deps.log.error(`first robot: ${String(e)}`));
     }
     this.deps.store.update((d) => { if (this.deps.config.name) d.name = this.deps.config.name; else delete d.name; });
-    try { if (seedAgentProfiles(this.deps.paths.agentProfiles)) this.deps.log.info(`agent profiles -> ${this.deps.paths.agentProfiles}`); }
-    catch (e) { this.deps.log.error(`agent profiles: ${String(e)}`); }
     await this.link.start();
     this.poll.start();
   }
@@ -281,10 +278,14 @@ export class Fleet extends EventEmitter<Events> {
     return i;
   }
 
-  // a profile that is missing or cannot be used is left out, and the side card says why
   private render(island: Island, c?: Robot, term?: 2): string {
-    const p = c?.agentProfile ? readAgentProfile(this.deps.paths.agentProfiles, c.agentProfile) : undefined;
-    return renderBrief(island, c, docFolders(this.deps.paths.docs, island, c, c && this.deps.repoRoot?.(c)), p && !('error' in p) ? p : undefined, !this.deps.store.state.worktreesOff, this.asOf(), term, leadershipOf(this.deps.store.state));
+    const { state } = this.deps.store;
+    const folders = docFolders(this.deps.paths.docs, island, c, c && this.deps.repoRoot?.(c));
+    return renderBrief(island, c, folders, {
+      worktrees: !state.worktreesOff, asOf: this.asOf(), term, leadership: leadershipOf(state),
+      // Promotion changes existing workers' guidance without changing which starts count against the cap.
+      parentLeads: c?.startedBy !== undefined && state.robots[c.startedBy]?.leader,
+    });
   }
 
   // on a worker whose home is away, the snapshot the brief is rendered from, once it is over an hour old
@@ -294,14 +295,6 @@ export class Fleet extends EventEmitter<Events> {
     const home = this.deps.store.state.machines?.[remote.homeId!];
     const at = home?.snapshot?.at;
     return home && at !== undefined && Date.now() - at > STALE_SNAPSHOT_MS ? { at, home: home.name } : undefined;
-  }
-
-  // a profile given by name must be one that can be used now; one that goes later is shown as missing
-  private checkAgentProfile(name: string): void {
-    const found = listAgentProfiles(this.deps.paths.agentProfiles);
-    const p = found.find((x) => x.name === name);
-    if (!p) throw new Invalid(`no agent profile ${name}; there are: ${found.map((x) => x.name).join(', ') || 'none'}`);
-    if ('error' in p) throw new Invalid(`agent profile ${name} ${p.error}`);
   }
 
   brief(id: string): string {
@@ -706,7 +699,6 @@ export class Fleet extends EventEmitter<Events> {
     if (p.run && !p.command) throw new Invalid('run needs a command to start the agent');
     if (p.report && !(p.run && p.startedBy)) throw new Invalid('a report needs the robot starting it and a run to report on');
     this.island(p.islandId);
-    if (p.agentProfile) this.checkAgentProfile(p.agentProfile);
     checkDelegation(this.deps.store.state, p, this.remoteStarts.get(p.islandId));
     if (p.cell) {
       checkCell(this.island(p.islandId), p.cell);
@@ -766,7 +758,7 @@ export class Fleet extends EventEmitter<Events> {
           id, islandId: p.islandId, cell: p.cell ?? placeOnIsland(d, p.islandId, undefined, this.deps.log),
           name: uniqueName(names, p.name ?? randomName(new Set(names))),
           portrait: randomPortrait(new Set(Object.values(d.robots).map((c) => c.portrait))),
-          note: p.note ?? '', ...(p.note && { noteSource: 'manual' as const }), instructions: '', ...(p.agentProfile && { agentProfile: p.agentProfile }), cwd, panePath, context: [],
+          note: p.note ?? '', ...(p.note && { noteSource: 'manual' as const }), cwd, panePath, context: [],
           ...(p.leader && { leader: true as const }), ...(delegated && { delegated: true as const }),
           ...(p.startedBy && { startedBy: p.startedBy }), ...(p.report && p.startedBy && p.run && { report: { to: p.startedBy, says: says(p.run) } }),
           tmux: { windowId: w.windowId, paneId: w.paneId },
@@ -852,17 +844,12 @@ export class Fleet extends EventEmitter<Events> {
     for (const n of names) if (n.startsWith(`${id}-`)) fs.rmSync(path.join(this.deps.paths.tasks, n), { force: true });
   }
 
-  renameAgentProfile(from: string, to: string): void {
-    this.deps.store.update((d) => { for (const c of [...Object.values(d.robots), ...Object.values(d.archived ?? {})]) if (c.agentProfile === from) c.agentProfile = to; });
-  }
-
   /** `settled`: the context as the robot's own machine settled it, when that is another one. */
   updateRobot(id: string, patch: {
-    name?: string; note?: string; instructions?: string; agentProfile?: string; islandId?: string; context?: ContextItem[]; removed?: string[]; figure?: number; leader?: boolean;
+    name?: string; note?: string; islandId?: string; context?: ContextItem[]; removed?: string[]; figure?: number; leader?: boolean;
   }, settled?: ContextItem[]): Robot {
     const current = this.robot(id);
     if (patch.islandId) this.island(patch.islandId);
-    if (patch.agentProfile) this.checkAgentProfile(patch.agentProfile);
     // names resolve without regard to case, so a twin would leave both robots unreachable by name
     const clash = patch.name !== undefined && Object.values(this.deps.store.state.robots)
       .find((c) => c.id !== id && c.name.toLowerCase() === patch.name!.toLowerCase());
@@ -873,9 +860,6 @@ export class Fleet extends EventEmitter<Events> {
       if (patch.name !== undefined) c.name = patch.name;
       if (patch.figure !== undefined) c.figure = patch.figure;
       if (patch.note !== undefined) setNote(c, patch.note);
-      if (patch.instructions !== undefined) c.instructions = patch.instructions;
-      if (patch.agentProfile) c.agentProfile = patch.agentProfile;
-      else if (patch.agentProfile === '') delete c.agentProfile;
       if (patch.leader) c.leader = true;
       else if (patch.leader === false) delete c.leader;
       if (context) setContext(c, context, patch.removed);

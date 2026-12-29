@@ -5,7 +5,7 @@ import { BACKSTOP_BYTES, BACKSTOP_MS, REST_BYTES, REST_MS, eligible, type Seen }
 const NOW = 100_000_000;
 const T = '/t.jsonl';
 const robot = (status: AgentStatus, quietMs: number, extra: Partial<Robot> = {}): Robot => ({
-  id: 'c', islandId: 'i', cell: { x: 0, y: 0 }, name: 'golden heron', portrait: 'fox', note: '', instructions: '', cwd: '/tmp', context: [],
+  id: 'c', islandId: 'i', cell: { x: 0, y: 0 }, name: 'golden heron', portrait: 'fox', note: '', cwd: '/tmp', context: [],
   tmux: { windowId: '@1', paneId: '%1' }, shell: { lastOutputAt: 0 }, unread: false,
   agent: { kind: 'claude', sessionId: 's', transcriptPath: T, status, lastActivityAt: NOW - quietMs },
   ...extra,

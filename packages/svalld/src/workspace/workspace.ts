@@ -60,7 +60,7 @@ const idOf = (p: string): string | undefined => {
 
 export class Workspace {
   /** `refused` names the files no root reaches: Claude Code's and Codex's logins, every fleet's keys.
-   *  `trees` are the folders whose files may be created, renamed and deleted: the docs and the agent profiles.
+   *  `trees` are the folders whose files may be created, renamed and deleted: the docs folders.
    *  `trash` holds what setAside took until putBack; what a past run left there cannot be put back, so it goes. */
   constructor(private rootOf: (id: string) => string, private log: Logger, private refused: () => string[] = () => [], private trees: string[] = [], private trash?: string, private sealed: () => string[] = () => []) {
     if (trash) fs.rmSync(trash, { recursive: true, force: true });
@@ -201,7 +201,7 @@ export class Workspace {
   // a doc's path under a docs folder; every other root stays read-and-write only, and a nested doc would never be listed
   private docAt(id: string, rel: string, make = false): string {
     const root = this.rootOf(id);
-    if (!this.isDocs(root)) throw new WorkspaceError('invalid', 'files can only be created, renamed or deleted in a docs or agent profiles folder');
+    if (!this.isDocs(root)) throw new WorkspaceError('invalid', 'files can only be created, renamed or deleted in a docs folder');
     if (!DOC_FILE.test(rel)) throw new WorkspaceError('invalid', `${rel || 'that'} is not a .md file directly in the folder`);
     if (make) fs.mkdirSync(root, { recursive: true });
     return this.at(id, rel);

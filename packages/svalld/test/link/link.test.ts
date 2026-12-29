@@ -30,7 +30,7 @@ const via = { ssh: 'vault', controlSocket: '/tmp/svall-501/1-abc' };
 
 const island = { id: 'i_1', name: 'a', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1 };
 const robot = (o: Partial<Robot> = {}): Robot => ({
-  id: 'r_1', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'r', note: '', portrait: 'owl', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false,
+  id: 'r_1', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'r', note: '', portrait: 'owl', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false,
   machine: W, placement: { generation: 1 }, ...o,
 });
 const fleet = (r: Robot): FleetState => ({ ...emptyState(), islands: { i_1: island }, robots: { [r.id]: r } });

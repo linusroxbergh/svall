@@ -38,14 +38,13 @@ beforeEach(() => {
     c.context = [{ kind: contextKind('https://example.com'), ref: 'https://example.com', label: '', source: 'manual' }];
   }
   store.getState().setFleet(f);
-  store.getState().setSection('robot.instructions', {});
 });
 
 const box = (testid: string) => screen.getByTestId(testid) as HTMLTextAreaElement;
 const WHY = 'c0 runs on linus-vault, which is not reachable; you can change it once it answers.';
 const told = () => { const text = store.getState().toast?.text; act(() => store.getState().clearToast()); return text; };
 const press = { clientX: 0, clientY: 0, preventDefault() {} };
-const BUTTONS = ['side-star', 'portrait-prev', 'portrait-next', 'side-agent-profile', 'side-close'];
+const BUTTONS = ['side-star', 'portrait-prev', 'portrait-next', 'side-close'];
 const writes = () => call.mock.calls.filter(([m]) => /^robot\.(update|star|close|move|place|reorder)/.test(m));
 
 test('the card of a far robot on the Mac\'s copy is read-only, says so, its fields saying why in their tip and its buttons at each press', async () => {
@@ -54,7 +53,7 @@ test('the card of a far robot on the Mac\'s copy is read-only, says so, its fiel
   await act(async () => {});
   expect(screen.getByTestId('side-away-read-only').textContent).toBe('Read-only until it answers.');
   expect(screen.getByTestId('side-away').textContent).toContain('linus-vault is not reachable');
-  for (const t of ['side-name', 'side-note', 'side-instructions']) {
+  for (const t of ['side-name', 'side-note']) {
     expect([box(t).readOnly, box(t).dataset.tip]).toEqual([true, WHY]);
     fireEvent.click(box(t));
     fireEvent.keyDown(box(t), { key: 'a' });
@@ -80,7 +79,7 @@ test.each([
   render(<SideCard id={id} />);
   await act(async () => {});
   expect(screen.queryByTestId('side-away-read-only')).toBeNull();
-  for (const t of ['side-name', 'side-note', 'side-instructions']) {
+  for (const t of ['side-name', 'side-note']) {
     expect(box(t).readOnly).toBe(false);
     fireEvent.click(box(t));
     fireEvent.keyDown(box(t), { key: 'a' });
@@ -175,7 +174,7 @@ test('while a move of the home stands, a robot\'s card takes no change, its fiel
   await act(async () => {});
   const why = 'c0 takes no changes until the move to gpu-box ends.';
   // its fields read-only, saying why in their tip, with no toast at a try
-  for (const t of ['side-note', 'side-instructions']) expect([box(t).readOnly, box(t).dataset.tip]).toEqual([true, why]);
+  for (const t of ['side-note']) expect([box(t).readOnly, box(t).dataset.tip]).toEqual([true, why]);
   fireEvent.keyDown(box('side-note'), { key: 'a' });
   expect(told()).toBeUndefined();
   expect(screen.queryByTestId('context-ref')).toBeNull();

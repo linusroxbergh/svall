@@ -3,7 +3,7 @@ import { defaultColumns, type Robot, type ContextItem } from '@svall/protocol';
 import { RobotAnswer, IslandAnswer, acceptLine, acceptLinks, acceptName, robotPrompt, islandPrompt, parseAnswer, prEvidence } from '../src/scribe/prompt.js';
 
 const robot = (extra: Partial<Robot> = {}): Robot => ({
-  id: 'c', islandId: 'i', cell: { x: 0, y: 0 }, name: 'golden heron', portrait: 'fox', note: '', instructions: '', cwd: '/repo', context: [],
+  id: 'c', islandId: 'i', cell: { x: 0, y: 0 }, name: 'golden heron', portrait: 'fox', note: '', cwd: '/repo', context: [],
   shell: { lastOutputAt: 0 }, unread: false, ...extra,
 });
 

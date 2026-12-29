@@ -123,7 +123,7 @@ describe('host remove', () => {
   it('refuses a worker that dials in while a robot here runs on it', async () => {
     const registry = MachineRegistry.load(path.join(work, 'config'));
     registry.put(REMOTE, { name: 'ada-mac', platform: 'darwin', arch: 'arm64', home: HOME, svallBase: BASE, dial: 'worker' });
-    const ada = { id: 'c_ada', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'ada', portrait: 'fox', note: '', instructions: '', cwd: '/x', context: [], shell: { lastOutputAt: 0 }, unread: false, machine: REMOTE, placement: { generation: 1 } };
+    const ada = { id: 'c_ada', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'ada', portrait: 'fox', note: '', cwd: '/x', context: [], shell: { lastOutputAt: 0 }, unread: false, machine: REMOTE, placement: { generation: 1 } };
     fs.writeFileSync(path.join(fleet, 'state.json'), JSON.stringify({ ...emptyState(), robots: { c_ada: ada } }));
     expect(await removeHost('ada-mac', {}, deps({ registry }))).toMatchObject({ result: 'actions', stopped: 'machine' });
     expect(registry.get('ada-mac')).toBeDefined();
@@ -142,7 +142,7 @@ describe('host remove', () => {
 
   it('uninstalls nothing while a robot of a fleet here is on the machine or moving to it, and names them; --forget still drops the route', async () => {
     const ada = {
-      id: 'c_ada', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'ada', portrait: 'fox', note: '', instructions: '', cwd: '/home/ada/app', context: [], shell: { lastOutputAt: 0 }, unread: false,
+      id: 'c_ada', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'ada', portrait: 'fox', note: '', cwd: '/home/ada/app', context: [], shell: { lastOutputAt: 0 }, unread: false,
       machine: REMOTE, placement: { generation: 1 },
     };
     const bo = { ...ada, id: 'c_bo', name: 'bo', cell: { x: 1, y: 0 }, machine: undefined, placement: undefined, moving: { id: 'mv_0123456789', to: REMOTE, phase: 'bundle' } };

@@ -27,7 +27,6 @@ export function robotCommands(connect: () => Promise<Client>, json: () => boolea
     .addOption(new Option('--opencode', 'the same as --agent opencode').conflicts('command'))
     .option('--command <cmd>').option('--cell <x,y>')
     .option('--run <text>', 'type text and Enter once the agent has started; starts the main agent unless --agent or --command says otherwise; exits 2 when it could not be sent')
-    .option('--agent-profile <name>', 'a role from the fleet\'s agent-profiles folder, e.g. reviewer')
     .option('--leader', 'let this robot start, archive and delete its own workers. Only the user or a leader with permission can start a leader')
     .option('--report', `with --run, ${REPORT_HELP}`)
     .addHelpText('after', `
@@ -93,10 +92,10 @@ Keep --after fixed when paging a range. Full includes recorded commands and resu
     .addOption(new Option('--agree').hideHelp()) // accepted for older scripts, no longer needed
     .action(run('leadership'));
 
-  contextOptions(cmd.command('update <id>').description("change a robot's name, note, island, context, instructions or agent profile")
+  contextOptions(cmd.command('update <id>').description("change a robot's name, note, island, context or Leader role")
     .option('--leader', 'make this robot a leader (user only)').option('--no-leader', 'remove its Leader role (user only)')
     .option('--name <n>').option('--note <n>').option('--note-file <path>', 'read the note from a file, for text a shell would mangle')
-    .option('--island <id>').option('--agent-profile <name>', 'a role from the fleet\'s agent-profiles folder; \'\' clears it'))
+    .option('--island <id>'))
     .action(run('update'));
 
   cmd.command('show <id>').description('print the brief the agent gets').action(run('show'));

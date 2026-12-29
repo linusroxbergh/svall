@@ -43,18 +43,32 @@ describe('leadership', () => {
     expect(fleet.brief(c.id)).not.toContain(personal);
   });
 
-  it('keeps a legacy profile independent of the Leader role', async () => {
+  it('leaves legacy files untouched and out of both robot and leader briefs', async () => {
     const { fleet, paths, p } = setup();
-    fs.mkdirSync(paths.agentProfiles, { recursive: true });
-    const file = path.join(paths.agentProfiles, 'island-leader.md');
+    const folder = path.join(paths.home, 'agent-profiles');
+    fs.mkdirSync(folder, { recursive: true });
+    const file = path.join(folder, 'island-leader.md');
     fs.writeFileSync(file, 'My edited profile');
-    const c = await fleet.createRobot({ ...p, agentProfile: 'island-leader' });
+    const c = await fleet.createRobot(p);
     expect(c.leader).toBeUndefined();
-    expect(fleet.brief(c.id)).toContain('My edited profile');
+    expect(fleet.brief(c.id)).not.toContain('My edited profile');
     fleet.setLeadership({ personal: 'My leader instructions' });
     fleet.updateRobot(c.id, { leader: true });
-    expect(fleet.brief(c.id)).toMatch(/My leader instructions[\s\S]*My edited profile/);
+    expect(fleet.brief(c.id)).toContain('My leader instructions');
+    expect(fleet.brief(c.id)).not.toContain('My edited profile');
     expect(fs.readFileSync(file, 'utf8')).toBe('My edited profile');
+  });
+
+  it('updates an existing worker when its parent becomes a leader without changing the delegation count', async () => {
+    const { fleet, p } = setup();
+    const parent = await fleet.createRobot(p);
+    const worker = await fleet.createRobot({ ...p, startedBy: parent.id });
+    expect(fleet.brief(worker.id)).not.toContain('Skip progress updates');
+    fleet.updateRobot(parent.id, { leader: true });
+    expect(fleet.brief(worker.id)).toContain('Skip progress updates');
+    expect(fleet.robot(worker.id).delegated).toBeUndefined();
+    fleet.updateRobot(parent.id, { leader: false });
+    expect(fleet.brief(worker.id)).not.toContain('Skip progress updates');
   });
 
   it('only allows a leader to delegate leadership, and only with explicit opt-in', async () => {

@@ -27,7 +27,7 @@ vi.mock('../src/links/git.js', async (importOriginal) => {
 afterEach(cleanHomes);
 
 const robot = (id: string, islandId: string, over: Partial<Robot> = {}): Robot => ({
-  id, islandId, cell: { x: 1, y: 1 }, name: id, portrait: 'owl', note: '', instructions: '', cwd: '/tmp', context: [],
+  id, islandId, cell: { x: 1, y: 1 }, name: id, portrait: 'owl', note: '', cwd: '/tmp', context: [],
   shell: { lastOutputAt: 0 }, unread: false, ...over,
 });
 

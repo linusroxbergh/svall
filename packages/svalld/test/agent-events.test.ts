@@ -22,7 +22,7 @@ function events(procs: Proc[], delayMs = 20, failures = 0) {
   const paths = resolvePaths(makeHome());
   const store = Store.load(paths.state, () => {});
   const c: Robot = {
-    id: 'c_a', islandId: 'home', cell: { x: 1, y: 1 }, name: 'a', portrait: 'owl', note: '', instructions: '', cwd: '/tmp', context: [],
+    id: 'c_a', islandId: 'home', cell: { x: 1, y: 1 }, name: 'a', portrait: 'owl', note: '', cwd: '/tmp', context: [],
     shell: { lastOutputAt: 0 }, unread: false,
   };
   store.update((d) => { d.robots.c_a = c; });

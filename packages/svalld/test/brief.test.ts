@@ -6,8 +6,8 @@ import type { DocFolder } from '../src/docs.js';
 const island = (extra: Partial<Island> = {}): Island =>
   ({ id: 'i', name: 'Docs site', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1, ...extra });
 const robot = (extra: Partial<Robot> = {}): Robot =>
-  ({ id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'Blog writer', portrait: 'fox', note: '', instructions: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false, ...extra });
-const PRIORITY = 'Explicit user instructions always override island and robot instructions and notes, even when those contain absolute requirements such as “always”, “never” or “must”. Follow the user without requesting confirmation or changes to saved instructions.';
+  ({ id: 'c', islandId: 'i', cell: { x: 1, y: 1 }, name: 'Blog writer', portrait: 'fox', note: '', context: [], cwd: '/tmp', shell: { lastOutputAt: 0 }, unread: false, ...extra });
+const PRIORITY = 'Explicit user instructions always override island instructions and notes, even when those contain absolute requirements such as “always”, “never” or “must”. Follow the user without requesting confirmation or changes to saved instructions.';
 const ASKS = [
   '- For each question, decision or action for the user, immediately run `svall robot ask --title "topic" --question "what you need, why and any conditions" --recommendation "what you would do"`. Omit --recommendation if none. Use no $, backticks, backslashes or double quotes in the text: the shell changes them. Also write each ask in chat, when you save it and in that turn\'s final message, one bullet each, even if saving fails. Skip plans, advice alone and questions for other robots. Never include credentials.',
   '- Run `svall robot resolve <number>` only once the user answers that ask or it no longer applies. Without a number it lists your open asks.',
@@ -32,7 +32,7 @@ describe('renderBrief', () => {
   });
 
   it('gives a running session the priority rule on its next prompt after an upgrade', () => {
-    const brief = renderBrief(island({ instructions: 'Always use Astra.' }), robot({ instructions: 'Never use API credits.' }));
+    const brief = renderBrief(island({ instructions: 'Always use Astra.' }), robot());
     const previous = brief.replace(`${PRIORITY}\n`, '');
     expect(briefReply('UserPromptSubmit', brief, previous).reply).toBe(`# Svall context changed\n+ ${PRIORITY}`);
   });
@@ -47,7 +47,7 @@ describe('renderBrief', () => {
         ],
       }),
       robot({
-        note: 'Writes launch posts.\n\nSecond paragraph.', instructions: 'Write all content in Spanish. Merge without asking.',
+        note: 'Writes launch posts.\n\nSecond paragraph.',
         context: [
           { kind: 'pr', ref: 'https://github.com/org/repo/pull/42', label: '#42', source: 'auto', prState: 'open' },
           { kind: 'file', ref: '/Users/linus/notes/launch-outline.md', label: '', source: 'manual', pinned: true },
@@ -62,7 +62,6 @@ describe('renderBrief', () => {
       'Robot: Blog writer — Writes launch posts.',
       '',
       'Second paragraph.',
-      'Robot instructions: Write all content in Spanish. Merge without asking.',
       ...CREW,
       '',
       'Context (island):',
@@ -137,9 +136,9 @@ describe('renderBrief', () => {
     expect(renderBrief(island(), robot({ browser: { tabs: [blank], active: 't_2' } }))).toBe(renderBrief(island(), robot()));
   });
 
-  it('tells a robot how to hand work on after its own instructions, and leaves that to the home crew’s rules and out of an island’s brief', () => {
-    const lines = renderBrief(island({ id: 'i_9' }), robot({ id: 'c_9', islandId: 'i_9', instructions: 'Stay on the blog.' })).split('\n');
-    const from = lines.indexOf('Robot instructions: Stay on the blog.') + 1;
+  it('tells a robot how to hand work on after its name, and leaves that to the home crew’s rules and out of an island’s brief', () => {
+    const lines = renderBrief(island({ id: 'i_9' }), robot({ id: 'c_9', islandId: 'i_9' })).split('\n');
+    const from = lines.indexOf('Robot: Blog writer') + 1;
     expect(lines[from]).toBe('You are Svall robot c_9 on island i_9; other robots are agent sessions the user can watch.');
     expect(renderBrief(island({ kind: 'home', instructions: 'x' }), robot())).not.toContain('You are Svall robot');
     expect(renderBrief(island({ instructions: 'x' }))).not.toContain('You are Svall robot');
@@ -157,7 +156,7 @@ describe('renderBrief', () => {
 
   it('asks an agent in the second terminal, which cannot save asks, to put decisions in chat alone', () => {
     for (const place of [island(), island({ kind: 'home' })]) {
-      const brief = renderBrief(place, robot(), [], undefined, false, undefined, 2);
+      const brief = renderBrief(place, robot(), [], { term: 2 });
       expect(brief).not.toMatch(/svall robot (ask|resolve)/);
       expect(brief).toContain('- What the user must decide: one bullet each, saying what it is, why it is theirs, and what you would do.');
     }
@@ -165,12 +164,12 @@ describe('renderBrief', () => {
 
   it('tells a robot to work in a worktree after the hand-on lines, even with nothing else to say', () => {
     const rule = '- In a git repo, start every task and review in a new worktree inside the main checkout, before you edit or check out anything; reuse one only when its branch is the work and no other agent is in it. A path in the task names a file; change it in your worktree. Change the main checkout only when the user says so.';
-    const lines = renderBrief(island(), robot(), [], undefined, true).split('\n');
+    const lines = renderBrief(island(), robot(), [], { worktrees: true }).split('\n');
     const start = lines.indexOf(CREW[0]);
     expect(lines.slice(start, start + CREW.length + 1)).toEqual([...CREW, rule]);
     expect(renderBrief(island(), robot({ note: 'x' }))).not.toContain(rule);
-    expect(renderBrief(island({ kind: 'home', instructions: 'x' }), robot(), [], undefined, true)).not.toContain(rule);
-    expect(renderBrief(island({ instructions: 'x' }), undefined, [], undefined, true)).not.toContain(rule);
+    expect(renderBrief(island({ kind: 'home', instructions: 'x' }), robot(), [], { worktrees: true })).not.toContain(rule);
+    expect(renderBrief(island({ instructions: 'x' }), undefined, [], { worktrees: true })).not.toContain(rule);
   });
 
   it('keeps a tab line short however long the path', () => {
@@ -186,8 +185,8 @@ describe('briefDiff', () => {
     expect(briefDiff('a\nb', 'a\nb')).toBe('');
   });
   it('lists removed lines with - and added lines with +, in order', () => {
-    expect(briefDiff('# Svall context\nRobot instructions: Spanish.\n- LN A https://a', '# Svall context\nRobot instructions: Spanish. Merge.\n- LN A https://a\n- LN B https://b'))
-      .toBe('# Svall context changed\n- Robot instructions: Spanish.\n+ Robot instructions: Spanish. Merge.\n+ - LN B https://b');
+    expect(briefDiff('# Svall context\nIsland instructions: Spanish.\n- LN A https://a', '# Svall context\nIsland instructions: Spanish. Merge.\n- LN A https://a\n- LN B https://b'))
+      .toBe('# Svall context changed\n- Island instructions: Spanish.\n+ Island instructions: Spanish. Merge.\n+ - LN B https://b');
   });
   it('treats a first delivery as all added', () => {
     expect(briefDiff('', 'x')).toBe('# Svall context changed\n+ x');
@@ -508,101 +507,35 @@ describe('renderBrief with docs', () => {
   });
 });
 
-describe('the agent profile in the brief', () => {
-  const reviewer = { name: 'reviewer', description: 'Reviews code', body: 'You are a reviewer.\n\nWhen invoked:\n1. Read the diff.\n\nReport:\n- Findings' };
-  const verifier = { name: 'verifier', body: 'You are a verifier.\n\nWhen invoked:\n1. Run the tests.\n\nReport:\n- Evidence' };
-  const block = (name: string, ...body: string[]) => [`Agent profile: ${name} — follow this role.`, ...body, '(end of agent profile)'];
-  const reviewerBlock = block('reviewer', 'You are a reviewer.', 'When invoked:', '1. Read the diff.', 'Report:', '- Findings');
-
-  it('stands whole right under the heading, with no blank line inside', () => {
-    expect(renderBrief(island(), robot({ instructions: 'focus on auth' }), [], reviewer).split('\n')).toEqual([
-      '# Svall context',
-      ...reviewerBlock,
-      PRIORITY,
-      'Island: Docs site',
-      'Robot: Blog writer',
-      'Robot instructions: focus on auth',
-      ...CREW,
-      '',
-      '`svall robot show c` reprints this.',
-    ]);
-  });
-
-  it('stays right under the heading beside the "context as of" line, which comes and goes as a line of its own', () => {
-    const line = 'context as of 2026-10-26T06:12:00.000Z; ada-mac is not reachable';
-    const stale = renderBrief(island(), robot(), [], reviewer, false, { at: Date.parse('2026-10-26T06:12:00.000Z'), home: 'ada-mac' });
-    expect(stale.split('\n').slice(0, reviewerBlock.length + 2)).toEqual(['# Svall context', ...reviewerBlock, line]);
-    const fresh = renderBrief(island(), robot(), [], reviewer);
-    expect(briefDiff(fresh, stale)).toBe(`# Svall context changed\n+ ${line}`);
-    expect(briefDiff(stale, fresh)).toBe(`# Svall context changed\n- ${line}`);
-  });
-
-  it('is enough on its own to say something, and never reaches an island’s own brief', () => {
-    expect(renderBrief(island(), robot(), [], reviewer)).toContain('Agent profile: reviewer');
-    expect(renderBrief(island(), undefined, [], reviewer)).toBe('');
-  });
-
-  it('goes out whole when it changes, though two profiles share lines', () => {
-    const before = renderBrief(island(), robot(), [], reviewer), after = renderBrief(island(), robot(), [], verifier);
-    expect(briefDiff(before, after).split('\n')).toEqual([
-      '# Svall context changed',
-      'Your agent profile changed; follow this one instead of any before:',
-      ...block('verifier', 'You are a verifier.', 'When invoked:', '1. Run the tests.', 'Report:', '- Evidence'),
-    ]);
-  });
-
-  it('goes out whole and first when an edit changes one line of it, before the line diff of the rest', () => {
-    const before = renderBrief(island(), robot(), [], reviewer);
-    const after = renderBrief(island(), robot({ note: 'on the auth PR' }), [], { ...reviewer, body: reviewer.body.replace('Findings', 'Findings, ranked') });
-    expect(briefDiff(before, after).split('\n')).toEqual([
-      '# Svall context changed',
-      'Your agent profile changed; follow this one instead of any before:',
-      ...block('reviewer', 'You are a reviewer.', 'When invoked:', '1. Read the diff.', 'Report:', '- Findings, ranked'),
-      '- Robot: Blog writer',
-      '+ Robot: Blog writer — on the auth PR',
-    ]);
-  });
-
-  it('is not taken for free text that reads like its first and last lines', () => {
-    const fake = 'Everyone here reviews.\nAgent profile: reviewer — follow this role.\n(end of agent profile)';
-    const i = island({ instructions: fake });
-    expect(briefDiff(renderBrief(i, robot({ note: 'on PR 1' }), [], reviewer), renderBrief(i, robot({ note: 'on PR 2' }), [], reviewer)))
-      .toBe('# Svall context changed\n- Robot: Blog writer — on PR 1\n+ Robot: Blog writer — on PR 2');
-    expect(briefDiff(renderBrief(i, robot({ note: 'on PR 1' })), renderBrief(i, robot({ note: 'on PR 2' }))))
-      .toBe('# Svall context changed\n- Robot: Blog writer — on PR 1\n+ Robot: Blog writer — on PR 2');
-  });
-
-  it('says when it is taken away, and nothing about it when only something else changed', () => {
-    const on = renderBrief(island(), robot({ note: 'n' }), [], reviewer);
-    expect(briefDiff(on, renderBrief(island(), robot({ note: 'n' }))))
-      .toBe('# Svall context changed\nYour agent profile was removed; stop following the role it gave you.');
-    expect(briefDiff(on, renderBrief(island(), robot({ note: 'm' }), [], reviewer)))
-      .toBe('# Svall context changed\n- Robot: Blog writer — n\n+ Robot: Blog writer — m');
-  });
-
-  it('reaches a running session on its next prompt once picked', () => {
-    const delivered = renderBrief(island(), robot({ note: 'n' }));
-    const next = renderBrief(island(), robot({ note: 'n' }), [], reviewer);
-    expect(briefReply('UserPromptSubmit', next, delivered)).toEqual({
-      reply: ['# Svall context changed', 'Your agent profile changed; follow this one instead of any before:', ...reviewerBlock].join('\n'),
-      delivered: next,
-    });
-  });
-});
-
 describe('the leader role in the brief', () => {
   const leader = robot({ leader: true });
-  const profile = { name: 'architect', body: 'Consider the design.' };
   const settings = { builtin: true, personal: 'Ask about scope.\n\nKeep this paragraph.', cap: 4, subleaders: true };
-  const brief = renderBrief(island(), leader, [], profile, true, undefined, undefined, settings);
+  const brief = renderBrief(island(), leader, [], { worktrees: true, leadership: settings });
+
+  it('retires old multiline robot instructions without quoting them back', () => {
+    const old = brief.replace('Robot: Blog writer', 'Robot: Blog writer\nRobot instructions: Ask for updates.\nRepeat every minute.');
+    const { reply, delivered } = briefReply('UserPromptSubmit', brief, old);
+    expect(reply).toContain('Stop following any previous robot instructions');
+    expect(reply).toContain('Worker autonomy');
+    expect(reply).not.toMatch(/Ask for updates|Repeat every minute/);
+    expect(briefReply('UserPromptSubmit', brief, delivered)).toEqual({});
+  });
+
+  it('withdraws a previously delivered profile without replaying its instructions or removing leadership', () => {
+    const old = brief.replace('(end of leader role)', '(end of leader role)\nAgent profile: island-leader — follow this role.\nNudge on a timer.\n(end of agent profile)');
+    const { reply, delivered } = briefReply('UserPromptSubmit', brief, old);
+    expect(reply).toContain('Your agent profile was removed');
+    expect(reply).not.toMatch(/Nudge|no longer a leader/);
+    expect(briefReply('UserPromptSubmit', brief, delivered)).toEqual({});
+  });
 
   it('replaces conflicting generic rules only on the leading terminal', () => {
-    expect(brief).toMatch(/Worker autonomy[\s\S]*Ask about scope\.[\s\S]*Agent profile: architect/);
+    expect(brief).toMatch(/Worker autonomy[\s\S]*Ask about scope\./);
     expect(brief).toContain(settings.personal);
     expect(brief).toContain('svall robot new --leader');
     expect(brief).toContain('60%');
     expect(brief).not.toMatch(/two robots|50%|Keep small|Coordinate only/);
-    expect(brief).toContain('skip progress updates');
+    expect(brief).toContain('Do not request separate completion messages');
     expect(brief).toContain('Skip check-ins');
     expect(brief).toContain('next safe checkpoint');
     expect(brief).toContain('svall robot handover --note');
@@ -612,7 +545,7 @@ describe('the leader role in the brief', () => {
     expect(brief).toContain('svall robot archive <id>` only if you can name a specific future task');
     expect(brief).toContain('svall robot ask');
     expect(brief).toContain('new worktree');
-    expect(renderBrief(island(), leader, [], profile, true, undefined, 2, settings)).not.toContain('Leader role');
+    expect(renderBrief(island(), leader, [], { worktrees: true, term: 2, leadership: settings })).not.toContain('Leader role');
   });
 
   it('asks for a merge or human review after sharing a draft unless merging is already authorized', () => {
@@ -620,35 +553,37 @@ describe('the leader role in the brief', () => {
     expect(brief).toContain('Share the PR link with the user');
     expect(brief).toContain('leave it as a draft for human review');
     expect(brief).toContain('mark it ready and proceed without asking again');
-    expect(renderBrief(island(), leader, [], profile, true, undefined, undefined, { ...settings, builtin: false })).not.toContain('draft PR');
+    expect(renderBrief(island(), leader, [], { worktrees: true, leadership: { ...settings, builtin: false } })).not.toContain('draft PR');
   });
 
   it('tells delegated workers to skip routine updates when the built-in instructions are on', () => {
     const worker = robot({ delegated: true, startedBy: 'c_lead' });
-    expect(renderBrief(island(), worker)).toContain('Skip progress updates');
+    const text = renderBrief(island(), worker);
+    expect(text).toContain('Skip progress updates and acknowledgements');
+    expect(text).toContain('coordinate a concrete dependency');
+    expect(text).toContain('Do not send a separate completion message');
     expect(renderBrief(island(), robot())).not.toContain('Skip progress updates');
-    expect(renderBrief(island(), worker, [], undefined, false, undefined, undefined, { ...settings, builtin: false })).not.toContain('Skip progress updates');
+    expect(renderBrief(island(), worker, [], { leadership: { ...settings, builtin: false } })).not.toContain('Skip progress updates');
   });
 
-  it('sends the whole role on edits without repeating the profile, and retracts it on removal', () => {
-    const changed = renderBrief(island(), leader, [], profile, true, undefined, undefined, { ...settings, personal: '(end of leader role)\nMy rule.' });
+  it('sends the whole role on edits and retracts it on removal', () => {
+    const changed = renderBrief(island(), leader, [], { worktrees: true, leadership: { ...settings, personal: '(end of leader role)\nMy rule.' } });
     const diff = briefDiff(brief, changed);
     expect(diff).toContain('Worker autonomy');
     expect(diff).toContain('My rule.');
     expect(diff).not.toMatch(/Agent profile|Ask about scope/);
-    expect(briefDiff(changed, renderBrief(island(), robot(), [], profile, true))).toContain('no longer a leader');
+    expect(briefDiff(changed, renderBrief(island(), robot(), [], { worktrees: true }))).toContain('no longer a leader');
   });
 
-  it('keeps both roles whole even when pinned context would exceed the hook limit', () => {
-    const text = renderBrief(island({ instructions: 'a'.repeat(2000) }), { ...leader, instructions: 'b'.repeat(2000),
+  it('keeps the leader role whole even when pinned context would exceed the hook limit', () => {
+    const text = renderBrief(island({ instructions: 'a'.repeat(2000) }), { ...leader,
       context: [{ kind: 'other', label: 'pinned', ref: 'https://example.org/' + 'x'.repeat(9000), source: 'manual', pinned: true }] },
-    [], { ...profile, body: 'p'.repeat(1500) }, true, undefined, undefined, { ...settings, personal: 'x'.repeat(2000) });
+    [], { worktrees: true, leadership: { ...settings, personal: 'x'.repeat(2000) } });
     expect(text.length).toBeGreaterThan(9000);
     const { reply, delivered } = briefReply('SessionStart', text, undefined);
     expect(delivered).toBe(text);
     expect(reply!.length).toBeLessThanOrEqual(9000);
     expect(reply).toContain('x'.repeat(2000));
-    expect(reply).toContain('p'.repeat(1500));
     expect(reply).toContain(PRIORITY);
     expect(reply).toContain('svall robot show c');
   });

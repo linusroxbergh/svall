@@ -8,9 +8,9 @@ import { relocate } from './relocate.js';
 import { realPathOrSelf as realPath } from '../paths.js';
 import type { Place } from './mirror-config.js';
 
-/** Where a machine keeps what the mirror carries; `agentProfiles` is the fleet home's. */
-export type MirrorHomes = { claudeDir: string; codexDir: string; homedir: string; claudeJson: string; opencodeDir: string; agentProfiles?: string };
-export type Homes = Pick<MirrorHomes, 'homedir' | 'claudeDir' | 'claudeJson' | 'codexDir' | 'opencodeDir'>;
+/** Where a machine keeps what the mirror carries. */
+export type MirrorHomes = { claudeDir: string; codexDir: string; homedir: string; claudeJson: string; opencodeDir: string };
+export type Homes = MirrorHomes;
 
 /** The agent config files the mirror merges by key rather than carries whole. */
 export const DOC_NAMES = ['settings.json', '.claude.json', 'config.toml', 'opencode.json', 'opencode.jsonc'] as const;
@@ -53,7 +53,7 @@ export const WorkerFacts = z.object({ state: WorkerState, projects: z.record(z.s
 /** The worker's record, whether it has each project folder of the Mac's, by the Mac's path, what it runs on, and whether it keeps a copy of what a push replaces. */
 export type WorkerFacts = z.infer<typeof WorkerFacts>;
 
-export const ROOTS = { claude: 'claudeDir', codex: 'codexDir', home: 'homedir', profiles: 'agentProfiles', opencode: 'opencodeDir' } as const;
+export const ROOTS = { claude: 'claudeDir', codex: 'codexDir', home: 'homedir', opencode: 'opencodeDir' } as const;
 export type Root = keyof typeof ROOTS;
 // the worker's own: its `svall setup` writes hooks and statusLine, which on the Mac name the app bundle, and the rest hold
 // secrets or run what fetches them

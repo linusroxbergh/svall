@@ -17,7 +17,7 @@ export const ID = 'hm_abcdefghij' as HomeMoveId;
 export const TOKEN = 'b'.repeat(48);
 
 export const robot = (id: string, machine?: MachineId, generation?: number): Robot => ({
-  id, islandId: 'i_a', cell: { x: 0, y: 0 }, name: id, portrait: 'fox', note: `note of ${id}`, instructions: '', cwd: '/x', context: [], shell: { lastOutputAt: 0 }, unread: false,
+  id, islandId: 'i_a', cell: { x: 0, y: 0 }, name: id, portrait: 'fox', note: `note of ${id}`, cwd: '/x', context: [], shell: { lastOutputAt: 0 }, unread: false,
   ...(machine && { machine }), ...(generation !== undefined && { placement: { generation } }),
 } as unknown as Robot);
 

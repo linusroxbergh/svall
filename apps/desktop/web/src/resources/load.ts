@@ -9,7 +9,7 @@ export type ResourcesDeps = { api: Pick<Api, 'call'>; store: AppStore };
 export const listingKey = (f: FleetState): string => [
   ...[...new Set(Object.values(f.robots).map((c) => c.repo?.mainRoot ?? c.cwd))].sort(),
   ...Object.values(f.islands).map((i) => `i:${i.id}:${i.name}`).sort(),
-  ...Object.values(f.robots).map((c) => `c:${c.id}:${c.name}:${c.islandId}:${c.agentProfile ?? ''}:${c.machine ?? ''}`).sort(),
+  ...Object.values(f.robots).map((c) => `c:${c.id}:${c.name}:${c.islandId}:${c.machine ?? ''}`).sort(),
 ].join('\n');
 
 // svalld walks every root for each read, so a store has one read out at a time, and keeps the last for a moment;

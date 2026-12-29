@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { seedAgentProfiles } from '../../src/agent-profiles.js';
 import { answer, dispatch, type Ctx } from '../../src/api/methods.js';
 import { holdsSetup, mirrorPlan, type MirrorPlan } from '../../src/placement/mirror-plan.js';
 import { readState } from '../../src/placement/mirror-state.js';
@@ -23,7 +22,7 @@ const call = async <T = unknown>(ctx: Ctx, method: string, params: object): Prom
 const SVALL_RULES = { allow: ['Bash(svall status:*)', 'Bash(svall robot new:*)'] };
 const MAC_RULES = { allow: ['Bash(git:*)', 'Bash(npm test:*)'], deny: ['Read(./.env)'] };
 
-// a server as `svall setup` and a Claude Code login leave it: no one's setup, only Svall's permission rules, its hooks, the profiles a fleet starts with and Claude Code's theme
+// a server as `svall setup` and a Claude Code login leave it: no one's setup, only Svall's permission rules, its hooks and Claude Code's theme
 function emptyServer() {
   const home = farHome();
   for (const dir of [home.claudeDir, home.codexDir, home.opencodeDir]) fs.rmSync(dir, { recursive: true, force: true });
@@ -31,7 +30,6 @@ function emptyServer() {
   put(home.claudeJson, JSON.stringify({ oauthAccount: { a: 1 } }));
   put(path.join(home.claudeDir, 'settings.json'), JSON.stringify({ hooks: { Stop: [] }, statusLine: { type: 'command', command: '/x' }, permissions: SVALL_RULES, theme: 'dark' }));
   put(path.join(home.codexDir, 'rules/svall.rules'), '# Managed by Svall: robot command permissions\n');
-  seedAgentProfiles(home.agentProfiles!);
   return home;
 }
 type Home = ReturnType<typeof emptyServer>;
@@ -105,8 +103,6 @@ describe('a home with no agent setup yet', () => {
     ['a key in its settings', (h: Home) => editJson(path.join(h.claudeDir, 'settings.json'), (s) => { s.env = { ANTHROPIC_API_KEY: 'sk-1234567890' }; })],
     ['an OpenCode setting', (h: Home) => put(path.join(h.opencodeDir, 'opencode.json'), '{"model":"x"}')],
     ['a deny rule beside Svall\'s', (h: Home) => editJson(path.join(h.claudeDir, 'settings.json'), (s) => { s.permissions.deny = ['Read(./.env)']; })],
-    ['a starter profile a person edited', (h: Home) => put(path.join(h.agentProfiles!, 'reviewer.md'), 'my own reviewer\n')],
-    ['a profile of a person\'s', (h: Home) => put(path.join(h.agentProfiles!, 'mine.md'), 'mine\n')],
     ['a CLAUDE.md over what the mirror carries', (h: Home) => put(path.join(h.claudeDir, 'CLAUDE.md'), 'x'.repeat(5 * 1024 * 1024 + 1))],
     ['a CLAUDE.md linked to nothing', (h: Home) => { fs.symlinkSync(path.join(h.homedir, 'dotfiles/CLAUDE.md'), path.join(h.claudeDir, 'CLAUDE.md')); }],
     ['a settings.json linked to nothing', (h: Home) => { fs.rmSync(path.join(h.claudeDir, 'settings.json')); fs.symlinkSync(path.join(h.homedir, 'dotfiles/settings.json'), path.join(h.claudeDir, 'settings.json')); }],

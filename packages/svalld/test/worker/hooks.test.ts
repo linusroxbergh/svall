@@ -22,7 +22,7 @@ const agentHomes = { claude: '/Users/ada/.claude', codex: '/Users/ada/.codex', o
 const island = (instructions: string): Island => ({ id: 'i_1', name: 'kanban', description: '', instructions, context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1 });
 const agent = (o: Partial<Agent> = {}): Agent => ({ kind: 'claude', sessionId: SID, status: 'idle', lastActivityAt: 1, ...o });
 const robot = (o: Partial<Robot> = {}): Robot => ({
-  id: 'c_w', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'w', note: '', portrait: 'owl', instructions: '', cwd: '/srv/kanban', context: [],
+  id: 'c_w', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'w', note: '', portrait: 'owl', cwd: '/srv/kanban', context: [],
   shell: { lastOutputAt: 0 }, unread: false, machine: W, placement: { generation: 1 }, ...o,
 });
 // the fleet as the home holds it: its own copy of c_w's agent carries the brief the home last saw

@@ -35,7 +35,7 @@ function world(answers: (call: Call) => string | Promise<string>, brief: (island
     fs.writeFileSync(transcriptPath, [line('working on https://docs.example/plan'), line('x'.repeat(bytes))].join('\n') + '\n');
     store.update((d) => {
       d.robots[id] = {
-        id, islandId: 'i1', cell: { x: 0, y: 0 }, name: 'golden heron', portrait: 'fox', note: '', instructions: '', cwd: '/repo', context: [],
+        id, islandId: 'i1', cell: { x: 0, y: 0 }, name: 'golden heron', portrait: 'fox', note: '', cwd: '/repo', context: [],
         tmux: { windowId: `@${id}`, paneId: `%${id}` }, shell: { lastOutputAt: 0 }, unread: false,
         agent: { kind: 'claude', sessionId: 's', transcriptPath, status, lastActivityAt: now - quietMs },
         ...rest,

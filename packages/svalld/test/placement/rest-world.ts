@@ -17,7 +17,7 @@ export const win = (n: number) => ({ windowId: `@${n}`, paneId: `%${n}` });
 export const agent = (kind: Agent['kind'], status: Agent['status'], sessionId = SID, prompt?: string): Agent =>
   ({ kind, sessionId, transcriptPath: `/t/${sessionId}.jsonl`, status, lastActivityAt: 0, ...(prompt && { prompt }) });
 export const robot = (id: string, over: Partial<Robot> = {}): Robot => ({
-  id, islandId: 'i_1', cell: { x: 0, y: 1 }, name: id.slice(2), portrait: 'fox', note: '', instructions: '', cwd: `/work/${id}`, context: [],
+  id, islandId: 'i_1', cell: { x: 0, y: 1 }, name: id.slice(2), portrait: 'fox', note: '', cwd: `/work/${id}`, context: [],
   shell: { lastOutputAt: 0 }, unread: false, ...over,
 });
 

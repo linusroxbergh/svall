@@ -11,7 +11,7 @@ const A = '3f2b8c1e-6a4d-4e7b-9c21-5d8f0a1b2c3d';
 const B = '019eefb3-8d5c-7b00-ad02-80c4930f7426';
 const agent = (sessionId: string, o: Partial<Agent> = {}): Agent => ({ kind: 'claude', sessionId, status: 'idle', lastActivityAt: 0, ...o });
 const robot = (o: Partial<Robot> = {}): Robot => ({
-  id: 'c_a', islandId: 'i_x', cell: { x: 1, y: 1 }, name: 'a', portrait: 'owl', note: '', instructions: '', cwd: '/r/wt', context: [],
+  id: 'c_a', islandId: 'i_x', cell: { x: 1, y: 1 }, name: 'a', portrait: 'owl', note: '', cwd: '/r/wt', context: [],
   shell: { lastOutputAt: 0 }, unread: false, repo: { root: '/r/wt', mainRoot: '/r', branch: 'b', isWorktree: true }, ...o,
 });
 

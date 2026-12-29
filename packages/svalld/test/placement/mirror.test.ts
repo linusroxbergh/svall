@@ -34,7 +34,6 @@ describe('the agent configuration mirror', () => {
     await w.home.links.pushMirror(W);
     expect(read(path.join(worker.claudeDir, 'skills/review/SKILL.md'))).toBe('review it\n');
     expect(read(path.join(worker.homedir, '.agents/skills/lint/SKILL.md'))).toBe('lint\n');
-    expect(read(path.join(worker.agentProfiles, 'reviewer.md'))).toBe('a reviewer\n');
     expect(read(path.join(worker.claudeDir, 'CLAUDE.md'))).toBe('# this worker\n');
     expect(json(path.join(worker.claudeDir, 'settings.json'))).toMatchObject({ model: 'sonnet', theme: 'dark', hooks: FAR_HOOKS, env: { HTTPS_PROXY: 'http://proxy:3128' } });
     // each blob's folder under the worker's cache goes once applied, the one the link's own push sent too

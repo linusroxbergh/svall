@@ -13,7 +13,7 @@ export const islandModel = (i: { id: string; name: string; seed: number }, at: C
   ({ id: i.id, name: i.name, description: '', instructions: '', context: [], position: at, size, seed: i.seed });
 
 export const robot = (m: Member, islandId: string, cell: Cell = { x: 0, y: 0 }): Robot => ({
-  id: m.id, islandId, cell, name: m.name, note: '', portrait: 'fox', figure: m.figure, instructions: '', cwd: '~',
+  id: m.id, islandId, cell, name: m.name, note: '', portrait: 'fox', figure: m.figure, cwd: '~',
   context: m.links, shell: { lastOutputAt: 0 }, unread: m.status === 'done',
   agent: {
     kind: 'claude', sessionId: '', status: m.status, contextPct: m.ctx, lastActivityAt: 0,

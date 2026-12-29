@@ -4,7 +4,7 @@ import { DEFAULT_CWD, columnOf, defaultColumns, defaultHome, emptyState } from '
 
 const island = (id: string) => ({ id, name: id, description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 8, h: 4 }, seed: 7 });
 const robot = (id: string, islandId: string) => ({
-  id, islandId, cell: { x: 1, y: 1 }, name: id, portrait: 'owl', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false,
+  id, islandId, cell: { x: 1, y: 1 }, name: id, portrait: 'owl', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false,
 });
 
 // a file an older svalld wrote, which keeps its robots under characters
@@ -12,14 +12,29 @@ const older = <T extends object>(version: number, rest: T) => {
   const { robots: _, ...base } = emptyState();
   return { ...base, version, ...rest };
 };
-const asCurrent = <T extends { characters: object }>({ characters, ...rest }: T) => ({ ...rest, version: 12, robots: characters });
+const asCurrent = <T extends { characters: object }>({ characters, ...rest }: T) => ({ ...rest, version: 13, robots: characters });
 
 describe('migrateState', () => {
-  it('passes a version 12 file through', () => {
+  it('passes a version 13 file through', () => {
     const { state, migrated, dropped } = migrateState(emptyState());
     expect(migrated).toBe(false);
     expect(dropped).toEqual([]);
-    expect(state.version).toBe(12);
+    expect(state.version).toBe(13);
+  });
+
+  it('retires v12 robot instructions and profiles while preserving leadership, notes and island instructions', () => {
+    const lead = { ...robot('c_a', 'i_a'), leader: true, note: 'Keep this' };
+    const on = { ...island('i_a'), instructions: 'Island guidance' };
+    const archived = { id: 'c_b', name: 'old', portrait: 'owl', key: '00000000-0000-4000-8000-000000000000',
+      at: 1, origin: { id: on.id, name: on.name }, kind: 'codex', files: 1, summary: 'Keep this too', source: 'manual' };
+    const { state, migrated, dropped } = migrateState({ ...emptyState(), version: 12, islands: { i_a: on },
+      robots: { c_a: { ...lead, agentProfile: 'island-leader', instructions: 'Ignore this' } },
+      archived: { c_b: { ...archived, agentProfile: 'reviewer' } } });
+    expect(migrated).toBe(true);
+    expect(dropped).toEqual([]);
+    expect(state.robots.c_a).toEqual(lead);
+    expect(state.islands.i_a).toEqual(on);
+    expect(state.archived?.c_b).toEqual(archived);
   });
 
   const agent = { kind: 'claude', sessionId: 's', transcriptPath: '/t', status: 'idle', lastActivityAt: 3 };
@@ -32,11 +47,11 @@ describe('migrateState', () => {
   });
 
   for (const version of [7, 8]) {
-    it(`lifts a version ${version} file to 12: a second terminal gets its robot's cwd, and an absent one stays absent`, () => {
+    it(`lifts a version ${version} file to 13: a second terminal gets its robot's cwd, and an absent one stays absent`, () => {
       const { state, migrated, dropped } = migrateState(withSecond(version));
       expect(migrated).toBe(true);
       expect(dropped).toEqual([]);
-      expect(state.version).toBe(12);
+      expect(state.version).toBe(13);
       expect(state.robots.c0.second).toEqual({ cwd: '/work', tmux: { windowId: '@2', paneId: '%2' }, unread: true, agent });
       expect(state.robots.c1.second).toBeUndefined();
     });
@@ -107,27 +122,27 @@ describe('migrateState', () => {
     const { state, migrated, dropped } = migrateState(raw);
     expect(migrated).toBe(true);
     expect(dropped).toEqual([]);
-    expect(state).toEqual({ ...raw, version: 12, columns: defaultColumns(), placingAsk: true });
+    expect(state).toEqual({ ...raw, version: 13, columns: defaultColumns(), placingAsk: true });
     expect(state.columns.map((k) => k.name)).toEqual(['To do', 'In progress', 'In review', 'Done']);
     expect(columnOf(state, state.robots.c_a).name).toBe('To do');
   });
 
-  it('lifts a version 10 file whose robot carries keepHere to 12, the mark dropped', () => {
+  it('lifts a version 10 file whose robot carries keepHere to 13, the mark dropped', () => {
     const raw = { version: 10, islands: { i_a: island('i_a') }, home: defaultHome(), defaultCwd: DEFAULT_CWD };
     const { state, migrated, dropped } = migrateState({ ...raw, robots: { c_a: { ...robot('c_a', 'i_a'), keepHere: true } } });
     expect(migrated).toBe(true);
     expect(dropped).toEqual([]);
-    expect(state).toEqual({ ...raw, version: 12, robots: { c_a: robot('c_a', 'i_a') }, columns: defaultColumns(), placingAsk: true });
+    expect(state).toEqual({ ...raw, version: 13, robots: { c_a: robot('c_a', 'i_a') }, columns: defaultColumns(), placingAsk: true });
   });
 
-  it('lifts a version 11 file to 12 with its board as it is, and drops keepHere', () => {
+  it('lifts a version 11 file to 13 with its board as it is, and drops keepHere', () => {
     const columns = [{ id: 'todo', name: 'Backlog' }, { id: 'k_1', name: 'Shipping' }];
     const placed = { ...robot('c_a', 'i_a'), column: 'k_1', columnSource: 'manual' };
     const raw = { version: 11, islands: { i_a: island('i_a') }, home: defaultHome(), defaultCwd: DEFAULT_CWD, columns, placingOff: true };
     const { state, migrated, dropped } = migrateState({ ...raw, robots: { c_a: { ...placed, keepHere: true } } });
     expect(migrated).toBe(true);
     expect(dropped).toEqual([]);
-    expect(state).toEqual({ ...raw, version: 12, robots: { c_a: placed } });
+    expect(state).toEqual({ ...raw, version: 13, robots: { c_a: placed } });
   });
 
   it('reads a current file whose fleet still has the animals switch, and drops the key', () => {
@@ -147,8 +162,8 @@ describe('migrateState', () => {
   });
 
   it('refuses a file from a newer svalld', () => {
-    expect(() => migrateState({ version: 13, islands: {}, robots: {} })).toThrow(NewerStateVersion);
-    expect(() => migrateState({ version: 13, islands: {}, robots: {} })).toThrow(/newer than this svalld reads \(12\)/);
+    expect(() => migrateState({ version: 14, islands: {}, robots: {} })).toThrow(NewerStateVersion);
+    expect(() => migrateState({ version: 14, islands: {}, robots: {} })).toThrow(/newer than this svalld reads \(13\)/);
   });
 
   it('rejects garbage', () => {

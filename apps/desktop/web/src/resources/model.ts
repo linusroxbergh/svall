@@ -12,9 +12,8 @@ export type What = Kind | 'all';
 // colour is a CSS custom property; card marks what comes off the card
 const KINDS: { kind: Kind; label: string; colour: string; card?: true }[] = [
   { kind: 'docs', label: 'Docs', colour: '--pt-earth' },
-  { kind: 'agentProfiles', label: 'Agent profiles', colour: '--sand' },
   { kind: 'note', label: 'Note', colour: '--pt-slate', card: true },
-  { kind: 'agentInstructions', label: 'Agent instructions', colour: '--sand', card: true },
+  { kind: 'agentInstructions', label: 'Island instructions', colour: '--sand', card: true },
   { kind: 'links', label: 'Links', colour: '--pt-sky', card: true },
   { kind: 'instructions', label: 'Instructions', colour: '--sand' },
   { kind: 'skills', label: 'Skills', colour: '--pt-sun' },
@@ -30,14 +29,14 @@ const KINDS: { kind: Kind; label: string; colour: string; card?: true }[] = [
 export const kindOf = (kind: Kind) => KINDS.find((k) => k.kind === kind)!;
 
 /** Which field of an island or a robot a row stands for, or which of its links. */
-export type FieldRef = { tier: 'island' | 'robot'; id: string; field: 'note' | 'instructions' };
+export type FieldRef = { tier: 'robot'; id: string; field: 'note' } | { tier: 'island'; id: string; field: 'note' | 'instructions' };
 export type CardRef = FieldRef | { link: ContextItem; robotId?: string };
 export const isField = (r: CardRef): r is FieldRef => 'field' in r;
 type Entity = FleetState['islands'][string] | FleetState['robots'][string];
 export const entityOf = (s: { fleet: FleetState }, r: FieldRef): Entity | undefined =>
   (r.tier === 'robot' ? s.fleet.robots : s.fleet.islands)[r.id];
 export const fieldValue = (e: Entity, field: FieldRef['field']): string =>
-  (field === 'instructions' ? e.instructions : 'note' in e ? e.note : e.description);
+  ('note' in e ? e.note : field === 'instructions' ? e.instructions : e.description);
 // the field's own name on the card; an island's note is its description, as the side card calls it
 export const fieldLabel = (r: FieldRef): string => (r.field === 'instructions' ? 'Instructions' : r.tier === 'island' ? 'Description' : 'Note');
 export const kindLabel = (kind: Kind, tier: ResourceSource['tier'] | undefined): string =>
@@ -80,13 +79,13 @@ export function withCard(s: ResourceSource, f: FleetState): Source {
   const id = e.id;
   const robotId = s.robotIds[0];
   // a row id names the entity it came off, so the row chosen on one island does not stand chosen on the next
-  const field = (which: 'note' | 'instructions'): Group => {
-    const ref: FieldRef = { tier, id, field: which };
+  const field = (ref: FieldRef): Group => {
+    const which = ref.field;
     return { kind: which === 'note' ? 'note' : 'agentInstructions', items: [{ id: `card:${id}:${which}`, name: fieldLabel(ref), detail: preview(fieldValue(e, which)), card: ref }] };
   };
   const card: Group[] = [
-    field('note'),
-    field('instructions'),
+    field({ tier, id, field: 'note' }),
+    ...(tier === 'island' ? [field({ tier, id, field: 'instructions' })] : []),
     { kind: 'links', items: e.context.map((l, n) => ({ id: `card:${id}:link:${n}`, name: linkText(l), detail: l.ref, card: { link: l, robotId } })) },
   ];
   // the list reads in the What column's order because visible() walks KINDS, so these only have to be here
@@ -112,7 +111,6 @@ export const sourceOfRoot = (sources: ResourceSource[], root: string | undefined
   root === undefined ? undefined : sources.find((s) => s.root === root && farRootOf(s.rootId)?.machine === machine);
 
 
-// the ladder, broad to narrow, then the agent profiles, which stand on no rung as none is read until picked;
 // one is the label of a single source of the tier
 const TIERS: { tier: Tier; label: string; one: string; glyph: string; colour: string }[] = [
   { tier: 'global', label: 'Global', one: 'Global', glyph: '◎', colour: '--ink-cool' },
@@ -120,7 +118,6 @@ const TIERS: { tier: Tier; label: string; one: string; glyph: string; colour: st
   { tier: 'repo', label: 'Repos', one: 'Repo', glyph: '▣', colour: '--pt-sky' },
   { tier: 'island', label: 'Islands', one: 'Island', glyph: '▲', colour: '--pt-moss' },
   { tier: 'robot', label: 'Robots', one: 'Robot', glyph: '●', colour: '--pt-sun' },
-  { tier: 'profiles', label: 'Profiles', one: 'Profiles', glyph: '◇', colour: '--sand' },
 ];
 
 export const tierOf = (tier: Tier) => TIERS.find((t) => t.tier === tier)!;
@@ -130,7 +127,6 @@ const plural = (n: number, one: string): string => (n === 0 ? `no ${one}s` : n =
 /** The second line of a source's row: what tells it from another of the same name; `me` is this window's machine. */
 export function qualifierOf(s: ResourceSource, f: FleetState, me?: string): string {
   if (s.tier === 'fleet') return 'this window only';
-  if (s.tier === 'profiles') return 'read only by a robot given one';
   if (s.tier === 'island') return plural(s.robotIds.length, 'robot');
   if (s.tier === 'robot') { const c = f.robots[s.robotIds[0]]; return c?.repo?.branch ?? shortPath(c?.cwd ?? s.root); }
   if (s.tier === 'repo' && s.docs === s.rootId) return 'no robots here';
@@ -167,9 +163,9 @@ export function kindRows(s: Source | undefined): { what: What; label: string; co
   return [row('all', 'All'), ...KINDS.filter((k) => offers(s?.tier, k.kind)).map((k) => row(k.kind, kindLabel(k.kind, s?.tier), k.colour))];
 }
 
-/** Whether a tier is offered a kind at all: only an island and a robot have a card, and the agent profiles hold only themselves. */
+/** Whether a tier is offered a kind at all: only an island and a robot have a card, and only islands have instructions. */
 export const offers = (tier: Tier | undefined, kind: Kind): boolean =>
-  (kind === 'agentProfiles') === (tier === 'profiles') && (!kindOf(kind).card || tier === 'island' || tier === 'robot');
+  !kindOf(kind).card || tier === 'island' || (tier === 'robot' && kind !== 'agentInstructions');
 
 /** Whether a row's content rides in the prompt or is read when wanted; configuration is neither. */
 export const badgeOf = (kind: Kind, item: Pick<Item, 'name'>, tier?: Tier): 'attached' | 'lookup' | undefined =>
@@ -211,12 +207,9 @@ export function docSlug(typed: string): string | undefined {
   return slug || undefined;
 }
 
-/** A .md directly in a folder that takes docs or agent profiles; every other file the shelf opens keeps the plain editor. */
+/** A .md directly in a folder that takes docs; every other file the shelf opens keeps the plain editor. */
 export const isDoc = (sources: ResourceSource[], rootId: string, path: string): boolean =>
-  path.endsWith('.md') && !path.includes('/') && sources.some((s) => s.docs === rootId || s.agentProfiles === rootId);
-
-/** Whether a folder is the agent profiles', whose files are written and named like docs. */
-export const isAgentProfiles = (sources: ResourceSource[], rootId: string): boolean => sources.some((s) => s.agentProfiles === rootId);
+  path.endsWith('.md') && !path.includes('/') && sources.some((s) => s.docs === rootId);
 
 export function docsOf(sources: ResourceSource[], tier: 'island' | 'robot', id: string): { source?: ResourceSource; items: ResourceItem[] } {
   const source = sources.find((s) => s.tier === tier && (tier === 'island' ? s.islandIds[0] : s.robotIds[0]) === id);

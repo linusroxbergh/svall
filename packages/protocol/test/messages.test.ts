@@ -70,7 +70,7 @@ describe('messages', () => {
     }
     expect(methods['island.update'].params.parse({ id: 'i', size: { w: MAX_SIDE, h: MAX_SIDE } }).size).toEqual({ w: MAX_SIDE, h: MAX_SIDE });
     const island = { id: 'i', name: 'x', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 1000, h: 1000 }, seed: 1 };
-    expect(FleetState.safeParse({ version: 12, islands: { i: island }, robots: {} }).success).toBe(true);
+    expect(FleetState.safeParse({ version: 13, islands: { i: island }, robots: {} }).success).toBe(true);
   });
   // a worker journals each for its home over a link whose lines stop at 2 MiB
   it('refuses a note over ROBOT_NOTE_MAX and a text typed into a robot over RUN_TEXT_MAX', () => {
@@ -103,10 +103,9 @@ describe('messages', () => {
     const long = 'x'.repeat(INSTRUCTIONS_MAX + 1);
     expect(methods['island.create'].params.safeParse({ name: 'x', instructions: long }).success).toBe(false);
     expect(methods['island.update'].params.safeParse({ id: 'i', instructions: long }).success).toBe(false);
-    expect(methods['robot.update'].params.safeParse({ id: 'c', instructions: long }).success).toBe(false);
-    expect(methods['robot.update'].params.safeParse({ id: 'c', instructions: long.slice(1) }).success).toBe(true);
+    expect(methods['robot.update'].params.parse({ id: 'c', instructions: long, agentProfile: 'old' })).toEqual({ id: 'c' });
     const island = { id: 'i', name: 'x', description: '', instructions: long, context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1 };
-    expect(FleetState.safeParse({ version: 12, islands: { i: island }, robots: {} }).success).toBe(true);
+    expect(FleetState.safeParse({ version: 13, islands: { i: island }, robots: {} }).success).toBe(true);
   });
   // past 2^31-1 ms a timer fires at once, so a wait that long would answer timeout straight away
   it('waits a whole number of milliseconds a timer can hold', () => {
@@ -175,7 +174,7 @@ describe('robot.create run', () => {
   it('accepts run and reports runSent', () => {
     const p = methods['robot.create'].params.parse({ islandId: 'home', cwd: '/tmp', command: 'claude', run: '/svall-organise' });
     expect(p.run).toBe('/svall-organise');
-    const c = { id: 'c_1', islandId: 'home', cell: { x: 1, y: 1 }, name: 'organise', portrait: 'owl', description: '', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false };
+    const c = { id: 'c_1', islandId: 'home', cell: { x: 1, y: 1 }, name: 'organise', portrait: 'owl', description: '', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false };
     expect(methods['robot.create'].result.parse({ ...c, runSent: false }).runSent).toBe(false);
     expect(methods['robot.create'].result.parse(c).runSent).toBeUndefined();
   });
@@ -199,8 +198,8 @@ describe('robot.transcript', () => {
 });
 
 describe('protocol version', () => {
-  it('is 57 so older clients cannot mistake named robot messages for user prompts', () => {
-    expect(PROTOCOL_VERSION).toBe(57);
+  it('is 58 so older clients cannot send retired profile and robot instruction fields', () => {
+    expect(PROTOCOL_VERSION).toBe(58);
   });
 
   it('was 55 without a separate scribe agent choice', () => {
@@ -388,7 +387,7 @@ describe('protocol version', () => {
     expect(methods['robot.star'].params.safeParse({ id: 'c_a' }).success).toBe(true);
     expect(methods['robot.star'].params.safeParse({ id: 'c_a', targetId: 'c_b', after: true }).success).toBe(true);
     expect(methods['robot.unstar'].params.safeParse({ id: 'c_a' }).success).toBe(true);
-    const c = { id: 'c_1', islandId: 'home', cell: { x: 1, y: 1 }, name: 'n', portrait: 'owl', note: '', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false };
+    const c = { id: 'c_1', islandId: 'home', cell: { x: 1, y: 1 }, name: 'n', portrait: 'owl', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false };
     expect(methods['robot.star'].result.parse({ ...c, star: 0 }).star).toBe(0);
   });
 

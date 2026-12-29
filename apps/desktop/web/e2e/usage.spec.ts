@@ -46,8 +46,6 @@ test('the panel takes a hole in the terminal rather than the whole of it', async
   const island = await svall.api.call('island.create', { name: svall.uniq('use') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'a' });
   const { sent, receive } = await svall.nativeShell();
-  // the instructions start folded; this test clicks into their field
-  await page.addInitScript(() => localStorage.setItem('svall.side.sections', JSON.stringify({ 'robot.instructions': {} })));
   await svall.open();
   await page.getByTestId(`kc-${c.id}`).dblclick();
   const mark = async () => (await sent()).length;
@@ -87,7 +85,7 @@ test('the panel takes a hole in the terminal rather than the whole of it', async
   await tab.click();
   await expect(panel).toBeVisible();
   // a field of the side card's that the panel does not reach over
-  const note = page.getByTestId('side-card').getByTestId('side-instructions');
+  const note = page.getByTestId('side-card').getByTestId('side-note');
   const clicked = await mark();
   await note.click();
   await expect(panel).toHaveCount(0);

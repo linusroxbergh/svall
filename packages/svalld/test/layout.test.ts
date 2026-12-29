@@ -46,13 +46,13 @@ describe('cells', () => {
   });
   it('occupiedCells lists the island robots cells', () => {
     const s = withIslands(island('a', 0, 0));
-    s.robots.c = { id: 'c', islandId: 'a', cell: { x: 2, y: 1 }, name: 'c', portrait: 'fox', note: '', instructions: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
+    s.robots.c = { id: 'c', islandId: 'a', cell: { x: 2, y: 1 }, name: 'c', portrait: 'fox', note: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
     expect([...occupiedCells(s, 'a')]).toEqual(['2,1']);
     expect([...occupiedCells(s, 'a', 'c')]).toEqual([]);
   });
   it('blockedCells covers each robot and everything within Chebyshev distance 2', () => {
     const s = withIslands(island('a', 0, 0));
-    s.robots.c = { id: 'c', islandId: 'a', cell: { x: 2, y: 1 }, name: 'c', portrait: 'fox', note: '', instructions: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
+    s.robots.c = { id: 'c', islandId: 'a', cell: { x: 2, y: 1 }, name: 'c', portrait: 'fox', note: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
     const b = blockedCells(s, 'a');
     expect(b.size).toBe(25);                            // a 5x5 block around 2,1
     expect(b.has('0,-1') && b.has('4,3') && b.has('2,1')).toBe(true);
@@ -159,7 +159,7 @@ describe('arrangeFleet', () => {
   const crew = (s: FleetState, islandId: string, n: number): void => {
     for (let i = 0; i < n; i++) {
       const id = `${islandId}c${i}`;
-      s.robots[id] = { id, islandId, cell: { x: 1, y: 1 }, name: id, portrait: 'fox', note: '', instructions: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
+      s.robots[id] = { id, islandId, cell: { x: 1, y: 1 }, name: id, portrait: 'fox', note: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
     }
   };
   const pairs = (s: FleetState): [Island, Island][] => {
@@ -289,7 +289,7 @@ describe('arrangeFleet', () => {
 
   it('gives mission control an empty slot past its crew where the map has room for it, and takes it back where not', () => {
     const st = withIslands(island('a', 0, 0), { ...home(9), size: homeSizeFor(2) });
-    for (const x of [1, 4]) st.robots[`h${x}`] = { id: `h${x}`, islandId: 'home', cell: { x, y: 1 }, name: `h${x}`, portrait: 'fox', note: '', instructions: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
+    for (const x of [1, 4]) st.robots[`h${x}`] = { id: `h${x}`, islandId: 'home', cell: { x, y: 1 }, name: `h${x}`, portrait: 'fox', note: '', cwd: '/', context: [], shell: { lastOutputAt: 0 }, unread: false };
     arrangeFleet(st);
     expect(st.islands.home.size).toEqual(homeSizeFor(2));
     arrangeFleet(st, 4 / 3, 11);

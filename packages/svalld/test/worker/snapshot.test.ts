@@ -12,7 +12,7 @@ const agentHomes = { claude: '/Users/ada/.claude', codex: '/Users/ada/.codex', o
 
 const island = { id: 'i_1', name: 'a', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 6, h: 4 }, seed: 1 };
 const robot = (id: string, o: Partial<Robot> = {}): Robot => ({
-  id, islandId: 'i_1', cell: { x: 0, y: 0 }, name: id, note: '', portrait: 'owl', instructions: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, ...o,
+  id, islandId: 'i_1', cell: { x: 0, y: 0 }, name: id, note: '', portrait: 'owl', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, ...o,
 });
 const fleet = (robots: Robot[], o: Partial<FleetState> = {}): FleetState =>
   ({ ...emptyState(), islands: { i_1: island }, robots: Object.fromEntries(robots.map((r) => [r.id, r])), ...o });
@@ -74,11 +74,11 @@ describe('mergeSnapshot', () => {
     ];
 
     mergeSnapshot(store, snapshot(fleet([
-      placed('r_a', { name: 'theirs', note: 'theirs', noteSource: 'manual', instructions: 'theirs' }), placed('r_b'),
+      placed('r_a', { name: 'theirs', note: 'theirs', noteSource: 'manual', figure: 3 }), placed('r_b'),
     ])), me, undefined, pending);
 
     expect(Object.keys(store.state.robots)).toEqual(['r_a']);
-    expect(store.state.robots.r_a).toMatchObject({ name: 'mine', note: '', instructions: 'theirs' });
+    expect(store.state.robots.r_a).toMatchObject({ name: 'mine', note: '', figure: 3 });
     expect(store.state.robots.r_a).not.toHaveProperty('noteSource');
   });
 

@@ -7,7 +7,7 @@ import { fileLocked } from '../store/ide.js';
 import { bodyStart } from './docEditor.js';
 
 /** A doc's description, the line its agent decides by, written into the frontmatter as it is typed. */
-export function DocHeader({ id, path, focus, profile = false }: { id: string; path: string; focus: boolean; profile?: boolean }) {
+export function DocHeader({ id, path, focus }: { id: string; path: string; focus: boolean }) {
   const [text, setText] = useState(() => getBuffer(id, path)?.state.doc.toString() ?? '');
   useEffect(() => subscribeBuffer(id, path, setText), [id, path]);
   const locked = useApp((s) => fileLocked(s, id, path));
@@ -27,8 +27,8 @@ export function DocHeader({ id, path, focus, profile = false }: { id: string; pa
   };
   return (
     <label className="res-desc">
-      <span>{profile ? 'What is this role for?' : 'When should the agent read this?'}</span>
-      <input ref={input} className="fld" data-testid="resources-doc-description" placeholder={profile ? 'e.g. reviews finished work before it merges' : 'e.g. before touching the billing code'}
+      <span>When should the agent read this?</span>
+      <input ref={input} className="fld" data-testid="resources-doc-description" placeholder="e.g. before touching the billing code"
         readOnly={locked} value={frontmatter(text).description ?? ''} onChange={(e) => set(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); toBody(); } }} />
     </label>

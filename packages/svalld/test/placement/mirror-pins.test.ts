@@ -25,7 +25,7 @@ const OWN = 'sk_live_00001234567890';
 const bare = () => {
   const homedir = makeHome();
   const claudeDir = path.join(homedir, '.claude');
-  return { homedir, claudeDir, codexDir: path.join(homedir, '.codex'), agentProfiles: path.join(homedir, '.svall/agent-profiles'), claudeJson: path.join(homedir, '.claude.json'), opencodeDir: path.join(homedir, '.config/opencode') };
+  return { homedir, claudeDir, codexDir: path.join(homedir, '.codex'), claudeJson: path.join(homedir, '.claude.json'), opencodeDir: path.join(homedir, '.config/opencode') };
 };
 const holding = (dir: string, value: string): string[] => (fs.existsSync(dir) ? filesIn(dir).filter((f) => fs.readFileSync(path.join(dir, f), 'utf8').includes(value)) : []);
 const toml = (m: { codexDir: string }) => parseToml(read(path.join(m.codexDir, 'config.toml'))) as any;

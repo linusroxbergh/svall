@@ -11,6 +11,7 @@ const SHAPES: Record<number, string> = {
   10: '3084ba6befe06ae7',
   11: 'a943d34774de97a2',
   12: 'ab7c7eb00ab6d7c7',
+  13: '2e6d3373539f8d6e',
 };
 
 // a refine is a custom check, read by the source of its function

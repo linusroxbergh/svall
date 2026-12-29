@@ -407,7 +407,7 @@ export const sleepRobot = (d: ActionDeps, id: string): Promise<void> =>
   d.api.call('robot.sleep', { id }).then(() => {}, toast(d));
 
 export const saveEntityField = (d: ActionDeps, r: FieldRef, value: string): Promise<boolean> =>
-  (r.tier === 'robot' ? saveRobot(d, r.id, r.field === 'note' ? { note: value } : { instructions: value })
+  (r.tier === 'robot' ? saveRobot(d, r.id, { note: value })
     : saveIsland(d, r.id, r.field === 'note' ? { description: value } : { instructions: value }));
 
 export const activateBrowserTab = (d: ActionDeps, id: string, tab: string): void => { d.api.fire('browser.activate', { id, tab }); };

@@ -89,13 +89,13 @@ export class Archive {
   }
 
   save(c: Robot, data: Omit<Snapshot, 'robot'>): Archived {
-    const { id, name, islandId, machine, portrait, figure, agentProfile } = c;
+    const { id, name, islandId, machine, portrait, figure } = c;
     const island = this.store.state.islands[islandId];
     if (!island || !c.agent || !c.revive?.command || c.tmux || c.second?.tmux || c.moving)
       throw new Invalid('The robot must be asleep with a resumable conversation.');
     const key = randomUUID();
     const entry: Archived = {
-      id, key, name, portrait, figure, machine, agentProfile, repoRoot: repoRootOf(c), kind: c.agent.kind, files: data.files.length,
+      id, key, name, portrait, figure, machine, repoRoot: repoRootOf(c), kind: c.agent.kind, files: data.files.length,
       origin: { id: island.id, name: island.name }, at: Date.now(),
       summary: c.archiveSummary ?? c.note.slice(0, 1200), source: c.archiveSummary ? 'manual' : 'note',
     };
@@ -194,7 +194,6 @@ export class Archive {
       if (!Object.hasOwn(d.islands, target)) throw new NotFound('Choose a destination island.');
       if (robot.delegated) checkCapacity(d, target, this.starts?.get(target));
       robot.name = uniqueName(Object.values(d.robots).map(r => r.name), robot.name);
-      if (a.agentProfile) robot.agentProfile = a.agentProfile;
       robot.cell = placeOnIsland(d, target, undefined, this.log);
       robot.islandId = target;
       if (a.source === 'manual') robot.archiveSummary = a.summary;

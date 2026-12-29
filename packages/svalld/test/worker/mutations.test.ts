@@ -132,12 +132,12 @@ describe('a worker serving its robots while the home is away', () => {
     expect(await create()).toMatchObject(quota);
   });
 
-  it('robot.update of name, note, context and instructions is served with their base; figure is refused with the one sentence', async () => {
+  it('robot.update of name, note and context is served with their base; figure is refused with the one sentence', async () => {
     const { call, mutations } = setup();
     const context = [{ kind: 'other', ref: 'https://example.com/spec', label: 'spec', source: 'manual' }];
-    const update = { id: 'c_1', name: 'scout', note: 'reviewing', context, instructions: 'be brief' };
-    expect(await call('robot.update', update)).toMatchObject({ result: { name: 'scout', note: 'reviewing', noteSource: 'manual', context, instructions: 'be brief' } });
-    expect(mutations()).toMatchObject([{ method: 'robot.update', params: update, base: { name: 'c_1', note: '', context: [], instructions: '' }, snapshotVersion: 0 }]);
+    const update = { id: 'c_1', name: 'scout', note: 'reviewing', context };
+    expect(await call('robot.update', update)).toMatchObject({ result: { name: 'scout', note: 'reviewing', noteSource: 'manual', context } });
+    expect(mutations()).toMatchObject([{ method: 'robot.update', params: update, base: { name: 'c_1', note: '', context: [] }, snapshotVersion: 0 }]);
     expect(await call('robot.update', { id: 'c_1', figure: 2 })).toMatchObject({ error: { code: 'not_reachable', message: UNREACHABLE } });
     expect(await call('robot.update', { id: 'c_1', note: 'x', islandId: 'i_1' })).toMatchObject({ error: { code: 'not_reachable', message: UNREACHABLE } });
     expect(mutations()).toHaveLength(1);
@@ -321,14 +321,14 @@ describe('a worker serving its robots while the home is away', () => {
     expect(await call('robot.update', { id: 'c_1', note: 'mine here' })).toMatchObject({ result: { note: 'mine here' } });
     expect(await call('robot.close', { id: 'c_2' })).toEqual({ id: 1, result: {} });
     // a change at home sends a snapshot without any of the three
-    w.home.store.update((d) => { d.robots.c_1.instructions = 'from home'; });
-    await until(() => expect(w.worker.store.state.robots.c_1.instructions).toBe('from home'));
+    w.home.store.update((d) => { d.robots.c_1.figure = 3; });
+    await until(() => expect(w.worker.store.state.robots.c_1.figure).toBe(3));
     expect(w.worker.store.state.robots.c_1).toMatchObject({ note: 'mine here', noteSource: 'manual' });
     expect(w.worker.store.state.robots.c_2).toBeUndefined();
     expect(w.worker.store.state.robots[made.id]).toBeDefined();
     release();
     await drained(w);
-    expect(w.home.store.state.robots.c_1).toMatchObject({ note: 'mine here', instructions: 'from home' });
+    expect(w.home.store.state.robots.c_1).toMatchObject({ note: 'mine here', figure: 3 });
     expect(w.home.store.state.robots.c_2).toBeUndefined();
   });
 

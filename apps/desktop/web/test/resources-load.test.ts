@@ -106,7 +106,6 @@ describe('followResources', () => {
     expect(listingKey({ ...f, robots: { ...f.robots, [cid]: { ...c, unread: !c.unread, note: 'changed' } } })).toBe(listingKey(f));
     expect(listingKey({ ...f, robots: { ...f.robots, [cid]: { ...c, name: 'renamed' } } })).not.toBe(listingKey(f));
     expect(listingKey({ ...f, robots: { ...f.robots, [cid]: { ...c, islandId: 'elsewhere' } } })).not.toBe(listingKey(f));
-    expect(listingKey({ ...f, robots: { ...f.robots, [cid]: { ...c, agentProfile: 'reviewer' } } })).not.toBe(listingKey(f));
     // a move that keeps the path
     expect(listingKey({ ...f, robots: { ...f.robots, [cid]: { ...c, machine: '4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a' as MachineId } } })).not.toBe(listingKey(f));
     expect(listingKey({ ...f, islands: { ...f.islands, [iid]: { ...i, name: 'renamed' } } })).not.toBe(listingKey(f));

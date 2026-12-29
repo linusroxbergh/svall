@@ -100,15 +100,15 @@ runIf('API', () => {
     await started;
     const terminals = new TerminalHub(fleet, tmux, store, log);
     const claude = { dir: path.join(home, '.claude'), json: path.join(home, '.claude.json') };
-    const workspace = new Workspace((id) => workspaceRoot(id, store.state, claude, undefined, paths.docs, paths.agentProfiles), log, () => [claude.json], [paths.docs, paths.agentProfiles]);
+    const workspace = new Workspace((id) => workspaceRoot(id, store.state, claude, undefined, paths.docs), log, () => [claude.json], [paths.docs]);
     const api = await startApi({
       host: '127.0.0.1', port: 0, token: o.token ?? 'secret', pass: 'p4ss', store, fleet, fleets: stubFleets, terminals, workspace, usage: stubUsage, load: stubLoad, mobileControl: stubMobile, log,
       push: new PushStore(path.join(home, 'push.json'), () => {}), vapidPublicKey: 'k', phones: new Phones(),
-      claude, docs: paths.docs, agentProfiles: paths.agentProfiles, heartbeatMs, key: () => PHONE_KEY, logins: () => ['me@example.com'],
+      claude, docs: paths.docs, heartbeatMs, key: () => PHONE_KEY, logins: () => ['me@example.com'],
       systemInfo: () => systemInfo({ machineId: machineId(), agents: async () => [] }),
     });
     cleanup.unshift(async () => { await api.close(); workspace.close(); });
-    return { api, store, fleet, terminals, claude, docs: paths.docs, agentProfiles: paths.agentProfiles, config };
+    return { api, store, fleet, terminals, claude, docs: paths.docs, config };
   }
 
   it('rejects a bad token and accepts a good one', async () => {
@@ -118,7 +118,7 @@ runIf('API', () => {
     const good = await TestClient.connect(api.port, 'secret');
     const snap = (await good.call('state.get')) as { id: number; result: { version: number; islands: Record<string, { kind?: string }>; robots: Record<string, unknown>; home: { command: string } } };
     expect(snap.id).toBe(1);
-    expect(snap.result.version).toBe(12);
+    expect(snap.result.version).toBe(13);
     // the shell a new fleet opens with
     expect(Object.keys(snap.result.robots)).toHaveLength(1);
     expect(snap.result.islands.home.kind).toBe('home');
@@ -160,8 +160,8 @@ runIf('API', () => {
     for (let index = 0; index < count; index++) {
       c.ws.send(JSON.stringify({ part: { id: 7, index, count, data: bytes.subarray(index * PART_BYTES, (index + 1) * PART_BYTES).toString('base64') } }));
     }
-    expect(await answered).toMatchObject({ id: 7, result: { version: 12 } });
-    expect(await c.call('state.get')).toMatchObject({ result: { version: 12 } });
+    expect(await answered).toMatchObject({ id: 7, result: { version: 13 } });
+    expect(await c.call('state.get')).toMatchObject({ result: { version: 13 } });
     c.ws.close();
   });
 
@@ -381,23 +381,6 @@ runIf('API', () => {
     expect((await call('fs.read', { id, path: 'memo.md' })).error).toMatchObject({ code: 'not_found' });
     expect((await call('docs.create', { id, path: 'legacy.md', text: 'old app' })).result).toMatchObject({ mtimeMs: expect.any(Number) });
     expect((await call('docs.delete', { id, path: 'legacy.md' })).result).toEqual({});
-    client.ws.close();
-  });
-
-  it('takes the robots on an agent profile along when its file is renamed, and leaves them when the name is taken', async () => {
-    const { api, store, fleet, agentProfiles } = await boot();
-    const client = await TestClient.connect(api.port, 'secret');
-    const call = (method: string, params: unknown) => client.call(method, params) as Promise<{ result?: unknown; error?: { code: string } }>;
-    const island = fleet.createIsland({ name: 'roles' });
-    const a = await fleet.createRobot({ islandId: island.id, cwd: '/tmp', agentProfile: 'reviewer' });
-    const b = await fleet.createRobot({ islandId: island.id, cwd: '/tmp', agentProfile: 'planner' });
-    const id = `r:${agentProfiles}`;
-    expect((await call('docs.rename', { id, path: 'reviewer.md', to: 'planner.md' })).error).toMatchObject({ code: 'exists' });
-    expect(store.state.robots[a.id].agentProfile).toBe('reviewer');
-    expect((await call('docs.rename', { id, path: 'reviewer.md', to: 'critic.md' })).result).toEqual({});
-    expect(store.state.robots[a.id].agentProfile).toBe('critic');
-    expect(store.state.robots[b.id].agentProfile).toBe('planner');
-    expect(fleet.brief(a.id)).toContain('Agent profile: critic — follow this role.');
     client.ws.close();
   });
 

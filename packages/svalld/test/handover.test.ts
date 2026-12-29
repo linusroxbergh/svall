@@ -32,8 +32,8 @@ function fixture(kind: AgentKind = 'codex', args = 'codex --no-daemon -c check_f
   let live: LiveWindow[] = [window(1)];
   const pid = 111111;
   const state: Robot = {
-    id, name: 'Ada', islandId: island.id, startedBy: by, agentProfile: 'test', cell: { x: 1, y: 1 }, portrait: 'fox',
-    cwd: paths.home, note: 'manual', instructions: 'keep', shell: { lastOutputAt: 0 }, context: [], unread: false, tmux: { windowId: '@1', paneId: '%1' },
+    id, name: 'Ada', islandId: island.id, startedBy: by, cell: { x: 1, y: 1 }, portrait: 'fox',
+    cwd: paths.home, note: 'manual', shell: { lastOutputAt: 0 }, context: [], unread: false, tmux: { windowId: '@1', paneId: '%1' },
     agent: { kind, pid, sessionId: from, model: 'chosen', transcriptPath: old, status: 'idle', lastActivityAt: 2, contextPct: 87, brief: 'old brief' },
     asks: { next: 2, open: [{ at: 1, label: 'Publish?', text: 'Publish now?', n: 1 }] },
     report: { to: by, prompt: 'p' }, inbox: [{ from: by, text: 'pending' }], relayed: { n: 5 },
@@ -75,7 +75,7 @@ it('keeps the robot, workspace, asks and messages, starts a different session an
   mutate(r => { r.checkpoint = { kind: 'codex', sessionId: 'earlier', at: 2, file: '/old.md', transcriptPath: '/old.log', note: 'obsolete' }; });
   expect(await fleet.handover({ id, note })).toEqual({ status: 'started', sessionId: next });
   const r = robot();
-  expect(r).toMatchObject({ id, startedBy: by, agentProfile: 'test', instructions: 'keep', note: 'manual', cwd: state.cwd,
+  expect(r).toMatchObject({ id, startedBy: by, note: 'manual', cwd: state.cwd,
     agent: { kind: 'codex', status: 'working', sessionId: next }, report: { to: by, prompt: 'p2' }, asks: state.asks, inbox: state.inbox, relayed: state.relayed });
   expect(r.agent?.contextPct).toBeUndefined();
   expect(r.handover).toBeUndefined();

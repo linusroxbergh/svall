@@ -48,7 +48,7 @@ const holding = (dir: string, value: string): string[] => filesIn(dir).filter((f
 function bare() {
   const homedir = makeHome();
   const claudeDir = path.join(homedir, '.claude');
-  return { homedir, claudeDir, codexDir: path.join(homedir, '.codex'), agentProfiles: path.join(homedir, '.svall/agent-profiles'), claudeJson: path.join(homedir, '.claude.json'), opencodeDir: path.join(homedir, '.config/opencode') };
+  return { homedir, claudeDir, codexDir: path.join(homedir, '.codex'), claudeJson: path.join(homedir, '.claude.json'), opencodeDir: path.join(homedir, '.config/opencode') };
 }
 
 // a home whose setup a Mac takes, and a Mac as a person's is: a large .claude.json, a config.toml, both plugin lists, a
