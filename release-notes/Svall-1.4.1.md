@@ -1,0 +1,6 @@
+- The Leader switch now sits just above Note in the robot side panel.
+- In Archive, right-click a robot and choose Delete, click Delete beside Restore, or press ⌘W. Confirm with Enter or a second ⌘W, or press Esc to cancel.
+- Leaders and workers now skip routine check-ins and rely on automatic reports.
+- Leaders keep workers for pending follow-up, then delete their own finished workers unless they need the conversation for a specific future task.
+- When the context reminder arrives (60% by default), leaders are instructed to continue unfinished work in a fresh session at the next safe checkpoint.
+- If you run robots on another machine, update both machines.
