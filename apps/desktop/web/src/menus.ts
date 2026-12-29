@@ -41,6 +41,9 @@ const deleteEntry = (id: string): MenuEntry => guarded(id, { title: 'Delete', da
 export const robotMenu = (e: Press, id: string, rename?: () => void): void =>
   showMenu(e, [openEntry(id), ...renameEntry(rename).map((r) => guarded(id, r)), starEntry(id), ...archiveEntry(id), deleteEntry(id)]);
 
+export const archiveMenu = (e: Press, remove: () => void): void =>
+  showMenu(e, [{ title: 'Delete', danger: true, run: remove }]);
+
 // the board's adds the columns to move the robot to and a hand move to hand back to the scribe
 export const boardRobotMenu = (e: Press, id: string, rename: () => void): void => {
   const f = app.store.getState().fleet;

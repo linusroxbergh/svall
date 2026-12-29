@@ -1,4 +1,4 @@
-import type { Cell, FeedbackKind, MachineId, MobileStatus, PhoneSession } from '@svall/protocol';
+import type { Cell, FeedbackKind, MachineId, MobileStatus, Params, PhoneSession } from '@svall/protocol';
 import type { StateCreator } from 'zustand/vanilla';
 import type { NotifyPermission, Rect, ShellInfo } from '../bridge.js';
 import type { DropTarget } from '../drop.js';
@@ -24,6 +24,7 @@ export type LinkAsk = { url: string; robotId: string; x: number; y: number; surf
 export type MenuEntry = { title: string; run?: () => void; danger?: boolean; items?: MenuEntry[]; checked?: boolean; note?: string; sep?: boolean; tip?: string };
 // a button's own menu, bare, leaves out the page's Reload
 export type PageMenu = { x: number; y: number; items: MenuEntry[]; bare?: boolean };
+type ArchiveRef = Params<'robot.archiveDelete'>;
 export type MoveAsk = { id: string; to?: MachineId };
 
 export type FeedbackDraft = { kind: FeedbackKind; text: string; tick?: boolean };
@@ -47,6 +48,8 @@ export type UiState = {
   missionPrompt: boolean;
   palette: boolean;
   archiveOpen: boolean;
+  archiveTarget?: ArchiveRef;
+  deletingArchive?: ArchiveRef & { focusAct?: boolean };
   archivingRobot?: string;
   closingRobot?: string;
   // a working robot's sleep waits on the user's answer
@@ -134,6 +137,8 @@ export type UiActions = {
   setMissionPrompt(open: boolean): void;
   setPalette(open: boolean): void;
   toggleArchive(open: boolean): void;
+  setArchiveTarget(target?: ArchiveRef): void;
+  setDeletingArchive(target?: UiState['deletingArchive']): void;
   setArchivingRobot(id?: string): void;
   setClosingRobot(id?: string): void;
   setSleepingRobot(id?: string): void;
@@ -285,6 +290,12 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     setMissionPrompt: (open) => set({ missionPrompt: open }),
     setPalette: (open) => set({ palette: open }),
     toggleArchive: (open) => set({ archiveOpen: open, ...(open && { card: undefined, resourcesOpen: false }) }),
+    setArchiveTarget: (archiveTarget) => set({ archiveTarget }),
+    setDeletingArchive: (deletingArchive) => {
+      // A row may have been restored or re-archived since its context menu opened.
+      if (deletingArchive && get().fleet.archived?.[deletingArchive.id]?.key !== deletingArchive.key) return;
+      set({ deletingArchive });
+    },
     setArchivingRobot: (id) => set({ archivingRobot: id }),
     setClosingRobot: (id) => set({ closingRobot: id }),
     setSleepingRobot: (id) => set({ sleepingRobot: id }),

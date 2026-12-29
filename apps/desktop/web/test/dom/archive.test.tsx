@@ -2,9 +2,10 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { Archived, MachineId } from '@svall/protocol';
-import { bridge, call, freshStore, store } from './harness.js';
+import { bridge, call, freshStore, shell, store } from './harness.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
+const { ContextMenu } = await import('../../src/ContextMenu.js');
 const { Sidebar } = await import('../../src/Sidebar.js');
 const { Archive } = await import('../../src/Archive.js');
 const { ConfirmArchive } = await import('../../src/Confirm.js');
@@ -122,9 +123,7 @@ it('keeps a summary being edited while the list changes around it', async () => 
   await screen.findByText('The early one');
   fireEvent.click(screen.getByText('Edit'));
   fireEvent.change(screen.getByLabelText('Archive summary'), { target: { value: 'Half written' } });
-  const { fleet, setFleet } = store.getState();
-  const newer = { ...fleet.archived!.c_old, id: 'c_new', key: '44444444-4444-4444-8444-444444444444', name: 'Newer', at: 9999 };
-  act(() => setFleet({ ...fleet, archived: { ...fleet.archived, c_new: newer } }));
+  addNewer();
   fireEvent.change(screen.getByLabelText('Search archive'), { target: { value: 'nothing like it' } });
   expect((screen.getByLabelText('Archive summary') as HTMLTextAreaElement).value).toBe('Half written');
 });
@@ -151,12 +150,95 @@ it('drops earlier messages that arrive after the search was cleared', async () =
 
 it('deletes from the archive only once confirmed', async () => {
   open({ machine: '22222222-2222-4222-8222-222222222222' as MachineId });
-  fireEvent.click(await screen.findByTestId('archive-delete'));
+  const button = await screen.findByTestId('archive-delete');
+  expect(button.closest('header')).toBeTruthy();
+  expect(button.dataset.tip).toContain('⌘W');
+  fireEvent.click(button);
   expect(screen.getByTestId('confirm-archive-delete-note').textContent).toContain('permanently');
   expect(document.activeElement?.textContent).toBe('Cancel');
   expect(call).not.toHaveBeenCalledWith('robot.archiveDelete', expect.anything());
   fireEvent.click(screen.getByTestId('confirm-archive-delete-delete'));
   expect(call).toHaveBeenCalledWith('robot.archiveDelete', ref);
+});
+
+function addNewer() {
+  const { fleet, setFleet } = store.getState();
+  const newer = { ...fleet.archived!.c_old, id: 'c_new', key: '44444444-4444-4444-8444-444444444444', name: 'Newer', at: 9999 };
+  act(() => setFleet({ ...fleet, archived: { ...fleet.archived, c_new: newer } }));
+}
+
+it('right-click deletes the clicked archive entry without changing the reader or touching the live robot', async () => {
+  open();
+  render(<ContextMenu />);
+  addNewer();
+  expect(await screen.findByRole('heading', { name: 'Newer' })).toBeTruthy();
+  fireEvent.contextMenu(screen.getByTestId('archive-row-c_old'));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  expect(screen.getByTestId('confirm-archive-delete').textContent).toContain('Booking');
+  expect(document.activeElement).toBe(screen.getByTestId('confirm-archive-delete-delete'));
+  expect(call).not.toHaveBeenCalledWith('robot.archiveDelete', expect.anything());
+  fireEvent.click(screen.getByTestId('confirm-archive-delete-delete'));
+  expect(call).toHaveBeenCalledWith('robot.archiveDelete', ref);
+  expect(call).not.toHaveBeenCalledWith('robot.close', expect.anything());
+  expect(store.getState()).toMatchObject({ archiveOpen: true, selectedId: 'c1' });
+});
+
+it('Close prompts for the highlighted row, Escape cancels, and a second Close confirms', async () => {
+  open();
+  addNewer();
+  const off = installKeyHandlers({ store, api: { call } as never, bridge });
+  const close = () => fireEvent.keyDown(document.body, { key: 'w', metaKey: true });
+  try {
+    fireEvent.keyDown(await screen.findByTestId('archive-row-c_new'), { key: 'ArrowDown' });
+    close();
+    expect(document.activeElement).toBe(screen.getByTestId('confirm-archive-delete-delete'));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByTestId('confirm-archive-delete')).toBeNull();
+    expect(store.getState().archiveOpen).toBe(true);
+    close();
+    expect(call).not.toHaveBeenCalledWith('robot.archiveDelete', expect.anything());
+    close();
+    expect(call).toHaveBeenCalledWith('robot.archiveDelete', ref);
+    expect(call).not.toHaveBeenCalledWith('robot.close', expect.anything());
+    expect(store.getState()).toMatchObject({ archiveOpen: true, selectedId: 'c1' });
+  } finally { off(); }
+});
+
+it('keeps an emptied island filter and never redirects Close to a different island', async () => {
+  open();
+  const { fleet, setFleet } = store.getState();
+  const other = { ...fleet.archived!.c_old, id: 'c_other', key: '77777777-7777-4777-8777-777777777777', origin: { id: 'i_other', name: 'Other' } };
+  act(() => setFleet({ ...fleet, archived: { ...fleet.archived, c_other: other } }));
+  const filter = screen.getByLabelText('Original island') as HTMLSelectElement;
+  fireEvent.change(filter, { target: { value: 'Earlier' } });
+  act(() => setFleet({ ...fleet, archived: { c_other: other } }));
+  expect(await screen.findByText('No matching robots.')).toBeTruthy();
+  expect(filter.value).toBe('Earlier');
+  expect(store.getState().archiveTarget).toBeUndefined();
+  fireEvent.change(filter, { target: { value: '' } });
+  expect(store.getState().archiveTarget?.id).toBe('c_other');
+});
+
+it('respects remapped native Close and discards a stale confirmation when the archive entry changes', async () => {
+  open();
+  await screen.findByText('The early one');
+  const { fleet, setFleet, setSettings } = store.getState();
+  act(() => setSettings({ bindings: { closeRobot: 'cmd+shift+w' } }));
+  const off = installKeyHandlers({ store, api: { call } as never, bridge: { ...bridge, present: true } });
+  const close = () => act(() => shell({ type: 'key', chord: 'cmd+shift+w' }));
+  try {
+    act(() => shell({ type: 'key', chord: 'cmd+w' }));
+    expect(screen.queryByTestId('confirm-archive-delete')).toBeNull();
+    close();
+    expect(screen.getByTestId('confirm-archive-delete')).toBeTruthy();
+    act(() => setFleet({ ...fleet, archived: { c_old: { ...fleet.archived!.c_old, key: '44444444-4444-4444-8444-444444444444' } } }));
+    expect(screen.queryByTestId('confirm-archive-delete')).toBeNull();
+    act(() => setFleet({ ...fleet, archived: {} }));
+    close();
+    close();
+    expect(call).not.toHaveBeenCalledWith('robot.archiveDelete', expect.anything());
+    expect(call).not.toHaveBeenCalledWith('robot.close', expect.anything());
+  } finally { off(); }
 });
 
 it('leaves the archive on Escape and keeps the selection; the restore dialog keeps the focus Escape needs', async () => {
@@ -165,6 +247,8 @@ it('leaves the archive on Escape and keeps the selection; the restore dialog kee
   try {
     fireEvent.click(await screen.findByText('Restore…'));
     const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'w', metaKey: true });
+    expect(screen.queryByTestId('confirm-archive-delete')).toBeNull();
     dialog.focus();
     expect(document.activeElement).toBe(dialog);
     fireEvent.keyDown(dialog, { key: 'Escape' });

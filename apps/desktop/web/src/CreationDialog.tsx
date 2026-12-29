@@ -252,7 +252,7 @@ function NamingDialog({ generation }: { generation: number }) {
           <input type="checkbox" aria-label="Leader" aria-describedby="new-leader-hint" checked={leader} disabled={busy}
             onChange={(e) => setLeader(e.target.checked)} />
           <span><Crown />Leader</span>
-          <span id="new-leader-hint" className="modal-sub">Let this robot start and archive its own workers. Workers can use your agent quota.</span>
+          <span id="new-leader-hint" className="modal-sub">Let this robot start, archive and delete its own workers. Workers can use your agent quota.</span>
         </label>}
         {!island && !more && (
           <button className="btn ghost" data-testid="new-robot-more" onClick={() => setMore(true)}>Add a note and links</button>

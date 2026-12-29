@@ -57,6 +57,12 @@ test('edits a robot from the side card', async ({ page, svall }) => {
   await page.getByTestId('side-show').click();
   await expect(card).toBeVisible();
 
+  const leader = card.getByRole('switch', { name: 'Leader' });
+  await expect(leader).toBeVisible();
+  expect((await leader.boundingBox())!.y).toBeLessThan((await card.getByTestId('sec-fold-robot.note').boundingBox())!.y);
+  await leader.click();
+  await expect(leader).toHaveAttribute('aria-checked', 'true');
+
   await card.getByTestId('side-name').fill('renamed');
   await card.getByTestId('side-name').press('Enter');
   await expect(page.getByTestId(`sb-robot-${c.id}`)).toContainText('renamed');

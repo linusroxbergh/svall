@@ -211,6 +211,22 @@ describe('context reminders', () => {
       status: (contextPct: number, sessionId = SID, term?: 2) => f.ev.apply({ status: { robotId: 'c_a', sessionId, contextPct, term } }) };
   };
 
+  it.each([true, false])('directs leaders to hand over only with the built-in role enabled (%s)', async (builtin) => {
+    const { store, hook, status } = active();
+    store.update(d => {
+      d.robots.c_a.leader = true;
+      if (!builtin) d.leadership = { builtinOff: true };
+    });
+    const tool = { backend: 'codex', contextReply: true } as const;
+    await hook('SessionStart', process.pid, tool);
+    await hook('UserPromptSubmit', process.pid, tool);
+    await status(60);
+    const notice = await hook('PostToolUse', process.pid, tool);
+    if (builtin) expect(notice).toMatch(/60% used.*fresh leader session.*next safe checkpoint.*svall robot handover --note/);
+    else expect(notice).toContain('decide whether');
+    expect(await hook('PostToolUse', process.pid, tool)).toBeUndefined();
+  });
+
   it('reminds after an approved tool returns to work', async () => {
     const { agent, hook, status } = active();
     const tool = { backend: 'codex' as const, toolName: 'Bash' };

@@ -25,8 +25,10 @@ waiting on you or done.
   your project. With the scribe enabled, it drafts a summary for you.
   Restore to the original island or choose another one. Opening the terminal
   resumes the session on its original machine. If the agent's session file
-  has expired, you can still read the conversation in Archive. **Delete
-  from archive** permanently removes the saved conversation and robot notes.
+  has expired, you can still read the conversation in Archive. To delete a
+  saved conversation and its robot notes permanently, click **Delete** beside
+  Restore, right-click the sidebar row or press ⌘W. Confirm with **Delete**,
+  press ⌘W again or cancel with Esc.
 - Give an island or robot instructions, links, files or folders, and
   agents leave notes for the next agent. Each session starts with a short brief
   of all of it, plus its repository, PR and ticket, and gets
@@ -368,8 +370,11 @@ and `input` are ignored.
   (60% by default). A reminder never schedules a handover.
 - Robots start without the Leader role by default. Select Leader in the app or
   use `--leader` with `svall robot new` or `svall robot update <id>`.
-  A crown marks leaders. They can start workers and archive their own workers
-  without asking each time. In Settings → Leaders you can preview instructions, turn off
+  A crown marks leaders. By default they let workers work independently and
+  hand over to a fresh session at the next safe checkpoint after the context
+  reminder if work remains. Leaders keep workers for pending follow-up, then
+  delete their own finished workers unless a specific future task calls for
+  archiving them. In Settings → Leaders you can preview instructions, turn off
   the built-in text, add your own and allow leaders to start other leaders.
   Leaders and their workers share a limit of eight unarchived robots they
   start per island by default. Merges, releases and deployments still require

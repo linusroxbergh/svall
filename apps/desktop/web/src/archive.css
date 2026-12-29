@@ -41,7 +41,8 @@
 .ar-files > div { justify-content: space-between; padding: var(--sp-sm) var(--sp-lg); }
 .ar-files > div + div { border-top: 1px solid var(--line); }
 .ar-files code { font: var(--text-md)/var(--lh) var(--mono); }
-.ar-restore { display: flex; max-width: 100%; }
+.ar-actions { display: flex; gap: var(--sp-md); max-width: 100%; }
+.ar-restore { display: flex; min-width: 0; }
 .ar-restore .btn:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ar-restore .btn:first-child:not(:only-child) { border-radius: var(--r-md) 0 0 var(--r-md); }
 .ar-restore .btn + .btn { border-radius: 0 var(--r-md) var(--r-md) 0; border-left: 1px solid var(--sand-deep); padding-inline: var(--sp-md); }
@@ -49,6 +50,7 @@
   .ar-reader { padding: var(--sp-2xl); }
   .ar-title h1 { font-size: var(--text-2xl); }
   .ar-reader header img { width: var(--disc-side); height: var(--disc-side); }
-  .ar-restore { width: 100%; }
+  .ar-actions { width: 100%; }
+  .ar-restore { flex: 1; }
   .ar-restore .btn:first-child { flex: 1; }
 }

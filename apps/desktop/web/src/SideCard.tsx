@@ -143,13 +143,13 @@ export function SideCard({ id }: { id: string }) {
         {c.relayed?.held && <Held id={id} n={c.relayed.n} promptId={c.relayed.held} refuse={refuse} />}
         {refuse && <span id={whyId} hidden>{refuse.why}</span>}
       </div>
+      <LeaderPick key={id} robot={c} refuse={refuse} />
       <div className="side-secs">
         <Section name="robot.note" title="Note" head={<Info id="robot-note">Sent to the agent when it starts; your change mid-session reaches it with your next prompt. The scribe fills it in until you write one.</Info>}>
           <FollowTextarea className="fld desc" rows={6} placeholder="What this robot is doing" key={`note-${id}`} value={c.note} {...fieldTry(refuse, whyId)} maxLength={ROBOT_NOTE_MAX} data-testid="side-note"
             onSave={(v) => (v !== c.note ? save({ note: v }) : undefined)} />
         </Section>
         <Section name="robot.instructions" title="Agent instructions" shut head={<Info id="robot-instructions">Sent to the agent when it starts; your change mid-session reaches it with your next prompt. A new profile is sent whole.</Info>}>
-          <LeaderPick key={id} robot={c} refuse={refuse} />
           <AgentProfilePick id={id} refuse={refuse} />
           <FollowTextarea className="fld desc" rows={3} placeholder="Anything else this agent should know" key={`instructions-${id}`} value={c.instructions} {...fieldTry(refuse, whyId)} data-testid="side-instructions"
             onSave={(v) => (v !== c.instructions ? save({ instructions: v }) : undefined)} />

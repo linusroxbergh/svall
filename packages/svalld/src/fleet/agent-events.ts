@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { CONTEXT_NOTICE_PCT, owedTo, reportBegan, type Agent, type Robot, type Island, type TerminalSlot } from '@svall/protocol';
+import { CONTEXT_NOTICE_PCT, LEADER_HANDOVER, leadershipOf, owedTo, reportBegan, type Agent, type FleetState, type Robot, type Island, type TerminalSlot } from '@svall/protocol';
 import { rolloutContext } from '../agent/codex-transcript.js';
 import { followRollout, type RolloutMark } from '../agent/codex-workdir.js';
 import { applyHook, applyStatus, type Slot } from '../agent/reducer.js';
@@ -34,10 +34,13 @@ const ownHook = (a: Agent, hook: HookEvent) => hook.term !== 2 && !hook.agentId 
 
 // OpenCode asks at model request time, as it caches the prompt brief. Native helpers can take a
 // reminder mid-turn after a tool, or on the next prompt if a turn ended before the reading arrived.
-function contextNotice(a: Agent, hook: HookEvent, threshold = CONTEXT_NOTICE_PCT): string | undefined {
+function contextNotice(a: Agent, hook: HookEvent, c: Robot, fleet: FleetState): string | undefined {
+  const threshold = fleet.contextNoticePct ?? CONTEXT_NOTICE_PCT;
   if (!threshold || a.contextTold || a.contextPct === undefined || a.contextPct < threshold || a.status !== 'working') return;
   if (!ownHook(a, hook)) return;
-  return `[Svall context reminder] ${a.contextPct}% used. If work remains, decide whether to run \`svall robot handover\` at a safe stopping point.`;
+  const advice = c.leader && leadershipOf(fleet).builtin ? LEADER_HANDOVER
+    : 'If work remains, decide whether to run `svall robot handover` at a safe stopping point.';
+  return `[Svall context reminder] ${a.contextPct}% used. ${advice}`;
 }
 
 /** The agents' hooks and statuslines landing on their robots, the brief each gets back, and the checkout a hook
@@ -77,7 +80,7 @@ export class AgentEvents {
     // turn a request into a prompt, activity, a session change or a screen capture.
     if ('hook' in e && e.hook.name === 'Context') {
       if (!before?.tmux || !before.agent) return;
-      const notice = contextNotice(before.agent, e.hook, this.deps.store.state.contextNoticePct);
+      const notice = contextNotice(before.agent, e.hook, before, this.deps.store.state);
       if (notice) this.deps.store.update((d) => { d.robots[ev.robotId].agent!.contextTold = true; });
       return notice;
     }
@@ -143,7 +146,7 @@ export class AgentEvents {
         if ('hook' in e && a && c.tmux && next !== c) {
           const h = e.hook;
           if (h.backend !== 'opencode' && (h.name === 'UserPromptSubmit' || (h.contextReply && (c.agent?.status === 'working' || c.agent?.status === 'blocked')))) {
-            const notice = contextNotice(a, h, d.contextNoticePct);
+            const notice = contextNotice(a, h, c, d);
             if (notice) {
               a.contextTold = true;
               reply = reply ? `${reply}\n\n${notice}` : notice;
