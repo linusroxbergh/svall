@@ -615,6 +615,14 @@ describe('the leader role in the brief', () => {
     expect(renderBrief(island(), leader, [], profile, true, undefined, 2, settings)).not.toContain('Leader role');
   });
 
+  it('asks for a merge or human review after sharing a draft unless merging is already authorized', () => {
+    expect(brief).toContain('create or update a draft PR');
+    expect(brief).toContain('Share the PR link with the user');
+    expect(brief).toContain('leave it as a draft for human review');
+    expect(brief).toContain('mark it ready and proceed without asking again');
+    expect(renderBrief(island(), leader, [], profile, true, undefined, undefined, { ...settings, builtin: false })).not.toContain('draft PR');
+  });
+
   it('tells delegated workers to skip routine updates when the built-in instructions are on', () => {
     const worker = robot({ delegated: true, startedBy: 'c_lead' });
     expect(renderBrief(island(), worker)).toContain('Skip progress updates');
