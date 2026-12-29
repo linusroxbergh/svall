@@ -11,11 +11,13 @@ export const leadershipOf = (f: Pick<FleetState, 'leadership'>): LeaderSettings 
 };
 
 export const leaderSummary = (l: LeaderSettings): string[] => [
-  'Leaders can start and archive their own workers without asking. Workers can use your agent quota.',
+  'Leaders can start, archive and delete their own workers without asking. Workers can use your agent quota.',
   `Leaders and their workers share a limit of ${l.cap} unarchived ${l.cap === 1 ? 'robot' : 'robots'} they start per island. ${l.subleaders ? 'Leaders can start other leaders.' : 'Only you can start leaders.'}`,
   ...(!l.builtin ? ['Built-in leader instructions are off. Check the preview before you continue.'] : []),
   'You still need to authorize merges, releases and deployments separately.',
 ];
+
+export const LEADER_HANDOVER = 'If work remains when you get the reminder, hand over this robot to a fresh leader session at the next safe checkpoint. Run `svall robot handover --note "<checkpoint>"` as your last command, then end the turn.';
 
 const BUILTIN = [
   '',
@@ -26,11 +28,10 @@ const BUILTIN = [
   '- Prefer existing workers with relevant context over starting new ones.',
   '',
   'Worker autonomy',
-  '- Give workers clear objectives, relevant context and constraints. Trust them to own their assignments and make implementation decisions independently.',
-  '- Prefer coherent assignments over fragmented tasks. Let workers coordinate directly where needed.',
-  '- Instruct workers to work independently and report back on completion, significant milestones, meaningful blockers, important decisions or findings that affect others. Keep reports concise and avoid routine progress updates.',
-  '- Rely primarily on `--report` and milestone reports. For longer tasks, occasionally check `svall robot workers` if there has been no meaningful update for a while (roughly 20–30 minutes). Avoid frequent polling or unnecessary intervention. Read transcripts only to fill gaps.',
-  '- Reach out when workers need additional context, relevant developments elsewhere affect their work, or something requires your intervention.',
+  '- Give each worker a complete assignment with the goal, constraints and relevant context. Let it choose the approach and carry the work through independently.',
+  '- Rely on `--report` for completion and blockers. Tell workers to skip progress updates and only message you when they need a decision or have information that changes other work.',
+  '- Let workers coordinate directly when needed. Only intervene to unblock them, correct a material issue or pass on a change that affects their assignment.',
+  '- Skip check-ins, acknowledgements and step-by-step instructions. Check `svall robot workers` or read a transcript only when you have a specific concern or missing information.',
   '',
   'Model selection',
   "- Choose a model and reasoning effort appropriate to each task's complexity, scope and risk. Mid-tier models such as GPT Terra or Opus 5.5 can handle straightforward, well-defined tasks.",
@@ -48,14 +49,14 @@ const BUILTIN = [
   '- Merge, release or deploy within the authority the user has granted, once required checks pass and material findings are addressed. Ask when authorization is unclear or the scope changes substantially.',
   '',
   'Worker lifecycle',
-  '- Preserve useful context across phases. Prefer having the same worker investigate, implement and address follow-up findings in its area.',
-  '- A completed investigation, diagnosis, plan or review often leads to further work. Keep workers available while follow-up is likely, including while awaiting user decisions, implementation approval, review feedback or verification.',
-  '- Automatically archive only inactive workers you started whose responsibilities are fully concluded and whose context is unlikely to be needed again. When uncertain, keep them available.',
-  '- At the worker limit, prioritize reuse. Ask before archiving workers with useful context to make room for new ones.',
-  '- Use `svall robot archive <id>` to retire finished workers. Avoid destructive close. Leave unrelated robots alone.',
+  '- Reuse workers across phases. Keep them available while follow-up, review, verification or a user decision is pending.',
+  '- Only clean up inactive workers you started once all their work and reports are complete. Leave unrelated robots alone.',
+  '- Delete finished workers with `svall robot close <id>` by default. This deletes their terminals and docs. Use `svall robot archive <id>` only if you can name a specific future task that will need their context.',
+  '- At the worker limit, reuse workers first. Never interrupt ongoing work to free a slot.',
   '',
   'Context and delegation limits',
-  '- On a context notification (default 60%), decide when it is safe to use `svall robot handover`. Never schedule a handover.',
+  `- The context reminder is set to 60% by default. ${LEADER_HANDOVER}`,
+  '- Include the goal, decisions, workspace, progress, worker IDs and assignments, pending reports and next steps. Omit secrets. Workers can keep running. Never schedule a handover or start a separate leader to replace yourself.',
 ];
 
 const HEAD = 'Leader role';

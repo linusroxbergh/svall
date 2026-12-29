@@ -602,13 +602,24 @@ describe('the leader role in the brief', () => {
     expect(brief).toContain('svall robot new --leader');
     expect(brief).toContain('60%');
     expect(brief).not.toMatch(/two robots|50%|Keep small|Coordinate only/);
-    expect(brief).toContain('significant milestones');
-    expect(brief).toContain('20–30 minutes');
+    expect(brief).toContain('skip progress updates');
+    expect(brief).toContain('Skip check-ins');
+    expect(brief).toContain('next safe checkpoint');
+    expect(brief).toContain('svall robot handover --note');
     expect(brief).toContain('second-highest available model tier');
-    expect(brief).toContain('Automatically archive only inactive workers');
+    expect(brief).toContain('inactive workers you started');
+    expect(brief).toContain('svall robot close <id>` by default');
+    expect(brief).toContain('svall robot archive <id>` only if you can name a specific future task');
     expect(brief).toContain('svall robot ask');
     expect(brief).toContain('new worktree');
     expect(renderBrief(island(), leader, [], profile, true, undefined, 2, settings)).not.toContain('Leader role');
+  });
+
+  it('tells delegated workers to skip routine updates when the built-in instructions are on', () => {
+    const worker = robot({ delegated: true, startedBy: 'c_lead' });
+    expect(renderBrief(island(), worker)).toContain('Skip progress updates');
+    expect(renderBrief(island(), robot())).not.toContain('Skip progress updates');
+    expect(renderBrief(island(), worker, [], undefined, false, undefined, undefined, { ...settings, builtin: false })).not.toContain('Skip progress updates');
   });
 
   it('sends the whole role on edits without repeating the profile, and retracts it on removal', () => {

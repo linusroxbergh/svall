@@ -22,7 +22,7 @@ type Reservations = ReadonlyMap<string, number>;
 export function checkCapacity(d: FleetState, islandId: string, pending = 0): void {
   const l = leadershipOf(d);
   const n = pending + Object.values(d.robots).filter((c) => c.delegated && c.islandId === islandId).length;
-  if (n >= l.cap) throw new Invalid(`${d.islands[islandId]?.name ?? islandId} has reached the delegation limit of ${l.cap} robots. Archive finished workers or ask the user to raise the limit`);
+  if (n >= l.cap) throw new Invalid(`${d.islands[islandId]?.name ?? islandId} has reached the delegation limit of ${l.cap} robots. Reuse a worker, delete a finished worker you started or ask the user to raise the limit`);
 }
 
 // the cell before the islandId, or the robot's stale cell would count as occupied on the target island

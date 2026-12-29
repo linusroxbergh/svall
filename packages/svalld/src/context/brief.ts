@@ -155,6 +155,8 @@ export function renderBrief(
     island.instructions && `Island instructions: ${ellipsis(island.instructions, INSTRUCTIONS_MAX)}`,
     robot && `Robot: ${headline(robot.name, robot.note)}`,
     robot?.instructions && `Robot instructions: ${ellipsis(robot.instructions, INSTRUCTIONS_MAX)}`,
+    crew?.delegated && crew.startedBy && !leads && term !== 2 && leadership?.builtin !== false
+      && '- Work independently. Skip progress updates. Message the robot that started you only for a decision, a blocker or a finding that changes other work. Svall sends requested completion reports automatically.',
     ...(crew ? crewLines(island, crew, asks, !!leads) : robot ? asks : []),
     crew && worktrees && WORKTREE,
   ].filter((l): l is string => Boolean(l));

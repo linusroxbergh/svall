@@ -69,8 +69,13 @@ export async function closeRobot(ctx: Deps, id: string): Promise<void> {
   await ctx.api.call('robot.close', { id });
 }
 
+export async function deleteArchived({ store, api }: Deps, { id, key }: NonNullable<AppState['deletingArchive']>): Promise<void> {
+  await api.call('robot.archiveDelete', { id, key }).catch((e: Error) => store.getState().showToast(e));
+}
+
 function closeAllModals(store: AppStore): void {
   const s = store.getState();
+  s.setDeletingArchive(undefined);
   s.setNamingRobot(false); s.setMissionPrompt(false); s.setPalette(false); s.setArchivingRobot(undefined); s.setClosingRobot(undefined); s.setSleepingRobot(undefined); s.setMoveSheet(undefined); s.setDeletingIsland(undefined); s.setDeletingColumn(undefined); s.setFleetPicker(undefined);
   // a dialog over the settings takes the keys from a shortcut row still waiting for one
   s.setCapturingKey(undefined);
@@ -84,6 +89,8 @@ export function openFleetPicker(store: AppStore, mode: 'menu' | 'new' = 'menu'):
   closeAllModals(store);
   store.getState().setFleetPicker(mode);
 }
+
+const overlayOpen = (s: AppState) => isVeiled(s) || !!s.linkAsk || s.usageOpen || s.mobileOpen || s.loadOpen || s.feedbackOpen || s.settingsOpen;
 
 export async function dispatchKey(action: KeyAction, ctx: KeyDeps): Promise<void> {
   const { store } = ctx;
@@ -100,7 +107,16 @@ export async function dispatchKey(action: KeyAction, ctx: KeyDeps): Promise<void
   const closeModals = () => closeAllModals(store);
   if (covered(s) && (action.type === 'newRobot' || action.type === 'missionControl' || action.type === 'closeRobot')) return;
 
-  if (s.archiveOpen && action.type === 'closeRobot') { s.toggleArchive(false); return; }
+  if (s.archiveOpen && action.type === 'closeRobot') {
+    // Never fall through to the island selection behind the archive.
+    if (overlayOpen(s) || s.menu) return;
+    if (s.deletingArchive) {
+      s.setDeletingArchive(undefined);
+      return deleteArchived(ctx, s.deletingArchive);
+    }
+    if (s.archiveTarget) s.setDeletingArchive({ ...s.archiveTarget, focusAct: true });
+    return;
+  }
   if (s.archiveOpen && ['nextRobot', 'prevRobot', 'nextIsland', 'toggleSides', 'toggleSideCard', 'toggleResources'].includes(action.type)) return;
   switch (action.type) {
     // one modal at a time: the backdrops share a layer, so a second would mount unseen and take the keys
@@ -227,6 +243,7 @@ export function installKeyHandlers(ctx: KeyDeps, win: Window = window): () => vo
     if (st.feedbackOpen) { st.toggleFeedback(false); refocusSurface(ctx); return; }
     // the move sheet stands over the card
     if (st.moveSheet) { st.setMoveSheet(undefined); return; }
+    if (st.deletingArchive) { st.setDeletingArchive(undefined); return; }
     if (st.archiveOpen) { st.toggleArchive(false); return; }
     if (st.card) { st.closeCard(); return; }
     st.select(undefined);
@@ -254,7 +271,7 @@ export function installKeyHandlers(ctx: KeyDeps, win: Window = window): () => vo
     }
     const s = ctx.store.getState();
     // behind an overlay or a popup the selection is out of sight, so Enter and the arrows are theirs
-    const hidden = s.archiveOpen || isVeiled(s) || !!s.linkAsk || s.usageOpen || s.mobileOpen || s.loadOpen || s.feedbackOpen || s.settingsOpen;
+    const hidden = s.archiveOpen || overlayOpen(s);
     if (e.key === 'Enter' && !control(e) && !e.metaKey && !hidden) {
       // the key is spent here: a control still holding the focus must not activate on it as well
       if (s.selectedId) { e.preventDefault(); s.focus(s.selectedId); return true; }

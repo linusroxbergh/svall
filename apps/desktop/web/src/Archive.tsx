@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AGENT_LABEL, type Archived, type ArchiveMessage, type Result } from '@svall/protocol';
-import { app } from './boot.js';
+import { app, deps } from './boot.js';
 import { copyText } from './bridge.js';
 import { Confirm } from './Confirm.js';
 import { CloseX } from './CloseX.js';
 import { dialogKeys, useApp } from './hooks.js';
 import { ArchiveBox, Caret, Copy, Edit, Isles } from './icons.js';
+import { deleteArchived } from './keyboard.js';
+import { keyTip } from './keys.js';
+import { archiveMenu } from './menus.js';
 import { machineOf } from './placement.js';
 import { figureOf, figureUrl } from './portraits.js';
 import { Sidebar } from './Sidebar.js';
@@ -20,6 +23,10 @@ const portrait = (a: Archived) => <img alt="" src={figureUrl(figureOf(a))} />;
 
 export function Archive() {
   const index = useApp(s => s.fleet.archived);
+  const pending = useApp(s => s.deletingArchive);
+  const deleting = pending && index?.[pending.id];
+  const cancel = () => app.store.getState().setDeletingArchive(undefined);
+  useLayoutEffect(() => cancel, []);
   const [query, setQuery] = useState('');
   const [origin, setOrigin] = useState('');
   const [picked, setPicked] = useState<string>();
@@ -29,6 +36,9 @@ export function Archive() {
   const [results, setResults] = useState<{ query: string; ids: Set<string> }>();
   const list = useRef<HTMLDivElement>(null);
   const all = Object.values(index ?? {}).sort((a, b) => b.at - a.at);
+  // Keep an empty island filter visible after deleting its last row.
+  const origins = new Set(all.map(a => a.origin.name));
+  if (origin) origins.add(origin);
   const rows = all.filter(a => (!origin || origin === a.origin.name) && (!query.trim() || (results?.query === query && results.ids.has(a.id))));
   const active = (editing && all.find(a => a.key === editing)) || rows.find(a => a.id === picked) || rows[0];
 
@@ -61,7 +71,7 @@ export function Archive() {
         <div>
           <select className="fld" aria-label="Original island" value={origin} onChange={e => setOrigin(e.target.value)}>
             <option value="">All islands</option>
-            {[...new Set(all.map(a => a.origin.name))].sort().map(name => <option key={name}>{name}</option>)}
+            {[...origins].sort().map(name => <option key={name}>{name}</option>)}
           </select>
           <span>{rows.length} {rows.length === 1 ? 'robot' : 'robots'}</span>
         </div>
@@ -69,7 +79,8 @@ export function Archive() {
       <div className="sb-list ar-list" ref={list} onKeyDown={move}>
         {rows.map((a, i) => <div key={a.key}>
           {(!i || month(rows[i - 1].at) !== month(a.at)) && <div className="kicker">{month(a.at)}</div>}
-          <button className="list-row" aria-pressed={a === active} onClick={() => pick(a.id)} data-testid={`archive-row-${a.id}`}>
+          <button className="list-row" aria-pressed={a === active} onClick={() => pick(a.id)} data-testid={`archive-row-${a.id}`}
+            onContextMenu={e => archiveMenu(e, () => app.store.getState().setDeletingArchive({ ...refOf(a), focusAct: true }))}>
             {portrait(a)}
             <span className="ar-info"><b>{a.name}</b><span>{a.origin.name}</span></span>
             <span className="ar-at">{date(a.at)}{a.files > 0 && <span>{a.files} {a.files === 1 ? 'file' : 'files'}</span>}</span>
@@ -81,10 +92,13 @@ export function Archive() {
     <div className="ar-main" key={active?.key}>
       {active ? <Reader a={active} query={query.trim()} onEdit={on => setEditing(on ? active.key : undefined)} /> : <div className="ar-empty">{empty}</div>}
     </div>
+    {pending && deleting?.key === pending.key && <Confirm id={pending.id} testid="confirm-archive-delete" title="Delete from archive" name={deleting.name} act="Delete" focusAct={pending.focusAct}
+      note="This permanently deletes the saved conversation, its summary and the robot's docs. The robot can no longer be restored. Files in the project stay."
+      onCancel={cancel} onConfirm={() => void deleteArchived(deps(), pending)} />}
   </>;
 }
 
-function Restore({ a }: { a: Archived }) {
+function ArchiveActions({ a }: { a: Archived }) {
   const islands = useApp(s => s.fleet.islands);
   const offline = useApp(s => !!a.machine && !s.fleet.machines?.[a.machine]?.reachable);
   const original = islands[a.origin.id];
@@ -92,6 +106,14 @@ function Restore({ a }: { a: Archived }) {
   const [chooser, setChooser] = useState(false);
   const [target, setTarget] = useState(original?.id ?? '');
   const [busy, setBusy] = useState(false);
+  const bindings = useApp(s => s.settings.bindings);
+  // The Close shortcut follows the visible reader, including filtered and keyboard selections.
+  useLayoutEffect(() => {
+    if (chooser || busy) return;
+    const { setArchiveTarget } = app.store.getState();
+    setArchiveTarget(refOf(a));
+    return () => setArchiveTarget(undefined);
+  }, [a.id, a.key, chooser, busy]);
   const cancel = () => setChooser(false);
   const restore = async (islandId: string) => {
     setBusy(true);
@@ -110,6 +132,8 @@ function Restore({ a }: { a: Archived }) {
       {original && <button className="btn pri" disabled={busy || offline} data-tip="Restore to another island" aria-label="Restore to another island"
         onClick={() => setChooser(true)}><Caret dir="down" /></button>}
     </div>
+    <button className="btn dan" data-testid="archive-delete" aria-label="Delete from archive" disabled={busy} data-tip={keyTip('Delete from archive', 'closeRobot', bindings)}
+      onClick={() => app.store.getState().setDeletingArchive(refOf(a))}>Delete</button>
     {chooser && <div className="modal-back" onPointerDown={cancel}>
       <div className="modal dialog" role="dialog" aria-label="Restore robot" tabIndex={-1} onPointerDown={e => e.stopPropagation()} onKeyDown={dialogKeys(cancel)}>
         <div className="kicker">Restore robot<CloseX onClose={cancel} testid="archive-restore-close" /></div>
@@ -170,7 +194,6 @@ function Reader({ a, query, onEdit }: { a: Archived; query: string; onEdit(on: b
   const filter = all ? '' : query;
   const params = { ...refOf(a), ...(filter && { query: filter }) };
   const [busy, wait] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const machine = useApp(s => machineOf(s.fleet, a, s.via));
   const offline = useApp(s => !!a.machine && !s.fleet.machines?.[a.machine]?.reachable);
   useEffect(() => {
@@ -197,7 +220,7 @@ function Reader({ a, query, onEdit }: { a: Archived; query: string; onEdit(on: b
         <h1>{a.name}</h1>
         <div className="ar-meta"><Isles />From {a.origin.name} · {AGENT_LABEL[a.kind]} · {machine ?? 'This Mac'}{offline && ' · Offline'}</div>
       </div>
-      <Restore a={a} />
+      <div className="ar-actions"><ArchiveActions a={a} /></div>
     </header>
     <Summary a={a} onEdit={onEdit} />
     {!page ? <section>{failure ?? 'Loading conversation…'}</section> : <>
@@ -218,10 +241,5 @@ function Reader({ a, query, onEdit }: { a: Archived; query: string; onEdit(on: b
         </div>)}</div>
       </section>}
     </>}
-    <section><button className="btn ghost" data-testid="archive-delete" onClick={() => setDeleting(true)}>Delete from archive</button></section>
-    <Confirm id={deleting ? a.id : undefined} testid="confirm-archive-delete" title="Delete from archive" name={a.name} act="Delete"
-      note="This permanently deletes the saved conversation, its summary and the robot's docs. The robot can no longer be restored. Files in the project stay."
-      onCancel={() => setDeleting(false)}
-      onConfirm={() => { app.api().call('robot.archiveDelete', refOf(a)).catch(error); }} />
   </article>;
 }

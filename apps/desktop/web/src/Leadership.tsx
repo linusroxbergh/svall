@@ -7,7 +7,7 @@ import { buttonTry } from './frozen.js';
 import { useApp } from './hooks.js';
 import { Group, Info } from './Info.js';
 
-const ROLE_HINT = 'Let this robot start and archive its own workers. Edit instructions in Settings → Leaders.';
+const ROLE_HINT = 'Let this robot start, archive and delete its own workers. Edit instructions in Settings → Leaders.';
 
 // On an existing robot, the role and its agent profile can be changed independently.
 export function LeaderPick({ robot, refuse }: { robot: Robot; refuse?: () => void }) {
