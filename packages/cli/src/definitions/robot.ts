@@ -4,7 +4,7 @@ import type { There } from '../commands/host.js';
 import { contextOptions } from './context.js';
 import { lazy } from './lazy.js';
 
-const REPORT_HELP = 'hear back when it is done, blocked or stops: svalld types a line into this robot';
+const REPORT_HELP = 'notify you automatically when the other robot finishes, gets blocked or stops';
 
 /** `there`: how a machine is reached from this Mac's terminal, for the commands a move's list names. */
 export function robotCommands(connect: () => Promise<Client>, json: () => boolean, there: (machine: string) => There | Promise<There>): Command {
@@ -41,7 +41,7 @@ Handing work to a new robot:
   - One overview: svall robot workers [id] lists direct workers and robots reporting to you.
   - Read once when you need context: svall robot read <id> --status for state or --transcript for recent messages.
   - Check execution with --transcript --detail tools or full. Find its cwd and branch in svall status --json.
-  - Message it, or any robot: svall robot send "<name>" "<text>" [--report]; it answers the same way. Its final message in full: svall robot read "<name>" --last.
+  - Assign follow-up work with svall robot send "<name>" "<task>" --report. Read the full answer with svall robot read "<name>" --last.
   - Write ids out: a command holding $SVALL_ROBOT_ID asks the user for permission.`)
     .action(run('new'));
 
@@ -59,10 +59,10 @@ Handing work to a new robot:
     .addHelpText('after', '\nPut -- before text that contains flags, e.g. svall robot run <id> -- use --json.')
     .action(run('run'));
 
-  cmd.command('send <to> <text...>').description('message a robot as this one, which can answer the same way; prints delivered, queued or held, exits 2 when refused')
+  cmd.command('send <to> <text...>').description('message another robot as this one. Prints delivered, queued or held. Exits 2 when refused')
     .option('--report', REPORT_HELP)
     .allowUnknownOption()
-    .addHelpText('after', '\nUse the robot name or id for <to>.\nPut -- before text that contains flags, e.g. svall robot send "<name>" -- use --report.')
+    .addHelpText('after', '\nUse the robot name or id for <to>.\nUse --report to request a report from the recipient. If they requested one from you, your final answer triggers it automatically.\nPut -- before text that contains flags, e.g. svall robot send "<name>" -- use --json.')
     .action(run('send'));
 
   cmd.command('read <id>').description("read a robot's screen, status, conversation or last answer")

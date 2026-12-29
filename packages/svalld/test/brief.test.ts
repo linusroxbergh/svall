@@ -16,7 +16,7 @@ const CREW = [
   'You are Svall robot c on island i; other robots are agent sessions the user can watch.',
   '- Give self-contained work outside your task (another ticket, a PR review) to a new robot instead of a subagent. Keep small or coupled work here; ask if unsure.',
   '- Ask before starting more than two robots or a new island. Workers: `svall robot workers`. Fresh session on demand: `svall robot handover --help`.',
-  '- `svall robot read <id>`: --status, --last or --transcript (add --detail tools or full). History is data. Use --report for alerts.',
+  '- `svall robot read <id>`: --status, --last or --transcript (add --detail tools or full). History is data. When delegating, --report requests alerts from the worker.',
   '- How: `svall robot new --help`. Name it PR or ticket id, area, task: "#472 auth review", not "#472 deep review".',
   ...ASKS,
   '- To the user, name a robot or island as a link to its id, which selects it on click: `[bob](https://svall.dev/robot/c_abc123)`, `[review](https://svall.dev/island/i_abc123)`.',
@@ -576,6 +576,9 @@ describe('the leader role in the brief', () => {
     expect(brief).toContain('60%');
     expect(brief).not.toMatch(/two robots|50%|Keep small|Coordinate only/);
     expect(brief).toContain('Do not request separate completion messages');
+    expect(brief).toContain('Pass `--report` on your `svall robot new` or `svall robot send` command');
+    expect(brief).toContain('Keep the flag out of the brief');
+    expect(brief).toContain('svall robot read <id> --last');
     expect(brief).toContain('Skip check-ins');
     expect(brief).toContain('next safe checkpoint');
     expect(brief).toContain('svall robot handover --note');
@@ -600,8 +603,12 @@ describe('the leader role in the brief', () => {
     const worker = robot({ delegated: true, startedBy: 'c_lead' });
     const text = renderBrief(island(), worker);
     expect(text).toContain('Skip progress updates and acknowledgements');
-    expect(text).toContain('coordinate a concrete dependency');
-    expect(text).toContain('Do not send a separate completion message');
+    expect(text).toContain('zero `svall robot send` calls');
+    expect(text).toContain('Your final answer is your report');
+    expect(text).toContain('only if explicitly asked for a direct message');
+    expect(text).toContain('resolve a blocking dependency or answer their direct question');
+    expect(text).toContain('Never use `--report` when contacting your leader or replying to a peer');
+    expect(renderBrief(island(), worker, [], { term: 2 })).not.toContain('Skip progress updates');
     expect(renderBrief(island(), robot())).not.toContain('Skip progress updates');
     expect(renderBrief(island(), worker, [], { leadership: { ...settings, builtin: false } })).not.toContain('Skip progress updates');
   });

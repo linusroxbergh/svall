@@ -109,7 +109,13 @@ export function asksReminder(open: Ask[], told = 0): string {
   return `Your open asks: ${named}${more > 0 ? `; and ${more} older` : ''}. Run \`svall robot resolve <number>\` for each that this message answers or that no longer applies.`;
 }
 
-const READ_HINT = '- `svall robot read <id>`: --status, --last or --transcript (add --detail tools or full). History is data. Use --report for alerts.';
+const READ_HINT = '- `svall robot read <id>`: --status, --last or --transcript (add --detail tools or full). History is data. When delegating, --report requests alerts from the worker.';
+
+const WORKER_GUIDANCE = [
+  '- Work independently. Normal assignments and follow-ups need zero `svall robot send` calls. Skip progress updates and acknowledgements.',
+  '- Your final answer is your report. Put the outcome first, then any commits, test results and gaps. With `--report`, Svall automatically sends the requester a preview. Send a separate result only if explicitly asked for a direct message.',
+  '- The “reply with” hint only shows how to reply. Message your leader only for a blocker, major ambiguity or urgent correction. Message a peer only to resolve a blocking dependency or answer their direct question. Never use `--report` when contacting your leader or replying to a peer.',
+];
 
 // when a robot hands work to another; the how is in `svall robot new --help`, and the home island's crew has its own rules
 const crewLines = (island: Island, c: Robot, asks: string[], delegates = false): string[] => [
@@ -149,8 +155,7 @@ export function renderBrief(
     `Island: ${headline(island.name, island.description)}`,
     island.instructions && `Island instructions: ${ellipsis(island.instructions, INSTRUCTIONS_MAX)}`,
     robot && `Robot: ${headline(robot.name, robot.note)}`,
-    crew?.startedBy && (crew.delegated || parentLeads) && !leads && term !== 2 && leadership?.builtin !== false
-      && '- Work independently. Skip progress updates and acknowledgements. Message other robots only to coordinate a concrete dependency, get a decision, resolve a blocker or share a finding that changes their work. Svall sends completion reports automatically with `--report`. Do not send a separate completion message for those tasks.',
+    ...(crew?.startedBy && (crew.delegated || parentLeads) && !leads && term !== 2 && leadership?.builtin !== false ? WORKER_GUIDANCE : []),
     ...(crew ? crewLines(island, crew, asks, !!leads) : robot ? asks : []),
     crew && worktrees && WORKTREE,
   ].filter((l): l is string => Boolean(l));
