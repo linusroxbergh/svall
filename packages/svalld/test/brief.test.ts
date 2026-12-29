@@ -529,6 +529,46 @@ describe('the leader role in the brief', () => {
     expect(briefReply('UserPromptSubmit', brief, delivered)).toEqual({});
   });
 
+  it('retires old guidance on session restart without replaying it', () => {
+    const old = brief.replace('(end of leader role)', '(end of leader role)\nAgent profile: reviewer — follow this role.\nOld role.\n(end of agent profile)')
+      .replace('Robot: Blog writer', 'Robot: Blog writer\nRobot instructions: Old rule.');
+    const { reply, delivered } = briefReply('SessionStart', brief, old);
+    expect(reply).toContain('Stop following any previous robot instructions.');
+    expect(reply).toContain('Your agent profile was removed.');
+    expect(reply).not.toMatch(/Old role|Old rule/);
+    expect(briefReply('UserPromptSubmit', brief, delivered)).toEqual({});
+  });
+
+  it('retires robot instructions even when the island has a line with the same heading', () => {
+    const current = renderBrief(island({ instructions: 'Island rule.\nRobot instructions: Keep the island rule.' }), leader, [], { leadership: settings });
+    const old = current.replace('Robot: Blog writer', 'Robot: Blog writer\nRobot instructions: Old robot rule.\nOld second line.');
+    const { reply } = briefReply('UserPromptSubmit', current, old);
+    expect(reply).toContain('Stop following any previous robot instructions.');
+    expect(reply).toContain('Robot instructions: Keep the island rule.');
+    expect(reply).not.toMatch(/Old robot rule|Old second line/);
+  });
+
+  it('also revokes leadership when replacing removed robot instructions', () => {
+    const old = brief.replace('Robot: Blog writer', 'Robot: Blog writer\nRobot instructions: Old rule.');
+    const after = renderBrief(island(), robot(), [], { worktrees: true, leadership: settings });
+    const { reply } = briefReply('UserPromptSubmit', after, old);
+    expect(reply).toContain('Stop following any previous robot instructions.');
+    expect(reply).toContain('You are no longer a leader; stop following the leader role.');
+    expect(reply).not.toContain('Old rule.');
+  });
+
+  it('retires a profile when an oversized diff requires a full replacement', () => {
+    const links = (host: string) => Array.from({ length: 60 }, (_, n) => ({ kind: 'other' as const, ref: `https://${host}/${'p'.repeat(150)}/${n}`, label: '', source: 'manual' as const }));
+    const before = renderBrief(island({ context: links('a.test') }), robot());
+    const old = before.replace('# Svall context', '# Svall context\nAgent profile: reviewer — follow this role.\nOld role.\n(end of agent profile)');
+    const after = renderBrief(island({ context: links('b.test') }), robot());
+    const { reply, delivered } = briefReply('UserPromptSubmit', after, old);
+    expect(reply).toContain('Your agent profile was removed.');
+    expect(reply).not.toContain('Old role.');
+    expect(reply!.length).toBeLessThan(10_000);
+    expect(briefReply('UserPromptSubmit', after, delivered)).toEqual({});
+  });
+
   it('replaces conflicting generic rules only on the leading terminal', () => {
     expect(brief).toMatch(/Worker autonomy[\s\S]*Ask about scope\./);
     expect(brief).toContain(settings.personal);

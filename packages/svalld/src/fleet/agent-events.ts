@@ -122,7 +122,8 @@ export class AgentEvents {
         if ('hook' in e && next.agent && (e.hook.name === 'SessionStart' || e.hook.name === 'UserPromptSubmit')
           && (!e.hook.sessionId || e.hook.sessionId === next.agent.sessionId)) {
           const island = d.islands[c.islandId];
-          const r = briefReply(e.hook.name, island ? this.deps.render(island, c, ev.term) : '', next.agent.brief, e.hook.backend === 'opencode');
+          const resuming = e.hook.name === 'SessionStart' && !!e.hook.sessionId && slot.agent?.sessionId === e.hook.sessionId;
+          const r = briefReply(e.hook.name, island ? this.deps.render(island, c, ev.term) : '', next.agent.brief, e.hook.backend === 'opencode', resuming);
           if (r.delivered !== undefined) next.agent.brief = r.delivered;
           reply = r.reply;
           // the second terminal's agent saves no asks and cannot resolve them

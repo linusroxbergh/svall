@@ -18,7 +18,7 @@ const SID = '019eefb3-8d5c-7b00-ad02-80c4930f7426';
 const SERVER = 900_001;
 
 // the events of a fleet that is never started land in the store alone, with ps as the test lists it at the time
-function events(procs: Proc[], delayMs = 20, failures = 0) {
+function events(procs: Proc[], delayMs = 20, failures = 0, brief = '') {
   const paths = resolvePaths(makeHome());
   const store = Store.load(paths.state, () => {});
   const c: Robot = {
@@ -37,7 +37,7 @@ function events(procs: Proc[], delayMs = 20, failures = 0) {
     return listed;
   };
   const ev = new AgentEvents({
-    store, config: Config.parse({}), log, render: () => '', processes, refreshLinks: async () => {}, track: () => {},
+    store, config: Config.parse({}), log, render: () => brief, processes, refreshLinks: async () => {}, track: () => {},
     sessions: paths.retroSessions,
   });
   const hook = (name: HookEvent['name'], pid: number, o: Partial<HookEvent> = {}) => ev.apply({ hook: { robotId: 'c_a', backend: 'codex', name, sessionId: SID, pid, ...o } });
@@ -46,6 +46,18 @@ function events(procs: Proc[], delayMs = 20, failures = 0) {
 }
 
 describe('AgentEvents and a robot\'s open asks', () => {
+  it('retires previous guidance when a dormant session resumes without its delivered brief', async () => {
+    const { store, hook } = events([], 20, 0, '# Svall context\nCurrent brief');
+    store.update((d) => {
+      d.islands.home = { id: 'home', kind: 'home', name: 'mission control', description: '', instructions: '', context: [], position: { x: 0, y: 0 }, size: { w: 17, h: 4 }, seed: 7 };
+      d.robots.c_a.agent = { kind: 'claude', sessionId: SID, status: 'idle', lastActivityAt: 1 };
+    });
+    const reply = await hook('SessionStart', 0, { backend: 'claude' });
+    expect(reply).toContain('Previous Svall robot instructions and agent profiles no longer apply.');
+    expect(reply).toContain('Current brief');
+    expect(await hook('UserPromptSubmit', 0, { backend: 'claude' })).toBeUndefined();
+  });
+
   it('names them on the first prompt after one is saved, and on no later one until another is', async () => {
     const { store, hook } = events([]);
     const prompt = () => hook('UserPromptSubmit', 0, { backend: 'claude', prompt: { id: 'p', text: 'go on' } });

@@ -251,17 +251,41 @@ function forHook(brief: string): string {
 
 // what the session gets for this hook, and what to remember as delivered. `whole` is for an agent that holds the
 // brief as system text, which a diff cannot patch: each prompt gets the brief there is, an empty one included
-export function briefReply(name: HookName, brief: string, delivered: string | undefined, whole = false): { reply?: string; delivered?: string } {
+export function briefReply(name: HookName, brief: string, delivered: string | undefined, whole = false, resuming = false): { reply?: string; delivered?: string } {
   if (name !== 'SessionStart' && name !== 'UserPromptSubmit') return {};
-  if (name === 'SessionStart' || delivered === undefined) return brief ? { reply: forHook(brief), delivered: brief } : {};
+  // Another free-text field can contain the same heading. Compare removed lines so an unchanged copy cannot hide the old field.
+  const removedInstructions = (previous: string): boolean => lineChanges(previous, brief).removed.some((line) => /^Robot instructions: /.test(line));
+  // A full replacement must explicitly retire old roles as well: they may still be in a resumed session's history.
+  const replacement = (previous: string): string => {
+    const old = splitRoles(previous), current = splitRoles(brief);
+    const instructions = removedInstructions(previous);
+    const profile = old.legacyProfile && !current.legacyProfile;
+    let leader = '';
+    if (old.leader && old.leader !== current.leader) {
+      leader = current.leader ? 'Your leader role changed; follow the role in this brief instead of any before.'
+        : 'You are no longer a leader; stop following the leader role.';
+    }
+    return [`${BRIEF_HEADING}, in place of the one before`, ...(instructions ? ['Stop following any previous robot instructions.'] : []),
+      ...(profile ? ['Your agent profile was removed. Stop following the role it gave you.'] : []),
+      ...(leader ? [leader] : []), ...forHook(brief).split('\n').slice(1)].join('\n');
+  };
+  if (name === 'SessionStart' || delivered === undefined) {
+    if (!brief) return {};
+    const retired = delivered && (removedInstructions(delivered) || splitRoles(delivered).legacyProfile);
+    // Dormancy discards the delivered brief, but a resumed conversation can still contain its old guidance.
+    if (resuming && delivered === undefined && !whole) {
+      return { reply: [`${BRIEF_HEADING}, in place of the one before`, 'Previous Svall robot instructions and agent profiles no longer apply.', ...forHook(brief).split('\n').slice(1)].join('\n'), delivered: brief };
+    }
+    return { reply: retired && !whole ? replacement(delivered) : forHook(brief), delivered: brief };
+  }
   if (whole) return { reply: forHook(brief), delivered: brief };
   if (delivered === brief) return {};
   // The old free-text field could span many lines. Replace the brief once instead of quoting those rules back.
-  if (brief && /^Robot instructions: /m.test(delivered) && !/^Robot instructions: /m.test(brief)) {
-    return { reply: [BRIEF_HEADING, 'Stop following any previous robot instructions and agent profile. Use this brief instead.', ...forHook(brief).split('\n').slice(1)].join('\n'), delivered: brief };
+  if (brief && removedInstructions(delivered)) {
+    return { reply: replacement(delivered), delivered: brief };
   }
   const diff = briefDiff(delivered, brief);
   // two briefs under the cap can differ by nearly twice it, so a change past the cap goes out as the brief whole
-  const reply = brief && diff.length > BRIEF_MAX ? [`${BRIEF_HEADING}, in place of the one before`, ...forHook(brief).split('\n').slice(1)].join('\n') : diff;
+  const reply = brief && diff.length > BRIEF_MAX ? replacement(delivered) : diff;
   return { reply, delivered: brief };
 }
