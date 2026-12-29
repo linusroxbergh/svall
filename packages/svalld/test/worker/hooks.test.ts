@@ -59,9 +59,12 @@ describe('a worker answering its robots\' hooks', () => {
     // the fleet's worktree rule is the snapshot's, which turns it off
     expect(brief).toContain('You are Svall robot c_w');
     expect(brief).not.toContain('new worktree');
-    expect(w.store.state.robots.c_w.agent?.brief).toBe(brief);
+    // A resumed session receives a one-time notice, while the saved baseline is the current brief alone.
+    expect(brief).toContain('Previous Svall robot instructions and agent profiles no longer apply.');
+    const delivered = w.store.state.robots.c_w.agent?.brief;
+    expect(brief).toBe(delivered!.replace('# Svall context', '# Svall context, in place of the one before\nPrevious Svall robot instructions and agent profiles no longer apply.'));
     expect(w.reports).toHaveLength(1);
-    expect(w.reports[0]).toMatchObject({ robotId: 'c_w', generation: 1, fields: { tmux: { windowId: '@1', paneId: '%1' }, agent: { sessionId: SID, brief } } });
+    expect(w.reports[0]).toMatchObject({ robotId: 'c_w', generation: 1, fields: { tmux: { windowId: '@1', paneId: '%1' }, agent: { sessionId: SID, brief: delivered } } });
   });
 
   it('the next UserPromptSubmit diff is against the brief the worker delivered', async () => {
