@@ -1,0 +1,4 @@
+- Leader is now the only robot role switch. Per-robot instructions and agent profiles have been removed; robot notes, island instructions and shared Leader settings remain. Existing profile files stay on disk.
+- Leaders and workers receive clearer guidance to work independently, avoid routine check-ins and use automatic completion reports.
+- Existing workers receive the updated guidance when their parent becomes a Leader.
+- Update every machine in a remote fleet together: this release requires matching app and daemon versions.
