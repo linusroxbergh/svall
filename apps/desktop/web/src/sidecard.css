@@ -128,6 +128,15 @@
   border-radius: var(--r-sm); background: none; font: inherit; font-size: var(--text-sm); text-align: left; color: var(--ink-3); }
 .side .fleet-row:hover:not(:disabled) { background: var(--fill-1); color: var(--ink-2); }
 .side .fleet-row:disabled { opacity: 1; }
+.side .fleet-need { color: var(--ink); font-weight: var(--w-medium); }
+.side .fleet-need .sname { min-width: 0; }
+.fleet-why { flex: none; color: var(--ink-3); font-weight: var(--w-regular); }
+/* the fleet's states in one line, each selecting the first robot in it */
+.fleet-states { display: flex; flex-wrap: wrap; gap: var(--sp-xs) var(--sp-lg); }
+.fleet-state { display: inline-flex; align-items: center; gap: var(--sp-xs); padding: var(--sp-2xs) var(--sp-xs); margin-inline: calc(-1 * var(--sp-xs)); border-radius: var(--r-xs);
+  background: none; font: inherit; font-size: var(--text-sm); font-weight: var(--w-regular); color: var(--ink-3); }
+.fleet-state:hover { background: var(--fill-1); color: var(--ink-2); }
+.fleet-state b { font-weight: var(--w-medium); color: var(--ink-2); }
 .side .sname { display: flex; align-items: center; gap: var(--sp-md); }
 /* the settings window: its panes listed down the left, the one picked beside them in a side card's dress; sized by its grip, inside the window */
 .set-win { position: fixed; inset: 0; margin: auto; z-index: var(--z-settings); box-sizing: border-box; overflow: hidden;

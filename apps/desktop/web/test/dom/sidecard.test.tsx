@@ -492,7 +492,8 @@ test('a note written while svalld is away stays in the field, and the next blur 
 test('the fleet summary counts one robot on one island in the singular', () => {
   store.getState().setFleet({ ...fleet(), islands: { i_a: isl('i_a', 'alpha', 0) }, robots: { c2: chr('c2', 'i_a', { x: 1, y: 1 }) } });
   render(<FleetSummary />);
-  expect(screen.getByRole('heading').textContent).toMatch(/^1 robot\s*on 1 island$/);
+  expect(screen.getByTestId('fleet-needs-title').textContent).toBe('Nothing needs you');
+  expect(screen.getByText('1 robot on 1 island')).toBeTruthy();
 });
 
 test('Delete robot asks first, naming the unsaved files, and moves the selection on before the robot goes', async () => {
@@ -781,8 +782,7 @@ test('a robot on a home the window cannot reach keeps its moves, held back and s
 test('the summary counts far robots as not reachable in a window standing in for its home', () => {
   act(() => store.getState().setVia({ machine: 'aaaaaaaa-0000-4000-8000-000000000000' as MachineId, home: 'bbbbbbbb-0000-4000-8000-000000000000' as MachineId, name: 'studio' }));
   render(<FleetSummary />);
-  const row = [...document.querySelectorAll('.rows .row')].find((r) => r.textContent?.startsWith('not reachable'));
-  expect(Number(row?.querySelector('b')?.textContent)).toBe(Object.keys(store.getState().fleet.robots).length);
+  expect(Number(screen.getByTestId('fleet-status-unknown').querySelector('b')?.textContent)).toBe(Object.keys(store.getState().fleet.robots).length);
 });
 
 describe('what a robot offers by where it runs', () => {
@@ -964,11 +964,16 @@ test('the island card ends in New robot, Resources and ⋯, whose Delete says wh
   expect(why(row('delete', 'side-island-more'))).toMatch(/^Move or delete its \d robots? first$/);
 });
 
-test('the fleet summary ends in New robot, New island and ⋯, and its rows select what they count', () => {
+test('the fleet summary lists the robots that want you with why, ends in New robot, New island and ⋯, and its states select a robot', () => {
+  const f = store.getState().fleet;
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, unread: true, asks: { next: 3, open: [{ n: 1, label: 'a', text: 'a', at: 1 }, { n: 2, label: 'b', text: 'b', at: 1 }], settled: [] } } } }));
   render(<><FleetSummary /><ContextMenu /></>);
   expect(foot()).toEqual(['New robot', 'New island', '']);
-  fireEvent.click(screen.getByTestId('fleet-island-i_b'));
-  expect(store.getState().selectedIslandId).toBe('i_b');
+  expect(screen.getByTestId('fleet-needs-title').textContent).toBe('1 robot wants you');
+  expect(screen.getByTestId('fleet-need-c0').textContent).toBe(`${f.robots.c0!.name}finished a turn · 2 open asks`);
+  fireEvent.click(screen.getByTestId('fleet-need-c0'));
+  expect(store.getState().selectedId).toBe('c0');
+  act(() => store.getState().select(undefined));
   const counted = [...document.querySelectorAll<HTMLButtonElement>('[data-testid^="fleet-status-"]')].find((b) => !b.disabled)!;
   fireEvent.click(counted);
   expect(store.getState().selectedId).toBeDefined();
