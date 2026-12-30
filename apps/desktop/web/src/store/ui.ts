@@ -100,6 +100,8 @@ export type UiState = {
   // the pane a control elsewhere opened the settings on, a new object each ask so a repeated one turns back to it; limits:
   // the machine whose limits it opens to change
   settingsAsk?: { pane: string; limits?: string };
+  // the pane the settings sheet shows while it is open
+  settingsPane?: string;
   // the action whose chord the settings' Keyboard pane is waiting for; while it is set, keys are read, not obeyed
   capturingKey?: ActionId;
   usageOpen: boolean;
@@ -187,6 +189,7 @@ export type UiActions = {
   foldSidebar(narrow: boolean): void;
   toggleSides(): void;
   toggleSettings(open?: boolean, pane?: string, limits?: string): void;
+  setSettingsPane(pane: string): void;
   toggleUsage(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
   toggleMobile(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
   toggleLoad(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
@@ -261,6 +264,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     sidebarFolded: false,
     settingsOpen: false,
     settingsAsk: undefined,
+    settingsPane: undefined,
     capturingKey: undefined,
     usageOpen: false,
     mobileOpen: false,
@@ -383,10 +387,12 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
       // before the fleet arrives the connect screen stands in its place, and closes nobody saw answer nothing
       if (!next && s.loaded) storage?.setSettings(s.settings);
       // a window that goes must not leave the keyboard listening
-      return { settingsOpen: next, settingsAsk: next ? (pane ? { pane, ...(limits && { limits }) } : s.settingsAsk) : undefined, usageOpen: next ? false : s.usageOpen, mobileOpen: next ? false : s.mobileOpen, loadOpen: next ? false : s.loadOpen, feedbackOpen: next ? false : s.feedbackOpen,
+      return { settingsOpen: next, settingsAsk: next ? (pane ? { pane, ...(limits && { limits }) } : s.settingsAsk) : undefined,
+        settingsPane: next ? pane ?? (s.settingsOpen ? s.settingsPane : undefined) ?? 'machine' : undefined, usageOpen: next ? false : s.usageOpen, mobileOpen: next ? false : s.mobileOpen, loadOpen: next ? false : s.loadOpen, feedbackOpen: next ? false : s.feedbackOpen,
         keepPageFocus: next && (s.usageOpen || s.mobileOpen || s.loadOpen || s.feedbackOpen) ? true : s.keepPageFocus,
         capturingKey: next ? s.capturingKey : undefined };
     }),
+    setSettingsPane: (pane) => set({ settingsPane: pane }),
     toggleUsage: (open, opts) => toggleUtility('usageOpen', open, opts),
     toggleMobile: (open, opts) => toggleUtility('mobileOpen', open, opts),
     toggleLoad: (open, opts) => toggleUtility('loadOpen', open, opts),

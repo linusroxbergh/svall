@@ -5,12 +5,13 @@ import { loadMobileStatus, renameFleet, setContextNotice, setDormancy, setMainAg
 import { app, deps } from './boot.js';
 import { copyText, openConfig, openUrl, shim, type MachineRow } from './bridge.js';
 import { holdCutout } from './cutout.js';
+import { Dialog } from './Dialog.js';
 import { dockFlag, flagColours } from './dockFlag.js';
 import { AS_TYPED } from './Field.js';
-import { useApp, useMore } from './hooks.js';
+import { dialogKeys, useApp, useMore } from './hooks.js';
 import { busyLine, plural, runningLine, splitRaw, splitSaid, withoutTokens, type HostRun } from './host.js';
 import { startHost } from './hostRun.js';
-import { MachineActions } from './HostSetup.js';
+import { HostSetup, MachineActions } from './HostSetup.js';
 import { Close, Copy, Minus, Plus } from './icons.js';
 import { Group, Info } from './Info.js';
 import { Keybindings } from './Keybindings.js';
@@ -22,9 +23,8 @@ import { NO_PAGE, phonesHere } from './phoneText.js';
 import { homeName, machineName, myMachine } from './placement.js';
 import { openFleetConfig } from './resources/docs.js';
 import { Said } from './Said.js';
-import { directoryName, NO_AGENTS } from './selectors.js';
-import { canFill, OPACITY, SETTINGS_SIZE, zoomBy, type KeepAwake, type NotifySettings, type Settings } from './settings.js';
-import { useGripValue, useWidthGrip } from './widthGrip.js';
+import { directoryName, NO_AGENTS, OPACITY_PANE } from './selectors.js';
+import { canFill, OPACITY, zoomBy, type KeepAwake, type NotifySettings, type Settings } from './settings.js';
 
 const set = (patch: Partial<Settings>) => app.store.getState().setSettings(patch);
 // why a control the shell answers is off in a page with no shell
@@ -669,7 +669,10 @@ const PANES = [
   ['updates', 'Updates', Update],
 ] as const;
 
-// a window of its own over the middle of the app, so the terminals its sliders change stay in sight around it
+/**
+ * A modal sheet over the app. Its pane of terminal opacity leaves the terminals in sight around it (`isVeiled`), and a machine's
+ * flow opened from it stands in that pane's place, with Back to the pane it came from.
+ */
 export function SettingsCard() {
   const bindings = useApp((s) => s.settings.bindings);
   const update = useApp((s) => s.update);
@@ -685,34 +688,24 @@ export function SettingsCard() {
     if (rows.current) ro.observe(rows.current);
     return () => ro.disconnect();
   }, []);
-  // the Machines panel covers it, and a terminal that panel shows must not give up the window's rect
+  // a machine's flow fills the pane, and a terminal it shows must not give up the sheet's rect
   const covered = useApp((s) => s.hostOpen);
+  const hostTerminal = useApp((s) => !!s.hostTerminal);
   useEffect(() => (box.current && !covered ? holdCutout(app.bridge, box.current) : undefined), [covered]);
-  const ask = useApp((s) => s.settingsAsk);
-  const [picked, pick] = useState<string>(ask?.pane ?? 'machine');
-  useEffect(() => { if (ask) pick(ask.pane); }, [ask]);
-  // the window stays centred, so its corner moves half of what its size does; the size it lands on is kept on release
-  const saved = useApp((s) => s.settings.settingsSize) ?? SETTINGS_SIZE;
-  const [drag, setDrag] = useState<{ w: number; h: number }>();
-  const size = drag ?? saved;
-  const save = () => { if (drag && box.current) set({ settingsSize: { w: box.current.offsetWidth, h: box.current.offsetHeight } }); setDrag(undefined); };
-  const wide = useWidthGrip(() => box.current!.offsetWidth, (from, dx) => setDrag((d) => ({ ...(d ?? saved), w: from + 2 * dx })), save);
-  const tall = useWidthGrip(() => box.current!.offsetHeight, (from, dy) => setDrag((d) => ({ ...(d ?? saved), h: from + 2 * dy })), save, 'y');
-  // one handle sizes both ways: its value is the width, and its words say both
-  const value = useGripValue(() => {
-    const el = box.current!, css = getComputedStyle(el), px = (v: string, none: number) => (v === 'none' || v === 'auto' ? none : parseFloat(v));
-    return { now: el.offsetWidth, min: px(css.minWidth, 0), max: px(css.maxWidth, window.innerWidth), text: `${el.offsetWidth} by ${el.offsetHeight} pixels` };
-  });
-  const grip = Object.fromEntries(Object.keys(wide).map((k) => [k, (e: React.PointerEvent<HTMLElement> & React.KeyboardEvent<HTMLElement>) => {
-    const on = k as keyof typeof wide;
-    wide[on](e);
-    tall[on](e);
-  }]));
+  const picked = useApp((s) => s.settingsPane) ?? OPACITY_PANE;
   // banners need the shell, and Updates stands only while one waits; a pane that goes leaves the first in its place
   // a window on the home holds its agent setup in the Mac's own folders
   const far = useApp((st) => !!st.via);
   const tabs = PANES.filter(([p]) => (p !== 'notifications' || shell) && (p !== 'updates' || update) && (p !== 'setup' || far));
   const [pane, , Shown] = tabs.find(([p]) => p === picked) ?? tabs[0];
+  // the store holds the pane shown, which decides whether the terminals are veiled
+  useEffect(() => { if (pane !== picked) app.store.getState().setSettingsPane(pane); }, [pane, picked]);
+  // a terminal in a machine's flow hangs up what runs in it, so the panes wait for its Done or Back
+  const pick = (p: string) => {
+    if (hostTerminal) return;
+    if (covered) app.store.getState().toggleHost(false);
+    app.store.getState().setSettingsPane(p);
+  };
   const step = (e: React.KeyboardEvent) => {
     const at = tabs.findIndex(([p]) => p === pane);
     const to = ({ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: tabs.length - 1 } as Record<string, number>)[e.key];
@@ -722,13 +715,17 @@ export function SettingsCard() {
     pick(tabs[next][0]);
     nav.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   };
+  // the sheet takes a machine's flow with it, but not one whose terminal is in use, which only its own Done or Back ends
+  const close = () => {
+    if (hostTerminal) return;
+    if (covered) app.store.getState().toggleHost(false);
+    app.store.getState().toggleSettings(false);
+  };
   return (
-    <div className="set-win dialog" ref={box} data-testid="settings" role="dialog" aria-label="Settings" style={{ width: size.w, height: size.h }}>
-      <div className="set-bar">
-        <h2>Settings</h2>
-        <button className="ib side-x" data-testid="settings-close" data-tip={keyTip('Close', 'toggleSettings', bindings)} aria-label="Close the settings"
-          onClick={() => app.store.getState().toggleSettings(false)}><Close /></button>
-      </div>
+    // Esc goes to the page's own handler, which also answers a shortcut row waiting for its chord
+    <Dialog testid="settings-sheet" panelTestid="settings" className="set-win" title="Settings" closeX={false} onClose={close} onBack={close} panelRef={box}
+      head={<button className="ib side-x" data-testid="settings-close" data-tip={keyTip('Close', 'toggleSettings', bindings)} aria-label="Close the settings" onClick={close}><Close /></button>}
+      onKeyDown={(e) => { if (e.key === 'Tab') dialogKeys(close)(e); }}>
       <nav ref={nav} className="set-nav" role="tablist" aria-orientation="vertical" onKeyDown={step}>
         {tabs.map(([p, label]) => (
           <button key={p} id={`set-tab-${p}`} className="list-row" role="tab" aria-selected={p === pane} aria-controls="set-panel" tabIndex={p === pane ? 0 : -1}
@@ -738,10 +735,9 @@ export function SettingsCard() {
         ))}
       </nav>
       <div ref={panel} className="side" role="tabpanel" id="set-panel" aria-labelledby={`set-tab-${pane}`} data-testid="settings-panel" data-more={more} onScroll={readMore}>
-        <div ref={rows}><Shown /></div>
+        {/* the pane stays mounted under a machine's flow, so Back finds it as it was left */}
+        <div ref={rows}><div hidden={covered}><Shown /></div>{covered && <HostSetup embedded />}</div>
       </div>
-      <i className="set-grip" data-testid="settings-grip" role="separator" tabIndex={0} {...value} aria-label="Resize the settings, wider or taller" data-tip="Drag to resize, double-click to reset" {...grip}
-        onDoubleClick={() => { setDrag(undefined); set({ settingsSize: undefined }); }} />
-    </div>
+    </Dialog>
   );
 }

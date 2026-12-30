@@ -6,8 +6,9 @@ import { dialogKeys, stop, tabbables } from './hooks.js';
  * A modal dialog: a scrim, which closes it when `onBack` is given, and a panel with its title, any `head` controls and its ×.
  * Tab stays in the topmost dialog, and the focus goes back to what held it when the dialog opened if closing left it nowhere.
  */
-export function Dialog({ testid, className = '', title, titleTestid, closeTestid = `${testid}-close`, onClose, onBack, closeX = true, closeRef, head, panelRef, onKeyDown, children }: {
+export function Dialog({ testid, panelTestid, className = '', title, titleTestid, closeTestid = `${testid}-close`, onClose, onBack, closeX = true, closeRef, head, panelRef, onKeyDown, children }: {
   testid: string;
+  panelTestid?: string;
   className?: string;
   title: ReactNode;
   titleTestid?: string;
@@ -28,7 +29,7 @@ export function Dialog({ testid, className = '', title, titleTestid, closeTestid
   return (
     <div className="modal-back" data-testid={testid} onPointerDown={onBack}>
       {/* the panel itself takes the focus a press on its ground gives it, so Tab goes on from inside */}
-      <div ref={panel} className={`modal dialog ${className}`} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
+      <div ref={panel} className={`modal dialog ${className}`} data-testid={panelTestid} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
         onPointerDown={stop} onKeyDown={onKeyDown ?? dialogKeys(onClose)}>
         <div className="modal-head">
           <h2 id={id} className="modal-title" data-testid={titleTestid}>{title}</h2>

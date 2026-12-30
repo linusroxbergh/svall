@@ -606,9 +606,12 @@ function AddForm({ from }: { from?: HostArgs }) {
   );
 }
 
-/** One machine and what is done to it, or a new one being added: the steps `svall host …` reports, as they arrive. */
-export function HostSetup() {
-  const open = useApp((s) => s.hostOpen);
+/**
+ * One machine and what is done to it, or a new one being added: the steps `svall host …` reports, as they arrive. A dialog of its
+ * own, or `embedded` as a page of the settings sheet, which shows it while it is open.
+ */
+export function HostSetup({ embedded = false }: { embedded?: boolean }) {
+  const open = useApp((s) => s.hostOpen && s.settingsOpen === embedded);
   const host = useApp((s) => s.host);
   // the home banner's upgrade names its machine by id, which the panel shows by name
   const named = useApp((s) => s.machines?.find((m) => m.id === s.host?.args.name)?.name);
@@ -692,10 +695,8 @@ export function HostSetup() {
   const failed = adding && !running ? shown.steps.find((s) => s.status === 'fail') : undefined;
   const answer = limitsSet?.name === shown?.args.name ? limitsSet?.report : undefined;
 
-  return (
-    <Dialog testid="host-setup" className="host" title={title} titleTestid="host-machine" closeTestid="host-close" closeRef={shut} onClose={close} onBack={term ? undefined : close}
-      head={menu && <MachineActions id={shown?.args.id} name={machine} home={isHome} worker={isWorker} menuOnly />}
-      onKeyDown={(e) => { if (e.key === 'Tab') dialogKeys(close)(e); }}>
+  const body = (
+    <>
       {term ? (
         <div className="host-body">
           <MachineTerminal name={machine} on={at} ssh={homeSsh ?? ssh} run={typed} asked={terminal.run} why={terminal.why} forward={forward} back={!terminal.fromPanel ? undefined : shown?.setup ? 'read the agent setup again' : known ? 'check the machine again' : undefined} onEnd={ended} />
@@ -738,6 +739,24 @@ export function HostSetup() {
           <Outcome run={shown} edit={() => edit(shown)} asking={!!limitsOffer(shown) && !answer} />
         </>
       )}
+    </>
+  );
+  const actions = menu && <MachineActions id={shown?.args.id} name={machine} home={isHome} worker={isWorker} menuOnly />;
+  // in the settings sheet the flow is a page of its own in place of the pane it was opened from, and Back returns to it
+  if (embedded) return (
+    <section className="host host-page" data-testid="host-setup" aria-labelledby="host-page-title">
+      <div className="modal-head">
+        <button ref={shut} className="ib" data-testid="host-close" data-tip="Back" aria-label="Back to the settings" onClick={close}><Caret dir="left" /></button>
+        <h2 id="host-page-title" className="modal-title" data-testid="host-machine">{title}</h2>
+        {actions}
+      </div>
+      {body}
+    </section>
+  );
+  return (
+    <Dialog testid="host-setup" className="host" title={title} titleTestid="host-machine" closeTestid="host-close" closeRef={shut} onClose={close} onBack={term ? undefined : close}
+      head={actions} onKeyDown={(e) => { if (e.key === 'Tab') dialogKeys(close)(e); }}>
+      {body}
     </Dialog>
   );
 }

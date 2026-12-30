@@ -9,7 +9,7 @@
 .modal:is(.sheet, .host) { width: 512px; }
 .modal:focus { outline: none; }
 /* every dialog's way out is the × at the right of its title, bled over the padding so the row keeps its height */
-:is(.modal-head, .kicker, .use-panel-title, .linkask-head, .set-bar) > .side-x { margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-sm)) calc(-1 * var(--sp-xs)) auto; }
+:is(.modal-head, .kicker, .use-panel-title, .linkask-head) > .side-x { margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-sm)) calc(-1 * var(--sp-xs)) auto; }
 .modal-head { display: flex; align-items: center; gap: var(--sp-sm); min-width: 0; }
 /* a dialog's title says what it does in sentence case, names as they were typed */
 .modal-title { margin: 0; min-width: 0; color: var(--ink); font-size: var(--text-lg); font-weight: var(--w-semibold); line-height: var(--lh); overflow-wrap: anywhere; }
