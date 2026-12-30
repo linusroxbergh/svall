@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { app } from './boot.js';
+import { Banner } from './Banner.js';
 import { Board } from './Board.js';
-import { revealFile, shim } from './bridge.js';
+import { openConfig, revealFile, shim } from './bridge.js';
 import { CommandPalette } from './CommandPalette.js';
 import { Archive } from './Archive.js';
 import { ConfirmArchive, ConfirmClose, ConfirmDeleteColumn, ConfirmDeleteIsland, ConfirmSleep } from './Confirm.js';
@@ -12,7 +13,7 @@ import { FleetPicker } from './FleetPicker.js';
 import { FleetSummary } from './FleetSummary.js';
 import { useApp } from './hooks.js';
 import { HostSetup } from './HostSetup.js';
-import { Caret } from './icons.js';
+import { Caret, Close } from './icons.js';
 import { IslandCard } from './IslandCard.js';
 import { keyTip } from './keys.js';
 import { LinkAsk } from './LinkAsk.js';
@@ -27,6 +28,7 @@ import { SettingsCard } from './SettingsCard.js';
 import { Collapse, SideCard } from './SideCard.js';
 import { SideGrip } from './SideGrip.js';
 import { Starting } from './Starting.js';
+import { State } from './State.js';
 import { Sidebar } from './Sidebar.js';
 import { Tips } from './Tips.js';
 import { CrewAwayBanner, HomeBanner, HomeMoveBanner } from './HomeBanner.js';
@@ -65,20 +67,26 @@ function Screen() {
   if (!loaded && waiting && !feedbackOpen && status !== 'outdated') return <div className="connect" data-testid="connect-screen"><Starting /></div>;
   if (!loaded) {
     const log = shell && `${shell.home}/svalld.log`;
+    const [fact, todo] = status === 'outdated' ? OUTDATED()
+      : ['Svall\'s background service is not running.', !log ? <>Run <code>{shim()} setup</code> in a terminal, or open this page with <code>?port=&amp;token=</code>.</>
+        : shell.log.length === 0 ? <>Run <code>{shim()} setup</code> in a terminal.</> : 'The end of its log is below.'];
     return (
       <div className="connect" data-testid="connect-screen">
-        <div>
-          {status === 'outdated' ? OUTDATED().join(' ') : 'Svall\'s background service is not running.'}<br />
-          {!log && <small>run <code>{shim()} setup</code>, or open this page with <code>?port=&amp;token=</code></small>}
-          {log && (
-            <>
-              {shell.log.length === 0 && status !== 'outdated' && <><small>run <code>{shim()} setup</code></small><br /></>}
-              <small>log: <code>{log}</code> <button className="btn" data-testid="connect-log-reveal" onClick={() => revealFile(app.bridge, log, shell.machine)}>Reveal</button></small>
-              {shell.log.length > 0 && <pre className="connect-log" data-testid="connect-log">{shell.log.join('\n')}</pre>}
-            </>
-          )}
+        <State mark="still" title={fact.replace(/\.$/, '')} actions={<>
+          <button className="btn pri" data-testid="connect-retry" onClick={() => window.location.reload()}>Try again</button>
           <button className="btn" data-testid="connect-feedback" onClick={() => app.store.getState().toggleFeedback()}>Send feedback</button>
-        </div>
+        </>}>
+          <div className="state-small">
+            <p>{todo}</p>
+            {log && (
+              <div className="setup-code">
+                <code>{log}</code>
+                <button className="btn sm" data-testid="connect-log-reveal" onClick={() => revealFile(app.bridge, log, shell.machine)}>Reveal</button>
+              </div>
+            )}
+          </div>
+        </State>
+        {log && shell.log.length > 0 && <pre className="connect-log" data-testid="connect-log">{shell.log.join('\n')}</pre>}
         {feedbackOpen && <FeedbackPopover onClose={() => app.store.getState().toggleFeedback(false)} hint="The last lines of svalld.log."
           diagnostics={async () => connectDiagnostics(shell ?? { home: '', log: [], op: false }, status === 'outdated')} />}
       </div>
@@ -87,15 +95,16 @@ function Screen() {
   const lost = status === 'outdated' ? OUTDATED() : ['Lost the connection to Svall\'s background service.', 'Reconnecting…'];
   return (
     <div className="app">
-      {status !== 'online' && <div className="banner dan" data-testid="offline-banner" role="alert"><span><b>{lost[0]}</b> <span className="banner-sub">{lost[1]}</span></span></div>}
+      {status !== 'online' && <Banner tone="dan" busy={status !== 'outdated'} testid="offline-banner"><span><b>{lost[0]}</b> <span className="banner-sub">{lost[1]}</span></span></Banner>}
       <HomeBanner />
       <HomeMoveBanner />
       <CrewAwayBanner />
       {configErrors.length > 0 && (
-        <div className="banner warn" data-testid="config-errors">
+        <Banner tone="warn" testid="config-errors">
           <span>Ghostty config: {configErrors.join('; ')}</span>
-          <button className="btn sm" data-testid="config-errors-dismiss" onClick={() => app.store.getState().setConfigErrors([])}>Close</button>
-        </div>
+          {shell && <button className="btn sm pri" data-testid="config-errors-open" onClick={() => openConfig(app.bridge, 'ghostty')}>Open config</button>}
+          <button className="ib" data-testid="config-errors-dismiss" data-tip="Dismiss" aria-label="Dismiss" onClick={() => app.store.getState().setConfigErrors([])}><Close /></button>
+        </Banner>
       )}
       <div className="main">
         {archive ? <Archive /> : <>

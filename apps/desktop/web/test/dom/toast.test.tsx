@@ -210,17 +210,17 @@ test('an error with no tool\'s words offers nothing to copy, and any other toast
   expect(queryByTestId('toast-copy')).toBeNull();
 });
 
-test('a fact stands as long as a toast with an action, in a look of its own', () => {
+test('a fact stands as long as a toast with an action, with no mark of a tone', () => {
   vi.useFakeTimers();
   const { getByTestId, queryByTestId } = render(<Toast />);
   act(() => store.getState().showToast('notes.md is on studio; the editor cannot show it.', 'info'));
   expect(getByTestId('toast').dataset.tone).toBe('info');
   expect(queryByTestId('toast-dismiss')).toBeNull();
+  expect(getByTestId('toast').querySelector('.toast-mark')).toBeNull();
   after(theme.toastActionMs - 1);
   expect(store.getState().toast).toBeDefined();
   after(1);
   expect(store.getState().toast).toBeUndefined();
-  expect(sheet('map/chrome.css')).toMatch(/\.toast\[data-tone="info"\] \{ background: var\(--panel-hi\); color: var\(--ink\); border: 1px solid var\(--line\); backdrop-filter: blur\(var\(--blur-panel\)\); \}/);
 });
 
 describe('the keys a press on an error toast takes from the terminal under it', () => {

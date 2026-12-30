@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { ResourceSource } from '@svall/protocol';
 import { app } from '../boot.js';
-import { AS_TYPED } from '../Field.js';
 import { useApp } from '../hooks.js';
 import { Caret } from '../icons.js';
 import { countsBySource, qualifierOf, tierOf, tierWhere, whereGroups, whereTier, type Tier } from './model.js';
@@ -16,7 +15,7 @@ function TierNode({ tier, count, on, open }: { tier: Tier; count: number; on: bo
     <button className="res-node list-row sm" data-testid={`resources-group-${tier}`} aria-pressed={on} aria-expanded={open}
       onClick={() => pick(tierWhere(tier))} onDoubleClick={flip}>
       <i className="res-car" data-testid={`resources-caret-${tier}`} onClick={(e) => { e.stopPropagation(); flip(); }}><Caret dir={open ? 'down' : 'right'} /></i>
-      <i className="res-glyph" style={{ color: `var(${t.colour})` }}>{t.glyph}</i>
+      <i className="res-glyph">{t.glyph}</i>
       <span className="res-node-n">{t.label}</span><span className="n">{count}</span>
     </button>
   );
@@ -28,20 +27,19 @@ function SourceNode({ s, count, on, qualifier }: { s: ResourceSource; count: num
     <button className="res-node list-row sm" data-testid={`resources-where-${s.rootId}`} aria-pressed={on} data-tip={`${qualifier}\n${s.root}`}
       style={{ '--depth': 1 } as React.CSSProperties} onClick={() => pick(s.rootId)}>
       <i className="res-car" />
-      <i className="res-glyph" style={{ color: `var(${t.colour})` }}>{t.glyph}</i>
+      <i className="res-glyph">{t.glyph}</i>
       <span className="res-node-n">{s.name}</span><span className="n">{count}</span>
     </button>
   );
 }
 
-/** The tree: one folder a tier, its sources under it, robots headed by island. */
-export function Where() {
+/** The tree: one folder a tier, its sources under it, robots headed by island; the list's search narrows it too. */
+export function Where({ query }: { query: string }) {
   const sources = useApp((s) => s.resources);
   const fleet = useApp((s) => s.fleet);
   const me = useApp((s) => s.via?.machine);
   const resourcesWhere = useApp((s) => s.resourcesWhere);
   const open = useApp((s) => s.resourceGroups);
-  const [query, setQuery] = useState('');
   // the tier or the source picked; the first source stands picked when nothing is, as the list shows it
   const where = resourcesWhere ?? sources[0]?.rootId;
   const tier = whereTier(where);
@@ -50,7 +48,6 @@ export function Where() {
   const counts = useMemo(() => countsBySource(sources, fleet), [sources, fleet]);
   return (
     <nav className="res-tree" aria-label="Sources">
-      <input className="fld res-find" data-testid="resources-source-find" placeholder="find a source" aria-label="Find a source" value={query} {...AS_TYPED} onChange={(e) => setQuery(e.target.value)} />
       {groups.map((g) => {
         // a query shows what it found without asking for the folder to be opened first
         const shown = open.includes(g.tier) || (query.trim() !== '' && g.count > 0);

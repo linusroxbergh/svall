@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { app, deps } from '../boot.js';
 import { commitFocused } from '../Field.js';
 import { useHalfGrip } from '../halfGrip.js';
@@ -6,7 +6,7 @@ import { useApp } from '../hooks.js';
 import { checkDisk } from '../ide/files.js';
 import { flushDocs } from './autosave.js';
 import { EditorPane } from './EditorPane.js';
-import { Foot } from './Foot.js';
+import { Chain, Foot } from './Foot.js';
 import { pointerPicked, shelfKey } from './keys.js';
 import { List } from './List.js';
 import { reloadResources } from './load.js';
@@ -24,6 +24,7 @@ function Shelf({ tip, rowTop }: { tip: number; rowTop: number }) {
   const cols = useApp((s) => s.resourceCols);
   const size = useApp((s) => s.resourceSize);
   const full = useApp((s) => s.resourcesFull);
+  const [query, setQuery] = useState('');
   const { resizing, grip } = useHalfGrip(() => app.store.getState().resourceSize, (v, persist) => app.store.getState().setResourceSize(v, persist),
     (g) => { const r = g.closest('.res-room')!.getBoundingClientRect(); return { w: r.width, h: r.height }; });
   // centred in the room over mission control and sized as the terminal card is; full, it fills the room and points at the islet
@@ -54,11 +55,11 @@ function Shelf({ tip, rowTop }: { tip: number; rowTop: number }) {
         onKeyDown={(e) => { if (box.current && shelfKey(e.nativeEvent, box.current)) e.preventDefault(); }}>
         <div className="res-in">
           <div className="res-panes">
-            <Where />
+            <Where query={query} />
             <Split col="rail" label="Resize the sources" />
-            <List />
+            <List query={query} setQuery={setQuery} />
             <Split col="list" label="Resize the list" />
-            <EditorPane onClose={() => app.store.getState().toggleResources(false)} />
+            <EditorPane chain={<Chain />} onClose={() => app.store.getState().toggleResources(false)} />
           </div>
           <Foot onRefresh={refresh}>
             {!full && <i className="card-grip" data-testid="resources-grip" data-tip="Drag to resize" {...grip} />}
