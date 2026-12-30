@@ -344,7 +344,8 @@ test('a column renames in place, a new one comes last with its name ready to typ
   await expect(page.getByTestId(`col-empty-${blocked}`)).toBeVisible();
 
   await page.getByTestId(`col-menu-${blocked}`).click();
-  await expect(page.getByTestId('context-menu').getByRole('menuitem')).toHaveText(['Rename', 'Collapse', 'Delete…']);
+  // the last column steps left only, as its grip would drag it
+  await expect(page.getByTestId('context-menu').getByRole('menuitem')).toHaveText(['Rename', 'Collapse', 'Move left', 'Delete…']);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('context-menu')).toHaveCount(0);
   // the grip drags it to the side of the column it lands on
