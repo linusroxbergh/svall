@@ -109,7 +109,7 @@
 /* one on a worker: a band across its top names the machine */
 .kc:has(.kc-on) { padding-top: calc(var(--sp-md) + var(--sp-2xl)); }
 .kc-on { position: absolute; inset: 0 0 auto; box-sizing: border-box; height: var(--sp-2xl); padding: 0 var(--sp-lg); border-bottom: 1px solid var(--line-soft);
-  font-size: var(--text-2xs); font-weight: var(--w-bold); letter-spacing: var(--track-loose); text-transform: uppercase; }
+  font-size: var(--text-2xs); font-weight: var(--w-bold); }
 .kc-mk { flex: none; width: 15px; height: 15px; display: grid; place-items: center; border-radius: 50%; box-shadow: 0 0 0 1px var(--shade-2); }
 .kc-mk svg { display: block; }
 .kc-mk[data-kind="review"] { background: var(--review); color: var(--ink-on-review); }
