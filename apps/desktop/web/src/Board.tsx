@@ -9,7 +9,7 @@ import { cardRect } from './map/card.js';
 import { useHover } from './map/hover.js';
 import { HoverCard } from './map/HoverCard.js';
 import { TerminalCard } from './map/TerminalCard.js';
-import { columnMenu, placingMenu, robotMenu } from './menus.js';
+import { columnMenu, menuAt, placingMenu, robotActions, robotMenu } from './menus.js';
 import { frozenLine, machineOf } from './placement.js';
 import { boardColumns, islandsSorted, placesOf, robotsOf, scribePlaces, statusOf, wantsUser, type BoardColumn } from './selectors.js';
 import { COLUMN_SECTION } from './store/index.js';
@@ -252,7 +252,7 @@ export function Board() {
     return (
       <section key={id} className="kb-col" aria-label={column.name} data-col={id} data-testid={`col-${id}`}
         data-target={Boolean(target)} data-reorder={reorder} data-moving={shift?.id === id}>
-        <header className="kb-col-h" onContextMenu={(e) => menu(e, id)}>
+        <header className="kb-col-h" onContextMenu={(e) => { if (!(e.target as Element).closest('input')) menu(e, id); }}>
           {renaming === id
             ? <NameInput name={column.name} className="kb-ren" testid="col-name-input" onSave={(name) => renameColumn(deps(), id, name)} onDone={() => setRenaming(undefined)} />
             : <span className="kb-col-n" data-testid={`col-name-${id}`} onDoubleClick={() => setRenaming(id)}>{column.name}</span>}
@@ -270,6 +270,7 @@ export function Board() {
             <BoardCard key={c.id} c={c} status={statusOf(c, fleet, via)} machine={machineOf(fleet, c, via)} island={islandOf(c)} placing={placing} selected={c.id === selectedId} arrived={now - (arrived.get(c.id) ?? -Infinity) < theme.board.arriveMs}
               dragging={lift?.id === c.id} fileHover={dropHover?.kind === 'robot' && dropHover.id === c.id}
               renaming={renamingRobot === c.id} onRename={(name) => saveRobot(deps(), c.id, { name })} onRenamed={() => setRenamingRobot(undefined)}
+              onMore={(el) => menuAt(el, robotActions(c.id, { rename: () => setRenamingRobot(c.id) }))}
               on={{
                 onPointerDown: (e) => { hov.end(); liftCard(e, c, id); },
                 onClick: () => pick(c.id),

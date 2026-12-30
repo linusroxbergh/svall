@@ -90,3 +90,18 @@ test('on a Mac home, whose terminal this window cannot open, the fix sets its co
   expect(screen.queryByRole('button', { name: 'Open terminal' })).toBeNull();
   expect(problem()!.querySelector('.modal-more-body')!.textContent).toBe(DENIED);
 });
+
+test('the address says copied once the clipboard has the link, and why not when it refuses', async () => {
+  await panel(SERVING);
+  const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.reject(new Error('Write permission denied.')));
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  try {
+    const url = screen.getByTestId('mobile-url');
+    const before = url.textContent;
+    await act(async () => { fireEvent.click(url); });
+    expect([url.textContent, store.getState().toast?.text]).toEqual([before, 'Not copied: Write permission denied.']);
+    writeText.mockImplementation(() => Promise.resolve());
+    await act(async () => { fireEvent.click(url); });
+    expect(url.textContent).not.toBe(before);
+  } finally { Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); }
+});

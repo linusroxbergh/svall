@@ -30,11 +30,12 @@ const rightClick = (testid: string): boolean => !fireEvent.contextMenu(screen.ge
 const pick = () => fireEvent.click(screen.getByTestId('menu-delete'));
 // each row's title, a greyed one's reason left out, and whether it runs
 const entries = () => screen.getAllByRole('menuitem').map((el) => [el.querySelector('.ctx-text')!.firstChild!.textContent, el.getAttribute('aria-disabled') !== 'true']);
-const menu = (deletable: boolean) => [['Rename', true], ['Collapse', true], ['Resources…', true], ['Delete…', deletable]];
+// the islands stand alpha, beta, empty: the empty one last, so it moves up only
+const menu = (deletable: boolean) => [['Rename', true], ['Collapse', true], ['Move up', true], ...(deletable ? [] : [['Move down', true]]), ['Resources…', true], ['Delete…', deletable]];
 
 test('a robot on the map offers the same menu as the sidebar, and Delete opens the delete confirmation', () => {
   expect(rightClick('token-c0')).toBe(true);
-  expect(entries()).toEqual([['Open terminal', true], ['Move to island', true], ['Move to column', true], ['Show in Finder', true], ['Resources…', true], ['Rename', true], ['Star', true], ['Delete…', true]]);
+  expect(entries()).toEqual([['Open terminal', true], ['Move to island', true], ['Move to column', true], ['Move down', true], ['Show in Finder', true], ['Resources…', true], ['Rename', true], ['Star', true], ['Delete…', true]]);
   pick();
   expect(store.getState().closingRobot).toBe('c0');
   expect(call).not.toHaveBeenCalled();
@@ -94,4 +95,17 @@ test('a right press puts away the hover card, so it stands under neither the men
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('mission control\'s name takes the keys: Enter selects it and Shift+F10 opens its menu', async () => {
+  const { installKeyHandlers } = await import('../../src/keyboard.js');
+  const off = installKeyHandlers({ store, api: { call } as never, bridge });
+  try {
+    const name = screen.getByTestId('island-pick-home');
+    name.focus();
+    fireEvent.keyDown(name, { key: 'Enter' });
+    expect(store.getState().selectedIslandId).toBe('home');
+    fireEvent.keyDown(name, { key: 'F10', shiftKey: true });
+    expect(entries().map(([title]) => title)).toEqual(['Collapse', 'Resources…']);
+  } finally { off(); }
 });

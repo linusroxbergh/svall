@@ -13,16 +13,30 @@ beforeEach(() => {
 });
 afterEach(() => { bridge.present = false; });
 
-test('Copy puts the link on the clipboard, opens nothing, and hands the terminal its keys back', () => {
+test('Copy puts the link on the clipboard, opens nothing, and hands the terminal its keys back', async () => {
   render(<LinkAsk />);
   act(() => store.getState().askLink({ url: 'https://example.com/a', robotId: 'c0', x: 0, y: 0, surface: 'c0-2' }));
   sent.length = 0;
-  fireEvent.click(screen.getByTestId('link-ask-copy'));
+  await act(async () => { fireEvent.click(screen.getByTestId('link-ask-copy')); });
   expect(sent).toEqual(expect.arrayContaining([{ type: 'copy', text: 'https://example.com/a' }, { type: 'term.focus', id: 'c0-2' }]));
   expect(sent.some((m) => m.type === 'openUrl')).toBe(false);
   expect(store.getState().linkAsk).toBeUndefined();
   expect(store.getState().toast).toMatchObject({ text: 'Copied', tone: 'ok' });
   expect(store.getState().fleet.robots.c0.browser).toBeUndefined();
+});
+
+const refusing = () => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('Write permission denied.')) }, configurable: true });
+const noClipboard = () => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+
+test('a Copy the clipboard refuses says why, never Copied', async () => {
+  bridge.present = false;
+  refusing();
+  try {
+    render(<LinkAsk />);
+    act(() => store.getState().askLink({ url: 'https://example.com/a', robotId: 'c0', x: 0, y: 0, surface: 'c0-2' }));
+    await act(async () => { fireEvent.click(screen.getByTestId('link-ask-copy')); });
+    expect(store.getState().toast).toMatchObject({ text: 'Not copied: Write permission denied.', tone: 'error' });
+  } finally { noClipboard(); }
 });
 
 const page = { url: 'file:///tmp/mock.html', page: '/tmp/mock.html', robotId: 'c0', x: 0, y: 0, surface: 'c0-2' };

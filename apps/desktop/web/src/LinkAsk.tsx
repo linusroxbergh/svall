@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { ContextItem, Robot } from '@svall/protocol';
-import { app } from './boot.js';
-import { copyText, openItem, openUrl, webUrl } from './bridge.js';
+import { copyAndSay } from './actions.js';
+import { app, deps } from './boot.js';
+import { openItem, openUrl, webUrl } from './bridge.js';
 import { openBeside, opensInside } from './browser.js';
 import { CloseX } from './CloseX.js';
 import { holdCutout } from './cutout.js';
@@ -71,7 +72,7 @@ export function LinkAsk() {
     s.closeLinkAsk();
     giveBack(ask.surface);
   };
-  const copy = () => { copyText(app.bridge, webUrl(ask.url) ?? ask.url); app.store.getState().closeLinkAsk(); app.store.getState().showToast('Copied', 'ok'); giveBack(ask.surface); };
+  const copy = () => { void copyAndSay(deps(), webUrl(ask.url) ?? ask.url); app.store.getState().closeLinkAsk(); giveBack(ask.surface); };
   const edit = (page: string) => {
     void openPath({ api: app.api(), store: app.store, bridge: app.bridge }, ask.robotId, page, ask.surface === ask.robotId ? 'terminal' : 'terminal2');
     app.store.getState().closeLinkAsk();

@@ -20,8 +20,10 @@ const rightClick = (testid: string): boolean => !fireEvent.contextMenu(screen.ge
 const pick = (title: string) => fireEvent.click(screen.getByTestId(`menu-${title}`));
 // each row's title, a greyed one's reason left out, and whether it runs
 const entries = () => screen.getAllByRole('menuitem').map((el) => [el.querySelector('.ctx-text')!.firstChild!.textContent, el.getAttribute('aria-disabled') !== 'true']);
-const menu = (deletable: boolean) => [['Rename', true], ['Collapse', true], ['Resources…', true], ['Delete…', deletable]];
-const robotMenu = [['Open terminal', true], ['Move to island', true], ['Move to column', true], ['Show in Finder', true], ['Resources…', true], ['Rename', true], ['Star', true], ['Delete…', true]];
+// the islands stand alpha, beta, empty: the empty one last, so it moves up only
+const menu = (deletable: boolean) => [['Rename', true], ['Collapse', true], ['Move up', true], ...(deletable ? [] : [['Move down', true]]), ['Resources…', true], ['Delete…', deletable]];
+// c0 stands first on its island, so it moves down only
+const robotMenu = [['Open terminal', true], ['Move to island', true], ['Move to column', true], ['Move down', true], ['Show in Finder', true], ['Resources…', true], ['Rename', true], ['Star', true], ['Delete…', true]];
 
 test('a robot row opens the app menu at the pointer, and Delete opens the delete confirmation', () => {
   expect(rightClick('sb-robot-c0')).toBe(true);
@@ -91,7 +93,8 @@ test('mission control offers its fold and Resources, and a row being renamed kee
 test('a page without the shell draws the same menu', () => {
   bridge.present = false;
   expect(rightClick('sb-robot-c2')).toBe(true);
-  expect(entries()).toEqual(robotMenu);
+  // c2 is alone on its island, with nowhere to step
+  expect(entries()).toEqual(robotMenu.filter(([title]) => title !== 'Move down'));
 });
 
 test('a second right-click replaces the menu, and a pick answers that one', () => {
@@ -117,4 +120,52 @@ test('a folded island counts its unread and blocked robots, not their open asks'
   expect(screen.queryByTestId('sb-island-attention-i_b')).toBeNull();
   patch('/robots/c1/unread', true);
   expect(screen.getByTestId('sb-island-attention-i_b').textContent).toBe('1');
+});
+
+test('Shift+F10 on a focused row opens its menu at the row with its first row ready, and the ⋯ opens the same menu', async () => {
+  const { installKeyHandlers } = await import('../../src/keyboard.js');
+  const off = installKeyHandlers({ store, api: { call } as never, bridge });
+  try {
+    screen.getByTestId('sb-robot-c0').querySelector<HTMLElement>('.sb-pick')!.focus();
+    fireEvent.keyDown(document.activeElement!, { key: 'F10', shiftKey: true });
+    expect(entries()).toEqual(robotMenu);
+    expect(store.getState().menu?.keys).toBe(true);
+    const box = screen.getByTestId('context-menu');
+    expect(document.getElementById(box.getAttribute('aria-activedescendant')!)?.textContent).toBe('Open terminal');
+    act(() => store.getState().closeMenu());
+    fireEvent.click(screen.getByTestId('sb-robot-more-c0'));
+    expect(entries()).toEqual(robotMenu);
+    expect(store.getState().selectedId).not.toBe('c0');
+  } finally { off(); }
+});
+
+test('Move down steps a robot past the next on its island, and Move up an island past the one above it', () => {
+  rightClick('sb-robot-c0');
+  pick('step-on');
+  expect(call).toHaveBeenCalledWith('robot.reorder', { id: 'c0', targetId: 'c1', after: true });
+  rightClick('sb-island-i_e');
+  pick('step-back');
+  expect(call).toHaveBeenCalledWith('island.reorder', { id: 'i_e', targetId: 'i_b', after: false });
+});
+
+test.each([
+  ['a text field', '<input id="t" />'],
+  ['an editor', '<div class="cm-editor"><div id="t" tabindex="0"></div></div>'],
+  ['a terminal', '<div data-testid="surface"><div id="t" tabindex="0"></div></div>'],
+  ['a dialog', '<div role="dialog" aria-modal="true"><button id="t">Cancel</button></div>'],
+])('Shift+F10 and the menu key leave %s its own keys and open no menu', async (_, html) => {
+  const { installKeyHandlers } = await import('../../src/keyboard.js');
+  const off = installKeyHandlers({ store, api: { call } as never, bridge });
+  const host = document.body.appendChild(document.createElement('div'));
+  host.innerHTML = html;
+  const asked = vi.fn();
+  window.addEventListener('contextmenu', asked);
+  try {
+    document.getElementById('t')!.focus();
+    for (const key of [{ key: 'F10', shiftKey: true }, { key: 'ContextMenu' }]) {
+      expect(fireEvent.keyDown(document.activeElement!, key)).toBe(true);
+    }
+    expect(asked).not.toHaveBeenCalled();
+    expect(store.getState().menu).toBeUndefined();
+  } finally { window.removeEventListener('contextmenu', asked); host.remove(); off(); }
 });

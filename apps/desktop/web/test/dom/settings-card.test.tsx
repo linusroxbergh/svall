@@ -882,6 +882,21 @@ describe('Phone', () => {
   const answer = (status: object, set?: () => Promise<unknown>) => call.mockImplementation((m: string) => (m === 'mobile.get' ? Promise.resolve(status) : m === 'mobile.set' && set ? set() : Promise.resolve({})));
   afterEach(() => { call.mockImplementation(() => Promise.resolve({})); vi.useRealTimers(); });
 
+  test('the address the clipboard refuses says why, and never copied', async () => {
+    answer(SERVING);
+    // a page without the shell copies through the browser, which may refuse
+    bridge.present = false;
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('Write permission denied.')) }, configurable: true });
+    try {
+      render(<SettingsCard />);
+      show('phone');
+      const url = await screen.findByTestId('set-mobile-url');
+      await act(async () => { fireEvent.click(url); });
+      expect(url.textContent).not.toBe('copied');
+      expect(store.getState().toast).toMatchObject({ text: 'Not copied: Write permission denied.', tone: 'error' });
+    } finally { Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }); bridge.present = true; }
+  });
+
   test('is rows under Phone link: the switch, the address that copies the pairing link, who is connected and who can be, and the QR alone with how to use it', async () => {
     answer(SERVING);
     render(<SettingsCard />);
@@ -896,7 +911,7 @@ describe('Phone', () => {
     expect(document.querySelector('.set-qr img.mob-qr')).not.toBeNull();
     expect(document.querySelector('.set-qr .set-note')!.textContent).toBe('Scan with your phone. Then: Share → Add to Home Screen, and open Svall from the new icon.');
     vi.useFakeTimers();
-    fireEvent.click(url);
+    await act(async () => { fireEvent.click(url); });
     expect(sent).toContainEqual({ type: 'copy', text: 'https://mac.ts.net:8443/#p=x' });
     expect(url.textContent).toBe('copied');
     act(() => { vi.advanceTimersByTime(1500); });
