@@ -4,8 +4,8 @@ import { moveRobotTo, newRobotOn, newIsland, reorderIsland, saveRobot, saveIslan
 import { app, deps } from './boot.js';
 import type { DropTarget } from './drop.js';
 import { memoByValue, stop, useApp, usePanelWidth } from './hooks.js';
-import { robotMenu, islandMenu } from './menus.js';
-import { Ask, Crown, ArchiveBox, Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
+import { islandMenu, menuAt, robotActions, robotMenu } from './menus.js';
+import { Ask, Crown, ArchiveBox, Caret, Eye, Feedback, More, Plus, Pr, Star, Update } from './icons.js';
 import { asksText, MachineLine, reviewText } from './indicators.js';
 import { buttonTry, useRefusal } from './frozen.js';
 import { machineOf, type Via } from './placement.js';
@@ -189,6 +189,8 @@ const RobotRow = memo(function RobotRow({ c, machine, editing, setEditing }: { c
       )}
       {!editing && <Marks c={c} />}
       {!editing && <StarButton c={c} testid={`sb-robot-star-${c.id}`} />}
+      {!editing && <button type="button" className="ib xs sb-more" data-testid={`sb-robot-more-${c.id}`} aria-label={`More actions for ${c.name}`} aria-haspopup="menu" data-tip="More actions"
+        onDoubleClick={stop} onClick={(e) => { stop(e); menuAt(e.currentTarget, robotActions(c.id, { rename: () => setEditing(c.id) })); }}><More /></button>}
     </div>
   );
 });

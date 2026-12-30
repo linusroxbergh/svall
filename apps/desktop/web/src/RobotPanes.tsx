@@ -133,7 +133,16 @@ export function RobotPanes({ id, opacity, lead, trail, width = Infinity, room = 
       {two || !split2 ? pane('left', panes.left) : pane(lone, panes[lone]!)}
       {two && panes.right && (
         // the native surfaces are drawn over the page, so the divider is a strip of its own between them
-        <i className="pdivider" data-testid="pane-divider" data-tip="Drag to resize" onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); }}
+        <i className="pdivider" data-testid="pane-divider" data-tip="Drag to resize" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Resize the panes"
+          aria-valuenow={Math.round(ratio * 100)} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${Math.round(ratio * 100)}% to the left pane`}
+          onKeyDown={(e) => {
+            const dir = ({ ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[e.key];
+            if (!dir) return;
+            e.preventDefault();
+            e.stopPropagation();
+            app.store.getState().setRatio(id, fitRatio(Math.min(1, Math.max(0, ratio + dir * (e.shiftKey ? 0.2 : 0.05))), width));
+          }}
+          onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={dragTo} onDoubleClick={(e) => { e.stopPropagation(); app.store.getState().setRatio(id, 0.5); }} />
       )}
       {two && panes.right && pane('right', panes.right)}

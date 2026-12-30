@@ -99,7 +99,7 @@ test('a selected island offers its own rows, leaving out a Delete it cannot run 
   store.getState().selectIsland('i_b');
   store.getState().setPalette(true);
   render(<CommandPalette />);
-  expect(labels().filter((l) => l?.startsWith('Island: '))).toEqual(['Island: Rename', 'Island: Collapse', 'Island: Resources…']);
+  expect(labels().filter((l) => l?.startsWith('Island: '))).toEqual(['Island: Rename', 'Island: Collapse', 'Island: Move up', 'Island: Move down', 'Island: Resources…']);
   expect(labels()).toContain('New island…');
 });
 
