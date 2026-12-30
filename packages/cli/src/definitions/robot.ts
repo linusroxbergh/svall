@@ -32,7 +32,8 @@ export function robotCommands(connect: () => Promise<Client>, json: () => boolea
     .addHelpText('after', `
 Handing work to a new robot:
   svall robot new --island <id> --cwd <path> --name "<name>" --run "<prompt>" --report
-  - In a git repo, a robot is told to start in a new worktree unless Settings turns that off; --cwd can name a worktree whose branch is the work and no other agent is in.
+  - The Work in worktrees setting tells robots in git repos to create a worktree for each task. After verifying the merge and deployment, they remove it or explain why it needs to stay.
+  - --cwd can name an existing worktree if its branch is the work and no other agent is using it.
   - The prompt is all it knows: goal, paths, links, what done looks like.
   - Leaders and their workers can use --command "<agent> --model <name>" with the agent’s effort flags to choose a model and effort for the task. Otherwise the agent’s defaults apply.
   - Names: at most 24 characters, lower case: PR or ticket id, area, task, one or two words each: "#472 auth review", not "#472 deep review".

@@ -296,7 +296,11 @@ has the steps.
   up to 30 minutes after an agent last did something, and so does a robot
   waiting on you or your phone when set to need you; each fleet sets its own.
   Work in worktrees tells each agent in a git repo to make a worktree for its
-  task and leave the main checkout alone unless you say so.
+  task and leave the main checkout alone unless you say so. Once the agent
+  verifies that the work was merged and deployed successfully, it should
+  remove the worktree it created and keep the branch. If the worktree is
+  still in use, holds local work or needs to stay for another strong reason,
+  the agent should explain why it kept it.
   `Usage`, next to it, shows the plan limits of your running agents without using any, each
   under the login it belongs to, then, on a Claude login billed per token, Claude Code's tokens and their cost today and over the last 7 days.
 
