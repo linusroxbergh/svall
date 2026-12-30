@@ -101,15 +101,11 @@ type LiveRobot = Robot & { tmux: NonNullable<Robot['tmux']> };
 // a revive onto a window still alive sends its prompt as any send goes, which a draft there can hold
 type Revived = Robot & { delivery?: Delivery };
 
-/** Check who can start a leader and enforce the shared cap. Return whether this start counts toward it. */
+/** Enforce the shared cap. Return whether this start counts toward it. */
 function checkDelegation(d: FleetState, p: Pick<NewRobot, 'islandId' | 'leader' | 'startedBy'>, pending = 0): boolean {
-  const l = leadershipOf(d);
   const by = p.startedBy !== undefined && Object.hasOwn(d.robots, p.startedBy) ? d.robots[p.startedBy] : undefined;
   if (p.startedBy !== undefined && !by) throw new NotFound(`no robot ${p.startedBy}`);
-  if (p.leader && by && !(by.leader && l.subleaders)) {
-    throw new Invalid(by.leader ? 'Leaders may not start leaders. The user can allow this in Leader settings.' : 'Only the user or a leader with permission can start a leader.');
-  }
-  if (!by?.leader && !by?.delegated) return false;
+  if (!by?.leader && !by?.delegated && !(by && p.leader)) return false;
   checkCapacity(d, p.islandId, pending);
   return true;
 }
@@ -494,7 +490,6 @@ export class Fleet extends EventEmitter<Events> {
       if (p.agreed) l.agreed = true;
       if (p.builtin !== undefined) { if (p.builtin) delete l.builtinOff; else l.builtinOff = true; }
       if (p.personal !== undefined) { if (p.personal.trim()) l.personal = p.personal; else delete l.personal; }
-      if (p.subleaders !== undefined) { if (p.subleaders) l.subleaders = true; else delete l.subleaders; }
       if (p.cap !== undefined) l.cap = p.cap;
     });
   }

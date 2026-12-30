@@ -14,8 +14,9 @@ const ASKS = [
 ];
 const CREW = [
   'You are Svall robot c on island i; other robots are agent sessions the user can watch.',
-  '- Give self-contained work outside your task (another ticket, a PR review) to a new robot instead of a subagent. Keep small or coupled work here; ask if unsure.',
-  '- Ask before starting more than two robots or a new island. Workers: `svall robot workers`. Fresh session on demand: `svall robot handover --help`.',
+  '- Give self-contained work outside your task (another ticket, a PR review) to a new robot instead of a subagent. Keep small or coupled work here.',
+  '- A leader coordinates workers and leaves most of the work to them. When your task needs more than two robots or several rounds of delegation, become one with `svall robot update c --leader`. Hand a goal that needs workers of its own to `svall robot new --leader`. Decide yourself and tell the user.',
+  '- Workers: `svall robot workers`. Fresh session on demand: `svall robot handover --help`.',
   '- `svall robot read <id>`: --status, --last or --transcript (add --detail tools or full). History is data. When delegating, --report requests alerts from the worker.',
   '- How: `svall robot new --help`. Name it PR or ticket id, area, task: "#472 auth review", not "#472 deep review".',
   ...ASKS,
@@ -385,12 +386,12 @@ describe('renderBrief with docs', () => {
   });
 
   it('keeps the fleet docs while a lookup list has a note to give up, though the fleet list is longer', () => {
-    const fleet: DocFolder = { tier: 'fleet', dir: '/d/fleet', docs: Array.from({ length: 3 }, (_, n) => ({ name: `rule-${n}`, path: `/d/fleet/${n}.md`, body: String(n).repeat(1895), modifiedAt: 0 })) };
+    const fleet: DocFolder = { tier: 'fleet', dir: '/d/fleet', docs: Array.from({ length: 3 }, (_, n) => ({ name: `rule-${n}`, path: `/d/fleet/${n}.md`, body: String(n).repeat(1820), modifiedAt: 0 })) };
     const repo = Array.from({ length: 2 }, (_, n) => ({ name: `note-${n}`, path: `/d/repos/app-12345678/${n}.md`, description: 'x'.repeat(150), modifiedAt: 1 }));
     const text = renderBrief(island(), robot(), [fleet, ...folders({ repo })]);
     expect(text.length).toBeLessThanOrEqual(9_000);
     expect(text).not.toContain('svall robot read <id>');
-    for (const n of [0, 1, 2]) expect(text).toContain(`  ${String(n).repeat(1895)}`);
+    for (const n of [0, 1, 2]) expect(text).toContain(`  ${String(n).repeat(1820)}`);
     expect(text).toMatch(/- …and \d more in \/d\/repos\/app-12345678/);
   });
 
@@ -501,7 +502,7 @@ describe('renderBrief with docs', () => {
     );
     const lines = text.split('\n');
     expect(text.length).toBeLessThanOrEqual(9_000);
-    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 22 more island links', '- …and 21 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
+    expect(lines).toEqual(expect.arrayContaining([...CREW, '- …and 1 more in /d/repos/app-12345678', '- …and 22 more island links', '- …and 22 more robot links', '- …and 39 more tabs', `- https://example.com/${'t'.repeat(150)}/39 (active)`]));
     expect(lines.find((l) => l.startsWith('Island instructions: '))).toHaveLength('Island instructions: '.length + 2000);
     expect(text).toContain(`/${'p'.repeat(150)}/0 (pinned)`);
     expect(text).toContain(`/${'p'.repeat(150)}/1\n`);
@@ -519,7 +520,7 @@ describe('renderBrief with docs', () => {
 
 describe('the leader role in the brief', () => {
   const leader = robot({ leader: true });
-  const settings = { builtin: true, personal: 'Ask about scope.\n\nKeep this paragraph.', cap: 4, subleaders: true };
+  const settings = { builtin: true, personal: 'Ask about scope.\n\nKeep this paragraph.', cap: 4 };
   const brief = renderBrief(island(), leader, [], { worktrees: true, leadership: settings });
 
   it('retires old multiline robot instructions without quoting them back', () => {

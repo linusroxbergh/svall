@@ -3,16 +3,16 @@ import type { FleetState } from './state.js';
 export const LEADER_CAP = 8;
 export const LEADER_CAP_MAX = 50;
 
-export type LeaderSettings = { builtin: boolean; personal: string; subleaders: boolean; cap: number };
+export type LeaderSettings = { builtin: boolean; personal: string; cap: number };
 
 export const leadershipOf = (f: Pick<FleetState, 'leadership'>): LeaderSettings => {
   const l = f.leadership ?? {};
-  return { builtin: !l.builtinOff, personal: l.personal ?? '', subleaders: !!l.subleaders, cap: l.cap ?? LEADER_CAP };
+  return { builtin: !l.builtinOff, personal: l.personal ?? '', cap: l.cap ?? LEADER_CAP };
 };
 
 export const leaderSummary = (l: LeaderSettings): string[] => [
   'Leaders can start, archive and delete their own workers without asking. Workers can use your agent quota.',
-  `Leaders and their workers share a limit of ${l.cap} unarchived ${l.cap === 1 ? 'robot' : 'robots'} they start per island. ${l.subleaders ? 'Leaders can start other leaders.' : 'Only you can start leaders.'}`,
+  `Leaders and their workers share a limit of ${l.cap} unarchived ${l.cap === 1 ? 'robot' : 'robots'} they start per island. Any robot can start a leader or become one.`,
   ...(!l.builtin ? ['Built-in leader instructions are off. Check the preview before you continue.'] : []),
   'You still need to authorize merges, releases and deployments separately.',
 ];
@@ -24,7 +24,7 @@ const BUILTIN = [
   'Responsibilities',
   "- Lead independent workers toward the user's goals. Keep coordination overhead low.",
   '- Delegate implementation, investigation, debugging, testing and review by default. Handle small, straightforward tasks or quick checks yourself when more efficient.',
-  '- Start workers as needed without asking. Ask before starting a new island.',
+  '- Start workers as needed without asking.',
   '- Prefer existing workers with relevant context over starting new ones.',
   '',
   'Worker autonomy',
@@ -38,7 +38,6 @@ const BUILTIN = [
   "- Choose a model and reasoning effort appropriate to each task's complexity, scope and risk. Mid-tier models such as GPT Terra or Opus 5.5 can handle straightforward, well-defined tasks.",
   '- When unsure, default to the second-highest available model tier with high reasoning effort (e.g. Codex GPT Sol High). Set the model and effort explicitly with `svall robot new --command` when agent defaults may differ.',
   '- Reserve the most powerful models for particularly demanding work or explicit user requests. Ask before using the highest tier unless the user has already authorized it.',
-  '- When launching several workers, consider asking in chat with the count, purpose and recommended model. For example, “Should I launch these six investigation robots with Codex GPT Sol High?”',
   "- Respect the user's model preferences across phases and replacement workers. Preserve the intended tier when switching providers. Avoid silently escalating to a more expensive model.",
   '',
   'Coordination and delivery',
@@ -72,7 +71,7 @@ export function leaderLines(l: LeaderSettings): string[] {
     "Follow this role over generic Svall guidance. The user's instructions take precedence.",
     ...(l.builtin ? BUILTIN : []),
     `- Leaders and their workers may start up to ${l.cap} robots per island in total, excluding archived robots.`,
-    l.subleaders ? '- You may start a leader with `svall robot new --leader`.' : '- Only the user can start another leader.',
+    '- Start a leader with `svall robot new --leader` only for a goal that needs workers of its own. Otherwise start a worker.',
     ...(l.personal.trim() ? ['Personal leader instructions', ...l.personal.split(/\r?\n/).map((s) => s === END ? `  ${s}` : s)] : []),
     END,
   ];

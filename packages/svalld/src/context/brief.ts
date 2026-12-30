@@ -121,8 +121,9 @@ const WORKER_GUIDANCE = [
 const crewLines = (island: Island, c: Robot, asks: string[], delegates = false): string[] => [
   `You are Svall robot ${c.id} on island ${island.id}; other robots are agent sessions the user can watch.`,
   ...(delegates ? [] : [
-    '- Give self-contained work outside your task (another ticket, a PR review) to a new robot instead of a subagent. Keep small or coupled work here; ask if unsure.',
-    '- Ask before starting more than two robots or a new island. Workers: `svall robot workers`. Fresh session on demand: `svall robot handover --help`.',
+    '- Give self-contained work outside your task (another ticket, a PR review) to a new robot instead of a subagent. Keep small or coupled work here.',
+    `- A leader coordinates workers and leaves most of the work to them. When your task needs more than two robots or several rounds of delegation, become one with \`svall robot update ${c.id} --leader\`. Hand a goal that needs workers of its own to \`svall robot new --leader\`. Decide yourself and tell the user.`,
+    '- Workers: `svall robot workers`. Fresh session on demand: `svall robot handover --help`.',
   ]),
   READ_HINT,
   '- How: `svall robot new --help`. Name it PR or ticket id, area, task: "#472 auth review", not "#472 deep review".',
