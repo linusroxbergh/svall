@@ -4,8 +4,7 @@
   container-type: inline-size; }
 /* a board narrowed by the side panels keeps every control in the bar: Auto-place and + Column give up their words, their glyphs stay */
 @container (width < 820px) { .kb-wide { display: none; } }
-.kb-bar .btn.sm { flex: none; display: inline-flex; align-items: center; gap: var(--sp-sm); border: 1px solid var(--line-soft); background: var(--fill-1); color: var(--ink-2); }
-.kb-bar .btn.sm:hover { background: var(--fill-2); color: var(--ink); }
+.kb-bar .btn.sm { flex: none; display: inline-flex; align-items: center; gap: var(--sp-sm); }
 .kb-sep { flex: none; width: 1px; height: 20px; background: var(--line); }
 /* the island filter names its pick, and an island's long name gives way before any other control */
 .kb-island { flex: 0 1 auto; min-width: 0; }

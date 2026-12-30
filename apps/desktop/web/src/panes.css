@@ -19,9 +19,8 @@
 .phead .ptabs-menu { display: none; align-items: center; gap: var(--sp-xs); }
 @container (width < 340px) { .panes:not([data-two="true"]) .ptabs { display: none; } .panes:not([data-two="true"]) .ptabs-menu { display: inline-flex; } }
 @container (width < 300px) { .ptabs { display: none; } .phead .ptabs-menu { display: inline-flex; } }
-.phead .psplit { flex: none; display: inline-flex; align-items: center; gap: var(--sp-md); padding: 0 var(--sp-xl); border: 1px solid var(--line-soft); color: var(--ink-2); white-space: nowrap; }
+.phead .psplit { flex: none; display: inline-flex; align-items: center; gap: var(--sp-md); padding: 0 var(--sp-xl); white-space: nowrap; }
 @container (width < 520px) { .psplit-l { display: none; } }
-.phead .psplit:hover { color: var(--ink); }
 .phead .spacer { flex: 1; }
 /* the name is what says which robot this is, so in a narrow row it gives way last and never below a dozen letters */
 .phead .tname-row { display: inline-flex; align-items: center; gap: var(--sp-md); flex: 0 1 auto; min-width: min(12ch, 22%); }

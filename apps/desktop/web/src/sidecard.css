@@ -72,27 +72,27 @@
 .side-head textarea.h2 { flex: 1; }
 .side-island-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--sp-md); }
 .side-island-head textarea.h2 { flex: 1 1 110px; }
-.side textarea.h2:focus { outline: none; border-color: var(--sand); }
+.side textarea.h2:focus { outline: none; border-color: var(--sel); }
 .side .desc { color: var(--ink-2); font-size: var(--text-md); line-height: var(--lh); }
 /* a field that takes no change reads as text, its why in its tip */
 .side .fld.desc[readonly] { background: none; cursor: default; }
 .side .fld.desc[readonly]:focus { border-color: var(--line); }
-.side .fld.desc[readonly]:focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; }
+.side .fld.desc[readonly]:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
 .side .fld.inline { width: auto; field-sizing: content; text-align: right; padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--text-sm); font-weight: var(--w-medium); appearance: none; cursor: pointer; }
-.side .fld.inline:focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; }
+.side .fld.inline:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
 /* in the settings and the side card a field and a pick read as controls */
 :is(.set-win, .side) select.fld.inline, .set-win input.fld.inline { height: var(--ctl-sm); padding: 0 var(--sp-md); border: 0; border-radius: var(--r-sm); background-color: var(--fill-2);
   color: var(--ink); font-size: var(--text-sm); font-weight: var(--w-medium); }
 :is(.set-win, .side) select.fld.inline:hover, .set-win input.fld.inline:hover { background-color: var(--fill-3); }
-/* the caret is --ink-2, written out: a data URI cannot read a token */
-:is(.set-win, .side) select.fld.inline { appearance: none; field-sizing: content; padding-right: calc(var(--sp-2xl) + var(--sp-xs)); background-position: right var(--sp-sm) center; background-repeat: no-repeat;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' width='10' height='10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%23CCC5B1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+/* a WebKit before field-sizing sizes a select to its longest option, so it is held to its row */
+:is(.set-win, .side) select.fld.inline { field-sizing: content; min-width: 0; max-width: 100%; text-overflow: ellipsis; padding-right: calc(var(--sp-2xl) + var(--sp-xs)); background: var(--fill-2) var(--caret) no-repeat right var(--sp-sm) center; }
+:is(.set-win, .side) select.fld.inline:hover { background-color: var(--fill-3); }
 .set-win input.fld.inline { width: 16em; text-align: left; }
 .set-win input.fld.inline.flag-initials { width: 4em; text-align: center; }
 .flag-colours { display: flex; gap: var(--sp-md); flex-wrap: wrap; align-items: center; justify-content: flex-end; }
 .flag-colours button, .flag-custom { width: var(--ctl-xs); height: var(--ctl-xs); border-radius: 50%; padding: 0; }
 .flag-colours button:hover, .flag-colours button[aria-pressed="true"], .flag-custom:hover, .flag-custom:focus-within, .flag-custom[data-selected="true"] { outline: 1px solid var(--ink); outline-offset: 2px; }
-.flag-colours button:focus-visible { outline: 2px solid var(--sand); }
+.flag-colours button:focus-visible { outline: 2px solid var(--sel); }
 .flag-custom { position: relative; display: grid; place-items: center; background: var(--fill-3); }
 .flag-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
 .side .addlink { display: flex; gap: var(--sp-md); }
@@ -105,9 +105,7 @@
 .side .row b:is(.mono, .side-model) { font-size: var(--text-xs); }
 .side .row .meter { flex: 1; margin: 0; }
 .side .row .meter > b { color: var(--ink); font-weight: var(--w-medium); }
-.side-docs-new { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-xs); padding: 0; border: 0; background: none;
-  font-size: var(--text-sm); font-weight: var(--w-medium); color: var(--ink-cool); cursor: pointer; }
-.side-docs-new:hover { background: none; color: var(--ink); }
+.side-docs-new { margin-left: auto; font-size: var(--text-sm); }
 .side-doc { display: flex; flex-direction: column; gap: var(--sp-2xs); padding: var(--sp-xs) var(--sp-md); border: 0; border-radius: var(--r-sm); background: var(--fill-1); font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 .side-doc b { font-size: var(--text-md); font-weight: var(--w-semibold); }
 .side-doc span { font-size: var(--text-xs); color: var(--ink-3); }
@@ -145,7 +143,7 @@
 .set-nav { display: flex; flex-direction: column; gap: var(--sp-2xs); padding: var(--sp-lg) var(--sp-md); overflow: hidden auto; }
 .set-nav button { color: var(--ink-2); font-weight: var(--w-medium); }
 .set-nav button:hover { color: var(--ink); }
-.set-nav button[aria-selected="true"] { color: var(--sand); }
+.set-nav button[aria-selected="true"] { color: var(--ink); }
 .set-nav i { width: var(--dot-sm); height: var(--dot-sm); border-radius: var(--r-pill); background: var(--sand); }
 .set-win .side { width: auto; padding: var(--sp-2xl) var(--sp-3xl); gap: 0; }
 .set-win .side[data-more="true"] { mask-image: linear-gradient(var(--ink) calc(100% - var(--sp-3xl)), transparent); -webkit-mask-image: linear-gradient(var(--ink) calc(100% - var(--sp-3xl)), transparent); }
@@ -184,9 +182,9 @@
 .side .row:has(.set-info), .side .kicker:has(.set-info) { position: relative; }
 .set-info > .ib { margin: calc(-1 * var(--sp-2xs)) 0 calc(-1 * var(--sp-2xs)) var(--sp-2xs); vertical-align: middle; }
 /* the tip is opened and placed by the script: it flips over its row when the panel's floor is too near */
-.set-tip { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 5px); z-index: var(--z-popover); overflow: hidden auto; box-sizing: border-box;
+.set-tip { display: none; position: absolute; left: 0; width: max-content; max-width: min(280px, 100%); top: calc(100% + 5px); z-index: var(--z-popover); overflow: hidden auto; box-sizing: border-box;
   padding: var(--sp-lg) var(--sp-lg); color: var(--ink); font-size: var(--text-sm); font-weight: var(--w-regular); line-height: var(--lh); text-align: left; text-transform: none; letter-spacing: normal; }
-/* raised off the pane and solid, covering the rows under it whole, so none reads half there */
+/* raised off the pane and solid over the rows under it */
 .set-tip.popover { background: linear-gradient(var(--panel-hi), var(--panel-hi)), var(--surface-2); border-color: var(--line-strong); }
 .set-tip[data-open="true"] { display: block; }
 .set-tip[data-place="up"] { top: auto; bottom: calc(100% + 5px); }
@@ -201,12 +199,14 @@
 .set-slider input { width: 132px; accent-color: var(--sand); }
 .set-slider .tnum, .set-zoom .tnum { min-width: 36px; text-align: right; }
 .set-zoom .tnum { text-align: center; }
-.set-switch { display: inline-flex; vertical-align: middle; align-items: center; justify-content: space-between; box-sizing: border-box; width: calc(var(--ctl-sm) * 2 + var(--sp-sm)); height: var(--ctl-sm);
-  padding: 0 var(--sp-sm) 0 var(--sp-xs); border-radius: var(--r-sm); font-size: var(--text-sm); font-weight: var(--w-medium); }
-/* its knob sits at the side it is switched to, so it reads as a control rather than a state */
-.set-switch::before { content: ''; flex: none; width: calc(var(--ctl-sm) - 2 * var(--sp-xs)); height: calc(var(--ctl-sm) - 2 * var(--sp-xs)); border-radius: var(--r-xs); background: var(--fill-3); }
-.set-switch[aria-checked="true"] { flex-direction: row-reverse; padding: 0 var(--sp-xs) 0 var(--sp-sm); background: var(--sand); color: var(--ink-sand); }
-.set-switch[aria-checked="true"]::before { background: var(--ink-sand); opacity: .55; }
+/* a switch, for what takes effect at once: a pill whose round knob sits at the side it is switched to, sand only when on */
+.set-switch { position: relative; display: inline-block; flex: none; vertical-align: middle; box-sizing: border-box; width: calc(var(--sp-2xl) + var(--sp-xl)); height: var(--sp-2xl);
+  padding: 0; border-radius: var(--r-pill); background: var(--fill-3); font-size: var(--text-sm); }
+.set-switch::before { content: ''; position: absolute; top: var(--sp-2xs); left: var(--sp-2xs); width: var(--sp-xl); height: var(--sp-xl); border-radius: 50%;
+  background: var(--ink-2); transition: translate var(--dur) var(--ease), background var(--dur) var(--ease); }
+.set-switch:hover { background: color-mix(in srgb, var(--line-strong) 55%, transparent); }
+.set-switch[aria-checked="true"] { background: var(--sand); }
+.set-switch[aria-checked="true"]::before { translate: var(--sp-xl) 0; background: var(--ink-sand); }
 .set-switch[aria-checked="true"]:hover { background: var(--sand-hi); }
 .row[data-dim="true"] { opacity: var(--disabled); }
 .row b.set-keys { display: flex; align-items: center; gap: var(--sp-xs); }
@@ -223,13 +223,13 @@
 .side .sec[data-fit="false"] .cmd-text { flex: 1 1 auto; max-height: none; }
 
 .leader-controls { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-xs) var(--sp-sm); font-size: var(--text-md); cursor: pointer; }
-.leader-controls input { margin: 0; accent-color: var(--sand); }
+.leader-controls input { margin: 0; }
 .leader-controls .leader-crown { margin-right: var(--sp-sm); }
 .leader-controls .modal-sub { grid-column: 2; }
 .leader-text { display: flex; flex-direction: column; gap: var(--sp-sm); margin: var(--sp-sm) 0; font-size: var(--text-sm); color: var(--ink-2); }
 .leader-text textarea { resize: vertical; min-height: 4lh; }
 .leader-preview { color: var(--ink-2); font-size: var(--text-sm); line-height: var(--lh); }
-.leader-preview summary { color: var(--sand); cursor: pointer; }
+.leader-preview summary { cursor: pointer; }
 .leader-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: inherit; margin: var(--sp-md) 0 0; }
 .modal:has(.leader-controls) { max-height: calc(100vh - 40px); overflow-y: auto; }
 .modal:has(.leader-controls) > * { flex-shrink: 0; }

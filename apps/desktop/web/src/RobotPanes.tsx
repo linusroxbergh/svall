@@ -114,7 +114,7 @@ export function RobotPanes({ id, opacity, lead, trail, width = Infinity, room = 
             onClick={() => set(closeSide(panes, side === 'left' ? 'right' : 'left'))}><Unsplit side={side === 'left' ? 'right' : 'left'} /></button>
         )}
         {!split2 && fitsTwo(room) && (
-          <button className="btn sm psplit" data-testid="pane-split" data-tip="Split in two" aria-label="Split in two" onClick={() => set(split(panes))}><Split /><span className="psplit-l">Split</span></button>
+          <button className="btn sm outline psplit" data-testid="pane-split" data-tip="Split in two" aria-label="Split in two" onClick={() => set(split(panes))}><Split /><span className="psplit-l">Split</span></button>
         )}
         {(side === 'right' || !two) && trail}
       </div>
