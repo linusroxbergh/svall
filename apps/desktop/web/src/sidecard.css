@@ -168,14 +168,16 @@
 /* what a machine's last check found, which checks it again to list them */
 .machine-found { padding: 0; border-radius: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
 .machine-found:hover:not(:disabled) { background: none; color: var(--ink); text-decoration-color: currentColor; }
-/* a pane is groups of rows, each named by its kicker, which is the only separator */
+/* a pane is groups of rows, each under its kicker on a card of its own, a hairline between its rows */
 .set-group + .set-group { margin-top: var(--sp-2xl); }
 .set-group > .kicker { gap: var(--sp-xs); margin-bottom: var(--sp-xs); }
 .set-group > .kicker .set-info > .ib { margin-left: 0; }
 /* the first group's name sits on the baseline of the first pane's name in the nav, whose larger type rides lower in its line */
 .set-group:first-child > .kicker { padding-top: calc(var(--sp-sm) / 2); }
 .set-group > .kicker > .btn { margin: calc(-1 * var(--sp-xs)) 0 calc(-1 * var(--sp-xs)) auto; height: var(--ctl-sm); text-transform: none; letter-spacing: normal; }
-.set-win .rows { border-top: 0; padding-top: 0; }
+.set-win .rows { border-top: 0; padding: var(--sp-2xs) var(--sp-xl); border-radius: var(--r-md); background: var(--fill-1); }
+.set-win .rows > * + :is(.row, .machine) { border-top: 1px solid var(--line-soft); }
+.set-win .rows > .set-note { padding-block: var(--sp-sm); }
 .set-win .row { box-sizing: border-box; min-height: calc(var(--ctl-md) + var(--sp-xs)); align-items: center; color: var(--ink); }
 .set-win .row.set-sub { padding-left: var(--sp-2xl); }
 .set-win .row small.mono { margin-left: var(--sp-xs); padding: 0 var(--sp-xs); border-radius: var(--r-xs); background: var(--fill-1); font-size: var(--text-2xs);

@@ -500,7 +500,7 @@ test('an empty Machines tab says what a machine can do; a machine has Check and 
   await page.getByTestId('settings-open').click();
   await page.getByTestId('settings-tab-machines').click();
   await receive(page, { type: 'host.machines', machines: [] });
-  await expect(page.getByTestId('machines-empty')).toHaveText("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.");
+  await expect(page.getByTestId('machines-empty')).toHaveText("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.Add a machine");
 
   await receive(page, { type: 'host.machines', machines: [{ name: 'linus-vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }] });
   // the home's row is named for the machine running the specs, which may be linus-vault too

@@ -30,6 +30,7 @@
 .machine-dot { width: var(--dot); height: var(--dot); border-radius: var(--r-pill); background: var(--unknown); }
 .machine-dot[data-state="ok"] { background: var(--done); }
 .machine-dot[data-state="upgrade"] { background: var(--working); }
+.machine-dot[data-state="off"] { background: var(--blocked); }
 .machine-name { grid-column: 2; min-width: 0; display: flex; align-items: center; font-size: var(--text-md); color: var(--ink); overflow-wrap: anywhere; }
 .machine-name b { font-weight: var(--w-semibold); }
 .badge.quiet { background: var(--fill-2); color: var(--ink-2); }
@@ -38,6 +39,14 @@
 .machine-meta { color: var(--ink-3); }
 .machine-said { display: flex; flex-direction: column; gap: var(--sp-2xs); color: var(--ink-2); }
 .machine-said .said > div { font-size: var(--text-sm); color: var(--ink-2); }
+/* how a machine stands says it in its state's colour: what a check found, and a machine that does not answer */
+.machine-said[data-state="warn"] .machine-found { color: var(--working); }
+.machine-said[data-state="fail"] .machine-found { color: var(--danger); }
+.machine-said[data-state="off"] > span:first-child { color: var(--danger); }
+.machine-gone { display: flex; align-items: center; gap: var(--sp-md); color: var(--ink-3); }
+/* no machine yet: what one is for, and the one way to add it under it */
+.machines-empty { display: flex; flex-direction: column; align-items: center; gap: var(--sp-lg); padding: var(--sp-3xl) var(--sp-xl); text-align: center;
+  font-size: var(--text-sm); line-height: var(--lh); color: var(--ink-2); }
 .machine-acts { position: relative; display: flex; flex-wrap: wrap; gap: var(--sp-xs); }
 .machine-menu { min-width: max-content; }
 /* a Linux machine's settings rows under it, first its limits, whose editor opens beneath them */

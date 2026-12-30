@@ -261,7 +261,7 @@ export const placingMenu = (x: number, y: number): void => {
   const scribe = !f.scribeOff && !f.scribeAsk;
   const settings = () => app.store.getState().toggleSettings(true, 'fleet');
   app.store.getState().openMenu({ x, y, items: [
-    { title: 'Place now', ...(scribe ? { run: () => void placeNow(deps()) } : { tip: 'Turn the scribe on in Settings → The fleet' }) },
+    { title: 'Place now', ...(scribe ? { run: () => void placeNow(deps()) } : { tip: 'Turn the scribe on in Settings → Fleet' }) },
     { title: 'Off', note: 'you place robots', checked: !on, sep: true, run: () => setPlacing(deps(), false) },
     // with the scribe off, its row says so and leads to where it turns on
     scribe ? { title: 'Scribe', note: 'places them for you', checked: on, run: () => setPlacing(deps(), true) }

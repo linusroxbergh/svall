@@ -343,15 +343,22 @@ function Machines() {
   const runsOn = (m: { id: string; name: string }) => !!run && !run.op.startsWith('home') && (run.args.id ? run.args.id === m.id : run.args.name === m.name || run.args.name === m.id);
   const under = (r: HostRun, name: string) => <button className="machine-found" data-testid="machine-running" onClick={() => app.store.getState().toggleHost(true, name)}>{runningLine({ ...r, args: { ...r.args, name } })}</button>;
   const reading = (machines === undefined && !error && app.bridge.present) || (online && fleetRows === undefined && !unread);
+  // with no machine yet, adding one is the pane's one action, under what it says, not in its heading
+  const empty = !reading && !!machines && !shown.length && !error && !unread;
+  const add = (cls: string, testid: string, label: string) => (
+    <button className={cls} data-testid={testid} disabled={!!error} data-tip={error ? UNREAD : undefined}
+      onClick={() => app.store.getState().toggleHost(true, run?.op === 'add' ? run.args.name : undefined)}>{label}</button>
+  );
   return (
     <Group name="Machines" info={<Info id="machines">The home holds the fleet and starts new robots. A worker runs robots moved to it.</Info>}
-      end={(!via || via.online) && (
-        <button className="btn sm" data-testid="machine-add" disabled={!!error} data-tip={error ? UNREAD : undefined} onClick={() => app.store.getState().toggleHost(true, run?.op === 'add' ? run.args.name : undefined)}>Add machine</button>
-      )}>
+      end={(!via || via.online) && !empty && add('btn sm', 'machine-add', 'Add machine')}>
       <div data-testid="machines">
         {reading && <div className="set-note" data-testid="machines-reading"><span className="move-spin" />Reading the machines…</div>}
         {!reading && machines && !shown.length && !error && !unread && (
-          <div className="set-note" data-testid="machines-empty">No other machine yet. A Linux machine can run this fleet&apos;s robots while this Mac sleeps, or run the whole fleet.</div>
+          <div className="machines-empty" data-testid="machines-empty">
+            <span>No other machine yet. A Linux machine can run this fleet&apos;s robots while this Mac sleeps, or run the whole fleet.</span>
+            {add('btn pri', 'machine-add', 'Add a machine')}
+          </div>
         )}
         {!reading && shown.map((m) => {
           const label = m.id === via?.machine || (m.role === 'home' && !via) ? 'this Mac' : m.name;
@@ -372,7 +379,7 @@ function Machines() {
                 <b>{label}</b>
                 {(m.role === 'home' || m.role === 'worker') && <span className={m.role === 'home' ? 'badge' : 'badge quiet'} data-tip={ROLE_TIP[m.role]}>{m.role}</span>}
               </span>
-              {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} />}
+              {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} urgent={dot === 'off'} />}
               {meta && <span className="machine-meta" data-tip={m.dialsIn ? `${label === 'this Mac' ? 'This Mac' : label} connects to ${home}; nothing connects in.` : undefined}>{meta}</span>}
               {/* a Linux machine of this fleet that answers; a Mac has no such setting */}
               {limits && m.platform === 'linux' && m.role !== undefined && m.joining === undefined && m.reachable !== false && (
@@ -384,13 +391,18 @@ function Machines() {
                   {joining && <Said {...joining} settings mark="warn" />}
                 </div>
               ) : dot === 'off' ? (
-                <div className="machine-said">
+                <div className="machine-said" data-state="off">
                   <span>{m.since ? `not reachable since ${when(m.since)}` : 'not reachable'}</span>
-                  {acts && m.role === 'worker' && <span className="set-note">Removed it by hand? Forget, under ⋯, drops it from this list.</span>}
+                  {acts && m.role === 'worker' && (
+                    <span className="machine-gone">Removed it by hand?
+                      <button className="btn sm" data-testid={`machine-forget-${m.name}`} disabled={!!busy} data-tip={busy ?? 'Take it off this list; nothing on it changes'}
+                        onClick={() => { const s = app.store.getState(); s.toggleHost(true, m.name); s.confirmHost({ name: m.name, forget: true, ...(registered.get(m.id)?.far && { id: m.id }) }); }}>Forget</button>
+                    </span>
+                  )}
                 </div>
               ) : mismatch ? <div className="machine-said">needs an upgrade</div>
                 : m.check && (told || m.role !== 'home') ? (
-                  <div className="machine-said" data-testid={`machine-checked-${m.name}`}>
+                  <div className="machine-said" data-testid={`machine-checked-${m.name}`} data-state={m.check.failed ? 'fail' : told ? 'warn' : undefined}>
                     <span>checked {when(m.check.at)} · {told && acts ? (
                       <button className="machine-found" disabled={!!busy} data-tip={busy ?? `Check ${m.name} again and list them`}
                         onClick={recheck}>{told}</button>

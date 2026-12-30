@@ -709,7 +709,7 @@ test('the Auto-place chip says who places robots and switches it, and places the
   await chip.click();
   const menu = page.getByTestId('context-menu');
   // with the scribe off, Place now says how to turn it on and Scribe leads there
-  const on = 'Turn the scribe on in Settings → The fleet';
+  const on = 'Turn the scribe on in Settings → Fleet';
   const offScribe = ['Place now' + on, 'Offyou place robots', 'Scribeoff: turn on in Settings…', 'Scribe settings…'];
   const rows = menu.locator('[role^="menuitem"]');
   await expect(rows).toHaveText(offScribe);

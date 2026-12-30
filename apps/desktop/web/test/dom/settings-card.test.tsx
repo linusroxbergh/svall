@@ -1046,8 +1046,12 @@ describe('Machines', () => {
     expect(tipOf('machines')).toBe('The home holds the fleet and starts new robots. A worker runs robots moved to it.');
     expect(kicker.contains(screen.getByTestId('machine-add'))).toBe(true);
     act(() => store.getState().setMachines([]));
+    // with none yet, adding one is the pane's one action, under what a machine is for
     const empty = screen.getByTestId('machines-empty');
-    expect([empty.className, empty.textContent]).toEqual(['set-note', "No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet."]);
+    expect(empty.firstChild!.textContent).toBe("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.");
+    const add = within(empty).getByTestId('machine-add');
+    expect([add.textContent, add.className]).toEqual(['Add a machine', 'btn pri']);
+    expect(kicker.querySelector('[data-testid="machine-add"]')).toBeNull();
     expect(screen.queryByText('another machine')).toBeNull();
   });
 
@@ -1063,7 +1067,12 @@ describe('Machines', () => {
     // a machine on this Mac's list but not in this fleet has no link to tell of
     expect(dot('spare')).toBeNull();
     const at = new Date(since).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-    expect(said('vault')).toBe(`not reachable since ${at}Removed it by hand? Forget, under ⋯, drops it from this list.`);
+    expect(said('vault')).toBe(`not reachable since ${at}Removed it by hand?Forget`);
+    // the machine that does not answer has Check as its way on, and a Forget of its own
+    expect(within(screen.getByTestId('machine-vault')).getByTestId('machine-doctor').className).toBe('btn sm pri');
+    expect(within(screen.getByTestId('machine-box')).getByTestId('machine-doctor').className).toBe('btn sm');
+    fireEvent.click(screen.getByTestId('machine-forget-vault'));
+    expect(store.getState().hostConfirm).toMatchObject({ name: 'vault', forget: true });
     expect(said('box')).toBe(`checked ${at} · 1 warning`);
     expect(screen.getByTestId('machine-box').querySelector('.machine-meta')!.textContent).toBe('ada@box · release 0.9.4');
     expect(said('spare')).toBe('not checked yet');
