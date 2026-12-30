@@ -197,7 +197,7 @@ export function HomeSheet() {
   const made = (key: string) => key === 'home.cwd';
   return (
     <Dialog testid="home-sheet" className="sheet" title={back ? 'Bring the fleet back to this Mac' : `Make ${name} this fleet's home`} titleTestid="home-title" closeTestid="home-close"
-      closeX={!run?.running} closeRef={shut} panelRef={panel} focusable onClose={close} onBack={shutUnlessRunning} onKeyDown={dialogKeys(shutUnlessRunning)}>
+      closeX={!run?.running} closeRef={shut} panelRef={panel} onClose={close} onBack={shutUnlessRunning} onKeyDown={dialogKeys(shutUnlessRunning)}>
       {!run && checking && <span className="move-state" data-testid="home-checking"><span className="move-mark"><span className="move-spin" /></span>Checking that the fleet can move…</span>}
       {!run && ready && <span className="move-state" data-state="ready" data-testid="home-ready"><span className="move-mark"><Mark status="ok" /></span>Ready to move</span>}
       {blocked && <span className="move-state" data-state="blocked" data-testid="home-blocked"><span className="move-mark"><Mark status="blocked" /></span>Not ready to move yet</span>}
@@ -223,12 +223,12 @@ export function HomeSheet() {
       )}
       {!run && (
         <div className="acts">
+          <button className="btn" data-testid="home-cancel" onClick={close}>Cancel</button>
           {ready || checking ? (
             <button className="btn pri" data-testid={checking ? 'home-go-checking' : 'home-go'} disabled={checking || !!busy} data-tip={checking ? 'Waits for the check' : busy} onClick={go}>
               {back ? 'Bring it back' : 'Make it the home'}
             </button>
           ) : <button className="btn pri" data-testid="home-again" onClick={look}>Check again</button>}
-          <button className="btn" data-testid="home-cancel" onClick={close}>Cancel</button>
         </div>
       )}
       {run && !done && (
@@ -261,19 +261,19 @@ export function HomeSheet() {
         <div className="acts">
           {told !== true ? (
             <>
-              <button className="btn pri" data-testid="home-move-read" onClick={() => setAsked((n) => n + 1)}>Check again</button>
               <button className="btn" data-testid="home-close-failed" onClick={close}>Close</button>
+              <button className="btn pri" data-testid="home-move-read" onClick={() => setAsked((n) => n + 1)}>Check again</button>
             </>
           ) : stands ? (
             <>
-              <button className="btn pri" data-testid="home-retry" onClick={then('home-retry')}>Finish the move</button>
               <button className="btn" data-testid="home-abort" onClick={then('home-abort')}>Call it off</button>
+              <button className="btn pri" data-testid="home-retry" onClick={then('home-retry')}>Finish the move</button>
             </>
           ) : (
             <>
+              <button className="btn" data-testid="home-close-failed" onClick={close}>Close</button>
               {crewLeft ? <button className="btn pri" data-testid="home-crew-back" onClick={then('home-crew')}>{OP_TITLE['home-crew']}</button>
                 : <button className="btn pri" data-testid="home-try-again" disabled={!!busy} data-tip={busy} onClick={go}>Try again</button>}
-              <button className="btn" data-testid="home-close-failed" onClick={close}>Close</button>
             </>
           )}
         </div>

@@ -181,8 +181,8 @@ function Outcome({ run, edit, asking }: { run: HostRun; edit(): void; asking?: b
     return (
       <div className="host-foot" data-testid="host-outcome">
         <div className="acts">
-          <button className="btn pri" data-testid="host-done" onClick={() => app.store.getState().toggleHost(false)}>Done</button>
           <button className="btn" data-testid="machine-doctor" onClick={() => startHost('doctor', { name, ...farId(run.args) })}>Check again</button>
+          <button className="btn pri" data-testid="host-done" onClick={() => app.store.getState().toggleHost(false)}>Done</button>
         </div>
       </div>
     );
@@ -196,18 +196,18 @@ function Outcome({ run, edit, asking }: { run: HostRun; edit(): void; asking?: b
   const again = <button className={o.done ? 'btn' : 'btn pri'} data-testid="machine-doctor" onClick={() => startHost('doctor', { name, ...farId(run.args) })}>Check again</button>;
   // Done after a run that went through, Close after one that did not
   const end = close(!!o.done, o.failed ? 'Close' : 'Done');
-  const acts = run.op === 'add' && !addedBy(run) ? <><button className="btn pri" data-testid="host-edit" data-tip="Shows the form again, filled in" onClick={edit}>Try again</button>{close(false, 'Close')}</>
-    : run.op === 'remove' ? (removedBy(run) ? close(true) : <><button className="btn pri" data-testid="host-again" onClick={() => startHost('remove', run.args)}>Try again</button>{close(false, 'Close')}</>)
+  const acts = run.op === 'add' && !addedBy(run) ? <>{close(false, 'Close')}<button className="btn pri" data-testid="host-edit" data-tip="Shows the form again, filled in" onClick={edit}>Try again</button></>
+    : run.op === 'remove' ? (removedBy(run) ? close(true) : <>{close(false, 'Close')}<button className="btn pri" data-testid="host-again" onClick={() => startHost('remove', run.args)}>Try again</button></>)
     : o.next === 'rollback' ? (
       <>
+        {close(false, 'Close')}
         <button className="btn pri" data-testid="host-rollback" data-tip="Put back the release the machine ran before"
           onClick={() => startHost('rollback', { name, ...farId(run.args) })}>{OP_TITLE.rollback} {name}</button>
-        {close(false, 'Close')}
       </>
     )
     : run.op === 'add' && o.done ? close(true)
     : waiting ? close(false)
-    : run.op === 'add' || TITLED.has(run.op) ? (o.done ? <>{end}{again}</> : <>{again}{end}</>)
+    : run.op === 'add' || TITLED.has(run.op) ? (o.done ? <>{again}{end}</> : <>{end}{again}</>)
     : end;
   return (
     <div className="host-foot" data-testid="host-outcome">
@@ -597,9 +597,9 @@ function AddForm({ from }: { from?: HostArgs }) {
       </div>
       <div className="host-foot">
         <div className="acts">
-          <button className="btn pri" data-testid="host-add" disabled={!!wanting} onClick={() => startHost('add', { name, ssh })}>Add machine</button>
-          <button className="btn" data-testid="host-add-cancel" onClick={() => app.store.getState().toggleHost(false)}>Cancel</button>
           {wanting && <span className="modal-sub host-wants" data-testid="host-wants">{wanting}</span>}
+          <button className="btn" data-testid="host-add-cancel" onClick={() => app.store.getState().toggleHost(false)}>Cancel</button>
+          <button className="btn pri" data-testid="host-add" disabled={!!wanting} onClick={() => startHost('add', { name, ssh })}>Add machine</button>
         </div>
       </div>
     </>
@@ -710,11 +710,11 @@ export function HostSetup() {
           </div>
           <div className="host-foot">
             <div className="acts">
+              <button className="btn" data-testid="host-confirm-no" onClick={() => app.store.getState().confirmHost(undefined)}>Cancel</button>
               <button className="btn dan" data-testid="host-confirm-yes"
                 onClick={() => startHost('remove', { name: confirm.name, ...(confirm.forget && { forget: true }), ...(confirm.id && { id: confirm.id }) })}>
                 {confirm.forget ? 'Forget' : 'Remove'} {confirm.name}
               </button>
-              <button className="btn" data-testid="host-confirm-no" onClick={() => app.store.getState().confirmHost(undefined)}>Cancel</button>
             </div>
           </div>
         </>

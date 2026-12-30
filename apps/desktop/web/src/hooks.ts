@@ -83,13 +83,18 @@ export const dialogKeys = (close: () => void) => (e: KeyboardEvent): void => {
 
 const TABBABLE = 'a[href], button, input, select, textarea, summary, [tabindex]';
 
+/** The controls in `panel` that Tab reaches, in order. */
+export const tabbables = (panel: HTMLElement): HTMLElement[] =>
+  [...panel.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && (el.checkVisibility?.() ?? true));
+
+// a panel with nothing to reach keeps the focus on itself
 function keepTab(e: KeyboardEvent): void {
   const panel = e.currentTarget as HTMLElement;
-  const all = [...panel.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && (el.checkVisibility?.() ?? true));
+  if (!panel.matches('.modal')) return;
+  const all = tabbables(panel);
   const [first, last] = [all[0], all.at(-1)];
-  if (!first || !last) return;
   const at = document.activeElement;
-  const wrap = e.shiftKey ? (at === first || at === panel ? last : undefined) : at === last ? first : undefined;
+  const wrap = !first || !last ? panel : e.shiftKey ? (at === first || at === panel ? last : undefined) : at === last ? first : undefined;
   if (!wrap) return;
   e.preventDefault();
   wrap.focus();

@@ -77,7 +77,7 @@ export function SeedSheet() {
   };
   return (
     <Dialog testid="seed-sheet" className="sheet" title={`Copy your agent setup to ${home}?`} titleTestid="seed-title" closeTestid="seed-close" closeX={!busy}
-      panelRef={panel} focusable onClose={close} onKeyDown={dialogKeys(shutUnlessCopying)}>
+      panelRef={panel} onClose={close} onKeyDown={dialogKeys(shutUnlessCopying)}>
       <div className="host-note" data-testid="seed-says">{home} has no agent setup yet. Agents there start from this Mac's, or from nothing.</div>
       <div className="rows">
         <div className="row">
@@ -95,11 +95,11 @@ export function SeedSheet() {
       {failed && <div role="alert" data-testid="seed-failed"><Said line={failed.line} raw={failed.raw} /></div>}
       <span className="modal-sub">Later, in Settings → Agent setup.</span>
       <div className="acts">
+        <button className="btn" data-testid="seed-no" disabled={busy} onClick={close}>{failed ? 'Close' : 'Cancel'}</button>
         <button ref={copyRef} className="btn pri" data-testid="seed-copy" disabled={busy || rows === undefined || pending > 0}
           data-tip={busy ? undefined : rows === undefined ? (failed ? "This Mac's keys could not be read" : "Waits for this Mac's keys") : pending > 0 ? 'Waits for your ticks to save' : undefined} onClick={copy}>
           {busy ? 'Copying…' : failed?.copy ? 'Try again' : `Copy to ${home}`}
         </button>
-        <button className="btn" data-testid="seed-no" disabled={busy} onClick={close}>{failed ? 'Close' : 'Cancel'}</button>
       </div>
     </Dialog>
   );

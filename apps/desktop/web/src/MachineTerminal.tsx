@@ -84,8 +84,8 @@ export function MachineTerminal({ name, on = name, ssh, run, asked, why, forward
         </div>
       ) : <div ref={ref} className="host-term-surface" data-testid="host-terminal-surface" />}
       <div className="acts">
-        {failed && <button className="btn pri" data-testid="host-terminal-again" onClick={() => { setFailed(undefined); setAttempt((a) => a + 1); }}>Try again</button>}
         <button className="btn" data-testid="host-terminal-done" data-tip={back ? `Close the terminal and ${back}` : 'Close the terminal'} onClick={onEnd}>{failed ? 'Close' : 'Done'}</button>
+        {failed && <button className="btn pri" data-testid="host-terminal-again" onClick={() => { setFailed(undefined); setAttempt((a) => a + 1); }}>Try again</button>}
       </div>
     </div>
   );

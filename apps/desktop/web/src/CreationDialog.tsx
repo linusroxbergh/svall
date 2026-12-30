@@ -280,9 +280,9 @@ function NamingDialog({ generation }: { generation: number }) {
         </>
       )}
       <div className="acts">
+        <button className="btn" onClick={close}>Cancel</button>
         <button className="btn pri" data-testid={`${prefix}-create`} disabled={busy || !!refused || (needs && listed !== undefined && !folder)}
           data-tip={needs && listed !== undefined && !folder ? `Choose a folder on ${where}` : refused ? `Choose another folder on ${where}` : undefined} onClick={() => void create()}>{busy && remote ? 'Cloning…' : 'Create'}</button>
-        <button className="btn" onClick={close}>Cancel</button>
       </div>
     </Dialog>
   );

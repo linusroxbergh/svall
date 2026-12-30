@@ -54,7 +54,7 @@ test('the machines panel reads the list as it opens, and reports every step', as
   await probe.locator('summary').click();
   await expect(probe.locator('details')).toHaveText('detailsws://127.0.0.1:47800 refused token=…');
   await expect(page.getByTestId('host-verdict')).toHaveText('Add machine did not finish');
-  await expect(page.getByTestId('host-outcome')).toHaveText('Try againClose');
+  await expect(page.getByTestId('host-outcome')).toHaveText('CloseTry again');
 
   // asked again, its form comes back filled
   await page.getByTestId('host-edit').click();
@@ -74,7 +74,7 @@ test('the machines panel reads the list as it opens, and reports every step', as
   await expect(page.getByTestId('host-notes')).toHaveText('1 note');
   await expect(page.getByTestId('host-fine')).toHaveText('4 checks fine');
   await expect(page.getByTestId('host-verdict')).toHaveText('studio has 2 things to fix');
-  await expect(page.getByTestId('host-outcome')).toHaveText('Check againDone');
+  await expect(page.getByTestId('host-outcome')).toHaveText('DoneCheck again');
 
   // a machine not yet in the list it read is reached at the destination the add was given, and nothing checks it again
   await page.getByTestId('host-terminal-claude').click();
@@ -110,7 +110,7 @@ test('a check says ready, or how many things are left, and Check runs it once mo
   await expect(page.getByTestId('host-phase')).toHaveText(['Svall on studio']);
   await expect(page.getByTestId('host-step-release')).toContainText('0.5.0');
   await expect(page.getByTestId('host-verdict')).toHaveText('studio is ready');
-  await expect(page.getByTestId('host-outcome')).toHaveText('DoneCheck again');
+  await expect(page.getByTestId('host-outcome')).toHaveText('Check againDone');
 
   await panel.getByTestId('machine-doctor').click();
   await receive(page, { type: 'host.step', op: 'doctor', event: { step: 'systemd', status: 'fail', detail: 'not running', raw: 'svall-svalld@private.service is inactive' } });
@@ -118,7 +118,7 @@ test('a check says ready, or how many things are left, and Check runs it once mo
   await expect(page.getByTestId('host-step-systemd')).toContainText('Background servicenot running');
   await expect(page.getByTestId('host-step-systemd').locator('details')).not.toHaveAttribute('open');
   await expect(page.getByTestId('host-verdict')).toHaveText('studio has 1 thing to fix');
-  await expect(page.getByTestId('host-outcome')).toHaveText('Check againDone');
+  await expect(page.getByTestId('host-outcome')).toHaveText('DoneCheck again');
   await panel.getByTestId('machine-doctor').click();
   expect((await sent(page)).filter((m) => m.type === 'host.start').at(-1)).toEqual({ type: 'host.start', op: 'doctor', args: { name: 'studio' } });
   await receive(page, { type: 'host.done', op: 'doctor', code: 0 });
@@ -129,7 +129,7 @@ test('a check says ready, or how many things are left, and Check runs it once mo
   await receive(page, { type: 'host.done', op: 'upgrade', code: 0 });
   await expect(panel.getByTestId('host-machine')).toHaveText('Upgrade studio');
   await expect(page.getByTestId('host-verdict')).toHaveText('studio is ready');
-  await expect(page.getByTestId('host-outcome')).toHaveText('DoneCheck again');
+  await expect(page.getByTestId('host-outcome')).toHaveText('Check againDone');
   await expect(page.getByTestId('host-rollback')).toHaveCount(0);
 
   // an upgrade stopped in install leaves no rollback to offer
@@ -138,7 +138,7 @@ test('a check says ready, or how many things are left, and Check runs it once mo
   await receive(page, { type: 'host.step', op: 'upgrade', event: { step: 'install', status: 'fail', detail: 'did not finish', raw: 'svall setup exited 1' } });
   await receive(page, { type: 'host.done', op: 'upgrade', code: 1 });
   await expect(page.getByTestId('host-verdict')).toHaveText('Upgrade did not finish');
-  await expect(page.getByTestId('host-outcome')).toHaveText('Check againClose');
+  await expect(page.getByTestId('host-outcome')).toHaveText('CloseCheck again');
   await expect(page.getByTestId('host-rollback')).toHaveCount(0);
 
   // one whose own rollback failed too offers the rollback the CLI names
@@ -148,12 +148,12 @@ test('a check says ready, or how many things are left, and Check runs it once mo
   await receive(page, { type: 'host.step', op: 'upgrade', event: { step: 'rollback', status: 'fail', detail: 'on 0.5.0; 0.4.0 could not be put back', raw: 'svall setup --rollback exited 1' } });
   await receive(page, { type: 'host.done', op: 'upgrade', code: 1 });
   await expect(page.getByTestId('host-verdict')).toHaveText('Upgrade did not finish');
-  await expect(page.getByTestId('host-outcome')).toHaveText('Roll back studioClose');
+  await expect(page.getByTestId('host-outcome')).toHaveText('CloseRoll back studio');
   await page.getByTestId('host-rollback').click();
   expect((await sent(page)).at(-1)).toEqual({ type: 'host.start', op: 'rollback', args: { name: 'studio' } });
   await receive(page, { type: 'host.done', op: 'rollback', code: 0 });
   await expect(page.getByTestId('host-verdict')).toHaveText('studio is rolled back');
-  await expect(page.getByTestId('host-outcome')).toHaveText('DoneCheck again');
+  await expect(page.getByTestId('host-outcome')).toHaveText('Check againDone');
 });
 
 test('a fix the machine leaves to the user opens a terminal there with its command typed, and the machine is checked again once it closes', async ({ page, svall }) => {
@@ -269,7 +269,7 @@ test('the setup page ends in one line, the agent setup counted on its fold; a lo
   await expect(panel.getByTestId('host-fine')).toHaveText('4 checks fine');
   await expect(panel.getByTestId('host-step-mirror:claude:mcp:linear')).toHaveCount(0);
   await expect(panel.getByTestId('host-verdict')).toHaveText('studio is ready');
-  await expect(panel.getByTestId('host-outcome')).toHaveText('DoneCheck again');
+  await expect(panel.getByTestId('host-outcome')).toHaveText('Check againDone');
   // two servers whose keys are not copied are two parts, each with its own row and box
   await expect(panel.getByTestId('host-setup-fold')).toHaveText('Your agent setup · 2 not on studio yet');
   await panel.getByTestId('host-setup-fold').click();
@@ -282,7 +282,7 @@ test('the setup page ends in one line, the agent setup counted on its fold; a lo
   const vars = Array.from({ length: 40 }, (_, i): HostStep => ({ step: `mirror:var:VAR_${i}`, status: 'ok', detail: 'set' }));
   await doctor(page, [...PASSED, ...vars]);
   await expect(panel.getByTestId('host-verdict')).toHaveText('studio is ready');
-  await expect(panel.getByTestId('host-outcome')).toHaveText('DoneCheck again');
+  await expect(panel.getByTestId('host-outcome')).toHaveText('Check againDone');
   await expect(panel.getByTestId('host-setup-fold')).toHaveText('Your agent setup · all there');
   // all there, the fold, open since the check before, holds the rows themselves
   await expect(panel.getByTestId('host-setup-there')).toHaveCount(0);
@@ -299,7 +299,7 @@ test('the setup page ends in one line, the agent setup counted on its fold; a lo
   await receive(page, { type: 'host.done', op: 'remove', code: 1 });
   await expect(panel.getByTestId('host-machine')).toHaveText('Remove studio');
   await expect(panel.getByTestId('host-verdict')).toHaveText('Remove did not finish');
-  await expect(panel.getByTestId('host-outcome')).toHaveText('Try againClose');
+  await expect(panel.getByTestId('host-outcome')).toHaveText('CloseTry again');
 });
 
 test("a check's rows line up: names in one column, each details toggle at one x under its sentence, each control at the right edge", async ({ page, svall }) => {
@@ -368,7 +368,7 @@ test('a mirror row shows its key, how it stands, a labelled box and details; tic
   expect(await panel.locator('[data-testid^="host-step-"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid'))))
     .toEqual(['host-step-mirror:claude:mcp:linear', 'host-step-mirror:var:X']);
   await expect(panel.getByTestId('host-verdict')).toHaveText('studio is ready');
-  await expect(panel.getByTestId('host-outcome')).toHaveText('DoneCheck again');
+  await expect(panel.getByTestId('host-outcome')).toHaveText('Check againDone');
   // nothing ran on the machine for it
   expect((await sent(page)).filter((m) => m.type === 'host.start')).toHaveLength(1);
 });

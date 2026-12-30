@@ -28,8 +28,8 @@ function NameAsk({ skip }: { skip(): void }) {
         ? <div className="fleet-error">{problem ?? error}</div>
         : <div className="modal-note">Open it from a terminal with <code>{shim()} {name || '<name>'}</code></div>}
       <div className="acts">
-        <button className="btn pri" data-testid="fleet-name-save" disabled={!name || !!problem} onClick={save}>Name it</button>
         <button className="btn" data-testid="fleet-name-skip" onClick={skip}>Skip</button>
+        <button className="btn pri" data-testid="fleet-name-save" disabled={!name || !!problem} onClick={save}>Name it</button>
       </div>
     </Dialog>
   );
@@ -43,8 +43,8 @@ function Ask({ id, title, answer, children }: { id: string; title: string; answe
     <Dialog testid={id} title={title} onClose={() => answer(false)}>
       {children}
       <div className="acts">
-        <button className="btn pri" data-testid={`${id}-on`} onClick={() => answer(true)}>Turn on</button>
         <button ref={off} className="btn" data-testid={`${id}-off`} onClick={() => answer(false)}>Keep off</button>
+        <button className="btn pri" data-testid={`${id}-on`} onClick={() => answer(true)}>Turn on</button>
       </div>
     </Dialog>
   );

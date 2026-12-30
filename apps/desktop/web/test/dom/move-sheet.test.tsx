@@ -82,7 +82,7 @@ test('the sheet says it is ready and what travels, a line each, re-asks with a t
   expect(screen.getByTestId('move-sheet').textContent).not.toContain('.env stays here');
   expect((screen.getByLabelText('copy .env to linus-vault') as HTMLInputElement).checked).toBe(true);
 
-  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => b.textContent)).toEqual(['Move', 'Cancel']);
+  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => b.textContent)).toEqual(['Cancel', 'Move']);
   await act(async () => fireEvent.click(screen.getByTestId('move-go')));
   expect(call).toHaveBeenCalledWith('robot.moveTo', { id: 'c0', machine: VAULT, carry: ['.env'] });
   expect(screen.queryByTestId('move-summary')).toBeNull();
@@ -204,7 +204,7 @@ test('a move undone before its commit says in one sentence which step failed, wi
   expect(bar()).toEqual(['done', 'done', 'done', 'failed', 'todo', 'todo']);
   expect(raw(screen.getByTestId('move-step-carry'))).toBeUndefined();
   expect(screen.getByTestId('move-action').textContent).toBe('Try again');
-  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => [b.textContent, b.className])).toEqual([['Try again', 'btn pri'], ['Close', 'btn']]);
+  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => [b.textContent, b.className])).toEqual([['Close', 'btn'], ['Try again', 'btn pri']]);
 
   heldMove();
   await act(async () => fireEvent.click(screen.getByTestId('move-action')));
@@ -284,7 +284,7 @@ test('a move pressed with no link to svalld fails at Check with the robot where 
   await act(async () => fireEvent.click(screen.getByTestId('move-go')));
   await move.settle(new Error(NOT_CONNECTED));
   expect(lines()).toEqual([`failed Check: ${NOT_CONNECTED}`]);
-  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => b.textContent)).toEqual(['Try again', 'Close']);
+  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => b.textContent)).toEqual(['Close', 'Try again']);
 
   heldMove();
   await act(async () => fireEvent.click(screen.getByTestId('move-action')));
@@ -459,7 +459,7 @@ test('a refusal is one sentence, what to do and one button, with its details beh
   expect(said(screen.getByTestId('move-refusal'))).toEqual(['linus-vault is not reachable', 'try again when it is awake']);
   expect(screen.queryByTestId('move-summary')).toBeNull();
   expect(raw(screen.getByTestId('move-refusal'))).toBe('svall-notes has no remote; push svall-notes to a remote first');
-  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => b.textContent)).toEqual(['Check again', 'Cancel']);
+  expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => b.textContent)).toEqual(['Cancel', 'Check again']);
   // laid out as the home sheet's: a stop mark on the sentence's first line, and the state line's own mark apart from it
   expect(screen.getByTestId('move-refusal').querySelector('.said')!.getAttribute('data-mark')).toBe('fail');
   expect(screen.getByTestId('move-blocked').querySelector('.move-mark')!.innerHTML).not.toBe(screen.getByTestId('move-refusal').querySelector('.said-mark')!.innerHTML);
@@ -510,9 +510,9 @@ test('every check a move failed shows at once, each with its own button, and one
   expect(screen.getByTestId('move-refusal').textContent).toBe('linus-vault runs 0.20.0, this Mac 0.21.0detailswait for it');
   expect(screen.getByTestId('move-refusal-1').textContent).toBe('linus-vault runs claude 1.2.3, this Mac 1.2.4');
   expect(screen.getByTestId('move-refusal-2').textContent).toBe('ada is on a detached HEADcheck out a branch first');
-  expect([...document.querySelectorAll('.modal button.btn')].map((b) => b.textContent)).toEqual(['Upgrade linus-vault', 'Update Claude Code', 'Check again', 'Cancel']);
+  expect([...document.querySelectorAll('.modal button.btn')].map((b) => b.textContent)).toEqual(['Upgrade linus-vault', 'Update Claude Code', 'Cancel', 'Check again']);
   // a row's button is small at its end; only the foot's is primary
-  expect([...document.querySelectorAll('.modal button.btn')].map((b) => b.className)).toEqual(['btn sm', 'btn sm', 'btn pri', 'btn']);
+  expect([...document.querySelectorAll('.modal button.btn')].map((b) => b.className)).toEqual(['btn sm', 'btn sm', 'btn', 'btn pri']);
   await act(async () => fireEvent.click(screen.getByTestId('move-action-1')));
   expect(call).toHaveBeenCalledWith('machines.updateAgents', { machine: VAULT, kinds: ['claude'] });
   // the update done, the checks run again

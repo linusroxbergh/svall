@@ -19,8 +19,9 @@
 .modal-note { color: var(--ink-2); font-size: var(--text-md); line-height: var(--lh); }
 .modal-quiet { font-size: var(--text-sm); color: var(--ink-3); }
 .modal-pick { display: flex; flex-direction: column; gap: var(--sp-sm); }
-/* the foot: buttons as wide as their words, at the right; the primary comes first in the markup, so it has the focus order's lead, and stands last */
-.modal .acts { display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; gap: var(--sp-md); }
+/* the foot: buttons as wide as their words at the right, the primary last; one that leads Tab's order comes first and still stands last */
+.modal .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-md); }
+.modal .acts.lead { flex-direction: row-reverse; justify-content: flex-start; }
 .modal .acts .btn { min-width: 84px; }
 /* the act a confirm cannot take back is filled in its colour, never the same slab as Cancel */
 .modal .btn.dan { background: var(--blocked); color: var(--ink-on-blocked); }

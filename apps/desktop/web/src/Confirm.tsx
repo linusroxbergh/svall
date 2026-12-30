@@ -26,15 +26,18 @@ export function Confirm({ id, testid, title, name, note, act, label = act, dange
   useEffect(() => { if (id) (focusAct ? go : keep).current?.focus(); }, [id]);
 
   if (!id) return null;
+  const cancel = <button ref={keep} className="btn" data-testid={`${testid}-cancel`} onClick={onCancel}>Cancel</button>;
   return (
     <Dialog testid={testid} title={title} onClose={onCancel} onBack={onCancel}>
       <div className="modal-name">{name}</div>
       <div className="modal-note" data-testid={`${testid}-note`}>{note}</div>
-      <div className="acts">
+      {/* asked by key, the act comes first in Tab's order, so Shift+Tab from it reaches the ×; it still stands at the right */}
+      <div className={focusAct ? 'acts lead' : 'acts'}>
+        {!focusAct && cancel}
         {/* a double click's second press must not answer the dialog its first opened */}
         <button ref={go} className={danger ? 'btn dan' : 'btn pri'} data-testid={`${testid}-${act.toLowerCase()}`}
           onClick={(e) => { if (e.detail < 2) { onCancel(); onConfirm(id); } }}>{label}</button>
-        <button ref={keep} className="btn" data-testid={`${testid}-cancel`} onClick={onCancel}>Cancel</button>
+        {focusAct && cancel}
       </div>
     </Dialog>
   );
@@ -105,9 +108,9 @@ function DeleteColumn({ id }: { id: string }) {
       </label>
       <div className="modal-note">Their agents keep running.</div>
       <div className="acts">
+        <button className="btn" data-testid="confirm-delete-column-cancel" onClick={cancel}>Cancel</button>
         <button className="btn dan" data-testid="confirm-delete-column-delete"
           onClick={(e) => { if (e.detail < 2) { cancel(); deleteColumn(deps(), id, moveTo); } }}>Delete column</button>
-        <button className="btn" data-testid="confirm-delete-column-cancel" onClick={cancel}>Cancel</button>
       </div>
     </Dialog>
   );

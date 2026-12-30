@@ -260,7 +260,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
               <li key={label} data-state="doing"><span className="move-mark" aria-hidden><span className="move-spin" /></span><span>{label}</span></li>
             ))}
           </ol>
-          <div className="acts"><button className="btn pri" data-testid="move-go-checking" disabled data-tip="Waits for the check">Move</button>{cancel}</div>
+          <div className="acts">{cancel}<button className="btn pri" data-testid="move-go-checking" disabled data-tip="Waits for the check">Move</button></div>
         </>
       )}
       {!run && laid && (
@@ -281,7 +281,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
           ))}
           {owned && <label className="move-pick"><input type="checkbox" checked={!!own} onChange={() => { setPending(true); setOwn(!own); }} /><span>{WORKTREE_ACTION}{shared && <span className="modal-sub">{shared}</span>}</span></label>}
           {kept && <label className="move-pick"><input type="checkbox" checked={!!interrupt} onChange={() => { setPending(true); setInterrupt(interrupt ? false : kept); }} /><span>{KEPT[kept]}{working && <span className="modal-sub">{working}</span>}</span></label>}
-          <div className="acts"><button className="btn pri" data-testid="move-go" disabled={!sheet || pending} data-tip={pending ? 'Waits for the check' : sheet ? undefined : blockers.map((b) => b.reason).join('; ')} onClick={go}>Move</button>{cancel}</div>
+          <div className="acts">{cancel}<button className="btn pri" data-testid="move-go" disabled={!sheet || pending} data-tip={pending ? 'Waits for the check' : sheet ? undefined : blockers.map((b) => b.reason).join('; ')} onClick={go}>Move</button></div>
         </>
       )}
       {!run && doing && <div className="modal-note" data-testid="move-fixing"><span className="move-spin" />{doing.doing}{step && `: ${stepLabel(step)}`}…</div>}
@@ -320,15 +320,15 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
             );
           })}
           <div className="acts">
-            {blockers.some((b) => !hasButton(b, atMe)) && <button className="btn pri" data-testid="move-again" onClick={recheck}>Check again</button>}
             {cancel}
+            {blockers.some((b) => !hasButton(b, atMe)) && <button className="btn pri" data-testid="move-again" onClick={recheck}>Check again</button>}
           </div>
         </>
       )}
       {!run && failed && (
         <>
           <div data-testid="move-failed"><Said {...splitRaw(failed)} /></div>
-          <div className="acts"><button className="btn pri" data-testid="move-action" onClick={recheck}>Check again</button>{cancel}</div>
+          <div className="acts">{cancel}<button className="btn pri" data-testid="move-action" onClick={recheck}>Check again</button></div>
         </>
       )}
     </Dialog>
@@ -392,8 +392,8 @@ function Progress({ stand: st, words, robot, where, here, setup, close, show, ag
       ) : list}
       {(act || st.lost) && (
         <div className="acts">
-          {act && <button className="btn pri" data-testid={act.testid} autoFocus onClick={act.run}>{act.label}</button>}
           {(f || st.lost) && <button className="btn" data-testid="move-close-failed" onClick={close}>Close</button>}
+          {act && <button className="btn pri" data-testid={act.testid} autoFocus onClick={act.run}>{act.label}</button>}
         </div>
       )}
     </>

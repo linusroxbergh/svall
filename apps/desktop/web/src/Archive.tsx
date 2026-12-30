@@ -145,8 +145,8 @@ function ArchiveActions({ a }: { a: Archived }) {
         </select>
         <div className="modal-note">The robot keeps its machine and project folder. It stays asleep until you open its terminal.</div>
         <div className="acts">
-          <button className="btn pri" disabled={busy || (!target && !create)} onClick={() => void restore(target)}>{!target && create ? 'Create and restore' : 'Restore'}</button>
           <button className="btn" onClick={cancel}>Cancel</button>
+          <button className="btn pri" disabled={busy || (!target && !create)} onClick={() => void restore(target)}>{!target && create ? 'Create and restore' : 'Restore'}</button>
         </div>
       </div>
     </div>}

@@ -40,8 +40,8 @@ export function MissionPrompt() {
         value={text} data-testid="mission-prompt-text" onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
       <div className="acts">
-        <button className="btn pri" data-testid="mission-prompt-send" disabled={!text.trim()} onClick={send}>Send</button>
         <button className="btn" onClick={close}>Cancel</button>
+        <button className="btn pri" data-testid="mission-prompt-send" disabled={!text.trim()} onClick={send}>Send</button>
       </div>
     </Dialog>
   );

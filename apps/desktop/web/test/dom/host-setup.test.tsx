@@ -79,7 +79,7 @@ test('an add that did not go through says where it stopped and asks again with i
   expect(screen.queryByTestId('host-terminal-ssh')).toBeNull();
   expect(screen.queryByTestId('machine-more')).toBeNull();
   expect(screen.getByTestId('host-verdict').textContent).toBe('Add machine did not finish');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Try againClose');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseTry again');
 
   fireEvent.click(screen.getByTestId('host-edit'));
   expect(screen.getByTestId('host-machine').textContent).toBe('Add a machine');
@@ -95,7 +95,7 @@ test('an add that did not go through says where it stopped and asks again with i
   expect(screen.getByTestId('host-machine').textContent).toBe('studio');
   expect(screen.getByTestId('machine-more').getAttribute('aria-label')).toBe('More for studio');
   expect(screen.getByTestId('host-verdict').textContent).toBe('studio has 1 thing to fix');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('DoneCheck again');
   sent.length = 0;
   fireEvent.click(screen.getByTestId('machine-doctor'));
   expect(sent).toEqual([{ type: 'host.start', op: 'doctor', args: { name: 'studio' } }]);
@@ -277,7 +277,7 @@ test('a remove that failed offers Try again at its foot, not on its row, and one
   expect(screen.getByTestId('host-machine').textContent).toBe('Forget trift');
   expect(screen.queryByTestId('host-again-uninstall')).toBeNull();
   expect(screen.getByTestId('host-verdict').textContent).toBe('Remove did not finish');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Try againClose');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseTry again');
   sent.length = 0;
   fireEvent.click(screen.getByTestId('host-again'));
   expect(sent).toEqual([{ type: 'host.start', op: 'remove', args: { name: 'trift', forget: true } }]);
@@ -376,7 +376,7 @@ test('a running check shows what needs the person as found and the step under wa
   fireEvent.click(screen.getByTestId('host-setup-fold'));
   expect(rows()).toContain('host-step-mirror:var:X');
   expect(screen.getByTestId('host-verdict').textContent).toBe('trift has 1 thing to fix');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('DoneCheck again');
 });
 
 test('a run ends in one line and its foot, Done last in every verdict: primary once it worked, and Close once it did not finish', () => {
@@ -390,7 +390,7 @@ test('a run ends in one line and its foot, Done last in every verdict: primary o
   });
   expect(screen.getByTestId('host-machine').textContent).toBe('Upgrade trift');
   expect(screen.getByTestId('host-verdict').textContent).toBe('trift is ready');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('DoneCheck again');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
   expect([screen.getByTestId('machine-doctor').className, screen.getByTestId('host-done').className]).toEqual(['btn', 'btn pri']);
   fireEvent.click(screen.getByTestId('host-done'));
   expect(store.getState().hostOpen).toBe(false);
@@ -403,7 +403,7 @@ test('a run ends in one line and its foot, Done last in every verdict: primary o
     store.getState().hostDone('doctor', 1);
   });
   expect(screen.getByTestId('host-verdict').textContent).toBe('trift has 2 things to fix');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('DoneCheck again');
   expect(screen.getByTestId('host-done').className).toBe('btn');
   expect(screen.queryByTestId('host-again-systemd')).toBeNull();
   sent.length = 0;
@@ -421,7 +421,7 @@ test('a run ends in one line and its foot, Done last in every verdict: primary o
     store.getState().hostDone('upgrade', 1);
   });
   expect(screen.getByTestId('host-verdict').textContent).toBe('Upgrade did not finish');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Check againClose');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseCheck again');
 });
 
 test('the rows to fix list what failed first, then what warned, as found', () => {
@@ -453,7 +453,7 @@ test('the confirm stands in for the list while it asks, its buttons at the foot'
   expect(screen.getByTestId('host-machine').textContent).toBe('Remove trift');
   expect(screen.queryByTestId('host-steps')).toBeNull();
   expect(screen.queryByTestId('host-outcome')).toBeNull();
-  expect([...document.querySelectorAll('.host-foot .btn')].map((b) => [b.textContent, b.className])).toEqual([['Remove trift', 'btn dan'], ['Cancel', 'btn']]);
+  expect([...document.querySelectorAll('.host-foot .btn')].map((b) => [b.textContent, b.className])).toEqual([['Cancel', 'btn'], ['Remove trift', 'btn dan']]);
   fireEvent.click(screen.getByTestId('host-confirm-no'));
   expect(screen.getByTestId('host-steps')).toBeTruthy();
   expect(screen.getByTestId('host-machine').textContent).toBe('Check trift');
@@ -544,7 +544,7 @@ describe("a robot's agent setup, opened from the robot", () => {
     expect([...document.querySelectorAll('[data-testid="host-steps"] :is([data-testid^="host-step-"], .kicker)')].map((e) => (e.className === 'kicker' ? e.textContent : e.getAttribute('data-testid'))))
       .toEqual(['For c1', 'host-step-mirror:var:X', 'Other agents and projects', 'host-step-mirror:claude:mcp:linear', 'host-step-mirror:oauth:claude:mcp:notion']);
     // no verdict on a machine that was not checked
-    expect(screen.getByTestId('host-outcome').textContent).toBe('DoneCheck again');
+    expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
     fireEvent.click(screen.getByTestId('machine-doctor'));
     expect(sent).toContainEqual({ type: 'host.start', op: 'doctor', args: { name: 'trift' } });
     expect(screen.getByTestId('host-machine').textContent).toBe('Check trift');
@@ -683,7 +683,7 @@ test('a key row is named by its key, says how it stands, its box labelled copy; 
   expect(screen.queryByTestId('host-details-mirror:claude:mcp:linear')).toBeNull();
   expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · all there');
   expect(screen.getByTestId('host-verdict').textContent).toBe('trift is ready');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('DoneCheck again');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
 });
 
 test('a file that travels whole says so in its name, and its box what the action would say, so it has no details to open', () => {
@@ -1041,7 +1041,7 @@ test('a remove that did not finish offers no button on its row; Forget waits in 
   const row = screen.getByTestId('host-step-uninstall');
   expect(row.querySelector('.btn')).toBeNull();
   expect(screen.getByTestId('host-verdict').textContent).toBe('Remove did not finish');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Try againClose');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseTry again');
   fireEvent.click(screen.getByTestId('machine-more'));
   // half removed, it is only reached or forgotten: no upgrade, no home there, and Remove is the foot's Try again
   expect([...document.querySelectorAll('.machine-menu .menu-item')].map((b) => b.getAttribute('data-testid'))).toEqual(['machine-terminal', 'machine-forget']);
@@ -1091,7 +1091,7 @@ test("an upgrade that put the release before back did not finish; its rows keep 
   });
   // finding out why is the way on
   expect(screen.getByTestId('host-verdict').textContent).toBe('Upgrade did not finish');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Check againClose');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseCheck again');
   expect(screen.getByTestId('machine-doctor').className).toBe('btn pri');
   // the rollback that worked stays in sight, as done, after the check it followed
   expect(screen.queryAllByTestId(/^host-step-/).map((e) => [e.getAttribute('data-testid'), e.getAttribute('data-status')]))
@@ -1112,7 +1112,7 @@ test('an upgrade whose rollback failed did not finish, and offers the rollback t
     store.getState().hostDone('upgrade', 1);
   });
   expect(screen.getByTestId('host-verdict').textContent).toBe('Upgrade did not finish');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Roll back triftClose');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseRoll back trift');
   // in the order they ran, as every run's steps
   expect(screen.queryAllByTestId(/^host-step-/).map((e) => e.getAttribute('data-testid'))).toEqual(['host-step-probe', 'host-step-rollback']);
 });
