@@ -96,6 +96,25 @@ describe('robot new', () => {
       await expect(cmd.parseAsync(['node', 'robot', 'new', '--island', 'i', '--cwd', '/tmp', ...flags]), flags.join(' ')).rejects.toThrow(/cannot be used with/);
     }
   });
+
+  it('starts it on a named machine with the cwd left for that machine to read, and on this one by default or as local', async () => {
+    const mac = MachineId.parse('810b1960-6c61-44ac-9d7c-c54f7ba5b995');
+    const home = MachineId.parse('5f0c2a3e-1f43-4f0e-9d53-0c8f0c3f9a11');
+    const state = { islands: { i_1: { id: 'i_1', name: 'home' } }, robots: {}, machines: { [mac]: { name: 'mac', reachable: true, since: 0 } } };
+    const call = vi.fn(async (m: string, _p?: unknown) => (m === 'state.get' ? state : m === 'fleet.home' ? { machine: home, name: 'studio', mine: true, me: home } : { ...base, id: 'c_new' }));
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const run = (...args: string[]) => robotCommands(async () => ({ call, close() {} }) as unknown as Client, () => false, THERE)
+      .parseAsync(['new', '--island', 'i_1', ...args], { from: 'user' });
+    await run('--cwd', '~/code', '--machine', 'Mac');
+    await run('--cwd', '/tmp', '--machine', 'Studio');
+    await run('--cwd', '/tmp');
+    await run('--cwd', '/tmp', '--machine', 'local');
+    await expect(run('--cwd', '/tmp', '--machine', 'gone')).rejects.toThrow(/no machine "gone"/);
+    const creates = call.mock.calls.filter(([m]) => m === 'robot.create').map(([, p]) => p);
+    const here = expect.not.objectContaining({ machine: expect.anything() });
+    expect(creates).toEqual([expect.objectContaining({ cwd: '~/code', machine: mac }), expect.objectContaining({ machine: home }), here, here]);
+    vi.restoreAllMocks();
+  });
 });
 
 describe('robot new --run', () => {
