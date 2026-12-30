@@ -298,6 +298,50 @@ test('the waiting page answers a yes or no on its card, and a robot opened from 
   await expect(page.getByRole('button', { name: '2 waiting' })).toBeVisible();
 });
 
+for (const width of [320, 390]) {
+  test(`at ${width} wide every key and Remove is a finger's target of its own, and More keys stays in reach`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    const f = fleet();
+    Object.assign(f.robots.c0, { name: 'ada', context: [{ kind: 'url', ref: 'https://example.com/a', label: '', source: 'manual' }] });
+    await page.routeWebSocket((url) => !url.searchParams.has('token'), (ws) => {
+      ws.send(JSON.stringify({ id: 0, result: { ok: true, protocol: PROTOCOL_VERSION } }));
+      ws.onMessage((raw) => {
+        const m = JSON.parse(String(raw)) as { id: number; method: string };
+        ws.send(JSON.stringify({ id: m.id, result: m.method === 'state.get' ? f : {} }));
+      });
+    });
+    await page.goto('/mobile.html');
+    await page.getByRole('button', { name: /^ada/ }).click();
+    // each target at least 44px, and a press just inside any edge of one that shows lands on it and no other
+    const targets = (sel: string) => page.locator(sel).evaluateAll((els) => els.map((el) => {
+      const r = el.getBoundingClientRect();
+      // a key scrolled out of the strip, or under More keys at its end, is checked once scrolled to
+      const strip = el.closest('.keys')?.getBoundingClientRect() ?? r;
+      const more = el.closest('.keys')?.querySelector('.more');
+      const end = more && more !== el ? more.getBoundingClientRect().left : strip.right;
+      const edges = r.left < strip.left || r.right > end ? [] : [[r.left + 1, r.top + r.height / 2], [r.right - 1, r.top + r.height / 2], [r.left + r.width / 2, r.top + 1], [r.left + r.width / 2, r.bottom - 1]];
+      return { w: r.width, h: r.height, own: edges.every(([x, y]) => document.elementFromPoint(x, y)?.closest('button') === el), shown: edges.length > 0 };
+    }));
+    const keys = await targets('.keys button');
+    expect(keys.length).toBe(9);
+    for (const k of keys) { expect(k.w).toBeGreaterThanOrEqual(44); expect(k.h).toBeGreaterThanOrEqual(44); expect(k.own).toBe(true); }
+    expect(keys.at(-1)!.shown).toBe(true);
+    await page.locator('.keys').evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    const scrolled = await targets('.keys button');
+    for (const k of scrolled) expect(k.own).toBe(true);
+    expect(keys.every((k, i) => k.shown || scrolled[i].shown)).toBe(true);
+    await page.getByRole('button', { name: 'More keys' }).click();
+    await expect(page.getByRole('dialog', { name: 'Keys' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    await page.getByRole('button', { name: 'Context' }).click();
+    const [remove] = await targets('.m-link button');
+    expect(remove.w).toBeGreaterThanOrEqual(44);
+    expect(remove.h).toBeGreaterThanOrEqual(44);
+    expect(remove.own).toBe(true);
+  });
+}
+
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
 

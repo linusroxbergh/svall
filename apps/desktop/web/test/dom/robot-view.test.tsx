@@ -705,6 +705,8 @@ test('next opens the robot after this one that waits on the user in its place, a
   store.getState().setFleet(blockedFleet());
   render(<App />);
   const depth = history.length;
+  // the count is of the others that wait, not of this one
+  expect(screen.getByRole('button', { name: 'Next waiting: c2' }).textContent).toBe('1 waiting');
   fireEvent.click(screen.getByRole('button', { name: 'Next waiting: c2' }));
   expect(location.pathname).toBe('/robot/c2');
   expect(history.length).toBe(depth);
