@@ -133,15 +133,15 @@ describe('the sheet of a home move', () => {
     answer({ 'fleet.homeCheck': { ok: false, sheet: SHEET, refusal: { reason: 'studio is not reachable', action: 'try again when it is awake', details: [], more: [{ reason: 'studio2 is a worker of this fleet too', action: 'remove studio2 first, and add it again from studio' }] } } });
     await open();
     expect(screen.getByTestId('home-blocked').textContent).toBe('Not ready to move yet');
-    // the state line's mark is its own, apart from each refusal's warning
-    expect(screen.getAllByTestId('home-refusal')[0].querySelector('.said')!.getAttribute('data-mark')).toBe('warn');
+    // the state line's mark is its own, apart from each refusal's stop
+    expect(screen.getAllByTestId('home-refusal')[0].querySelector('.said')!.getAttribute('data-mark')).toBe('fail');
     expect(screen.getByTestId('home-blocked').querySelector('.move-mark')!.innerHTML).not.toBe(screen.getAllByTestId('home-refusal')[0].querySelector('.said-mark')!.innerHTML);
     expect(screen.queryByTestId('home-ready')).toBeNull();
     expect(screen.getAllByTestId('home-refusal').map(said)).toEqual([['studio is not reachable', 'try again when it is awake'], ['studio2 is a worker of this fleet too', 'remove studio2 first, and add it again from studio']]);
     expect(screen.queryByTestId('home-go')).toBeNull();
-    // the problems lead, what moves follows, and checking again is the way forward
+    // what moves leads, the problems follow it, and checking again is the way forward
     const order = [...document.querySelectorAll('[data-testid="home-refusal"], [data-testid="home-summary"]')].map((e) => e.getAttribute('data-testid'));
-    expect(order).toEqual(['home-refusal', 'home-refusal', 'home-summary']);
+    expect(order).toEqual(['home-summary', 'home-refusal', 'home-refusal']);
     expect(screen.getByTestId('home-again').className).toBe('btn pri');
     answer({ 'fleet.homeCheck': { ok: true, sheet: SHEET } });
     fireEvent.click(screen.getByTestId('home-again'));
@@ -392,7 +392,7 @@ describe('the sheet of a home move', () => {
     step('copy', 'fail', { detail: "studio did not stage the fleet's files", raw: 'svall fleet adopt there exited 1: no space left on device' });
     act(() => { store.getState().hostDone('home', 1); });
     await screen.findByTestId('home-try-again');
-    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Try again', 'btn pri'], ['Close', 'btn']]);
+    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Close', 'btn'], ['Try again', 'btn pri']]);
     sent.length = 0;
     fireEvent.click(screen.getByTestId('home-try-again'));
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home', args: { name: 'studio' } });
@@ -423,7 +423,7 @@ describe('the sheet of a home move', () => {
     expect(said(unread)).toEqual(['This Mac could not tell whether the move still stands']);
     expect(raw(unread)).toBe('svalld connection closed --token …');
     expect(screen.queryByTestId('home-try-again')).toBeNull();
-    expect([...document.querySelectorAll('.modal .acts button')].map((b) => b.textContent)).toEqual(['Check again', 'Close']);
+    expect([...document.querySelectorAll('.modal .acts button')].map((b) => b.textContent)).toEqual(['Close', 'Check again']);
     // asked again, the last failure goes while the home answers, so nothing stale stands at the foot
     let answer: (v: unknown) => void = () => {};
     read = () => new Promise((r) => { answer = r; });
@@ -480,7 +480,7 @@ describe('the sheet of a home move', () => {
     // said once, as the row itself, its way back at the foot, and no segment of the move's bar
     expect(screen.getByTestId('home-step-crew').textContent).toBe("Mission control's crew is still on studio");
     expect([...screen.getByTestId('home-bar').children].map((i) => i.getAttribute('data-state'))).toEqual(['done', 'todo', 'failed', 'todo', 'todo', 'todo', 'todo']);
-    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Bring mission control back', 'btn pri'], ['Close', 'btn']]);
+    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Close', 'btn'], ['Bring mission control back', 'btn pri']]);
     fireEvent.click(screen.getByTestId('home-crew-back'));
     expect(store.getState().homeSheet).toBeUndefined();
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home-crew', args: { name: '' } });
@@ -511,7 +511,7 @@ describe('the sheet of a home move', () => {
     await screen.findByTestId('home-retry');
     // the foot says what a standing move needs, so its failed row says only why
     expect(said(screen.getByTestId('home-failed'))).toEqual(['studio did not take the fleet: rolledback']);
-    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Finish the move', 'btn pri'], ['Call it off', 'btn']]);
+    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Call it off', 'btn'], ['Finish the move', 'btn pri']]);
     expect(screen.getByTestId('home-close')).toBeTruthy();
     fireEvent.click(screen.getByTestId(testid));
     expect(store.getState().homeSheet).toBeUndefined();
