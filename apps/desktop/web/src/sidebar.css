@@ -32,7 +32,7 @@
 .sb-isle > .sb-caret { padding-right: 0; }
 .sb-stars { font-size: var(--text-xs); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--sand); }
 /* an island's dot and Starred's star sit under the robots' stars */
-.sb-isle > .sdot { margin-right: calc((var(--ctl-xs) - var(--dot)) / 2); }
+.sb-isle > .sdot { margin-inline: calc((var(--ctl-xs) - var(--dot)) / 2); }
 /* an island's + stands in for its dot while the row is pointed at or focused; a folded island's count of robots that want you
    stands in for it always */
 .sb-robot-add { position: absolute; top: 50%; right: var(--sp-md); transform: translateY(-50%);
