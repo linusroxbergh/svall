@@ -425,13 +425,13 @@ Options:
                     a goal that needs several robots
   --report          with --run, notify you automatically when the other robot
                     finishes, gets blocked or stops
-  --machine <name>  start it on that machine under Machines; --cwd is then an
-                    absolute path there
+  --machine <name>  start it on that machine of the fleet, or local for this
+                    one; --cwd is then an absolute path there
   -h, --help        display help for command
 
 Handing work to a new robot:
   svall robot new --island <id> --cwd <path> --name "<name>" --run "<prompt>" --report
-  - It starts on this machine. Pass --machine only when the user names one or the task clearly needs it, as a macOS-only step does. svall host list names them.
+  - It starts on this machine. Pass --machine only when the user names one or the task clearly needs it, as a macOS-only step does. svall status --json lists the others under machines.
   - The Work in worktrees setting tells robots in git repos to create a worktree for each task. After verifying the merge and deployment, they remove it or explain why it needs to stay.
   - --cwd can name an existing worktree if its branch is the work and no other agent is using it.
   - The prompt is all it knows: goal, paths, links, what done looks like.

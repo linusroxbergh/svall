@@ -4,7 +4,7 @@ import { homeWord } from '@svall/svalld/machine';
 import { codexPaths } from '@svall/svalld/codex/install';
 import { expandHome } from '@svall/svalld/paths';
 import { leaderSummary, leaderLines, leadershipOf } from '@svall/protocol/leadership';
-import type { AgentStatus, Blocker, MoveSheet, Robot, SendDelivery } from '@svall/protocol';
+import type { AgentStatus, Blocker, MachineId, MoveSheet, Robot, SendDelivery } from '@svall/protocol';
 import { Refusal, WORKTREE_ACTION, convertLine, moveSummary } from '@svall/protocol/placement';
 import { RELAY_LIMIT } from '@svall/protocol/robot-message';
 import { AgentKind, keptSession } from '@svall/protocol/state';
@@ -137,8 +137,15 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
         if (o.leader && by && !caller) throw new Error(`robot ${by} is no longer in this fleet and cannot start a leader`);
         // Leader instructions can request a model with --command. Otherwise use the agent's own default.
         const command = agent ? (by && !caller?.leader && !caller?.delegated && robotStart(agent)) || agent : o.command;
-        // that machine expands ~ and refuses a relative path
-        const machine = o.machine === undefined ? undefined : machineId(state, o.machine);
+        // local is this machine, and the home is no entry of its own state.machines; a named machine expands ~ and refuses a relative path
+        let machine: MachineId | undefined;
+        if (o.machine !== undefined && o.machine !== LOCAL) {
+          try { machine = machineId(state, o.machine); } catch (e) {
+            const home = e instanceof NoMatch ? await c.call('fleet.home', {}) : undefined;
+            if (home?.name.toLowerCase() !== o.machine.toLowerCase()) throw e;
+            machine = home.machine;
+          }
+        }
         const ch = await c.call('robot.create', {
           islandId: island, cwd: machine ? o.cwd : path.resolve(expandHome(o.cwd)), name: o.name, command, cell, run: o.run,
           ...(o.leader && { leader: true }), ...(caller && { startedBy: caller.id }), ...(o.report && { report: true }), ...(machine && { machine }),
