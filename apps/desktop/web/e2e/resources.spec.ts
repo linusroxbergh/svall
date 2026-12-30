@@ -137,7 +137,7 @@ test('a skill opens in the editor, is edited, and is saved to the run’s Claude
 
   await page.getByTestId('resources-item-skills-ship-it').click();
   await expect(editor.locator('.cm-content')).toContainText('Never on a Friday.');
-  await page.keyboard.press('Meta+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(page.getByTestId('resources-item-skills-ship-it')).toHaveAttribute('data-dirty', 'false');
   await expect.poll(() => fs.readFileSync(path.join(svall.home, 'claude/skills/ship-it/SKILL.md'), 'utf8')).toContain('Never on a Friday.');
 });

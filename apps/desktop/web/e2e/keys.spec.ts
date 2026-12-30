@@ -1,9 +1,11 @@
+import fs from 'node:fs';
 import { expect, test } from './fixtures.js';
 
 test('drives the app with the Cmd chords', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('keys') });
-  // the path tmux reports for the pane, which the poll writes over the one a robot was made with
-  const a = await svall.api.call('robot.create', { islandId: island.id, cwd: '/private/tmp', name: 'ka' });
+  // the path tmux reports for the pane, which the poll writes over the one a robot was made with: /private/tmp on macOS
+  const tmp = fs.realpathSync('/tmp');
+  const a = await svall.api.call('robot.create', { islandId: island.id, cwd: tmp, name: 'ka' });
   await svall.open();
   await page.getByTestId(`sb-robot-${a.id}`).click();
 
@@ -15,7 +17,7 @@ test('drives the app with the Cmd chords', async ({ page, svall }) => {
     Object.values((await svall.api.call('state.get', {})).robots).find((c) => c.islandId === island.id && c.id !== a.id);
   await expect.poll(async () => (await find())?.id).toBeTruthy();
   const created = (await find())!;
-  expect(created.cwd).toBe('/private/tmp');
+  expect(created.cwd).toBe(tmp);
   // the new robot opens in the card over the board, and the view stays
   await expect(page.getByTestId('board')).toBeVisible();
   await expect(surface).toHaveAttribute('data-robot', created.id);

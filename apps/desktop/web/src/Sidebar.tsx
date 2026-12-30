@@ -109,8 +109,8 @@ const IslandRow = memoByValue(function IslandRow({ i, robots, editing, setEditin
         <span className="sb-name" data-testid="island-name">{i.name}</span>
       )}
       {!open && attention > 0 && <span className="count" data-testid={`sb-island-attention-${i.id}`}>{attention}</span>}
-      <span className="sb-ct tnum">{robots.length || '—'}</span>
-      <Dot status={status} empty={robots.length === 0} />
+      {robots.length > 0 && <span className="sb-ct tnum">{robots.length}</span>}
+      {robots.length > 0 && <Dot status={status} />}
       {robots.length > 0 && <button className="ib xs sb-robot-add" data-testid={`sb-island-new-${i.id}`}
         data-tip={`New robot on ${i.name}`} aria-label={`New robot on ${i.name}`}
         onClick={(e) => { stop(e); void newRobotOn(deps(), i.id); }} onDoubleClick={stop}><Plus /></button>}
@@ -119,9 +119,9 @@ const IslandRow = memoByValue(function IslandRow({ i, robots, editing, setEditin
 });
 
 // the dot's colour, said in words for a screen reader and under the pointer
-function Dot({ status, empty }: { status?: DisplayStatus; empty?: boolean }) {
-  const label = empty || !status ? 'no robots' : statusName(status);
-  return <i className="sdot" role="img" aria-label={label} data-tip={label} data-status={status} data-empty={empty} />;
+function Dot({ status }: { status?: DisplayStatus }) {
+  const label = status ? statusName(status) : 'no robots';
+  return <i className="sdot" role="img" aria-label={label} data-tip={label} data-status={status} />;
 }
 
 function Marks({ c }: { c: Robot }) {
@@ -243,7 +243,7 @@ function Starred() {
   const fold = () => app.store.getState().setSection(STARRED, { shut: !shut });
   return (
     <div className="sb-folder" data-testid="sb-starred">
-      <div className="sb-row list-row sb-isle" data-testid="sb-starred-head" data-open={!shut} data-drop-hover={hover !== undefined && hover.id === undefined}
+      <div className="sb-row list-row sb-isle sb-stars" data-testid="sb-starred-head" data-open={!shut} data-drop-hover={hover !== undefined && hover.id === undefined}
         {...starZone(undefined, setHover)} onClick={fold}>
         <button className="ib bar sb-caret" data-testid="sb-starred-toggle" aria-expanded={!shut} aria-label={shut ? 'Expand starred' : 'Collapse starred'}
           onClick={(e) => { stop(e); fold(); }}><Caret dir={shut ? 'right' : 'down'} /></button>

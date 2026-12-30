@@ -1,11 +1,11 @@
-import { expect, test } from './fixtures.js';
+import { expect, settleMap, test } from './fixtures.js';
 
 test('creation actions stay findable and create on the intended island', async ({ page, svall }) => {
   const a = await svall.api.call('island.create', { name: svall.uniq('first'), position: { x: 0, y: 200 } });
   const b = await svall.api.call('island.create', { name: svall.uniq('second'), position: { x: 12, y: 200 } });
   await svall.open('map');
 
-  await expect(page.getByTestId('sidebar-new-island')).toHaveText('New island');
+  await expect(page.getByTestId('sidebar-new-island')).toHaveAccessibleName('New island');
   const sidebarAction = page.getByTestId(`sb-island-new-${a.id}`);
   await expect(sidebarAction).toBeVisible();
   await expect(sidebarAction).toHaveAccessibleName(`New robot on ${a.name}`);
@@ -34,6 +34,8 @@ test('creation actions stay findable and create on the intended island', async (
   await expect.poll(async () => Object.values((await svall.api.call('state.get', {})).robots).filter((c) => c.islandId === a.id).length).toBe(2);
   await page.getByTestId('card-close').click();
 
+  // the map refits once the card has gone
+  await settleMap(page);
   const coastAction = (await page.getByTestId(`island-new-${a.id}`).boundingBox())!;
   const coast = (await page.getByTestId(`island-${a.id}`).locator('path.grass').boundingBox())!;
   expect(coastAction.x + coastAction.width).toBeLessThanOrEqual(coast.x + coast.width + 10);

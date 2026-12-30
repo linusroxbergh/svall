@@ -38,9 +38,9 @@ const defaults = { cwd: '/nowhere', home: '/nowhere' };
 const many = Array.from({ length: 24 }, (_, i) => ({ path: `/home/linus/code/a-rather-long-clone-name-${i}`, clone: true }));
 
 // the home's list waits on `listed` when one is given
-async function farHome(listed?: Promise<void>) {
+async function farHome(listed?: Promise<void>, state?: object) {
   const home = await daemon(async (m, p) => (m === 'workspace.clones' ? (await listed, { machine: STUDIO, folders: many, defaults })
-    : m === 'robot.create' ? (p.cwd === '/home/linus/x' || p.cwd === '/home/linus/f.txt' ? notAFolder(p.cwd) : { id: 'c_new' }) : undefined));
+    : m === 'robot.create' ? (p.cwd === '/home/linus/x' || p.cwd === '/home/linus/f.txt' ? notAFolder(p.cwd) : { id: 'c_new' }) : undefined), state);
   const local = await daemon((m) => (m === 'fleet.home' ? { machine: STUDIO, name: 'studio', mine: false, me: ME }
     : m === 'home.connection' ? { machine: STUDIO, name: 'studio', state: 'connected', ssh: 'linus@studio', controlSocket: '/tmp/m', port: home.port, token: 't' }
     : m === 'workspace.clones' ? { machine: ME, folders: [{ path: '/Users/ada/app', clone: true }, { path: '/Users/ada/notes', clone: false }], defaults } : undefined));
@@ -112,20 +112,20 @@ test('a window on a far home starts a robot in one of the home\'s folders, its l
   }
 });
 
-test('the + beside an island with no robot there asks for the folder before anything starts, and the robot goes to the column asked from', async ({ page }) => {
-  const { home, local } = await farHome();
+test('the + beside an island with no robot there asks for the folder when the home refuses its default, and the robot goes to the column asked from', async ({ page }) => {
+  const { home, local } = await farHome(undefined, { ...fleet, defaultCwd: '/home/linus/x' });
   try {
     await open(page, local.port);
     await expect.poll(() => home.calls.some((c) => c.method === 'state.get')).toBe(true);
     const column = fleet.columns[1]!.id;
     await page.getByTestId(`col-new-${column}`).click();
     await expect(page.getByTestId('new-robot-where')).toHaveText('Folder on studio');
-    expect(home.made()).toEqual([]);
+    expect(home.made()).toEqual(['/home/linus/x']);
     await openList(page);
     await page.getByTestId('new-robot-pick-/home/linus/code/a-rather-long-clone-name-1').click();
     await page.getByTestId('new-robot-create').click();
     await expect(page.getByTestId('new-robot')).toBeHidden();
-    expect(home.made()).toEqual(['/home/linus/code/a-rather-long-clone-name-1']);
+    expect(home.made()).toEqual(['/home/linus/x', '/home/linus/code/a-rather-long-clone-name-1']);
     expect(local.made()).toEqual([]);
     await expect.poll(() => home.calls.filter((c) => c.method === 'robot.place').map((c) => c.params)).toEqual([{ id: 'c_new', columnId: column }]);
   } finally {

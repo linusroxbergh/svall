@@ -190,7 +190,7 @@ export function SideCard({ id }: { id: string }) {
                 </select></b>
             </div>
             <LeaderPick key={id} robot={c} refuse={refuse} />
-            <div className="row"><span>model</span><b className="mono">{c.agent?.model ?? 'no agent'}</b></div>
+            <div className="row"><span>model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model ?? 'no agent'}</b></div>
             <div className="row"><span>cwd</span><b className="mono">
               <button className="copy clip-head" data-tip={`Copy ${cwd}`} data-testid="side-cwd"
                 onClick={() => { copyText(app.bridge, cwd); app.store.getState().showToast('Copied', 'ok'); }}><bdi>{c.cwd}</bdi></button>
