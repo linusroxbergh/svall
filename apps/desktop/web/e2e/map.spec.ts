@@ -466,8 +466,7 @@ test('the fleet arranges itself when the map is in full view again, and when the
   };
 
   // a full card hides the map; leaving it packs the fleet into the room the map has again
-  await page.getByTestId(`sb-robot-${c.id}`).click();
-  await page.getByTestId(`sb-robot-${c.id}`).click();
+  await page.getByTestId(`sb-robot-${c.id}`).dblclick();
   await page.keyboard.press('Meta+Enter');
   await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-size', 'full');
   await page.keyboard.press('Meta+Enter');
@@ -493,8 +492,7 @@ test('a narrow map behind an open terminal does not save a tall fleet arrangemen
   const far = await svall.api.call('island.create', { name: svall.uniq('far'), position: { x: 40, y: 0 } });
   const c = await svall.api.call('robot.create', { islandId: near.id, cwd: '/tmp', name: 'aboard' });
   await svall.open('map');
-  await page.getByTestId(`sb-robot-${c.id}`).click();
-  await page.getByTestId(`sb-robot-${c.id}`).click();
+  await page.getByTestId(`sb-robot-${c.id}`).dblclick();
   await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-size', 'half');
   await expect(page.getByTestId('side-card')).toBeVisible();
 
