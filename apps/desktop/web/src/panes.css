@@ -24,7 +24,8 @@
 /* the panes' grip takes room of its own: a terminal is drawn over the page, so a grip lying over its edge would sit under it */
 .pdivider { position: relative; flex: none; box-sizing: border-box; width: var(--sp-md); cursor: col-resize; background: var(--surface-2); border-inline: 1px solid var(--line-soft); touch-action: none; }
 .browser { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surface-0); }
-.bmore { flex: none; margin-left: auto; }
+/* the new tab and the strip's menu stay at its end however far its tabs scroll */
+.bstrip-end { position: sticky; right: 0; flex: none; display: flex; align-items: center; gap: var(--sp-2xs); margin-left: auto; padding-left: var(--sp-xs); background: var(--surface-0); }
 .baddr { display: flex; align-items: center; gap: var(--sp-xs); padding: var(--sp-sm) var(--sp-md); border-bottom: 1px solid var(--line-soft); }
 .baddr .ib { margin-block: calc(-1 * var(--sp-sm)); }
 .baddr .fld { flex: 1; min-width: 0; padding: var(--sp-xs) var(--sp-md); }

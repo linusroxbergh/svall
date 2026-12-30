@@ -87,14 +87,16 @@ export function BrowserArea({ id, aside }: { id: string; aside?: boolean }) {
             </DocTab>
           );
         })}
-        <button className="ib" data-testid="browser-new" data-tip="New tab" aria-label="New tab" onClick={() => { fresh.current = true; setDraft(''); input.current?.focus(); }}><Plus /></button>
-        <button className="ib bmore" data-testid="browser-more" data-tip="More" aria-label="More for the browser" aria-haspopup="menu"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            app.store.getState().openMenu({ x: r.left, y: r.bottom, items: [
-              { title: 'Import cookies from Chrome', run: () => app.bridge.send({ type: 'browser.importCookies', tab: active }) },
-            ] });
-          }}><More /></button>
+        <span className="bstrip-end">
+          <button className="ib" data-testid="browser-new" data-tip="New tab" aria-label="New tab" onClick={() => { fresh.current = true; setDraft(''); input.current?.focus(); }}><Plus /></button>
+          <button className="ib" data-testid="browser-more" data-tip="More" aria-label="More for the browser" aria-haspopup="menu"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              app.store.getState().openMenu({ x: r.left, y: r.bottom, items: [
+                { title: 'Import cookies from Chrome', run: () => app.bridge.send({ type: 'browser.importCookies', tab: active }) },
+              ] });
+            }}><More /></button>
+        </span>
       </DocTabs>
       <div className="baddr">
         <button className="ib bar" data-testid="browser-back" aria-label="Back" data-tip="Back" disabled={!view?.canGoBack} onClick={() => active && app.browser().go(active, 'back')}><Caret dir="left" /></button>
