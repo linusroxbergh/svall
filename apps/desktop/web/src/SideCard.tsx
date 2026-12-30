@@ -1,15 +1,15 @@
 import { LeaderPick } from './Leadership.js';
 import { useId } from 'react';
-import { ROBOT_NOTE_MAX, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
+import { ROBOT_NOTE_MAX, columnOf, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
 import { app, deps } from './boot.js';
-import { saveRobot, saveRobotContext, setStar } from './actions.js';
+import { placeRobot, saveRobot, saveRobotContext, setStar } from './actions.js';
 import { copyText } from './bridge.js';
 import { AddLink, ContextPills } from './ContextList.js';
 import { FollowLine, FollowTextarea } from './Field.js';
 import { useApp, usePanelWidth, useTick } from './hooks.js';
 import { splitRaw } from './host.js';
 import { Crown, Caret, Star } from './icons.js';
-import { MachineLine } from './indicators.js';
+import { MachineLine, reviewText } from './indicators.js';
 import { Info } from './Info.js';
 import { keyTip } from './keys.js';
 import { ago, hintText } from './map/tokenText.js';
@@ -24,7 +24,7 @@ import { DocsList } from './resources/DocsList.js';
 import { ResourcesButton } from './ResourcesButton.js';
 import { Said } from './Said.js';
 import { Section } from './Section.js';
-import { contextPctOf, islandsSorted, isUnread, resumeErrorOf, statusName, statusOf } from './selectors.js';
+import { contextPctOf, inReview, islandsSorted, isUnread, mainPr, priorityOf, resumeErrorOf, statusName, statusOf, type DisplayStatus } from './selectors.js';
 
 type Patch = Omit<Params<'robot.update'>, 'id'>;
 
@@ -65,10 +65,22 @@ function PortraitPicker({ id, portrait, figure, refuse }: Pick<Robot, 'id' | 'po
   );
 }
 
-// last activity counts on while a busy agent sends nothing
-function LastActivity({ at }: { at: number }) {
+const sentence = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+// what the robot is doing, read first: its state in its colour, how long since it last did anything (counting on while a busy
+// agent sends nothing), and its PR and open asks
+function StatusLine({ c, status, word }: { c: Robot; status: DisplayStatus; word: string }) {
   useTick(10_000);
-  return <div className="row"><span>last activity</span><b className="tnum">{ago(at)} ago</b></div>;
+  const pr = inReview(c) ? mainPr(c) : undefined;
+  const asks = c.asks?.open.length ?? 0;
+  return (
+    <div className="side-status" data-testid="side-status">
+      <span className="side-state" style={{ color: `var(--${status})` }}><i className="sdot" data-status={status} />{sentence(word)}</span>
+      <span className="side-ago tnum">{ago(c.agent ? lastActive(c.agent) : c.shell.lastOutputAt)} ago</span>
+      {pr && <span className="pill xs" data-testid="side-pr">{reviewText(pr)}</span>}
+      {asks > 0 && <span className="pill xs" data-testid="side-asks">{asks} {asks === 1 ? 'ask' : 'asks'}</span>}
+    </div>
+  );
 }
 
 export function SideCard({ id }: { id: string }) {
@@ -81,6 +93,7 @@ export function SideCard({ id }: { id: string }) {
   const machines = useApp((s) => s.fleet.machines);
   const via = useApp((s) => s.via);
   const islands = useApp((s) => s.fleet.islands);
+  const columns = useApp((s) => s.fleet.columns);
   const fleet = { machines, islands };
   const hover = useApp((s) => s.dropHover?.kind === 'robot' && s.dropHover.id === id);
   const failed = resumeErrorOf(c);
@@ -88,13 +101,15 @@ export function SideCard({ id }: { id: string }) {
   const hostRunning = useApp((s) => !!s.host?.running);
   // its name alone, so the starter's other changes redraw nothing here
   const by = useApp((s) => (c?.startedBy && Object.hasOwn(s.fleet.robots, c.startedBy) ? s.fleet.robots[c.startedBy].name : undefined));
-  // the ids alone, so another robot's change redraws nothing here
-  const started = useApp((s) => Object.values(s.fleet.robots).filter((k) => k.startedBy === id).map((k) => k.id).join(' '));
+  // the ids alone, so another robot's change redraws nothing here; the ones that need the user first
+  const started = useApp((s) => Object.values(s.fleet.robots).filter((k) => k.startedBy === id)
+    .sort((a, b) => priorityOf(a, s.fleet, s.via) - priorityOf(b, s.fleet, s.via)).map((k) => k.id).join(' '));
   // the ⋯ menu's shell on the robot's machine reads the machines list, asked for here when it lacks the machine
   useRoute(c ? machineOf(fleet, c, via) : undefined);
   if (!c) return null;
 
   const status = statusOf(c, fleet, via);
+  const column = columnOf({ columns }, c).id;
   // a robot on a worker: its folder buttons act there or step aside, and it moves back here
   const placed = machineOf(fleet, c, via);
   const away = awayLine(fleet, c, via, home);
@@ -109,9 +124,6 @@ export function SideCard({ id }: { id: string }) {
 
   return (
     <aside className="side" style={width} data-testid="side-card" data-drop={`robot:${id}`} data-drop-hover={hover}>
-      <div className="kicker" style={{ color: accent }}>
-        <i className="sdot" data-status={status} />{status === 'unknown' && readOnly && homeState && homeState !== 'unreachable' && homeState !== 'connecting' ? 'read-only' : statusName(status)}{isUnread(c) ? ' · unread' : ''}
-      </div>
       <div className="side-id">
         <div className="side-head">
           <PortraitPicker id={id} portrait={c.portrait} figure={c.figure} refuse={refuse} />
@@ -121,6 +133,8 @@ export function SideCard({ id }: { id: string }) {
           <button className="ib side-star" data-testid="side-star" aria-pressed={starred} data-tip={starred ? 'Unstar' : 'Star'}
             aria-label="Star" {...buttonTry(refuse)} onClick={() => setStar(deps(), id, !starred)}><Star on={starred} size="lg" /></button>
         </div>
+        <StatusLine c={c} status={status}
+          word={`${status === 'unknown' && readOnly && homeState && homeState !== 'unreachable' && homeState !== 'connecting' ? 'read-only' : statusName(status)}${isUnread(c) ? ' · unread' : ''}`} />
         {placed && (
           <div className="side-runs">
             <MachineLine name={placed} className="side-on" testid="side-machine" />
@@ -134,12 +148,11 @@ export function SideCard({ id }: { id: string }) {
             <span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">wt</span>}
           </div>
         )}
-        {c.hint && <div className="side-hint" data-testid="side-hint">{hintText(c)}</div>}
+        {(c.hint || status === 'blocked') && <div className="side-hint" data-testid="side-hint">{c.hint ? hintText(c) : 'Waiting on you in its terminal'}</div>}
         {by && <div className="side-by" data-testid="side-started-by">started by <RobotLink c={{ id: c.startedBy!, name: by }} /></div>}
         {c.relayed?.held && <Held id={id} n={c.relayed.n} promptId={c.relayed.held} refuse={refuse} />}
         {refuse && <span id={whyId} hidden>{refuse.why}</span>}
       </div>
-      <LeaderPick key={id} robot={c} refuse={refuse} />
       <div className="side-secs">
         <Section name="robot.note" title="Note" head={<Info id="robot-note">Sent to the agent when it starts; your change mid-session reaches it with your next prompt. The scribe fills it in until you write one.</Info>}>
           <FollowTextarea className="fld desc" rows={2} placeholder="What this robot is doing" key={`note-${id}`} value={c.note} {...fieldTry(refuse, whyId)} maxLength={ROBOT_NOTE_MAX} data-testid="side-note"
@@ -168,6 +181,15 @@ export function SideCard({ id }: { id: string }) {
                 {islandsSorted(fleet).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </select></b>
             </div>
+            <div className="row"><span>column</span>
+              <b>{c.columnSource === 'manual' && <small className="side-hand" data-testid="side-hand" data-tip="The scribe leaves it in this column">by hand</small>}
+                <select className="fld inline" aria-label="Column" value={column} data-testid="side-column" aria-disabled={refuse && true}
+                  onMouseDownCapture={refuse && ((e) => { e.preventDefault(); refuse(); })}
+                  onChange={(e) => (refuse ? refuse() : void placeRobot(deps(), id, e.target.value))}>
+                  {columns.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+                </select></b>
+            </div>
+            <LeaderPick key={id} robot={c} refuse={refuse} />
             <div className="row"><span>model</span><b className="mono">{c.agent?.model ?? 'no agent'}</b></div>
             <div className="row"><span>cwd</span><b className="mono">
               <button className="copy clip-head" data-tip={`Copy ${cwd}`} data-testid="side-cwd"
@@ -182,7 +204,6 @@ export function SideCard({ id }: { id: string }) {
               </div>
             )}
             {c.handoverError && <div className="row" data-testid="side-handover-error"><span>Handover stopped</span><div className="set-said" data-error><Said {...splitRaw(c.handoverError)} /></div></div>}
-            <LastActivity at={c.agent ? lastActive(c.agent) : c.shell.lastOutputAt} />
             {failed && <div className="row" data-testid="side-resume-error"><span>resume failed</span><div className="set-said" data-error><Said {...splitRaw(failed)} /></div></div>}
           </div>
         </Section>

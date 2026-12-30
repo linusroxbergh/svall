@@ -60,7 +60,8 @@ test('edits a robot from the side card', async ({ page, svall }) => {
   const leader = card.getByRole('switch', { name: 'Leader' });
   await expect(leader).toBeVisible();
   await expect(card.getByText('Agent instructions')).toHaveCount(0);
-  expect((await leader.boundingBox())!.y).toBeLessThan((await card.getByTestId('sec-fold-robot.note').boundingBox())!.y);
+  // a role is a detail of the robot, not the first thing read on its card
+  await expect(card.locator('[data-section="robot.details"]').getByRole('switch', { name: 'Leader' })).toHaveCount(1);
   await leader.click();
   await expect(leader).toHaveAttribute('aria-checked', 'true');
 
@@ -308,7 +309,7 @@ test('both sidebars are dragged wider and come back that wide', async ({ page, s
   expect(await widthOf(page, 'fleet-summary')).toBeCloseTo(card + 70, -1);
 });
 
-test('the card never scrolls: a section folds, a dragged one keeps its height, and a double-click fits it again', async ({ page, svall }) => {
+test('the card keeps its head and foot and scrolls its sections as one column, cutting and fading none', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('sections') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'sections' });
   const context = Array.from({ length: 40 }, (_, i) => ({ kind: 'other' as const, ref: `https://example.com/${i}`, label: `link ${i}`, source: 'manual' as const }));
@@ -316,48 +317,34 @@ test('the card never scrolls: a section folds, a dragged one keeps its height, a
   await svall.open();
   await page.getByTestId(`sb-robot-${c.id}`).click();
   const card = page.getByTestId('side-card');
-  const scrolls = () => card.evaluate((el) => el.scrollHeight > el.clientHeight);
+  const secs = card.locator('.side-secs');
+  // no section holds back what it has: each is as tall as its contents, and none wears a fade
+  const clipped = () => card.locator('.sec-body').evaluateAll((els) => els.filter((el) => el.scrollHeight > el.clientHeight + 1
+    || getComputedStyle(el).maskImage !== 'none').length);
 
-  // more than fits: the sections share the card, and its row of buttons stays in sight
-  expect(await scrolls()).toBe(false);
-  for (const t of ['side-open', 'side-resources', 'side-more']) await expect(card.getByTestId(t)).toBeInViewport({ ratio: 1 });
-  await page.setViewportSize({ width: 1280, height: 520 });
-  expect(await scrolls()).toBe(false);
-  await expect(card.getByTestId('side-more')).toBeInViewport({ ratio: 1 });
-  // in a short window every title and edge is still in sight, and the island field at the bottom is still reachable
-  for (const el of await card.locator('[data-testid^="sec-fold-"], [data-testid^="sec-grip-"]').all()) await expect(el).toBeInViewport();
-  await card.getByTestId('side-island').focus();
-  await expect(card.getByTestId('side-island')).toBeInViewport();
-  await expect(card.getByTestId('sec-fold-robot.note')).toBeInViewport({ ratio: 1 });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const [w, h] of [[1280, 900], [1280, 600]]) {
+    await page.setViewportSize({ width: w, height: h });
+    expect(await card.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false);
+    expect(await secs.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    expect(await clipped()).toBe(0);
+    for (const t of ['side-name', 'side-status', 'side-open', 'side-resources', 'side-more']) await expect(card.getByTestId(t)).toBeInViewport({ ratio: 1 });
+    // the last row scrolls into sight, and the head and foot stay where they were
+    const name = (await card.getByTestId('side-name').boundingBox())!.y;
+    await card.getByTestId('side-cwd').scrollIntoViewIfNeeded();
+    await expect(card.getByTestId('side-cwd')).toBeInViewport({ ratio: 1 });
+    expect((await card.getByTestId('side-name').boundingBox())!.y).toBe(name);
+    await expect(card.getByTestId('side-more')).toBeInViewport({ ratio: 1 });
+    await secs.evaluate((el) => { el.scrollTop = 0; });
+  }
 
+  // a fold outlives a reload
   const details = card.getByTestId('sec-fold-robot.details');
   await details.click();
   await expect(details).toHaveAttribute('aria-expanded', 'false');
   await expect(card.getByTestId('side-island')).toHaveCount(0);
-  await expect(card.getByTestId('side-more')).toBeInViewport({ ratio: 1 });
-
-  const grip = card.getByTestId('sec-grip-robot.note');
-  const note = grip.locator('..');
-  const before = (await note.boundingBox())!.height;
-  const at = (await grip.boundingBox())!;
-  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2 + 80, { steps: 4 });
-  await page.mouse.up();
-  await expect.poll(async () => (await note.boundingBox())!.height).toBeCloseTo(before + 80, -1);
-  await expect(note).toHaveAttribute('data-fit', 'false');
-  expect(await scrolls()).toBe(false);
-
-  // the fold and the height outlive a reload
   await svall.open();
   await page.getByTestId(`sb-robot-${c.id}`).click();
   await expect(details).toHaveAttribute('aria-expanded', 'false');
-  expect((await note.boundingBox())!.height).toBeCloseTo(before + 80, -1);
-
-  await grip.dblclick();
-  await expect(note).toHaveAttribute('data-fit', 'true');
-  await expect.poll(async () => (await note.boundingBox())!.height).toBeCloseTo(before, -1);
 });
 
 test('a text section is as tall as its text', async ({ page, svall }) => {

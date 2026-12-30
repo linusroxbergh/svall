@@ -141,9 +141,7 @@ button.setup-row > svg { color: var(--ink-3); }
 .count.quiet { background: var(--fill-2); color: var(--ink-2); }
 /* grips: a handle lying over the edge it moves, a hairline under the pointer and through the drag */
 .width-grip { position: relative; flex: none; width: var(--sp-md); margin: 0 calc(-1 * var(--sp-xs)); z-index: var(--z-furniture); cursor: col-resize; touch-action: none; }
-.sec-grip { position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--sp-xs)); height: var(--sp-md); z-index: 1; cursor: row-resize; touch-action: none; }
 :is(.width-grip, .pdivider):is(:hover, :active)::after { content: ''; position: absolute; inset: 0 calc(50% - 1px); background: var(--line-strong); }
-.sec-grip:is(:hover, :active)::after { content: ''; position: absolute; inset: calc(50% - 1px) 0; background: var(--line-strong); }
 .row { display: flex; justify-content: space-between; gap: var(--sp-xl); padding: var(--sp-xs) 0; font-size: var(--text-sm); color: var(--ink-3); }
 .row > span { flex: none; }
 .row b { font-weight: var(--w-medium); color: var(--ink); text-align: right; min-width: 0; overflow-wrap: anywhere; }

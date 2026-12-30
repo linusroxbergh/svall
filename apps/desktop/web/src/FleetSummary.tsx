@@ -22,20 +22,22 @@ export function FleetSummary() {
       <div className="kicker">The fleet</div>
       <h2 className="h2">{robots.length} {robots.length === 1 ? 'robot' : 'robots'}<br />on {islands.length} {islands.length === 1 ? 'island' : 'islands'}</h2>
       <div className="desc">{blocked} blocked, {unread} unread.</div>
-      <div className="rows">
-        {[...DISPLAY_STATUSES, ...(['moving', 'unknown'] as const).filter((s) => counts[s] > 0)].map((s) => (
-          <button key={s} type="button" className="row fleet-row" data-testid={`fleet-status-${s}`} disabled={!counts[s]} onClick={() => first(s)}>
-            <span className="sname"><i className="sdot" data-status={s} />{statusName(s)}</span>
-            <b className="tnum">{counts[s]}</b>
-          </button>
-        ))}
-      </div>
-      <div className="rows">
-        {islands.map((i) => (
-          <button key={i.id} type="button" className="row fleet-row" data-testid={`fleet-island-${i.id}`} onClick={() => app.store.getState().selectIsland(i.id)}>
-            {i.name}<b className="tnum">{robotsOf(fleet, i.id).length}</b>
-          </button>
-        ))}
+      <div className="side-secs">
+        <div className="rows">
+          {[...DISPLAY_STATUSES, ...(['moving', 'unknown'] as const).filter((s) => counts[s] > 0)].map((s) => (
+            <button key={s} type="button" className="row fleet-row" data-testid={`fleet-status-${s}`} disabled={!counts[s]} onClick={() => first(s)}>
+              <span className="sname"><i className="sdot" data-status={s} />{statusName(s)}</span>
+              <b className="tnum">{counts[s]}</b>
+            </button>
+          ))}
+        </div>
+        <div className="rows">
+          {islands.map((i) => (
+            <button key={i.id} type="button" className="row fleet-row" data-testid={`fleet-island-${i.id}`} onClick={() => app.store.getState().selectIsland(i.id)}>
+              {i.name}<b className="tnum">{robotsOf(fleet, i.id).length}</b>
+            </button>
+          ))}
+        </div>
       </div>
       <div className="acts">
         <button className="btn sm pri" data-testid="fleet-new-robot" onClick={() => app.store.getState().setNamingRobot(true)}><Plus size="xs" />New robot</button>
