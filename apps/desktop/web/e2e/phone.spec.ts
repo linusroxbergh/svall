@@ -292,9 +292,9 @@ test('the waiting page answers a yes or no on its card, and a robot opened from 
 
   await page.getByRole('article', { name: 'bob' }).getByRole('button', { name: /open/ }).click();
   await expect(page).toHaveURL(/\/robot\/c1$/);
-  await page.getByRole('button', { name: 'waiting', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to waiting' }).click();
   await expect(page).toHaveURL(/\/waiting$/);
-  await page.getByRole('button', { name: 'fleet' }).click();
+  await page.getByRole('button', { name: 'Back to fleet' }).click();
   await expect(page.getByRole('button', { name: '2 waiting' })).toBeVisible();
 });
 

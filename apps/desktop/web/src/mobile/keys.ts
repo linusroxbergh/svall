@@ -9,7 +9,7 @@ export const keepFocus = (e: { preventDefault(): void }): void => e.preventDefau
 
 /** The row under the terminal: what an agent's TUI asks for most, in the order a thumb reaches them. */
 export const KEY_ROW: Key[] = [
-  { label: 'esc', seq: '\x1b' }, { label: 'tab', seq: '\t' }, { label: '⇧tab', seq: '\x1b[Z' }, { label: '^C', seq: '\x03' },
+  { label: 'esc', seq: '\x1b' }, { label: '^C', seq: '\x03' }, { label: 'tab', seq: '\t' }, { label: '⇧tab', seq: '\x1b[Z' },
   { label: '↑', seq: '\x1b[A' }, { label: '↓', seq: '\x1b[B' }, { label: '⌫', seq: '\x7f' }, { label: '↩', seq: '\r' },
 ];
 

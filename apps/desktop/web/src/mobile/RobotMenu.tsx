@@ -109,7 +109,7 @@ function Details({ c }: { c: Robot }) {
         <div><span>model</span><b className="mono">{c.agent?.model ?? 'no agent'}</b></div>
         {pct !== undefined && <div><span>context</span><b>{Math.round(pct)}%</b></div>}
         {/* a path wraps at its slashes */}
-        <div><span>cwd</span><b className="mono">{c.cwd.split(/(?<=\/)/).map((part, i) => <Fragment key={i}>{part}<wbr /></Fragment>)}</b></div>
+        <div><span>cwd</span><b className="mono">{c.cwd.split(/(?<=\/)/).map((part, i) => <Fragment key={i}><span className="seg">{part}</span><wbr /></Fragment>)}</b></div>
         <div><span>last activity</span><b>{ago(c.agent ? lastActive(c.agent) : c.shell.lastOutputAt)} ago</b></div>
       </div>
     </div>

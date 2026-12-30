@@ -103,14 +103,14 @@ test('a blocked robot shows under its prompt what it asks to use, unless the pro
 test('approve answers the daemon for that robot', () => {
   store.getState().setFleet(blockedFleet());
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
   expect(call).toHaveBeenCalledWith('robot.answer', { id: 'c2', answer: 'approve', promptId: 'q1' });
 });
 
 test('deny answers the daemon for that robot', () => {
   store.getState().setFleet(blockedFleet());
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'deny' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
   expect(call).toHaveBeenCalledWith('robot.answer', { id: 'c2', answer: 'deny', promptId: 'q1' });
 });
 
@@ -119,16 +119,16 @@ test('a question dialog offers select and cancel, since Enter picks the highligh
   f.robots.c2.agent!.askedTool = 'AskUserQuestion';
   store.getState().setFleet(f);
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'select' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }));
   expect(call).toHaveBeenCalledWith('robot.answer', { id: 'c2', answer: 'approve', promptId: 'q1' });
-  expect(screen.getByRole('button', { name: 'cancel' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
 });
 
 test('an answer in flight refuses a second tap', () => {
   store.getState().setFleet(blockedFleet());
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'approve' }));
-  fireEvent.click(screen.getByRole('button', { name: 'deny' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
   expect(call).toHaveBeenCalledTimes(1);
 });
 
@@ -136,9 +136,9 @@ test('a new question takes its own answer, even while one for the last is in fli
   call.mockImplementationOnce(() => new Promise(() => {}));
   store.getState().setFleet(blockedFleet());
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
   act(() => { store.getState().setFleet(blockedFleet('Run it again?', 'q2')); });
-  fireEvent.click(screen.getByRole('button', { name: 'approve' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
   expect(call).toHaveBeenLastCalledWith('robot.answer', { id: 'c2', answer: 'approve', promptId: 'q2' });
 });
 
@@ -152,7 +152,7 @@ test('the header names the robot and its island', () => {
   store.getState().setFleet(fleet());
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
   expect(screen.getByText('alpha')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'fleet' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Back to fleet' })).toBeTruthy();
 });
 
 test('a robot that left the fleet reads as gone', () => {
@@ -164,7 +164,7 @@ test('a robot that left the fleet reads as gone', () => {
 test('a prompt is sent to the robot and the field cleared', () => {
   store.getState().setFleet(fleet());
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  const field = screen.getByPlaceholderText('prompt…');
+  const field = screen.getByPlaceholderText('Prompt…');
   fireEvent.change(field, { target: { value: 'go on' } });
   fireEvent.click(screen.getByRole('button', { name: 'send' }));
   expect(call).toHaveBeenCalledWith('robot.run', { id: 'c2', text: 'go on', enter: true });
@@ -175,7 +175,7 @@ test('a prompt the fleet does not take comes back to the field, with the reason'
   store.getState().setFleet(fleet());
   call.mockImplementationOnce(() => Promise.reject(new Error('svalld offline')));
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  const field = screen.getByPlaceholderText('prompt…') as HTMLTextAreaElement;
+  const field = screen.getByPlaceholderText('Prompt…') as HTMLTextAreaElement;
   fireEvent.change(field, { target: { value: 'please fix the failing test' } });
   fireEvent.click(screen.getByRole('button', { name: 'send' }));
   await act(async () => {});
@@ -204,7 +204,7 @@ test('a wake the fleet refuses says why beside the revive button', async () => {
   await act(async () => {});
   expect(open).not.toHaveBeenCalled();
   expect(screen.getByText('its directory is gone')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'revive' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Revive' })).toBeTruthy();
 });
 
 test('a terminal that closes while open offers the revive button', async () => {
@@ -215,34 +215,34 @@ test('a terminal that closes while open offers the revive button', async () => {
   const f = fleet();
   delete f.robots.c2.tmux;
   act(() => store.getState().setFleet(f));
-  expect(screen.getByRole('button', { name: 'revive' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Revive' })).toBeTruthy();
 });
 
 test('the header says the phone has lost svalld rather than what the robot is doing', () => {
   store.getState().setFleet(fleet());
   store.getState().setStatus('offline');
   const { container } = render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  expect(container.querySelector('.conn')?.textContent).toBe('offline');
+  expect(container.querySelector('.state')?.textContent).toBe('offline');
 });
 
 // the page reloads itself once svalld speaks a newer protocol
 test('a prompt not yet sent is still in the field after the page reloads', () => {
   store.getState().setFleet(fleet());
   const { unmount } = render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.change(screen.getByPlaceholderText('prompt…'), { target: { value: 'half a prompt' } });
+  fireEvent.change(screen.getByPlaceholderText('Prompt…'), { target: { value: 'half a prompt' } });
   unmount();
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  expect((screen.getByPlaceholderText('prompt…') as HTMLTextAreaElement).value).toBe('half a prompt');
+  expect((screen.getByPlaceholderText('Prompt…') as HTMLTextAreaElement).value).toBe('half a prompt');
 });
 
 test('a prompt sent is not brought back by a reload', () => {
   store.getState().setFleet(fleet());
   const { unmount } = render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.change(screen.getByPlaceholderText('prompt…'), { target: { value: 'go on' } });
+  fireEvent.change(screen.getByPlaceholderText('Prompt…'), { target: { value: 'go on' } });
   fireEvent.click(screen.getByRole('button', { name: 'send' }));
   unmount();
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  expect((screen.getByPlaceholderText('prompt…') as HTMLTextAreaElement).value).toBe('');
+  expect((screen.getByPlaceholderText('Prompt…') as HTMLTextAreaElement).value).toBe('');
 });
 
 test('the reason a prompt was not sent goes once svalld is back', async () => {
@@ -250,7 +250,7 @@ test('the reason a prompt was not sent goes once svalld is back', async () => {
   store.getState().setStatus('offline');
   call.mockImplementationOnce(() => Promise.reject(new Error('svalld offline')));
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.change(screen.getByPlaceholderText('prompt…'), { target: { value: 'go on' } });
+  fireEvent.change(screen.getByPlaceholderText('Prompt…'), { target: { value: 'go on' } });
   fireEvent.click(screen.getByRole('button', { name: 'send' }));
   await act(async () => {});
   expect(screen.getByText('svalld offline')).toBeTruthy();
@@ -261,7 +261,7 @@ test('the reason a prompt was not sent goes once svalld is back', async () => {
 test('the context button opens the robot\'s card', () => {
   store.getState().setFleet(fleet());
   render(<RobotView id="c0" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'context' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Context' }));
   expect(screen.getByRole('dialog', { name: 'c0' })).toBeTruthy();
 });
 
@@ -269,7 +269,7 @@ test('a note being typed is saved when the back gesture takes the view away', ()
   history.replaceState(null, '', '/robot/c0');
   store.getState().setFleet(fleet());
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'context' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Context' }));
   const note = screen.getByLabelText('Note');
   note.focus();
   fireEvent.change(note, { target: { value: 'new note' } });
@@ -283,10 +283,10 @@ test('the header words a blocked robot as the list does', () => {
   store.getState().setFleet(blockedFleet());
   store.getState().setStatus('online');
   const { container } = render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  expect(container.querySelector('.conn')?.textContent).toBe('needs you');
+  expect(container.querySelector('.state')?.textContent).toBe('needs you');
 });
 
-test('the header says unknown for a robot on a worker out of reach', () => {
+test('the header says not reachable for a robot on a worker out of reach', () => {
   const f = blockedFleet();
   const vault = '4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a' as MachineId;
   f.machines = { [vault]: { name: 'linus-vault', reachable: false, since: 0 } };
@@ -294,8 +294,8 @@ test('the header says unknown for a robot on a worker out of reach', () => {
   store.getState().setFleet(f);
   store.getState().setStatus('online');
   const { container } = render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  expect(container.querySelector('.conn')?.textContent).toBe('unknown');
-  expect(container.querySelector('.conn')?.getAttribute('data-status')).toBe('unknown');
+  expect(container.querySelector('.state')?.textContent).toBe('not reachable');
+  expect(container.querySelector('.state')?.getAttribute('data-status')).toBe('unknown');
 });
 
 const vault = '4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a' as MachineId;
@@ -348,16 +348,15 @@ test('a robot that lands on another machine while open streams again once its wi
   expect(screen.queryByText('The terminal closed.')).toBeNull();
 });
 
-test('the key row and the terminal\'s size go nowhere while its worker is away, and go again once it is back', () => {
+test('the key row and the prompt leave while its worker is away, and come back with it', () => {
   store.getState().setFleet(onVault(false));
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  const esc = screen.getByRole('button', { name: 'esc' }) as HTMLButtonElement;
-  const more = screen.getByRole('button', { name: 'More keys' }) as HTMLButtonElement;
-  expect(esc.disabled).toBe(true);
-  expect(more.disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: 'esc' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'More keys' })).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Prompt' })).toBeNull();
   act(() => store.getState().setFleet(onVault(true)));
-  expect(esc.disabled).toBe(false);
-  fireEvent.click(esc);
+  const more = screen.getByRole('button', { name: 'More keys' });
+  fireEvent.click(screen.getByRole('button', { name: 'esc' }));
   expect(input).toHaveBeenCalledWith('\x1b');
   fireEvent.click(more);
   fireEvent.click(screen.getByRole('button', { name: 'Larger text' }));
@@ -387,7 +386,7 @@ test('a tap on the terminal raises no keyboard; the keyboard button types into i
   expect(focused).toHaveBeenCalledTimes(1);
   expect(xterm.textarea.getAttribute('inputmode')).toBe('text');
   expect(document.activeElement).toBe(xterm.textarea);
-  expect(screen.getByText('typing into the terminal')).toBeTruthy();
+  expect(screen.getByText('Typing into the terminal')).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: 'Prompt' })).toBeNull();
   // a key pressed keeps the focus, so the keyboard stays up
   expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'esc' }))).toBe(false);
@@ -406,6 +405,7 @@ test('typing into the terminal ends when its worker goes out of reach', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Type into the terminal' }));
   act(() => store.getState().setFleet(onVault(false)));
   expect(xterm.textarea.getAttribute('inputmode')).toBe('none');
+  act(() => store.getState().setFleet(onVault(true)));
   expect(screen.getByRole('textbox', { name: 'Prompt' })).toBeTruthy();
 });
 
@@ -460,7 +460,7 @@ test('a robot closed from its own menu goes back once, to the page it was opened
   call.mockImplementationOnce(() => new Promise((r) => { replied = () => r({}); }));
   try {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'context' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Context' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete robot' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete c0' }));
     // the robot leaves the fleet before the close replies
@@ -521,7 +521,7 @@ test('a terminal that comes back under a new window shows it, not the closed mes
   f.robots.c2.tmux = { windowId: '@2', paneId: '%2' };
   act(() => store.getState().setFleet(f));
   expect(screen.queryByText('The terminal closed.')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'revive' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Revive' })).toBeNull();
 });
 
 const HOME = '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f' as MachineId;
@@ -539,20 +539,17 @@ test('through a worker, a robot of the home says the home is asleep, asks nothin
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
   await act(async () => {});
   expect(screen.getByTestId('phone-unreachable').textContent).toBe('mac is asleep');
-  expect(screen.queryByRole('button', { name: 'approve' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   expect(open).not.toHaveBeenCalled();
 });
 
-test('through a worker, a robot of the home is sent no prompt and marked seen nowhere', async () => {
+test('through a worker, a robot of the home offers no prompt and is marked seen nowhere', async () => {
   throughVault();
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
   await act(async () => {});
-  fireEvent.change(screen.getByPlaceholderText('prompt…'), { target: { value: 'hello' } });
-  expect((screen.getByRole('button', { name: 'send' }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.submit(screen.getByPlaceholderText('prompt…').closest('form')!);
+  expect(screen.queryByPlaceholderText('Prompt…')).toBeNull();
   expect(call).not.toHaveBeenCalledWith('robot.run', expect.anything());
   expect(fire).not.toHaveBeenCalledWith('robot.seen', expect.anything());
-  expect((screen.getByPlaceholderText('prompt…') as HTMLTextAreaElement).value).toBe('hello');
 });
 
 test('a turn that ends while its robot is open is read, and one that ended with the page out of view is read on the return', () => {
@@ -576,11 +573,11 @@ test('a turn that ends under the robot\'s card is read once the card is closed',
   store.getState().setFleet(fleet());
   store.getState().setStatus('online');
   render(<RobotView id="c0" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'context' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Context' }));
   fire.mockClear();
   act(() => { store.getState().applyPatch([{ op: 'replace', path: '/robots/c0/unread', value: true }]); });
   expect(fire).not.toHaveBeenCalledWith('robot.seen', expect.anything());
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'close' })); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close' })); });
   expect(fire.mock.calls).toEqual([['robot.seen', { id: 'c0' }]]);
 });
 
@@ -591,7 +588,7 @@ test('a robot running on the worker answers and streams there, whatever the stal
   render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
   await act(async () => {});
   expect(screen.queryByTestId('phone-unreachable')).toBeNull();
-  expect(screen.getByRole('button', { name: 'approve' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
   expect(open).toHaveBeenCalledTimes(1);
 });
 
@@ -721,7 +718,7 @@ test('a prompt that fails once its view is gone waits in the draft, unless a new
   let refuse!: (e: Error) => void;
   const sendAndLeave = () => {
     const { unmount } = render(<RobotView id="c2" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-    fireEvent.change(screen.getByPlaceholderText('prompt…'), { target: { value: 'run the tests' } });
+    fireEvent.change(screen.getByPlaceholderText('Prompt…'), { target: { value: 'run the tests' } });
     call.mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }));
     fireEvent.click(screen.getByRole('button', { name: 'send' }));
     unmount();

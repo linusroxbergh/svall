@@ -34,7 +34,7 @@ export function NewIsland({ onClose }: { onClose(): void }): JSX.Element {
   return (
     <Sheet title="New island" onClose={onClose}>
       <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        <input value={name} placeholder="name" aria-label="Name" autoFocus enterKeyHint="done" {...AS_TYPED} onChange={(e) => setName(e.target.value)} />
+        <input value={name} placeholder="Name" aria-label="Name" autoFocus enterKeyHint="done" {...AS_TYPED} onChange={(e) => setName(e.target.value)} />
         {via && <p className="sheet-note">Folders shown are on {where}. Robots on other machines will also use this path.</p>}
         <input value={folder} placeholder={`Folder on ${where} (optional)`} aria-label="Folder" list="island-folders" enterKeyHint="done" {...AS_TYPED}
           onChange={(e) => { setFolder(e.target.value); setError(undefined); }} />
