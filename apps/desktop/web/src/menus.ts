@@ -115,11 +115,22 @@ export function askSleep(id: string): void {
   const s = app.store.getState();
   const c = s.fleet.robots[id];
   if (!c?.tmux) return;
-  const why = frozenLine(s, id) ?? awayLine(s.fleet, c, s.via, s.home);
+  const why = frozenLine(s, id) ?? awayLine(s.fleet, c, s.via, s.home) ?? unsleepable(s, id);
   if (why) s.showToast(why, 'info');
   else if (([1, 2] as const).some((t) => ['working', 'blocked'].includes(slotStatus(c, t)))) s.setSleepingRobot(id);
   else void sleepRobot(deps(), id);
 }
+
+// the Load panel's reading, while it is open, says which agents its machine could put to sleep and resume: none that has
+// stopped or whose transcript is gone, and no shell; without a reading the machine is asked at the press and says why it can't
+const NOT_SLEEPABLE = 'Its agent is not running or its session cannot resume, so it cannot sleep';
+const unsleepable = (s: Pick<AppState, 'loadSample'>, id: string): string | undefined => {
+  const row = s.loadSample?.machines.map((m) => m.load?.robots[id]).find(Boolean);
+  return row && (!row.sleepable || row.shellOnly) ? NOT_SLEEPABLE : undefined;
+};
+
+const sleepEntry = (id: string, why?: string): MenuEntry =>
+  ({ title: 'Sleep', key: 'sleep', tip: why ?? 'Ends its terminal to free memory; opening it resumes the session', run: why ? undefined : () => askSleep(id) });
 
 // a robot picked from a list: an open card moves to it, as a pick on the map or the board does
 export const showRobot = (id: string): void => { const s = app.store.getState(); if (s.card) s.focus(id); else s.select(id); };
@@ -162,7 +173,7 @@ export function robotActions(id: string, o: { rename?: () => void; card?: boolea
     c.columnSource === 'manual' && guarded(id, { title: 'Let the scribe place it', key: 'place', run: () => releaseRobot(deps(), id) }),
     ...steps(robotsOf(f, c.islandId).map((r) => r.id), id, ['Move up', 'Move down'], (to, after) => moveRobotTo(deps(), id, { kind: 'robot', id: to }, after)).map((m) => guarded(id, m)),
     handover,
-    c.tmux ? resumable(c.agent) && guarded(id, { title: 'Sleep', key: 'sleep', tip: away ?? 'Ends its terminal to free memory; opening it resumes the session', run: away ? undefined : () => askSleep(id) })
+    c.tmux ? resumable(c.agent) && guarded(id, sleepEntry(id, away ?? unsleepable(s, id)))
       : guarded(id, { title: 'Wake', key: 'wake', tip: away, run: away ? undefined : () => void reviveRobot(deps(), id) }),
     folder && { ...folder, sep: true },
     !o.card && { title: 'Resources…', key: 'resources', ...(!folder && { sep: true }), run: () => openResources(c.repo?.mainRoot ?? c.cwd, c.machine) },

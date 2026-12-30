@@ -416,8 +416,9 @@ export const deleteIsland = (d: ActionDeps, id: string): void => {
 };
 
 // everything the robot started ends; opening it again resumes its session, and one svalld cannot resume is refused
+// a sleep the machine refuses says why as information, as the menu does for one it knows cannot sleep
 export const sleepRobot = (d: ActionDeps, id: string): Promise<void> =>
-  d.api.call('robot.sleep', { id }).then(() => {}, toast(d));
+  d.api.call('robot.sleep', { id }).then(() => {}, (e: Error) => (refused(e) ? d.store.getState().showToast(e.message, 'info') : toast(d)(e)));
 
 export const saveEntityField = (d: ActionDeps, r: FieldRef, value: string): Promise<boolean> =>
   (r.tier === 'robot' ? saveRobot(d, r.id, { note: value })

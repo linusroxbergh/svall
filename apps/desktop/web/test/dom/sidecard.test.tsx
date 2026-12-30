@@ -29,7 +29,7 @@ const { SideCard } = await import('../../src/SideCard.js');
 const { followLink } = await import('../../src/LinkAsk.js');
 const { cdLine } = await import('../../src/OnMachine.js');
 const { IslandCard } = await import('../../src/IslandCard.js');
-const { ConfirmArchive, ConfirmClose, ConfirmDeleteIsland } = await import('../../src/Confirm.js');
+const { ConfirmArchive, ConfirmClose, ConfirmDeleteIsland, ConfirmSleep } = await import('../../src/Confirm.js');
 const { islandMenu } = await import('../../src/menus.js');
 const islandMenuAt = (id: string) => islandMenu({ clientX: 0, clientY: 0, preventDefault() {} }, id);
 const { dispatchKey } = await import('../../src/keyboard.js');
@@ -1147,6 +1147,46 @@ test('the palette sleeps the selected robot by its state at the press, as the me
   setC0({ agent: awake('working') });
   fireEvent.keyDown(screen.getByTestId('palette-query'), { key: 'Enter' });
   expect([store.getState().sleepingRobot, sleeps()]).toEqual(['c0', []]);
+});
+
+const sample = (row: { sleepable: boolean; shellOnly: boolean }) => {
+  const use = { cpu: 0, mem: 0, procs: 1 };
+  return { machines: [{ machine: VAULT, load: { at: 0, cores: 8, total: use, app: use, robots: { c0: { ...use, ...row } } } }] };
+};
+const NOT_SLEEPABLE = 'Its agent is not running or its session cannot resume, so it cannot sleep';
+
+test.each([['an agent that cannot resume', { sleepable: false, shellOnly: false }], ['a shell', { sleepable: true, shellOnly: true }]])(
+  'where the Load reading says %s, Sleep stands greyed with why in the menu, is left out of the palette, and a press already made says why',
+  (_, reading) => {
+    setC0({ agent: awake('idle') });
+    render(<Side />);
+    row('sleep');
+    act(() => store.getState().setLoadSample(sample(reading) as never));
+    pick('sleep');
+    expect([store.getState().toast, store.getState().sleepingRobot, sleeps()]).toEqual([{ text: NOT_SLEEPABLE, tone: 'info' }, undefined, []]);
+    expect([disabled(row('sleep')), why(row('sleep'))]).toEqual([true, NOT_SLEEPABLE]);
+    shut();
+    act(() => store.getState().select('c0'));
+    act(() => store.getState().setPalette(true));
+    render(<CommandPalette />);
+    fireEvent.change(screen.getByTestId('palette-query'), { target: { value: 'robot sleep' } });
+    expect(screen.queryAllByTestId('palette-row')).toEqual([]);
+  });
+
+test('without a Load reading Sleep is offered, and a sleep the machine refuses says why as information, no dialog left open', async () => {
+  const { ApiError } = await import('../../src/api.js');
+  const refusal = "c0 can't be put to sleep: its agent is not running or its session can't resume";
+  call.mockImplementation((m: string) => (m === 'robot.sleep' ? Promise.reject(new ApiError('invalid', refusal)) : Promise.resolve({})));
+  try {
+    setC0({ agent: awake('working') });
+    render(<><Side /><ConfirmSleep /></>);
+    pick('sleep');
+    await act(async () => { fireEvent.click(screen.getByTestId('confirm-sleep-sleep')); });
+    expect([store.getState().sleepingRobot, screen.queryByTestId('confirm-sleep')]).toEqual([undefined, null]);
+    expect(store.getState().toast).toEqual({ text: refusal, tone: 'info' });
+  } finally {
+    call.mockImplementation(() => Promise.resolve({}));
+  }
 });
 
 test('a robot picked in the palette or on the fleet card moves an open card to it, and leaves a closed one closed', () => {
