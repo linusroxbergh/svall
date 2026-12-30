@@ -226,12 +226,12 @@ test('a moving robot says where it goes, and one whose activate failed says it s
   placed(true, { moving: { id: 'mv_0123456789', to: VAULT, phase: 'prepare' } });
   render(<TerminalArea id="c1" />);
   act(() => { vi.advanceTimersByTime(5000); });
-  expect(screen.getByTestId('terminal-moving').textContent).toBe('moving to linus-vault…');
+  expect(screen.getByTestId('terminal-moving').textContent).toBe('Moving to linus-vault…');
   expect(screen.queryByTestId('move-retry')).toBeNull();
   expect(call).not.toHaveBeenCalled();
 
   placed(true, { moving: { id: 'mv_0123456789', to: VAULT, phase: 'activate', error: 'claude exited back to its shell' } });
-  expect(screen.getByTestId('terminal-moving').firstChild!.textContent).toBe('The move to linus-vault stopped');
+  expect(screen.getByTestId('terminal-moving').querySelector('.state-title')!.textContent).toBe('The move to linus-vault stopped');
   expect(screen.getByTestId('move-error').textContent).toBe('claude exited back to its shell');
   expect(screen.getByTestId('move-retry').textContent).toBe('Try again');
   let answer!: () => void;
@@ -239,7 +239,7 @@ test('a moving robot says where it goes, and one whose activate failed says it s
   await act(async () => screen.getByTestId('move-retry').click());
   expect(call).toHaveBeenCalledWith('robot.moveRetry', { moveId: 'mv_0123456789' });
   // the mark keeps its error while the retry runs
-  expect(screen.getByTestId('terminal-moving').textContent).toBe('moving to linus-vault…');
+  expect(screen.getByTestId('terminal-moving').textContent).toBe('Moving to linus-vault…');
   await act(async () => answer());
   expect(screen.getByTestId('move-retry').textContent).toBe('Try again');
 });
@@ -262,5 +262,5 @@ test('a resume or a move that failed says its sentence, and what the tool said w
 test('a robot on its way back says it is moving to this Mac', () => {
   placed(true, { moving: { id: 'mv_0123456789', to: '9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a' as MachineId, phase: 'rest' } });
   render(<TerminalArea id="c1" />);
-  expect(screen.getByTestId('terminal-moving').textContent).toBe('moving to this Mac…');
+  expect(screen.getByTestId('terminal-moving').textContent).toBe('Moving to this Mac…');
 });

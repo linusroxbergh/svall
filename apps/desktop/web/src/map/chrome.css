@@ -35,11 +35,11 @@
 .hover-card .task { margin: var(--sp-md) 0 var(--sp-xl); color: var(--ink-2); font-size: var(--text-md); line-height: var(--lh); }
 .hover-card .hint { margin-top: calc(var(--sp-lg) + 1px); padding-top: var(--sp-lg); border-top: 1px solid var(--line-soft); font-size: var(--text-xs); color: var(--ink-3); }
 /* one dress whatever it says, a step off the panels; its tone is the mark before its words, so a confirmation never reads as a button */
-.toast { position: absolute; z-index: var(--z-toast); box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-lg); min-height: 32px; padding: var(--sp-xs) var(--sp-sm) var(--sp-xs) var(--sp-xl);
+.toast { --mark-w: 14px; position: absolute; z-index: var(--z-toast); box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-lg); min-height: 32px; padding: var(--sp-xs) var(--sp-sm) var(--sp-xs) var(--sp-xl);
   border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel-hi); backdrop-filter: blur(var(--blur-panel)); box-shadow: var(--shadow-2);
   color: var(--ink); font-size: var(--text-md); max-width: 360px; pointer-events: none; opacity: 1; transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease); }
 .toast:not(:has(.toast-act)) { padding-right: var(--sp-xl); }
-.toast-mark { flex: none; align-self: flex-start; display: inline-grid; place-items: center; height: calc(var(--text-md) * var(--lh) + 2px); margin-top: calc(var(--sp-xs) - 1px); color: var(--done); }
+.toast-mark { flex: none; align-self: flex-start; display: inline-grid; width: var(--mark-w); place-items: center; height: calc(var(--text-md) * var(--lh) + 2px); margin-top: calc(var(--sp-xs) - 1px); color: var(--done); }
 .toast[data-tone="error"] .toast-mark { color: var(--blocked); }
 @starting-style { .toast { opacity: 0; transform: translateY(8px); } }
 .toast[data-corner$="left"] { left: var(--map-inset); }
@@ -52,8 +52,8 @@
 /* what to do, under the sentence; its buttons go to a line of their own, so the fix's command has the toast's width */
 .toast-fix { display: block; margin-top: var(--sp-2xs); font-size: var(--text-sm); color: var(--ink-2); }
 .toast:has(.toast-fix) { flex-wrap: wrap; row-gap: var(--sp-xs); padding-bottom: var(--sp-sm); }
-.toast:has(.toast-fix) > .toast-text { flex-basis: calc(100% - 14px - var(--sp-lg)); }
-.toast:has(.toast-fix) > .toast-act:first-of-type { margin-left: calc(14px + var(--sp-lg)); }
+.toast:has(.toast-fix) > .toast-text { flex-basis: calc(100% - var(--mark-w) - var(--sp-lg)); }
+.toast:has(.toast-fix) > .toast-act:first-of-type { margin-left: calc(var(--mark-w) + var(--sp-lg)); }
 .toast-act { flex: none; white-space: nowrap; }
 .toast .btn.sm { height: var(--ctl-sm); background: var(--fill-2); }
 .toast .btn.sm:hover { background: var(--fill-3); }

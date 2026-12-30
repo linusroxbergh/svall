@@ -100,7 +100,7 @@ test('rechecks on native activation, focus and visibility without duplicate in-f
   expect(screen.getByRole('button', { name: 'Checking…' }).hasAttribute('disabled')).toBe(true);
   expect(screen.getByRole('radio', { name: 'Codex' }).closest('fieldset')!.disabled).toBe(false);
   s.reply();
-  expect((screen.getByRole('radio', { name: 'Codex' }) as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByRole('radio', { name: 'Codex' }).getAttribute('aria-checked')).toBe('true');
   fireEvent(document, new Event('visibilitychange'));
   expect(s.sent.filter((m) => m.type === 'setup.plan')).toHaveLength(3);
   s.reply();
