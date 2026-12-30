@@ -225,9 +225,11 @@ export function Board() {
     const r = hoverRect.current, g = ground.current?.getBoundingClientRect();
     if (!hovered || !r || !g) return undefined;
     // beside the card, in the gutter and over the next column rather than the cards under it; to its left at the board's right
-    // edge, and not at all where neither side has room, since over the card it would hide what it describes
+    // edge or a side card lying over it, and not at all where neither side has room, since over the card it would hide it
+    const dock = document.querySelector('.side-dock[data-over="true"]')?.getBoundingClientRect();
+    const end = dock?.width ? Math.min(g.width, dock.left - g.left) : g.width;
     const w = theme.hoverCardWidth, gap = 8, edge = 14, right = r.right - g.left + gap, left = r.left - g.left - gap - w;
-    const x = right + w <= g.width - edge ? right : left >= edge ? left : undefined;
+    const x = right + w <= end - edge ? right : left >= edge ? left : undefined;
     return x === undefined ? undefined : { x, y: Math.max(12, Math.min(r.top - g.top, g.height - 12 - theme.hoverCardMaxH)), flip: true };
   })();
   const cardBox = card ? cardRect({ size: cardSize, win: size, half: halfCard }) : undefined;
