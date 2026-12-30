@@ -68,10 +68,11 @@ export function MobilePanel({ compact = false }: { compact?: boolean | 'qr' }) {
   const copy = () => {
     if (!status?.url) return;
     // the copied link pairs the phone, as the QR code does
-    copyText(app.bridge, status.pair ?? status.url);
-    setCopied(true);
-    window.clearTimeout(revert.current);
-    revert.current = window.setTimeout(() => setCopied(false), 1500);
+    void copyText(app.bridge, status.pair ?? status.url).then(() => {
+      setCopied(true);
+      window.clearTimeout(revert.current);
+      revert.current = window.setTimeout(() => setCopied(false), 1500);
+    }, (e: Error) => app.store.getState().showToast(`Not copied: ${e.message}`));
   };
 
   if (!status) return null;

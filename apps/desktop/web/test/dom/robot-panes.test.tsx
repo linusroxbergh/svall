@@ -171,3 +171,17 @@ test('a split in a card too narrow for two shows the pane last filled, with a wa
   expect(store.getState().ide.c0?.panes ?? { left: 'terminal' }).toMatchObject({ left: 'files' });
   unmount();
 });
+
+test('the divider between two panes takes the arrows, a long step with Shift, and says the left pane\'s share', () => {
+  act(() => store.getState().applyPatch([{ op: 'add', path: '/robots/c0/machine', value: VAULT }]));
+  act(() => store.getState().applyPatch([{ op: 'replace', path: `/machines/${VAULT}/reachable`, value: false }]));
+  act(() => store.getState().setPanes('c0', { left: 'files', right: 'changes' }));
+  render(<RobotPanes id="c0" />);
+  const divider = screen.getByRole('separator', { name: 'Resize the panes' });
+  expect([divider.tabIndex, divider.getAttribute('aria-valuenow')]).toEqual([0, '50']);
+  fireEvent.keyDown(divider, { key: 'ArrowRight' });
+  expect(store.getState().ide.c0?.ratio).toBeCloseTo(0.55);
+  fireEvent.keyDown(divider, { key: 'ArrowLeft', shiftKey: true });
+  expect(store.getState().ide.c0?.ratio).toBeCloseTo(0.35);
+  expect(divider.getAttribute('aria-valuenow')).toBe('35');
+});

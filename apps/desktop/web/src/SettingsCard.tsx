@@ -66,10 +66,11 @@ function PhoneRows() {
   // the copied link pairs the phone, as the QR code does
   const copy = () => {
     if (!status) return;
-    copyText(app.bridge, status.pair ?? status.url);
-    setCopied(true);
-    window.clearTimeout(revert.current);
-    revert.current = window.setTimeout(() => setCopied(false), 1500);
+    void copyText(app.bridge, status.pair ?? status.url).then(() => {
+      setCopied(true);
+      window.clearTimeout(revert.current);
+      revert.current = window.setTimeout(() => setCopied(false), 1500);
+    }, (e: Error) => app.store.getState().showToast(`Not copied: ${e.message}`));
   };
   if (!status && !asked) return <Group name="Phone link"><div className="set-note" data-testid="set-mobile-reading"><span className="move-spin" />Reading the phone link…</div></Group>;
   return (

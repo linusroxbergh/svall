@@ -946,10 +946,10 @@ test('the robot card ends in one row, Open terminal, Resources and ⋯, whose me
   row('delete');
   const menu = screen.getByTestId('context-menu');
   expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(
-    ['Move to island', 'Move to column', 'Hand over to a fresh conversation', 'Show in Finder', 'Rename', 'Star', 'Archive…', 'Delete…']);
-  // a rule above the folder, above Rename, above Archive and above Delete
+    ['Move to island', 'Move to column', 'Move down', 'Hand over to a fresh conversation', 'Show in Finder', 'Rename', 'Star', 'Archive…', 'Delete…']);
+  // a rule above the step, the folder, Rename, Archive and Delete
   expect([...menu.querySelectorAll('[role="separator"]')].map((el) => el.nextElementSibling?.getAttribute('data-testid')))
-    .toEqual(['menu-folder', 'menu-rename', 'menu-archive', 'menu-delete']);
+    .toEqual(['menu-step-on', 'menu-folder', 'menu-rename', 'menu-archive', 'menu-delete']);
   pick('rename');
   await act(async () => { await new Promise((r) => requestAnimationFrame(r)); });
   expect(document.activeElement).toBe(screen.getByTestId('side-name'));
