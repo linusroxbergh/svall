@@ -16,6 +16,7 @@ export type KeyAction =
   | { type: 'toggleCardSize' }
   | { type: 'showPane'; pane: 'terminal' | 'browser' | 'files' | 'changes' | 'asks' }
   | { type: 'nextIsland' }
+  | { type: 'selectIsland' }
   | { type: 'toggleBrowser' }
   | { type: 'focusAddress' }
   | { type: 'openLink' }
@@ -25,7 +26,7 @@ export type KeyAction =
 
 export type ActionId =
   | 'newRobot' | 'missionControl' | 'arrange' | 'closeRobot'
-  | 'prevRobot' | 'nextRobot' | 'nextIsland'
+  | 'prevRobot' | 'nextRobot' | 'nextIsland' | 'selectIsland'
   | 'toggleView' | 'toggleSideCard' | 'toggleSides' | 'toggleCardSize' | 'toggleSettings' | 'toggleResources'
   | 'paneTerminal' | 'paneBrowser' | 'paneFiles' | 'paneChanges' | 'paneAsks'
   | 'toggleBrowser' | 'focusAddress' | 'openLink' | 'openFleets' | 'palette'
@@ -45,6 +46,7 @@ export const ACTIONS: Record<ActionId, ActionSpec> = {
   prevRobot: { label: 'Previous robot', action: { type: 'prevRobot' }, chord: 'cmd+k' },
   nextRobot: { label: 'Next robot', action: { type: 'nextRobot' }, chord: 'cmd+j' },
   nextIsland: { label: 'Next island', action: { type: 'nextIsland' }, chord: 'cmd+shift+j' },
+  selectIsland: { label: 'Select island', action: { type: 'selectIsland' }, chord: 'cmd+shift+i' },
   toggleView: { label: 'Map or board', action: { type: 'toggleView' }, chord: 'cmd+m' },
   toggleSideCard: { label: 'Side card', action: { type: 'toggleSideCard' }, chord: 'cmd+i' },
   toggleSides: { label: 'Sidebar and side card', action: { type: 'toggleSides' }, chord: 'cmd+shift+s' },

@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { openSecondTerminal } from './actions.js';
 import { AsksPane } from './AsksPane.js';
 import { app, deps } from './boot.js';
 import { BrowserArea } from './BrowserArea.js';
+import { panelId, panelOf, tabId, walkTabs } from './DocTabs.js';
 import { useApp } from './hooks.js';
 import { Bubble, Caret, Diff, Folder, Globe, Shell, Split, Unsplit } from './icons.js';
 import { Changes } from './ide/Changes.js';
@@ -32,6 +33,7 @@ type Props = { id: string; opacity?: number; lead?: React.ReactNode; trail?: Rea
 export function RobotPanes({ id, opacity, lead, trail, width = Infinity, room = Infinity }: Props) {
   const c = useApp((s) => s.fleet.robots[id]);
   const panes = useApp((s) => panesOf(s, id));
+  const strip = useId();
   const ratio = useApp((s) => s.ide[id]?.ratio ?? 0.5);
   const bindings = useApp((s) => s.settings.bindings);
   const machines = useApp((s) => s.fleet.machines);
@@ -87,12 +89,13 @@ export function RobotPanes({ id, opacity, lead, trail, width = Infinity, room = 
     <div className="pane" data-testid={`pane-${side}`} style={side === 'left' && two ? { flex: `0 0 ${fitRatio(ratio, width) * 100}%` } : undefined}>
       <div className="phead" onPointerDown={(e) => e.stopPropagation()}>
         {(side === 'left' || !two) && lead}
-        <span className="ptabs" role="tablist">
+        <span className="ptabs" role="tablist" aria-label={two ? `${side === 'left' ? 'Left' : 'Right'} pane` : 'Pane'} onKeyDown={walkTabs}>
           <Glide at={kindOf(surface)} />
           {KINDS.map(({ kind, label, icon, action }) => {
             const name = kind === 'terminal' && surface === 'terminal2' ? 'Terminal 2' : label;
             return (
-              <button key={kind} className="ptab" role="tab" data-testid={`pane-${side}-${kind}`} data-active={kindOf(surface) === kind} aria-selected={kindOf(surface) === kind}
+              <button key={kind} className="ptab" role="tab" id={tabId(`${strip}-${side}`, kind)} data-testid={`pane-${side}-${kind}`} data-active={kindOf(surface) === kind} aria-selected={kindOf(surface) === kind}
+                 aria-controls={kindOf(surface) === kind ? panelId(`${strip}-${side}`) : undefined} tabIndex={kindOf(surface) === kind ? 0 : -1}
                 aria-label={name} data-tip={side === 'left' ? keyTip(name, action, bindings) : name} onClick={() => set(pick(panes, side, kind))}>
                 {kind === 'terminal' && c.second && isTerminal(surface) && <i className="sdot" data-status={slotStatus(c, surface === 'terminal2' ? 2 : 1)} />}
                 <span className="ptab-i">{icon}</span><span className="ptab-l">{name}</span>
@@ -121,7 +124,7 @@ export function RobotPanes({ id, opacity, lead, trail, width = Infinity, room = 
           <TerminalThere name={on} dir={c.cwd} className="pon-there" testid={`pane-${side}-terminal-there`} away={away} />
         </div>
       )}
-      <div className="pbody">{body(surface, side)}</div>
+      <div className="pbody" {...panelOf(`${strip}-${side}`, kindOf(surface))}>{body(surface, side)}</div>
     </div>
   );
 

@@ -53,8 +53,10 @@ export const BoardCard = memoByValue(function BoardCard({ c, status, machine, is
   const ref = useRef<HTMLElement>(null);
   // a card the keys or the sidebar select comes into its column's view; one under the pointer stays put, so a double click lands twice
   useEffect(() => { if (selected && !ref.current?.matches(':hover')) ref.current?.scrollIntoView({ block: 'nearest' }); }, [selected]);
+  // the keys that move the selection move the focus with it while it is on the board's cards
+  useEffect(() => { if (selected && document.activeElement?.closest('.kc') && document.activeElement !== ref.current) ref.current?.focus({ preventScroll: true }); }, [selected]);
   return (
-    <article ref={ref} className="kc" aria-label={c.name} data-testid={lifted ? 'kc-lifted' : `kc-${c.id}`} data-status={status}
+    <article ref={ref} className="kc" aria-label={`${c.name}, ${statusName(status)}`} tabIndex={selected && !lifted ? 0 : -1} data-testid={lifted ? 'kc-lifted' : `kc-${c.id}`} data-status={status}
       data-selected={selected} data-need={status === 'blocked'} data-unread={unread} data-asks={asks > 0} data-arrived={arrived}
       data-dragging={dragging} data-lifted={lifted}
       {...(!lifted && { 'data-drop': `robot:${c.id}`, 'data-drop-hover': fileHover })} {...on}>
@@ -70,10 +72,10 @@ export const BoardCard = memoByValue(function BoardCard({ c, status, machine, is
         {asks > 0 && <span className="kc-ask tnum" data-tip={asksText(asks)} data-testid={`kc-asks-${c.id}`}><Ask size="xs" />{asks}</span>}
         <span className="kc-sp" />
         {island && <span className="kc-isl" data-tip={island} data-testid={`kc-island-${c.id}`}>{island}</span>}
-        {pr && <span className="kc-mk" data-kind="review" data-tip={reviewText(pr)} data-testid={`kc-review-${c.id}`}><Pr size="xs" /></span>}
-        {isMonitoring(c) && <span className="kc-mk" data-kind="monitor" data-tip={MONITORING} data-testid={`kc-monitor-${c.id}`}><Eye size="xs" /></span>}
-        {isShellRunning(c) && <span className="kc-mk" data-kind="shell" data-tip={SHELL_RUNNING} data-testid={`kc-shell-${c.id}`}><Shell size="xs" /></span>}
-        {placing && c.columnSource === 'manual' && <span className="kc-hand" data-tip={"Placed by hand\nThe scribe leaves it in this column"} data-testid={`kc-hand-${c.id}`}><Hand /></span>}
+        {pr && <span className="kc-mk" data-kind="review" role="img" aria-label={reviewText(pr)} data-tip={reviewText(pr)} data-testid={`kc-review-${c.id}`}><Pr size="xs" /></span>}
+        {isMonitoring(c) && <span className="kc-mk" data-kind="monitor" role="img" aria-label={MONITORING} data-tip={MONITORING} data-testid={`kc-monitor-${c.id}`}><Eye size="xs" /></span>}
+        {isShellRunning(c) && <span className="kc-mk" data-kind="shell" role="img" aria-label={SHELL_RUNNING} data-tip={SHELL_RUNNING} data-testid={`kc-shell-${c.id}`}><Shell size="xs" /></span>}
+        {placing && c.columnSource === 'manual' && <span className="kc-hand" role="img" aria-label="Placed by hand" data-tip={"Placed by hand\nThe scribe leaves it in this column"} data-testid={`kc-hand-${c.id}`}><Hand /></span>}
         {pct !== undefined && (
           <span className="kc-ring tnum">
             <svg viewBox="0 0 14 14" aria-hidden="true">

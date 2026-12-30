@@ -81,3 +81,33 @@ test('Leader settings opens the Leaders tab directly', () => {
   expect(store.getState().settingsOpen).toBe(true);
   expect(store.getState().settingsAsk?.pane).toBe('leaders');
 });
+
+test('a screen reader hears a modal dialog, and the field names the command the arrows are on', () => {
+  store.getState().setPalette(true);
+  render(<CommandPalette />);
+  expect(screen.getByRole('dialog', { name: 'Command palette' }).getAttribute('aria-modal')).toBe('true');
+  const field = screen.getByRole('combobox', { name: 'Command' });
+  expect(document.getElementById(field.getAttribute('aria-controls')!)?.getAttribute('role')).toBe('listbox');
+  fireEvent.keyDown(field, { key: 'ArrowDown' });
+  expect(document.getElementById(field.getAttribute('aria-activedescendant')!)).toBe(screen.getAllByTestId('palette-row')[1]);
+});
+
+test.each([['a long list', ''], ['one result', 'pane files']])('Tab and Shift+Tab keep the keys in the field with %s, and closing gives the focus back', async (_, typed) => {
+  const opener = document.body.appendChild(document.createElement('button'));
+  opener.focus();
+  store.getState().setPalette(true);
+  const { unmount } = render(<CommandPalette />);
+  fireEvent.change(query(), { target: { value: typed } });
+  expect(screen.getByRole('listbox').tabIndex).toBe(-1);
+  for (const shiftKey of [false, true]) {
+    expect(fireEvent.keyDown(query(), { key: 'Tab', shiftKey })).toBe(false);
+    expect(document.activeElement).toBe(query());
+  }
+  fireEvent.keyDown(query(), { key: 'ArrowDown' });
+  expect(screen.getAllByTestId('palette-row')[typed ? 0 : 1]!.getAttribute('aria-selected')).toBe('true');
+  fireEvent.keyDown(query(), { key: 'Escape' });
+  unmount();
+  await new Promise((r) => setTimeout(r));
+  expect(document.activeElement).toBe(opener);
+  opener.remove();
+});

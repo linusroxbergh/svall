@@ -11,7 +11,7 @@ const MarkdownPreview = lazy(() => import('./MarkdownPreview.js').then((m) => ({
 
 /** takes: asked as the view mounts, whether it should take the keyboard. A pane whose rail is being
  *  walked with the keys says no, so the walk goes on; everything else lets the file have them. */
-export function Editor({ id, path, takes }: { id: string; path: string; takes?: () => boolean }) {
+export function Editor({ id, path, takes, panel }: { id: string; path: string; takes?: () => boolean; panel?: object }) {
   const host = useRef<HTMLDivElement>(null);
   const conflict = useApp((s) => s.ide[id]?.conflict.includes(path) ?? false);
   const markdown = /\.(md|markdown)$/i.test(path);
@@ -41,7 +41,7 @@ export function Editor({ id, path, takes }: { id: string; path: string; takes?: 
   }, [id, path, preview]);
 
   return (
-    <div className="editor" data-testid="editor" data-path={path}>
+    <div className="editor" data-testid="editor" data-path={path} {...panel}>
       {markdown && <div className="editor-mode">
         <span className="seg" role="group" aria-label="Markdown view">
           <Glide at={preview ? 'preview' : 'text'} />

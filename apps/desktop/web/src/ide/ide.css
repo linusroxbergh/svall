@@ -68,7 +68,7 @@
 .change-row[data-status="M"] .change-st, .change-row[data-status="R"] .change-st { color: var(--working); }
 .change-row[data-status="D"] .change-st { color: var(--blocked); }
 .diff-head { display: flex; align-items: center; gap: var(--sp-lg); padding: var(--sp-sm) var(--sp-xl); font-size: var(--text-md); border-bottom: 1px solid var(--line-soft); flex: none; }
-.diff-head .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diff-head .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-user-select: text; user-select: text; }
 .diff-head .spacer { flex: 1; }
 .diff-head .btn { flex: none; }
 .diff-kind { font-size: var(--text-xs); color: var(--ink-3); }

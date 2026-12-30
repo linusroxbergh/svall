@@ -2,8 +2,8 @@ import { LeaderPick } from './Leadership.js';
 import { useId } from 'react';
 import { ROBOT_NOTE_MAX, archiveProblem, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
 import { app, deps } from './boot.js';
-import { saveRobot, saveRobotContext, setStar } from './actions.js';
-import { copyText, openFolder } from './bridge.js';
+import { copyAndSay, saveRobot, saveRobotContext, setStar } from './actions.js';
+import { openFolder } from './bridge.js';
 import { AddLink, ContextPills } from './ContextList.js';
 import { FollowLine, FollowTextarea } from './Field.js';
 import { useApp, usePanelWidth, useTick } from './hooks.js';
@@ -14,7 +14,7 @@ import { Info } from './Info.js';
 import { keyTip } from './keys.js';
 import { ago, hintText } from './map/tokenText.js';
 import { SetupLink, TerminalThere, useCheck } from './OnMachine.js';
-import { buttonTry, fieldTry, useRefusal } from './frozen.js';
+import { buttonTry, fieldTry, heldBack, useRefusal } from './frozen.js';
 import { answers, awayLine, frozenWhy, homeName, machineOf, robotMachine } from './placement.js';
 import { figureOf, figureUrl, stepFigure } from './portraits.js';
 import { usePromptHistory } from './promptHistory.js';
@@ -103,6 +103,7 @@ export function SideCard({ id }: { id: string }) {
   // and nothing moves while the page stands in for a home it cannot reach, or the robot's machine is out of reach, as the move's check asks both
   const recover = !!c.handover?.original && !!c.handoverError;
   const checkable = (!via || via.online === true) && !away;
+  const unreachable = away ?? (via ? `${homeName(fleet, via)} is not reachable` : undefined);
   const movable = (!onHome || fleet.islands[c.islandId]?.kind !== 'home') && !c.moving;
   const workers = Object.entries(fleet.machines ?? {}).filter(([, m]) => answers(m));
   const accent = `var(--${status})`;
@@ -134,7 +135,7 @@ export function SideCard({ id }: { id: string }) {
         {placed && away && <AwayLine name={placed} id={c.machine} line={away} running={hostRunning} readOnly={readOnly} />}
         {c.repo && (
           <div className="side-branch" data-testid="side-branch">
-            <span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">wt</span>}
+            <button className="copy mono" data-testid="side-branch-copy" data-tip={`Copy ${c.repo.branch}`} onClick={() => void copyAndSay(deps(), c.repo!.branch)}>{c.repo.branch}</button>{c.repo.isWorktree && <span className="badge">wt</span>}
           </div>
         )}
         {c.hint && <div className="side-hint" data-testid="side-hint">{hintText(c)}</div>}
@@ -171,10 +172,12 @@ export function SideCard({ id }: { id: string }) {
                 {islandsSorted(fleet).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </select></b>
             </div>
-            <div className="row"><span>model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model ?? 'no agent'}</b></div>
+            <div className="row"><span>model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model
+              ? <button className="copy" data-testid="side-model-copy" data-tip={`Copy ${c.agent.model}`} onClick={() => void copyAndSay(deps(), c.agent!.model!)}>{c.agent.model}</button>
+              : 'no agent'}</b></div>
             <div className="row"><span>cwd</span><b className="mono">
               <button className="copy clip-head" data-tip={`Copy ${cwd}`} data-testid="side-cwd"
-                onClick={() => { copyText(app.bridge, cwd); app.store.getState().showToast('Copied', 'ok'); }}><bdi>{c.cwd}</bdi></button>
+                onClick={() => void copyAndSay(deps(), cwd)}><bdi>{c.cwd}</bdi></button>
             </b></div>
             {pct !== undefined && (
               <div className="row"><span>context</span>
@@ -191,15 +194,15 @@ export function SideCard({ id }: { id: string }) {
         </Section>
       </div>
       <div className="acts">
-        {movable && (!onHome || (checkable && workers.length > 0)) && (
+        {movable && (!onHome || workers.length > 0) && (
           <div className="moves">
             {!onHome
               ? (
-                <button className="btn sm move" data-testid="side-move-home" disabled={!checkable} data-tip={checkable ? undefined : away ?? `${homeName(fleet, via!)} is not reachable`} {...buttonTry(refuse)}
+                <button className="btn sm move" data-testid="side-move-home" {...heldBack(checkable ? undefined : unreachable)} {...buttonTry(refuse)}
                   onClick={() => app.store.getState().setMoveSheet({ id, ...(via && { to: via.home }) })}>{via ? <Machine /> : <Mac />}<span>Move to {via ? homeName(fleet, via) : 'this Mac'}</span><Caret dir="right" /></button>
               )
               : workers.map(([m, w]) => (
-                <button key={m} className="btn sm move" data-testid={`side-move-${m}`} {...buttonTry(refuse)} onClick={() => app.store.getState().setMoveSheet({ id, to: m as MachineId })}>{m === via?.machine ? <Mac /> : <Machine />}<span>Move to {m === via?.machine ? 'this Mac' : w.name}</span><Caret dir="right" /></button>
+                <button key={m} className="btn sm move" data-testid={`side-move-${m}`} {...heldBack(checkable ? undefined : unreachable)} {...buttonTry(refuse)} onClick={() => app.store.getState().setMoveSheet({ id, to: m as MachineId })}>{m === via?.machine ? <Mac /> : <Machine />}<span>Move to {m === via?.machine ? 'this Mac' : w.name}</span><Caret dir="right" /></button>
               ))}
           </div>
         )}
@@ -208,16 +211,17 @@ export function SideCard({ id }: { id: string }) {
             onClick={() => openFolder(app.bridge, c.cwd, robotMachine(c, { via, shell }))}>Finder</button>
         )}
         <ResourcesButton root={c.repo?.mainRoot ?? c.cwd} machine={c.machine} testid="side-resources" />
-        <button className={c.agent?.transcriptPath ? 'btn sm pri side-wide' : 'btn sm pri'} data-testid="side-open" disabled={!!away} data-tip={away} onClick={() => app.store.getState().focus(id)}>Open terminal</button>
+        <button className={c.agent?.transcriptPath ? 'btn sm pri side-wide' : 'btn sm pri'} data-testid="side-open" {...heldBack(away)} onClick={() => app.store.getState().focus(id)}>Open terminal</button>
         {(c.agent || c.handover) && <button className="btn sm side-wide" data-testid="side-handover"
-          disabled={!checkable || !!c.moving || (!recover && (!!c.handover || c.agent?.status === 'blocked'))}
-          data-tip={away ?? (recover ? 'Keep the acknowledged session or restore the original when safe' : 'Ask the agent to save a checkpoint and continue in a fresh session in this workspace')} {...buttonTry(refuse)}
+          data-tip={recover ? 'Keep the acknowledged session or restore the original when safe' : 'Ask the agent to save a checkpoint and continue in a fresh session in this workspace'}
+          {...heldBack(!checkable ? unreachable : c.moving ? `${c.name} is moving` : recover ? undefined : c.handover ? 'A handover is already under way' : c.agent?.status === 'blocked' ? `${c.name} is waiting on you; answer it first` : undefined)}
+          {...buttonTry(refuse)}
           onClick={() => void app.api().call('robot.handover', recover ? { id, recover: true } : { id, sessionId: c.agent?.sessionId }).then(
             r => app.store.getState().showToast(r.status === 'recovered' ? 'Handover recovered' : r.status === 'queued' ? 'Handover request queued' : 'Asked the agent to prepare a handover', 'ok'),
             (e: Error) => app.store.getState().showToast(e.message, 'error'))}>
           {recover ? 'Recover handover' : c.handover ? c.handoverError ? 'Handover stalled' : c.handover.phase === 'waiting' ? 'Waiting for turn to finish…' : 'Handing over…' : 'Request handover'}
         </button>}
-        {c.agent?.transcriptPath && <button className="btn sm" data-testid="side-archive" disabled={!!archiveTip} data-tip={archiveTip ?? 'Keep this conversation in the archive'} {...buttonTry(refuse)}
+        {c.agent?.transcriptPath && <button className="btn sm" data-testid="side-archive" data-tip="Keep this conversation in the archive" {...heldBack(archiveTip)} {...buttonTry(refuse)}
           onClick={() => app.store.getState().setArchivingRobot(id)}>Archive robot</button>}
         <button className="btn sm dan" data-testid="side-close" data-tip="Ends its terminal and deletes its note and docs" {...buttonTry(refuse)}
           onClick={() => app.store.getState().setClosingRobot(id)}>Delete robot</button>

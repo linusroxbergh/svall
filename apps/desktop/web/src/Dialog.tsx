@@ -24,17 +24,7 @@ export function Dialog({ testid, className = '', title, titleTestid, closeTestid
   const id = useId();
   const own = useRef<HTMLDivElement>(null);
   const panel = panelRef ?? own;
-  useFocusBack();
-  useLayoutEffect(() => {
-    const el = panel.current;
-    if (!el) return;
-    open.push(el);
-    if (open.length === 1) window.addEventListener('keydown', tabIn, true);
-    return () => {
-      open.splice(open.indexOf(el), 1);
-      if (!open.length) window.removeEventListener('keydown', tabIn, true);
-    };
-  }, []);
+  useModal(panel);
   return (
     <div className="modal-back" data-testid={testid} onPointerDown={onBack}>
       {/* the panel itself takes the focus a press on its ground gives it, so Tab goes on from inside */}
@@ -49,6 +39,21 @@ export function Dialog({ testid, className = '', title, titleTestid, closeTestid
       </div>
     </div>
   );
+}
+
+/** What makes `panel` modal for the keys: Tab stays in the topmost, and the focus goes back to its opener once it closes. */
+export function useModal(panel: RefObject<HTMLElement | null>): void {
+  useFocusBack();
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    open.push(el);
+    if (open.length === 1) window.addEventListener('keydown', tabIn, true);
+    return () => {
+      open.splice(open.indexOf(el), 1);
+      if (!open.length) window.removeEventListener('keydown', tabIn, true);
+    };
+  }, []);
 }
 
 // the open dialogs' panels, the topmost last

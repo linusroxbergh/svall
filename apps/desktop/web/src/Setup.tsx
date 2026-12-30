@@ -513,10 +513,13 @@ function FarSteps({ rows, running, code, stopped, bridge, server }: { rows: FarR
 
 function Command({ bridge, text }: { bridge: Bridge; text: string }) {
   const [copied, setCopied] = useCopied();
+  // the screen has no toast to say why, so the button says it, and the command stays there to select
+  const [refused, setRefused] = useState<string>();
   return (
     <div className="setup-code">
       <code>{text}</code>
-      <button type="button" className="btn sm" onClick={() => { copyText(bridge, text); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
+      <button type="button" className="btn sm" data-tip={refused}
+        onClick={() => void copyText(bridge, text).then(() => { setRefused(undefined); setCopied(true); }, (e: Error) => setRefused(e.message))}>{copied ? 'Copied' : refused ? 'Not copied' : 'Copy'}</button>
     </div>
   );
 }

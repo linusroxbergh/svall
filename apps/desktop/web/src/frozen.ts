@@ -17,3 +17,10 @@ export const buttonTry = (refuse?: () => void) => (refuse ? {
   'aria-disabled': true,
   onClickCapture: (e: MouseEvent) => { e.stopPropagation(); refuse(); },
 } : {});
+
+// a control that cannot act now keeps its place in the keys: its tip says why, and a press says it again
+export const heldBack = (why?: string) => (why ? {
+  'aria-disabled': true,
+  'data-tip': why,
+  onClickCapture: (e: MouseEvent) => { e.stopPropagation(); app.store.getState().showToast(why, 'info'); },
+} : {});
