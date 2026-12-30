@@ -340,11 +340,14 @@ export function Sidebar({ children }: { children?: React.ReactNode }) {
   const setDragging = (id?: string) => { setDragIsland(id); if (!id) setIslandHover(undefined); };
   const list = useRef<HTMLDivElement>(null);
   const picked = useApp((s) => (s.selectedIslandId ? `island:${s.selectedIslandId}` : s.selectedId ? `${s.starredRow === s.selectedId ? 'star' : 'robot'}:${s.selectedId}` : undefined));
-  // Tab reaches the list once, at the row picked, else its first
+  // Tab reaches the list once, at the row picked, else its first; a pick by the keys elsewhere takes the focus there along
   useLayoutEffect(() => {
     const picks = [...(list.current?.querySelectorAll<HTMLElement>('.sb-pick') ?? [])];
-    const stop = picks.find((p) => p.dataset.pick === picked) ?? picks[0];
+    const found = picks.find((p) => p.dataset.pick === picked);
+    const stop = found ?? picks[0];
     for (const p of picks) p.tabIndex = p === stop ? 0 : -1;
+    const at = document.activeElement;
+    if (found && at !== found && at instanceof HTMLElement && picks.includes(at)) found.focus({ preventScroll: true });
   });
 
   return (

@@ -64,3 +64,10 @@ test('a focused width grip takes the arrows, a long step with Shift, and the car
   fireEvent.keyDown(screen.getByTestId('side-drag-card'), { key: 'ArrowLeft' });
   expect(store.getState().sideWidths.card).toBe(card + 16);
 });
+
+test('a pick by a chord while a row holds the focus takes the focus to the row picked, so Enter opens that one', () => {
+  const rowOf = (id: string) => screen.getByTestId(`sb-robot-${id}`).querySelector<HTMLElement>('.sb-pick')!;
+  rowOf('c2').focus();
+  act(() => store.getState().select('c0'));
+  expect(document.activeElement).toBe(rowOf('c0'));
+});
