@@ -49,10 +49,9 @@ test('draws the fleet in its columns, follows agent status, and a click selects 
   await expect(page.getByTestId(`col-${k['To do']}`).getByTestId(`kc-${shell.id}`)).toBeVisible();
   await expect(page.getByTestId(`col-${k['In review']}`).getByTestId(`kc-${agent.id}`)).toBeVisible();
   await expect(page.getByTestId(`col-count-${k['In review']}`)).toHaveText('1');
-  await expect(page.getByTestId(`col-empty-${k.Done}`)).toHaveText('Nothing here yetDrop a robot, or + for a new one');
-  // a robot moved by hand wears the hand
-  await expect(page.getByTestId(`kc-hand-${agent.id}`)).toBeVisible();
-  await expect(page.getByTestId(`kc-hand-${shell.id}`)).toHaveCount(0);
+  await expect(page.getByTestId(`col-empty-${k.Done}`)).toHaveText('Nothing here yet. Drop a robot, or + for a new one');
+  // with Auto-place off every card is placed by hand, so none wears the hand
+  await expect(page.getByTestId(`kc-hand-${agent.id}`)).toHaveCount(0);
   await expect(page.getByTestId(`kc-${shell.id}`)).toHaveAttribute('data-status', 'shell');
   await expect(page.getByTestId(`kc-${agent.id}`)).toHaveAttribute('data-status', 'idle', { timeout: 15_000 });
 
@@ -69,6 +68,13 @@ test('draws the fleet in its columns, follows agent status, and a click selects 
   // a press on the bare ground lets it go
   await page.getByTestId(`col-empty-${k.Done}`).click();
   await expect(page.getByTestId(`kc-${shell.id}`)).toHaveAttribute('data-selected', 'false');
+
+  // with the scribe placing, the robot moved by hand wears the hand
+  await svall.api.call('scribe.set', { enabled: true });
+  await page.getByTestId('chip-placing').click();
+  await page.getByTestId('menu-scribe').click();
+  await expect(page.getByTestId(`kc-hand-${agent.id}`)).toBeVisible();
+  await expect(page.getByTestId(`kc-hand-${shell.id}`)).toHaveCount(0);
 });
 
 test('the view switch stands in one place over the map and the board, and switches them', async ({ page, svall }) => {
