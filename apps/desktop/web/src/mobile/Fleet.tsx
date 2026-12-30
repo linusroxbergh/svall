@@ -2,7 +2,7 @@ import { useRef, useState, type PointerEvent, type JSX } from 'react';
 import { starredOf, type Robot, type Island } from '@svall/protocol';
 import { createRobot } from '../actions.js';
 import { memoByValue, useApp } from '../hooks.js';
-import { Caret, Check, Gear, More, Plus } from '../icons.js';
+import { Caret, Gear, Mac, More, Plus } from '../icons.js';
 import { MachineLine } from '../indicators.js';
 import { elsewhere, homeName, machineName, machineOf } from '../placement.js';
 import { figureOf, figureUrl } from '../portraits.js';
@@ -20,7 +20,6 @@ type RowProps = { c: Robot; revealed: boolean; onOpen(id: string): void; onRevea
 
 export const Row = memoByValue(function Row({ c, revealed, onOpen, onReveal, onClose }: RowProps): JSX.Element {
   const status = useApp((s) => statusOf(c, s.fleet, s.via));
-  const asks = useApp((s) => waitsOnPhone(c, s.fleet, s.via));
   // a worker closes and marks read only its own robots
   const here = useApp((s) => !elsewhere(c, s.via));
   const machine = useApp((s) => machineOf(s.fleet, c, s.via));
@@ -66,17 +65,18 @@ export const Row = memoByValue(function Row({ c, revealed, onOpen, onReveal, onC
         <button type="button" className="row-main" onClick={tap}>
           <span className="face figure"><img src={figureUrl(figureOf(c))} alt="" /></span>
           <span className="row-text">
-            <span className="row-name"><span>{c.name}</span>{asks && <i className="pip" />}{machine && <MachineLine name={machine} short className="row-on" testid={`phone-machine-${c.id}`} />}</span>
+            <span className="row-name"><span>{c.name}</span>{machine && <MachineLine name={machine} short className="row-on" testid={`phone-machine-${c.id}`} />}</span>
             {sub && <span className="row-sub">{sub}</span>}
           </span>
         </button>
+        {/* finished work not yet seen reads as done, and a tap on it marks it read */}
         {c.unread && here
-          ? <button type="button" className="row-read" aria-label={`Mark ${c.name} read`} onClick={() => phone.api().fire('robot.seen', { id: c.id })}><Check size="md" /></button>
-          : <span className="row-status">{statusLabel(status)}</span>}
+          ? <button type="button" className="row-status state" data-status="done" aria-label={`Mark ${c.name} read`} onClick={() => phone.api().fire('robot.seen', { id: c.id })}><i />{statusLabel('done')}</button>
+          : <span className="row-status state" data-status={status}><i />{statusLabel(status)}</span>}
       </div>
       {here && (
         <button type="button" className="row-close" style={{ width: REVEAL }} aria-label={`Close ${c.name}`} tabIndex={revealed ? 0 : -1} aria-hidden={!revealed}
-          onClick={() => onClose(c.id)}>close</button>
+          onClick={() => onClose(c.id)}>Close</button>
       )}
     </div>
   );
@@ -127,20 +127,27 @@ export function Fleet({ onOpen, onWaiting }: { onOpen(id: string): void; onWaiti
   // a phone the fleet does not take changes nothing in it
   const shut = status === 'unpaired' || status === 'refused';
   const queue = status === 'online' && !moved && need > 0;
+  const offline = status === 'offline';
   const conn = status !== 'online' ? status : moved ? `moved to ${moved}` : via ? `on ${machineName(fleet, via.machine)} · ${homeName(fleet, via)} asleep` : queue ? undefined : 'all quiet';
   return (
-    <div className="fleet">
+    <div className="fleet" data-stale={offline || undefined}>
       <header className="top">
         <h1>{document.title}</h1>
-        {!moved && !shut && <button type="button" className="ib touch" aria-label="New island" onClick={() => setSheet({ kind: 'island' })}><Plus size="lg" /></button>}
-        {!via && <button type="button" className="ib touch" aria-label="Settings" onClick={() => setSheet({ kind: 'settings' })}><Gear /></button>}
         {conn && <span className="conn" data-status={status}>{conn}</span>}
         {queue && <button type="button" className="conn waiting-open" onClick={onWaiting}>{need} waiting<Caret dir="right" size="sm" /></button>}
+        {!via && <button type="button" className="ib touch" aria-label="Settings" onClick={() => setSheet({ kind: 'settings' })}><Gear /></button>}
       </header>
+      {offline && (
+        <div className="m-state" data-testid="phone-offline">
+          <Mac size="lg" />
+          <b>Can't reach your Mac</b>
+          <p>It may be asleep or off the tailnet. This page keeps trying by itself.</p>
+        </div>
+      )}
       {moved && <p className="empty" data-testid="phone-moved">This fleet runs on {moved} now. Scan its new QR code: on your Mac, Settings&nbsp;→&nbsp;Phone.</p>}
       {status === 'refused' && <p className="empty">This tailnet login can't open this fleet. On the Mac, add it to mobile.logins in fleet.json, then quit and reopen Svall.</p>}
       {status === 'unpaired' && <p className="empty">This phone is not paired with the fleet: scan the QR code in Settings&nbsp;→&nbsp;Phone on your Mac. A Home Screen icon has to be removed and added again after scanning it.</p>}
-      {loaded && !moved && groups.length === 0 && <p className="empty">No islands yet. Tap + to make one.</p>}
+      {loaded && !moved && !offline && groups.length === 0 && <p className="empty">No islands yet.</p>}
       {!moved && starred.length > 0 && (
         <section aria-label="Starred">
           <h2><span className="starred">Starred</span></h2>
@@ -178,6 +185,9 @@ export function Fleet({ onOpen, onWaiting }: { onOpen(id: string): void; onWaiti
         </section>
         );
       })}
+      {!moved && !shut && !offline && (
+        <button type="button" className="m-new" onClick={() => setSheet({ kind: 'island' })}><Plus size="md" />New island</button>
+      )}
       {sheet?.kind === 'island' && <NewIsland key={via?.machine} onClose={close} />}
       {/* the folders it offers are those of the machine the page reaches, so a switch starts it over */}
       {sheet?.kind === 'robot' && <NewRobot key={via?.machine} islandId={sheet.islandId} onClose={close} onCreated={(id) => { close(); onOpen(id); }} />}

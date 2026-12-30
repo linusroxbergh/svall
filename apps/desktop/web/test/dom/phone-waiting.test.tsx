@@ -53,9 +53,9 @@ test('a yes or no is answered on its card, for the question it asked, once', asy
   const ada = card('ada');
   expect(within(ada).getByText('pnpm test')).toBeTruthy();
   expect(within(ada).getByTestId('phone-machine-c0').textContent).toBe('on linus-vault');
-  fireEvent.click(within(ada).getByRole('button', { name: 'approve' }));
+  fireEvent.click(within(ada).getByRole('button', { name: 'Approve' }));
   expect(call).toHaveBeenCalledWith('robot.answer', { id: 'c0', answer: 'approve', promptId: 'p1' });
-  expect((within(ada).getByRole('button', { name: 'deny' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((within(ada).getByRole('button', { name: 'Deny' }) as HTMLButtonElement).disabled).toBe(true);
   await act(async () => {});
 });
 
@@ -67,14 +67,14 @@ test('a question, and an ask in the second terminal, open the robot in place of 
   store.getState().setFleet(f);
   const onOpen = vi.fn();
   render(<Waiting onOpen={onOpen} onBack={() => {}} />);
-  expect(within(card('bob')).queryByRole('button', { name: 'approve' })).toBeNull();
+  expect(within(card('bob')).queryByRole('button', { name: 'Approve' })).toBeNull();
   fireEvent.click(within(card('bob')).getByRole('button', { name: /open/ }));
   expect(onOpen).toHaveBeenCalledWith('c0');
   // the second terminal's own command, not the main one's
   expect(within(card('cy')).getByText('a.ts')).toBeTruthy();
   expect(within(card('cy')).queryByText('main.ts')).toBeNull();
   expect(within(card('cy')).getByText('on the Mac')).toBeTruthy();
-  expect(within(card('cy')).queryByRole('button', { name: 'approve' })).toBeNull();
+  expect(within(card('cy')).queryByRole('button', { name: 'Approve' })).toBeNull();
 });
 
 test('unread work waits apart from the asks, and with nothing left the page says so', () => {

@@ -7,7 +7,7 @@ import { useApp, useFitHeight } from '../hooks.js';
 import { Arrow, Backspace, Caret, Enter, Keyboard, More, ShiftTab, Tab } from '../icons.js';
 import { MachineLine } from '../indicators.js';
 import { awayLine, elsewhere, machineOf } from '../placement.js';
-import { statusOf } from '../selectors.js';
+import { statusOf, waitsOnPhone } from '../selectors.js';
 import { useAnswer } from './answer.js';
 import { phone } from './boot.js';
 import { readDraft, writeDraft } from './draft.js';
@@ -59,6 +59,7 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
   const island = useApp((s) => s.fleet.islands[s.fleet.robots[id]?.islandId ?? '']);
   const on = useApp((s) => { const r = s.fleet.robots[id]; return r && machineOf(s.fleet, r, s.via); });
   const next = useApp((s) => nextWaiting(s.fleet, id, s.via));
+  const others = useApp((s) => Object.values(s.fleet.robots).filter((c) => c.id !== id && waitsOnPhone(c, s.fleet, s.via)).length);
   // what stands over the terminal while the machine it runs on is out of reach; the terminal holds the last screen it showed
   const unreachable = useApp((s) => { const r = s.fleet.robots[id]; return r && awayLine(s.fleet, r, s.via); });
   const via = useApp((s) => s.via);
@@ -280,18 +281,19 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
 
   return (
     <div className="robot">
-      <header className="top">
-        <button className="back" onClick={onBack}><Caret dir="left" /> {backTo}</button>
-        <span className="title">
-          <span>{robot?.name ?? 'gone'}</span>
-          {(island || on) && <small>{island && <span>{island.name}</span>}{on && <MachineLine name={on} short className="title-on" testid="phone-machine" />}</small>}
+      <header className="top robot-top">
+        <button type="button" className="ib touch" aria-label={`Back to ${backTo}`} onClick={onBack}><Caret dir="left" size="lg" /></button>
+        <span className="title">{robot?.name ?? 'gone'}</span>
+        <button type="button" className="ib touch" aria-label="Context" aria-haspopup="dialog" onClick={() => setMenu(true)}><More size="lg" /></button>
+        <span className="meta">
+          {/* without svalld the robot's status is stale, so the header says so instead */}
+          <span className="state" data-status={!online ? status : robotStatus ?? 'gone'}>
+            <i />{!online ? status : robotStatus ? statusLabel(robotStatus) : 'gone'}
+          </span>
+          {island && <span className="meta-island">{island.name}</span>}
+          {on && <MachineLine name={on} short className="title-on" testid="phone-machine" />}
+          {next && <button type="button" className="waiting-open" aria-label={`Next waiting: ${next.name}`} onClick={() => onNext(next.id)}>{others} waiting<Caret dir="right" size="sm" /></button>}
         </span>
-        {/* without svalld the robot's status is stale, so the header says so instead */}
-        <span className="conn" data-status={!online ? status : robotStatus ?? 'gone'}>
-          {!online ? status : robotStatus ? statusLabel(robotStatus) : 'gone'}
-        </span>
-        {next && <button type="button" className="next" aria-label={`Next waiting: ${next.name}`} onClick={() => onNext(next.id)}><i className="pip" />next</button>}
-        <button type="button" className="ahead" aria-haspopup="dialog" onClick={() => setMenu(true)}>context <Caret dir="right" /></button>
       </header>
       <div className="stage">
         <div className="screen" ref={host} />
@@ -302,7 +304,7 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
               onClick={(e) => { if (!touchedFrozen.current || followFleet((e.target as Element).closest('a')?.getAttribute('href') ?? '')) e.preventDefault(); }}>
               {frozen.text.map((p, i) => (typeof p === 'string' ? p : <a key={i} href={p.href} target="_blank" rel="noreferrer">{p.text}</a>))}
             </pre>
-            <button type="button" className="frozen-done" onClick={() => setFrozen(undefined)}>done</button>
+            <button type="button" className="frozen-done" onClick={() => setFrozen(undefined)}>Done</button>
           </>
         )}
         {unreachable && (
@@ -313,9 +315,9 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
             <p>{failed}</p>
             <span>
               {robot && !robot.tmux && (
-                <button onClick={() => { phone.api().call('robot.revive', { id }).then(() => setAttempt((n) => n + 1), (e: Error) => setFailed(e.message)); }}>revive</button>
+                <button type="button" className="pri" onClick={() => { phone.api().call('robot.revive', { id }).then(() => setAttempt((n) => n + 1), (e: Error) => setFailed(e.message)); }}>Revive</button>
               )}
-              <button onClick={() => setAttempt((n) => n + 1)}>retry</button>
+              <button type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
             </span>
           </div>
         )}
@@ -323,28 +325,28 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
       <div className="dock">
         {blocked && robot && !elsewhere(robot, via) && (
           <div className="ask" role="status">
-            <p>{shown?.prompt ?? `${robot.name} is waiting on you`}</p>
+            <p>{shown?.prompt ?? 'Needs your answer'}</p>
             <span>
-              <button type="button" disabled={answering} onClick={() => void answer('approve')}>{question ? 'select' : 'approve'}</button>
-              <button type="button" disabled={answering} onClick={() => void answer('deny')}>{question ? 'cancel' : 'deny'}</button>
+              <button type="button" disabled={answering} onClick={() => void answer('deny')}>{question ? 'Cancel' : 'Deny'}</button>
+              <button type="button" className="yes" disabled={answering} onClick={() => void answer('approve')}>{question ? 'Select' : 'Approve'}</button>
             </span>
             {shown?.askedFor && shown.askedFor !== shown.prompt && <code>{shown.askedFor}</code>}
             {answerError && <p className="sheet-error">{answerError}</p>}
           </div>
         )}
-        <div className="keys">
+        {!away && <div className="keys">
           {KEY_ROW.map((k) => (
-            <button key={k.label} type="button" aria-label={FACE[k.label]?.[1]} disabled={away}
+            <button key={k.label} type="button" className={k.label === '^C' ? 'interrupt' : undefined} aria-label={FACE[k.label]?.[1]}
               onMouseDown={keepFocus} onClick={() => key(k.seq)}>{FACE[k.label]?.[0] ?? k.label}</button>
           ))}
-          <button type="button" className="more" aria-label="More keys" aria-haspopup="dialog" disabled={away} onMouseDown={keepFocus} onClick={() => setKeys(true)}><More size="lg" /></button>
-        </div>
+          <button type="button" className="more" aria-label="More keys" aria-haspopup="dialog" onMouseDown={keepFocus} onClick={() => setKeys(true)}><More size="lg" /></button>
+        </div>}
         {sendError && <p className="sheet-error">{sendError}</p>}
-        <form className="pill" data-raw={raw || undefined} onSubmit={(e) => { e.preventDefault(); send(); }}>
+        {!away && <form className="pill" data-raw={raw || undefined} onSubmit={(e) => { e.preventDefault(); send(); }}>
           {raw ? (
             <>
-              <p>typing into the terminal</p>
-              <button type="button" className="done" aria-label="Done typing into the terminal" onMouseDown={keepFocus} onClick={() => xterm.current?.textarea?.blur()}>done</button>
+              <p>Typing into the terminal</p>
+              <button type="button" className="done" aria-label="Done typing into the terminal" onMouseDown={keepFocus} onClick={() => xterm.current?.textarea?.blur()}>Done</button>
             </>
           ) : (
             <>
@@ -352,7 +354,7 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
                 ref={field}
                 value={prompt}
                 rows={1}
-                placeholder="prompt…"
+                placeholder="Prompt…"
                 aria-label="Prompt"
                 enterKeyHint="enter"
                 autoCapitalize="off"
@@ -361,10 +363,10 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
               />
               {prompt.trim()
                 ? <button type="submit" className="send" aria-label="send" disabled={!here}><Arrow dir="up" size="md" /></button>
-                : <button type="button" aria-label="Type into the terminal" disabled={away} onClick={typeRaw}><Keyboard size="md" /></button>}
+                : <button type="button" aria-label="Type into the terminal" onClick={typeRaw}><Keyboard size="md" /></button>}
             </>
           )}
-        </form>
+        </form>}
       </div>
       {menu && <RobotMenu id={id} onClose={() => setMenu(false)} onClosed={onBack} />}
       {keys && <KeysSheet kind={robot?.agent?.kind} fontSize={fontSize} onKey={key} onSize={size} onClose={() => setKeys(false)} />}
