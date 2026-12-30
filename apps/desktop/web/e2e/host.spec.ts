@@ -462,7 +462,8 @@ test('an empty Machines tab says what a machine can do; a machine has Check and 
   await expect(page.getByTestId('machines-empty')).toHaveText("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.");
 
   await receive(page, { type: 'host.machines', machines: [{ name: 'linus-vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }] });
-  const row = page.getByTestId('machine-linus-vault');
+  // the home's row is named for the machine running the specs, which may be linus-vault too
+  const row = page.locator('[data-testid="machine-linus-vault"]:not([data-role="home"])');
   await expect(page.getByTestId('machines-empty')).toHaveCount(0);
   await expect(row.getByTestId('machine-doctor')).toBeVisible();
   await expect(row.getByTestId('machine-upgrade')).toHaveCount(0);

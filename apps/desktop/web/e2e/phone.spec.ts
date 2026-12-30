@@ -1,12 +1,14 @@
 import type { Page } from '@playwright/test';
 import { WebSocketServer } from 'ws';
-import { emptyState, PROTOCOL_VERSION, type AppShow, type MachineId, type MobileStatus, type PhoneSession } from '@svall/protocol';
+import { emptyState, PROTOCOL_VERSION, type AppShow, type MachineId, type MobileStatus, type PhoneSession, type SpendSnapshot } from '@svall/protocol';
 import { expect, test } from './fixtures.js';
 import { DEFAULT_SETTINGS } from '../src/settings.js';
 import { SETTINGS_KEY } from '../src/store/index.js';
 import { fleet } from '../test/fixtures.js';
 
 const SERVING: MobileStatus = { serving: true, url: 'https://mac.tailnet.ts.net:8443/', port: 8443, logins: [], phones: [] };
+const NONE = { tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, unpriced: [] };
+const SPEND: SpendSnapshot = { today: NONE, week: NONE, priced: true };
 // a time as the page says one, in the page's own locale
 const hhmm = (page: Page, ms: number) => page.evaluate((t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), ms);
 
@@ -28,7 +30,8 @@ async function fakeDaemon() {
     const msg = JSON.parse(raw.toString()) as { id?: number; method?: string; token?: string };
     if (msg.token !== undefined) { ws.send(JSON.stringify({ id: 0, result: { ok: true, protocol: PROTOCOL_VERSION } })); return; }
     const me = '11111111-1111-4111-8111-111111111111';
-    const result = msg.method === 'state.get' ? state : msg.method === 'fleet.home' ? { machine: me, name: 'mac', mine: true, me } : msg.method?.startsWith('mobile.') ? fake.status : {};
+    const result = msg.method === 'state.get' ? state : msg.method === 'fleet.home' ? { machine: me, name: 'mac', mine: true, me }
+      : msg.method === 'spend.get' ? SPEND : msg.method?.startsWith('mobile.') ? fake.status : {};
     ws.send(JSON.stringify({ id: msg.id, result }));
   }));
   return fake;
