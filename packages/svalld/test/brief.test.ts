@@ -594,6 +594,8 @@ describe('the leader role in the brief', () => {
     expect(brief).toContain('svall robot handover --note');
     expect(brief).toContain('second-highest available model tier');
     expect(brief).toContain('inactive workers you started');
+    expect(brief).toContain('note each worker’s ID and worktree paths before closing it');
+    expect(brief).toContain('After verifying merge and deployment, apply that rule to worktrees it created, unlocking only its own `closed robot <id>` lock');
     expect(brief).toContain('svall robot close <id>` by default');
     expect(brief).toContain('svall robot archive <id>` only if you can name a specific future task');
     expect(brief).toContain('svall robot ask');
