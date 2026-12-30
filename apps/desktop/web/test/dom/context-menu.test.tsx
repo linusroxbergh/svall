@@ -109,3 +109,25 @@ test('the menu opens down and right of the pointer, and flips where the window h
   expect(box.style.left).toBe(`${window.innerWidth - 150 - 8}px`);
   expect(box.style.top).toBe(`${window.innerHeight - 20 - 90}px`);
 });
+
+test('a menu taller than the window takes the larger side of the pointer and scrolls, keeping the keys\' row in view', () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(2000);
+  const into = vi.fn();
+  HTMLElement.prototype.scrollIntoView = into;
+  const items = Array.from({ length: 40 }, (_, i) => ({ title: `island ${i}`, run: rename }));
+  act(() => store.getState().openMenu({ x: 40, y: 44, items }));
+  const box = shown()!;
+  expect(parseFloat(box.style.maxHeight)).toBeLessThan(window.innerHeight - 44);
+  expect(parseFloat(box.style.top)).toBe(44);
+  key('ArrowDown');
+  key('ArrowDown');
+  expect(into).toHaveBeenLastCalledWith({ block: 'nearest' });
+  expect(into.mock.contexts.at(-1)).toBe(screen.getByTestId('menu-island 1'));
+});
+
+test('a window that changes size closes the menu, whose place and height were measured for the old one', () => {
+  open();
+  expect(shown()).not.toBeNull();
+  act(() => { window.dispatchEvent(new Event('resize')); });
+  expect(shown()).toBeNull();
+});

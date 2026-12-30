@@ -71,12 +71,17 @@ export function ContextMenu() {
   const open = (i: number, keys: boolean) => { setSub(i); setSubActive(keys ? step(items[i]?.items ?? [], -1, 1, live) : -1); };
   const press = (i: number, keys = false) => { const it = items[i]; if (it?.items) open(i, keys); else if (it) pick(it); };
 
-  // the menu opens down and right of the pointer, and flips where the window has no room; placed before the cutout measures it
+  // the menu opens down and right of the pointer, and flips where the window has no room; one taller than the room on
+  // either side takes the larger and scrolls. Placed before the cutout measures it
   useLayoutEffect(() => {
     const el = box.current;
     if (!menu || !el) return;
-    const m = theme.menu.margin, w = el.offsetWidth, h = el.offsetHeight;
-    const left = Math.max(m, Math.min(menu.x, window.innerWidth - w - m)), top = Math.max(m, menu.y + h + m > window.innerHeight ? menu.y - h : menu.y);
+    el.style.maxHeight = '';
+    const m = theme.menu.margin, w = el.offsetWidth, below = window.innerHeight - menu.y - m, above = menu.y - m;
+    const down = el.offsetHeight <= below || below >= above;
+    el.style.maxHeight = `${Math.max(0, down ? below : above)}px`;
+    const h = Math.min(el.offsetHeight, down ? below : above);
+    const left = Math.max(m, Math.min(menu.x, window.innerWidth - w - m)), top = Math.max(m, down ? menu.y : menu.y - h);
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     el.style.setProperty('--origin', `${menu.x - left}px ${menu.y - top}px`);
@@ -89,6 +94,8 @@ export function ContextMenu() {
     const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) close(); };
     window.addEventListener('pointerdown', away, true);
     window.addEventListener('wheel', away, true);
+    // its place and height were measured for the window as it was
+    window.addEventListener('resize', close);
     // a press on a terminal never reaches the page; the shell answers for those
     const off = app.bridge.onMessage((m) => { if (m.type === 'shell.pressedAway') close(); });
     // a right-click leaves the keys where they were, a terminal perhaps, where Escape would reach its agent
@@ -97,10 +104,13 @@ export function ContextMenu() {
     return () => {
       window.removeEventListener('pointerdown', away, true);
       window.removeEventListener('wheel', away, true);
+      window.removeEventListener('resize', close);
       off();
       release?.();
     };
   }, [menu]);
+
+  useEffect(() => { rows.current[active]?.scrollIntoView?.({ block: 'nearest' }); }, [active]);
 
   // the card and the map read these keys too, so the menu takes them first
   useEffect(() => {
