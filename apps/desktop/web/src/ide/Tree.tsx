@@ -34,7 +34,7 @@ export function Tree({ id, root, dir, depth, tick, onOpen, onMenu }: Props) {
         const open = e.kind === 'dir' && expanded.includes(path);
         return (
           <div key={path}>
-            <button className="tree-row list-row sm" data-testid={`tree-${path}`} data-kind={e.kind} data-open={open} data-active={path === active} data-ignored={e.ignored}
+            <button className="tree-row list-row sm" data-testid={`tree-${path}`} data-kind={e.kind} data-open={open} aria-expanded={e.kind === 'dir' ? open : undefined} data-active={path === active} data-ignored={e.ignored}
               style={{ paddingLeft: 8 + depth * 14 }}
               onClick={() => (e.kind === 'dir' ? app.store.getState().toggleFolder(id, path) : onOpen(path))}
               onContextMenu={onMenu && ((ev) => onMenu(ev, path))}>

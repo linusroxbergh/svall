@@ -319,6 +319,16 @@ test('a dirty buffer meets a changed disk with a banner, and a dirty tab asks be
   await expect(page.getByTestId('editor').locator('.cm-content')).toContainText('// theirs');
   await expect(page.getByTestId('file-tab-src/hello.ts')).toHaveAttribute('data-dirty', 'false');
 
+  // Overwrite keeps what is typed here and replaces what changed on disk
+  await page.getByTestId('editor').locator('.cm-content').click();
+  await page.keyboard.type('// ours\n');
+  fs.writeFileSync(path.join(dir, 'src/hello.ts'), '// theirs again\nexport const hello = 1;\n');
+  await expect(page.getByTestId('conflict-banner')).toContainText('Reload discards your edits; Overwrite replaces the version on disk.', { timeout: 10_000 });
+  await page.getByTestId('conflict-overwrite').click();
+  await expect(page.getByTestId('conflict-banner')).toHaveCount(0);
+  await expect.poll(() => fs.readFileSync(path.join(dir, 'src/hello.ts'), 'utf8')).toContain('// ours');
+  await expect(page.getByTestId('file-tab-src/hello.ts')).toHaveAttribute('data-dirty', 'false');
+
   await page.getByTestId('editor').locator('.cm-content').click();
   await page.keyboard.type('// again\n');
   await page.getByTestId('file-close-src/hello.ts').click();

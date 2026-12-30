@@ -89,15 +89,12 @@ function moveEntries(id: string): MenuEntry[] {
   const onHome = c.machine === undefined || c.machine === via?.home;
   if (c.moving || (onHome && f.islands[c.islandId]?.kind === 'home')) return [];
   const away = awayLine(f, c, via, s.home);
-  const checkable = (!via || via.online === true) && !away;
+  // the move's check asks both the home and the robot's machine, so while either is out of reach the moves wait, saying why
+  const held = (!via || via.online === true) && !away ? undefined : away ?? `${homeName(f, via!)} is not reachable`;
   const sheet = (to?: MachineId) => () => app.store.getState().setMoveSheet({ id, ...(to && { to }) });
-  if (!onHome) {
-    const tip = checkable ? undefined : away ?? `${homeName(f, via!)} is not reachable`;
-    return [guarded(id, { title: `Move to ${via ? homeName(f, via) : 'this Mac'}…`, key: 'move-home', tip, run: tip ? undefined : sheet(via?.home) })];
-  }
-  if (!checkable) return [];
+  if (!onHome) return [guarded(id, { title: `Move to ${via ? homeName(f, via) : 'this Mac'}…`, key: 'move-home', tip: held, run: held ? undefined : sheet(via?.home) })];
   return Object.entries(f.machines ?? {}).filter(([, m]) => answers(m)).map(([m, w]) =>
-    guarded(id, { title: `Move to ${m === via?.machine ? 'this Mac' : w.name}…`, key: `move-${m}`, run: sheet(m as MachineId) }));
+    guarded(id, { title: `Move to ${m === via?.machine ? 'this Mac' : w.name}…`, key: `move-${m}`, tip: held, run: held ? undefined : sheet(m as MachineId) }));
 }
 
 /** Its folder, in Finder here or in a shell on the machine it runs on; none where this Mac has no way there. */

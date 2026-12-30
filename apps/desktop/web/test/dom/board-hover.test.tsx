@@ -12,13 +12,18 @@ const { Board } = await import('../../src/Board.js');
 const { ContextMenu } = await import('../../src/ContextMenu.js');
 
 beforeEach(() => {
+  // jsdom lays nothing out; the hover card wants room beside the card, which a wide board gives
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return (this.classList.contains('kb-ground') ? { left: 0, top: 0, right: 2000, bottom: 1000, width: 2000, height: 1000 }
+      : { left: 100, top: 300, right: 300, bottom: 400, width: 200, height: 100 }) as DOMRect;
+  });
   vi.useFakeTimers();
   freshStore();
   act(() => store.setState({ view: 'board' }));
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-const past = () => act(() => { vi.advanceTimersByTime(theme.hoverDelayMs + 50); });
+const past = () => act(() => { vi.advanceTimersByTime(theme.boardHoverDelayMs + 50); });
 
 test('a card hovered while a menu stands shows no hover card until the menu goes', () => {
   render(<><Board /><ContextMenu /></>);

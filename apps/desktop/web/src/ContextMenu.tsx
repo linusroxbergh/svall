@@ -145,6 +145,8 @@ export function ContextMenu() {
         Enter: enter,
         ' ': enter,
         Escape: () => { close(); refocusSurface(app); },
+        // the keys stay with the menu while it stands, so Tab leaves it as a dismissal does
+        Tab: close,
       }[e.key];
       if (!act) return;
       e.preventDefault();

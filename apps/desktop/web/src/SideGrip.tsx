@@ -1,4 +1,6 @@
 import { app } from './boot.js';
+import { useApp } from './hooks.js';
+import { SIDE_WIDTH_RANGE } from './store/index.js';
 import { useWidthGrip } from './widthGrip.js';
 
 const LABEL = { sidebar: 'Resize the islands', card: 'Resize the side card' };
@@ -10,5 +12,7 @@ export function SideGrip({ side }: { side: 'sidebar' | 'card' }) {
     // the card grows leftwards, away from the pointer's own direction
     app.store.getState().setSideWidths({ ...widths, [side]: from + dx * (side === 'sidebar' ? 1 : -1) }, false);
   }, () => app.store.getState().setSideWidths(app.store.getState().sideWidths));
-  return <i className="width-grip" data-testid={`side-drag-${side}`} role="separator" aria-orientation="vertical" aria-label={LABEL[side]} data-tip="Drag to resize" {...grip} />;
+  const width = useApp((s) => s.sideWidths[side]);
+  return <i className="width-grip" data-testid={`side-drag-${side}`} role="separator" tabIndex={0}
+    aria-valuenow={width} aria-valuemin={SIDE_WIDTH_RANGE[side].min} aria-valuemax={SIDE_WIDTH_RANGE[side].max} aria-orientation="vertical" aria-label={LABEL[side]} data-tip="Drag to resize" {...grip} />;
 }

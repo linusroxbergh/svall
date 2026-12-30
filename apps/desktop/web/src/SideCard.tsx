@@ -2,8 +2,7 @@ import { LeaderPick } from './Leadership.js';
 import { useId } from 'react';
 import { ROBOT_NOTE_MAX, columnOf, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
 import { app, deps } from './boot.js';
-import { placeRobot, saveRobot, saveRobotContext, setStar } from './actions.js';
-import { copyText } from './bridge.js';
+import { copyAndSay, placeRobot, saveRobot, saveRobotContext, setStar } from './actions.js';
 import { AddLink, ContextPills } from './ContextList.js';
 import { FollowLine, FollowTextarea } from './Field.js';
 import { useApp, usePanelWidth, useTick } from './hooks.js';
@@ -16,7 +15,7 @@ import { ago, hintText } from './map/tokenText.js';
 import { handOver, handoverHeld, robotActions } from './menus.js';
 import { MoreButton } from './MoreButton.js';
 import { SetupLink, useCheck, useRoute } from './OnMachine.js';
-import { buttonTry, fieldTry, useRefusal } from './frozen.js';
+import { buttonTry, fieldTry, heldBack, useRefusal } from './frozen.js';
 import { awayLine, frozenWhy, machineOf } from './placement.js';
 import { figureOf, figureUrl, stepFigure } from './portraits.js';
 import { usePromptHistory } from './promptHistory.js';
@@ -149,7 +148,7 @@ export function SideCard({ id }: { id: string }) {
         {c.handover && <HandoverLine c={{ ...c, handover: c.handover }} refuse={refuse} />}
         {c.repo && (
           <div className="side-branch" data-testid="side-branch">
-            <span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">wt</span>}
+            <button className="copy mono" data-testid="side-branch-copy" data-tip={`Copy ${c.repo.branch}`} onClick={() => void copyAndSay(deps(), c.repo!.branch)}>{c.repo.branch}</button>{c.repo.isWorktree && <span className="badge">wt</span>}
           </div>
         )}
         {(c.hint || status === 'blocked' || isUnread(c)) && <div className="side-hint" data-testid="side-hint" data-unread={!c.hint && status !== 'blocked' || undefined}>
@@ -195,10 +194,12 @@ export function SideCard({ id }: { id: string }) {
                 </select></b>
             </div>
             <LeaderPick key={id} robot={c} refuse={refuse} />
-            <div className="row"><span>model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model ?? 'no agent'}</b></div>
+            <div className="row"><span>model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model
+              ? <button className="copy" data-testid="side-model-copy" data-tip={`Copy ${c.agent.model}`} onClick={() => void copyAndSay(deps(), c.agent!.model!)}>{c.agent.model}</button>
+              : 'no agent'}</b></div>
             <div className="row"><span>cwd</span><b className="mono">
               <button className="copy clip-head" data-tip={`Copy ${cwd}`} data-testid="side-cwd"
-                onClick={() => { copyText(app.bridge, cwd); app.store.getState().showToast('Copied', 'ok'); }}><bdi>{c.cwd}</bdi></button>
+                onClick={() => void copyAndSay(deps(), cwd)}><bdi>{c.cwd}</bdi></button>
             </b></div>
             {pct !== undefined && (
               <div className="row"><span>context</span>
@@ -282,8 +283,8 @@ function HandoverLine({ c, refuse }: { c: Robot & { handover: NonNullable<Robot[
     <div className="side-away" data-testid="side-handover-state">
       <span>{error ? 'Handover stopped' : c.handover.phase === 'waiting' ? 'Handing over · waiting for the turn to end' : 'Handing over…'}
         {held && <small data-testid="side-handover-held">{held}</small>}</span>
-      {recover && <button className="btn sm" data-testid="side-handover" disabled={!!held} data-tip="Keeps the new conversation if it started, otherwise goes back to the old one"
-        {...buttonTry(refuse)} onClick={() => void handOver(c.id, true)}>Finish handover</button>}
+      {recover && <button className="btn sm" data-testid="side-handover" data-tip="Keeps the new conversation if it started, otherwise goes back to the old one"
+        {...heldBack(held)} {...buttonTry(refuse)} onClick={() => void handOver(c.id, true)}>Finish handover</button>}
     </div>
   );
 }

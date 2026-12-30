@@ -143,6 +143,13 @@ test('Cmd+Shift+P finds a command by name and runs it, and Esc puts the palette 
 
   await page.keyboard.press('Meta+Shift+P');
   await expect(page.getByTestId('palette-query')).toBeFocused();
+  // the palette is modal: Tab and Shift+Tab keep the keys in its field, and the arrows still walk its list
+  for (const key of ['Tab', 'Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key);
+    await expect(page.getByTestId('palette-query')).toBeFocused();
+  }
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('palette-row').nth(1)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.type('map or');
   await expect(page.getByTestId('palette-row')).toHaveText(['Map or board⌘M']);
   await page.keyboard.press('Enter');

@@ -229,9 +229,11 @@ export function revealFile(bridge: Bridge, path: string, machine: string | undef
   bridge.send({ type: 'reveal', path, ...(machine && { machine }) });
 }
 
-export function copyText(bridge: Bridge, text: string): void {
-  if (bridge.present) bridge.send({ type: 'copy', text });
-  else void navigator.clipboard?.writeText(text);
+/** Rejects when the page's own clipboard refuses the text; the shell's copy is taken as done once sent. */
+export async function copyText(bridge: Bridge, text: string): Promise<void> {
+  if (bridge.present) { bridge.send({ type: 'copy', text }); return; }
+  if (!navigator.clipboard) throw new Error('No clipboard here');
+  await navigator.clipboard.writeText(text);
 }
 
 export function openItem(bridge: Bridge, item: ContextItem, machine: string | undefined): void {

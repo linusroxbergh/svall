@@ -112,7 +112,7 @@ function CopyCommand({ run }: { run: string }) {
   const [copied, setCopied] = useCopied();
   return (
     <button className="btn sm" data-testid="home-copy" data-tip={`Copy ${run} to run in a terminal on this Mac`}
-      onClick={() => { copyText(app.bridge, run); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
+      onClick={() => void copyText(app.bridge, run).then(() => setCopied(true), (e: Error) => app.store.getState().showToast(`Not copied: ${e.message}`))}>{copied ? 'Copied' : 'Copy'}</button>
   );
 }
 
