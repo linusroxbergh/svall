@@ -40,6 +40,8 @@ export const AGENT_UPDATE_MS = 5 * 60_000;
 // a drop crosses the link to the robot's machine in 1 MiB parts
 const DROP_TIMEOUT_MS = 10 * 60_000;
 
+// a start on another machine: the home's snapshot reaches it, it answers, and its journal lands at home
+const FAR_START_MS = 50_000;
 const HOME_CONNECTION_MS = 60_000;
 const FREEZE_MS = 60_000;
 
@@ -47,7 +49,7 @@ const FREEZE_MS = 60_000;
 export const serverWait = (method: MethodName, params: unknown): number => {
   if (method === 'robot.archive' || method === 'robot.handover') return 120_000;
   if (method === 'robot.wait') return (params as { timeoutMs?: number }).timeoutMs ?? WAIT_DEFAULT_MS;
-  if (method === 'robot.create') return ((params as { run?: string }).run ? RUN_TIMEOUT_MS : 0) + ((params as { remote?: string }).remote ? CLONE_TIMEOUT_MS : 0);
+  if (method === 'robot.create') return ((params as { run?: string }).run ? RUN_TIMEOUT_MS : 0) + ((params as { remote?: string }).remote ? CLONE_TIMEOUT_MS : 0) + ((params as { machine?: string }).machine ? FAR_START_MS : 0);
   if (method === 'scribe.sweep') return SWEEP_TIMEOUT_MS;
   // a far command, its forward and a greeting through it, each with a timeout of its own
   if (method === 'home.connection' || method === 'fleet.homeCheck' || method === 'fleet.homeMove') return HOME_CONNECTION_MS;
