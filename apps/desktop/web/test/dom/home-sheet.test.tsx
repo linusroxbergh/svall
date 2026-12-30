@@ -569,10 +569,11 @@ describe('mission control in the check', () => {
     expect(local).toHaveBeenCalledWith('fleet.homeCheck', { to: STUDIO });
     const kept = await screen.findByTestId('home-interrupt');
     expect(kept.textContent).toBe('Interrupt it nowcrew is working');
-    expect(moveChecks()).toEqual([
+    // the box shows on the render that ticks it, and the check it asks again goes from the effect after that render
+    await waitFor(() => expect(moveChecks()).toEqual([
       { id: 'c_a', machine: STUDIO, homeMove: expect.stringMatching(/^hm_[0-9a-z]{10}$/) },
       { id: 'c_a', machine: STUDIO, homeMove: expect.stringMatching(/^hm_[0-9a-z]{10}$/), interruptAfterMs: 0 },
-    ]);
+    ]));
     await go();
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home', args: { name: 'studio', interrupt: true } });
   });
