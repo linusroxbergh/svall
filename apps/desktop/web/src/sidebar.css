@@ -28,7 +28,7 @@
 .sb-folder { margin-bottom: var(--sp-sm); }
 .sb-row { margin-bottom: var(--sp-2xs); overflow: hidden; }
 /* an island heads its robots in the case it was named in, its name in line with their dots */
-.sb-isle { position: relative; font-weight: var(--w-semibold); }
+.sb-isle { position: relative; font-weight: var(--w-semibold); line-height: calc(var(--text-xs) * var(--lh)); }
 .sb-isle > .sb-caret { padding-right: 0; }
 .sb-stars { font-size: var(--text-xs); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--sand); }
 /* an island's dot and Starred's star sit under the robots' stars */
@@ -71,7 +71,7 @@
 .sb-names { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sb-starred-row .sb-names { flex: 0 1 auto; }
 .sb-on { font-size: var(--text-xs); }
-.sb-ct { flex: none; font-size: var(--text-xs); color: var(--ink-3); }
+.sb-ct { flex: none; font-size: var(--text-xs); letter-spacing: normal; color: var(--ink-3); }
 .sb-row .fld { flex: 1; min-width: 0; padding: var(--sp-2xs) var(--sp-sm); }
 /* the ring is a copy of the dot that grows and fades: transform and opacity only, so it never repaints */
 [data-attention="true"] .sdot { position: relative; }

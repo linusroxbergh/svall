@@ -44,7 +44,7 @@
 .side-head { display: flex; align-items: center; gap: var(--sp-xl); margin-bottom: var(--sp-xs); }
 .side-star[aria-pressed="true"] { color: var(--star); }
 .side-branch { display: flex; align-items: center; min-width: 0; color: var(--ink-3); font-size: var(--text-sm); }
-.side-branch .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-branch .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
 .side-branch .badge { flex: none; }
 .side-hint { color: var(--danger); font-size: var(--text-sm); }
 /* the robot that started this one, and those it started */
@@ -110,6 +110,7 @@
 .side .row { padding: var(--sp-xs) 0; align-items: center; }
 /* a robot's details read label and value on one line, a value that wraps going on under its first */
 .side [data-section="robot.details"] .row:not(:has(> .meter)) { align-items: baseline; }
+.side .row b:is(.mono, .side-model) { font-size: var(--text-xs); }
 .side .row .meter { flex: 1; margin: 0; }
 .side .row .meter > b { color: var(--ink); font-weight: var(--w-medium); }
 .side-docs-new { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-xs); padding: 0; border: 0; background: none;
@@ -204,7 +205,7 @@
 .set-tip[data-place="up"] { top: auto; bottom: calc(100% + 5px); }
 /* one line under the row or group it belongs to */
 .set-note { color: var(--ink-3); font-size: var(--text-sm); line-height: var(--lh); }
-.set-note code { font-family: var(--mono); -webkit-user-select: text; user-select: text; }
+.set-note code { font-family: var(--mono); font-size: var(--text-xs); -webkit-user-select: text; user-select: text; }
 /* a note under way, its spinner a gap from its words */
 :is(.set-note, .modal-note) > .move-spin { margin-right: var(--sp-sm); }
 /* what went well, said as a problem is with its own mark */
