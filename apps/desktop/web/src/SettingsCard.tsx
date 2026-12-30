@@ -722,6 +722,11 @@ export function SettingsCard() {
     if (covered) app.store.getState().toggleHost(false);
     app.store.getState().toggleSettings(false);
   };
+  // a press on a terminal drawn around the sheet never reaches the page; the shell says so, and it closes the sheet as a press on the
+  // scrim does, unless a shortcut row is waiting for its chord, which that press answers
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => app.bridge.onMessage((m) => { if (m.type === 'shell.pressedAway' && !app.store.getState().capturingKey) closeRef.current(); }), []);
   return (
     // Esc goes to the page's own handler, which also answers a shortcut row waiting for its chord
     <Dialog testid="settings-sheet" panelTestid="settings" className="set-win" title="Settings" closeX={false} onClose={close} onBack={close} panelRef={box}

@@ -192,6 +192,14 @@ test('a fix the machine leaves to the user opens a terminal there with its comma
   await page.getByTestId('settings-sheet').click({ position: { x: 4, y: 4 } });
   await page.keyboard.press('Escape');
   await expect(panel.getByTestId('host-terminal')).toBeVisible();
+  // nor does the settings shortcut or a press on a surface the shell draws: the terminal is neither closed nor shown again
+  const terms = async () => (await sent(page)).filter((m) => (m.type === 'term.close' || m.type === 'term.show') && m.id === 'machine:studio').length;
+  const termsBefore = await terms();
+  await receive(page, { type: 'key', chord: 'cmd+,' });
+  await receive(page, { type: 'shell.pressedAway' });
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await expect(panel.getByTestId('host-terminal')).toBeVisible();
+  expect(await terms()).toBe(termsBefore);
   // its shell exiting is the end of it: the machine's own checks look again
   await receive(page, { type: 'term.exited', id: 'machine:studio' });
   await expect(panel.getByTestId('host-terminal')).toHaveCount(0);

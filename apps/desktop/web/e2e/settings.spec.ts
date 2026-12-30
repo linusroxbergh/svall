@@ -160,6 +160,20 @@ test('a new fleet asks once before the scribe runs, and the settings show its la
   await expect(page.getByTestId('set-scribe-error')).toContainText('Not logged in');
 });
 
+test('the sheet keeps inside a small window at the largest page zoom', async ({ page, svall }) => {
+  await page.setViewportSize({ width: 900, height: 560 });
+  await svall.open();
+  await page.evaluate(() => document.documentElement.style.setProperty('zoom', '1.5'));
+  await page.getByTestId('settings-open').click();
+  const win = page.getByTestId('settings');
+  await expect.poll(() => win.evaluate((el) => el.getAnimations().length)).toBe(0);
+  const box = (await win.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(900);
+  expect(box.y + box.height).toBeLessThanOrEqual(560);
+});
+
 test('the settings sheet veils an open terminal on every pane but the one whose sliders set its opacity', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('veil') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'veiled' });

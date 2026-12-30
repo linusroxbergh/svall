@@ -365,6 +365,7 @@ test('the keyboard pane lists the shortcuts in place, and leaving it while a row
 });
 
 test('a press anywhere but the waiting row stops the listening, so the next chord is not taken', () => {
+  act(() => store.getState().toggleSettings(true));
   render(<SettingsCard />);
   show('keyboard');
   const quit = screen.getByTestId('key-quit');
@@ -375,7 +376,29 @@ test('a press anywhere but the waiting row stops the listening, so the next chor
     away();
     expect(store.getState().capturingKey).toBeUndefined();
     expect(quit.textContent).not.toBe('press a key');
+    // the press answered the row, and the sheet stays
+    expect(store.getState().settingsOpen).toBe(true);
   }
+});
+
+test('a press on a terminal around the sheet closes it as the scrim does, and nothing opens or closes it while a machine\'s terminal is in use', () => {
+  act(() => store.getState().toggleSettings(true));
+  render(<SettingsCard />);
+  act(() => shell({ type: 'shell.pressedAway' }));
+  expect(store.getState().settingsOpen).toBe(false);
+
+  act(() => { store.getState().toggleSettings(true, 'machines'); store.getState().toggleHost(true, 'studio'); store.getState().openHostTerminal('studio', 'claude auth login'); });
+  expect(store.getState().hostTerminal).toBeDefined();
+  act(() => shell({ type: 'shell.pressedAway' }));
+  act(() => store.getState().toggleSettings());
+  act(() => store.getState().toggleUsage(true));
+  expect(store.getState()).toMatchObject({ settingsOpen: true, usageOpen: false, hostOpen: true });
+  act(() => store.getState().closeHostTerminal());
+  act(() => store.getState().toggleSettings());
+  expect(store.getState().settingsOpen).toBe(false);
+  // and one in its own dialog, opened with the sheet shut, keeps the sheet shut
+  act(() => { store.getState().toggleHost(true, 'studio'); store.getState().openHostTerminal('studio', 'claude auth login'); store.getState().toggleSettings(true); });
+  expect(store.getState().settingsOpen).toBe(false);
 });
 
 test('robot motion starts on, and its switch turns the stored setting off', () => {

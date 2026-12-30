@@ -221,6 +221,8 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
   // the dock has one open utility at a time; leaving first-run settings still records the answer
   const toggleUtility = (which: 'usageOpen' | 'mobileOpen' | 'loadOpen' | 'feedbackOpen', open?: boolean, opts?: { keepPageFocus?: boolean }) => set((s) => {
     const next = open ?? !s[which];
+    // the settings sheet holding a machine's terminal in use stays, and so whatever would take its place waits
+    if (next && s.settingsOpen && s.hostTerminal) return {};
     if (next && s.settingsOpen && s.loaded) storage?.setSettings(s.settings);
     return { usageOpen: false, mobileOpen: false, loadOpen: false, feedbackOpen: false, [which]: next, settingsOpen: next ? false : s.settingsOpen,
       capturingKey: next ? undefined : s.capturingKey,
@@ -384,6 +386,8 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     },
     toggleSettings: (open, pane, limits) => set((s) => {
       const next = open ?? !s.settingsOpen;
+      // a machine's terminal in use is drawn in the sheet or in its own dialog, and moving between them would hang it up
+      if (s.hostTerminal && next !== s.settingsOpen) return {};
       // a window that closes has been answered, and what it leaves behind is this machine's settings;
       // before the fleet arrives the connect screen stands in its place, and closes nobody saw answer nothing
       if (!next && s.loaded) storage?.setSettings(s.settings);

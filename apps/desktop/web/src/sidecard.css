@@ -131,8 +131,9 @@
 .side .sname { display: flex; align-items: center; gap: var(--sp-md); }
 /* the settings sheet: one fixed size, centred over the app under the scrim; its panes listed down the left, the one picked beside
    them in a side card's dress, under a bar with its title and × */
-.modal-back:has(> .set-win) { place-items: center; padding: var(--sp-2xl); }
-.modal.set-win { box-sizing: border-box; width: min(760px, calc(100vw - 40px)); height: min(600px, calc(100vh - 40px)); max-width: none; padding: 0; gap: 0; overflow: hidden;
+.modal-back:has(> .set-win) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: var(--sp-2xl); }
+/* capped by the scrim's own box, which a page zoom scales as it does the sheet, where the window's units would not be */
+.modal.set-win { box-sizing: border-box; width: min(760px, 100%); height: min(600px, 100%); max-width: none; padding: 0; gap: 0; overflow: hidden;
   display: grid; grid-template: auto minmax(0, 1fr) / 180px minmax(0, 1fr); }
 .set-win > .modal-head { grid-column: 1 / -1; justify-content: space-between; border-bottom: 1px solid var(--line-soft);
   padding: var(--sp-lg) calc(var(--sp-3xl) - (var(--ctl-sm) - var(--icon-xs)) / 2) var(--sp-lg) var(--sp-2xl); }
