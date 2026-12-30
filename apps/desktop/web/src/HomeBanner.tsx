@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { crewAway, homeMoveStands } from '@svall/protocol';
 import { interruptOf, KEPT } from './blockers.js';
+import { Banner } from './Banner.js';
 import { app } from './boot.js';
 import { copyText, type HostStep } from './bridge.js';
 import { useApp, useCopied } from './hooks.js';
@@ -50,7 +51,7 @@ export function HomeMoveBanner() {
       : [`The fleet is moving to ${here ? 'this Mac' : name}.`, moving.phase && homeMoveStands(moving.phase, name),
         `${here ? moving.from ?? 'Its old home' : 'This Mac'} takes no changes until the move ends; robots keep running.`];
   return (
-    <div className="banner warn" data-testid="home-move-banner">
+    <Banner tone={moving.unmarked ? 'warn' : moving.phase === 'unreachable' ? 'dan' : 'info'} busy={running || (!moving.unmarked && moving.phase !== 'unreachable')} testid="home-move-banner">
       <span>
         <b>{fact}</b>
         {' '}
@@ -63,11 +64,11 @@ export function HomeMoveBanner() {
           </span>
         )}
       </span>
-      {!moving.unmarked && <button className="btn sm" data-testid="home-move-retry" disabled={running || !online} data-tip={online ? undefined : OFFLINE} onClick={() => startHost('home-retry', { name: '' })}>{run?.op === 'home-retry' && running ? 'Finishing…' : 'Finish the move'}</button>}
-      <button className="btn sm" data-testid="home-move-abort" disabled={running || !online} data-tip={!online ? OFFLINE : moving.unmarked ? undefined : `Can be called off only while ${here ? 'this Mac has' : `${name} answers and has`} not taken the fleet`} onClick={() => startHost('home-abort', { name: '' })}>
+      {!moving.unmarked && <button className="btn sm pri" data-testid="home-move-retry" disabled={running || !online} data-tip={online ? undefined : OFFLINE} onClick={() => startHost('home-retry', { name: '' })}>{run?.op === 'home-retry' && running ? 'Finishing…' : 'Finish the move'}</button>}
+      <button className={moving.unmarked ? 'btn sm pri' : 'btn sm'} data-testid="home-move-abort" disabled={running || !online} data-tip={!online ? OFFLINE : moving.unmarked ? undefined : `Can be called off only while ${here ? 'this Mac has' : `${name} answers and has`} not taken the fleet`} onClick={() => startHost('home-abort', { name: '' })}>
         {run?.op === 'home-abort' && running ? (moving.unmarked ? 'Clearing it…' : 'Calling it off…') : moving.unmarked ? 'Clear it' : 'Call it off'}
       </button>
-    </div>
+    </Banner>
   );
 }
 
@@ -87,16 +88,16 @@ export function CrewAwayBanner() {
   // one at work held them back: the next press carries the move sheet's choice, in its words
   const chosen = failed?.say ? interruptOf(failed.say) : undefined;
   return (
-    <div className="banner warn" data-testid="crew-away-banner">
+    <Banner tone="warn" busy={running} testid="crew-away-banner">
       <span>
         <b>Mission control's {names} {one ? 'is' : 'are'} still on {where}.</b>
         {' '}
         {failed ? <Failed step={failed} alone={chosen !== undefined} testid="crew-away-failed" /> : <span className="banner-sub">A move that stopped left {one ? 'it' : 'them'} there.</span>}
       </span>
-      <button className="btn sm" data-testid="crew-away-back" disabled={running || !online} data-tip={online ? undefined : OFFLINE} onClick={() => startHost('home-crew', { name: '', ...(chosen && { interrupt: true }) })}>
+      <button className="btn sm pri" data-testid="crew-away-back" disabled={running || !online} data-tip={online ? undefined : OFFLINE} onClick={() => startHost('home-crew', { name: '', ...(chosen && { interrupt: true }) })}>
         {running ? `Bringing ${one ? 'it' : 'them'} back…` : chosen ? KEPT[chosen] : `Bring ${one ? 'it' : 'them'} back`}
       </button>
-    </div>
+    </Banner>
   );
 }
 
@@ -160,15 +161,15 @@ export function HomeBanner() {
             : [`${name} is not reachable.`, meanwhile];
   const [said, compared] = ids(fact);
   return (
-    <div className="banner warn" data-testid="home-banner" data-state={state}>
+    <Banner tone={state === 'unreachable' ? 'dan' : 'warn'} busy={running || asking} testid="home-banner" state={state}>
       <span>
         <b data-tip={compared}>{ended(said)}</b>
         {sub && <>{' '}<span className="banner-sub" data-testid={state === 'auth' ? 'home-detail' : 'home-age'} data-tip={state === 'unreachable' ? detail : undefined}>{sub}</span></>}
         {failed && <>{' '}<Failed step={failed} alone plain={(t) => plainStep(t, machineNames(machines))} testid="home-upgrade-failed" /></>}
       </span>
       {ssh && <CopyCommand run={ssh} />}
-      {upgrades && <button className="btn sm" data-testid="home-upgrade" disabled={running} onClick={() => startHost('upgrade', { name: machine! })}>{running ? `Upgrading ${name}…` : `Upgrade ${name}`}</button>}
-      <button className="btn sm" data-testid="home-retry" disabled={running || asking} onClick={retry}>{asking ? 'Trying…' : 'Try again'}</button>
-    </div>
+      {upgrades && <button className="btn sm pri" data-testid="home-upgrade" disabled={running} onClick={() => startHost('upgrade', { name: machine! })}>{running ? `Upgrading ${name}…` : `Upgrade ${name}`}</button>}
+      <button className={upgrades ? 'btn sm' : 'btn sm pri'} data-testid="home-retry" disabled={running || asking} onClick={retry}>{asking ? 'Trying…' : 'Try again'}</button>
+    </Banner>
   );
 }

@@ -44,7 +44,6 @@ test('the robots come by cpu and Svall itself last, a robot running only its she
   expect(order).toEqual(['load-row-c1', 'load-codex', 'load-row-c0', 'load-app']);
   expect(screen.getByTestId('load-app').textContent).toContain('Svall itself');
   expect(screen.getByTestId('load-total-cpu').textContent).toBe('0.61 of 8 cores');
-  expect(screen.getByTestId('load-robots').textContent).toBe('Robots 3');
   expect(screen.getByTestId('load-codex').textContent).toContain('Codex server (shared)');
   // the shared server is no robot's to end
   expect(within(screen.getByTestId('load-codex')).queryAllByRole('button')).toEqual([]);
@@ -151,7 +150,7 @@ test('a daemon that cannot read the load says so, and a read that fails later ke
   expect(screen.getByTestId('load-app')).toBeTruthy();
 });
 
-test('each machine has a column of its own, named, with the robots it runs, and one that gave no reading says why', async () => {
+test('each machine has a group of its own, named, with the robots it runs, and one that gave no reading says why', async () => {
   const f = store.getState().fleet;
   store.getState().setShell({ home: '/Users/ada/.svall', log: [], op: false, machine: ME });
   store.getState().setFleet({ ...f, machines: { [GPU]: { name: 'gpu-box', reachable: true, since: 0 }, [VAULT]: { name: 'vault', reachable: false, since: 0 }, [OLD]: { name: 'old', reachable: false, since: 0, mismatch: true } } });
@@ -170,8 +169,8 @@ test('each machine has a column of its own, named, with the robots it runs, and 
   expect((await col(GPU)).getByTestId('load-row-c1')).toBeTruthy();
   expect((await col(GPU)).getByTestId('load-total-cpu').textContent).toBe('0.61 of 32 cores');
   expect((await col(VAULT)).getByText('vault')).toBeTruthy();
-  expect((await col(VAULT)).getByText('Out of reach')).toBeTruthy();
-  expect((await col(OLD)).getByText('Runs a different build; upgrade it under Machines')).toBeTruthy();
+  expect((await col(VAULT)).getByText('out of reach')).toBeTruthy();
+  expect((await col(OLD)).getByText('runs a different build; upgrade it under Machines')).toBeTruthy();
 });
 
 test('a lone machine goes unnamed', async () => {

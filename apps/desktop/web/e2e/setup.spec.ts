@@ -82,8 +82,9 @@ test('says what to install when no agent is found, and asks again', async ({ pag
   await fakeShell(page, NOTHING);
   await page.goto('/?setup=1');
   await here(page);
+  await expect(page.getByRole('heading', { name: 'Install an agent' })).toBeVisible();
   await expect(page.getByText('needs the claude, codex or opencode command')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Check again' }).click();
   expect((await sent(page)).filter((m) => m.type === 'setup.plan')).toHaveLength(2);
 });
@@ -122,7 +123,7 @@ test('says an agent found only by its folder has no command, as a desktop app le
   await page.goto('/?setup=1');
   await here(page);
   await expect(page.getByText('CLI not found')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
 });
 
 test('shows a failed first ask inline and retries it', async ({ page }) => {
