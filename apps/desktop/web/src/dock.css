@@ -12,7 +12,7 @@
 /* four labels need about this much; a narrower sidebar shows the glyphs alone, as the collapsed rail does */
 @container (width < 210px) { .use-tab-label { display: none; } }
 .use-tab:hover { color: var(--ink); background: var(--fill-1); }
-.use-tab[aria-expanded="true"] { color: var(--sand); background: var(--fill-2); border-color: var(--line-soft); }
+.use-tab[aria-expanded="true"] { color: var(--ink); background: var(--fill-2); border-color: var(--line-soft); }
 .use-tab[data-off] svg { opacity: .65; }
 .use-status { position: absolute; top: 5px; left: calc(50% + 7px); width: var(--dot-sm); height: var(--dot-sm); border-radius: var(--r-pill); background: var(--idle); }
 .use-status[data-on="true"] { background: var(--done); }
@@ -91,13 +91,13 @@
   border-radius: 0; background: var(--surface-2); font-size: var(--text-xs); font-weight: var(--w-medium); color: var(--ink-3); }
 .load-nm { overflow: hidden; min-width: 0; padding: 0; border-radius: 0; background: none; font-size: inherit; font-weight: inherit; text-align: left;
   text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
-button.load-nm:hover { background: none; color: var(--sand); }
+button.load-nm:hover { background: none; color: var(--ink); text-decoration: underline; }
 .load-nm small { margin-left: var(--sp-sm); color: var(--ink-3); }
 .load-n { text-align: right; font-variant-numeric: tabular-nums; }
 .load-cpu { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-sm); }
 .load-bar { flex: none; width: 24px; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--line-soft); }
 .load-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--sand); }
-.load-acts { display: flex; gap: var(--sp-2xs); justify-content: flex-end; }
+.load-acts { display: flex; gap: var(--sp-xs); justify-content: flex-end; }
 .load-ib { color: var(--ink-3); }
 .load-ib.dan:hover { color: var(--danger); }
 .load-row[data-app] { border-top: 1px solid var(--line-soft); border-radius: 0 0 var(--r-sm) var(--r-sm); }
@@ -113,7 +113,7 @@ button.load-nm:hover { background: none; color: var(--sand); }
 .fb .seg > button { flex: 1; justify-content: center; padding-inline: 0; }
 .fb textarea.fld { min-height: 92px; resize: vertical; }
 .fb-check { display: flex; align-items: flex-start; gap: var(--sp-md); font-size: var(--text-md); color: var(--ink); }
-.fb-check input { flex: none; margin: var(--sp-2xs) 0 0; accent-color: var(--sand); }
+.fb-check input { flex: none; margin: var(--sp-2xs) 0 0; }
 .fb-hint { display: block; font-size: var(--text-sm); color: var(--ink-3); }
 .fb-see { padding: 0; background: none; font-size: inherit; font-weight: inherit; color: var(--sel); }
 .fb-see:hover { background: none; text-decoration: underline; }

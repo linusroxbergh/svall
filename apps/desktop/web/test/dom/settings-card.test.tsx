@@ -747,24 +747,20 @@ test('an Info tip opens once the pointer rests on its mark, not as it passes ove
   } finally { vi.useRealTimers(); }
 });
 
-test('an Info tip that would cut a row covers it whole, so no control shows half', () => {
+test('an Info tip starts at its mark, kept inside its row, and covers no more than its words', () => {
   render(<SettingsCard />);
   const mark = screen.getByTestId('set-info-keep-awake');
   const row = mark.closest('.row') as HTMLElement;
-  const above = screen.getByTestId('set-usage-tab').closest('.row') as HTMLElement;
   const tip = document.getElementById('set-tip-keep-awake')!;
-  const next = row.closest('.set-group')!.nextElementSibling!;
-  const box = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 600, width: 600, height: bottom - top, x: 0, y: top, toJSON() {} }) as DOMRect;
-  // the tip opens up from 300 and, 60 tall, would end at 235, inside the row from 220 to 250
+  const box = (left: number, width: number, top = 300) => ({ top, bottom: top + 30, left, right: left + width, width, height: 30, x: left, y: top, toJSON() {} }) as DOMRect;
   const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    return this === row ? box(300, 330) : this === above ? box(220, 250) : this === next ? box(340, 420) : this.classList.contains('side') ? box(0, 600) : box(0, 0);
+    return this === row ? box(100, 500) : this === mark ? box(240, 18) : this.classList.contains('side') ? box(0, 800, 0) : box(0, 0, 0);
   });
   Object.defineProperty(tip, 'offsetParent', { configurable: true, get: () => row });
-  Object.defineProperty(tip, 'scrollHeight', { configurable: true, get: () => 60 });
+  Object.defineProperty(tip, 'offsetWidth', { configurable: true, get: () => 280 });
   try {
     act(() => { fireEvent.focus(mark); });
-    expect(tip.dataset.place).toBe('up');
-    expect(tip.style.height).toBe('75px');
+    expect([tip.style.left, tip.style.height]).toEqual(['140px', '']);
   } finally { rect.mockRestore(); }
 });
 

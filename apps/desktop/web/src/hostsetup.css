@@ -12,10 +12,10 @@
 .host-verdict-mark { flex: none; display: grid; place-items: center; width: 1em; height: 1lh; }
 .host-verdict[data-tone="ok"] { background: color-mix(in srgb, var(--done) 14%, transparent); }
 .host-verdict[data-tone="warn"] { background: color-mix(in srgb, var(--working) 14%, transparent); }
-.host-verdict[data-tone="fail"] { background: color-mix(in srgb, var(--blocked) 16%, transparent); }
+.host-verdict[data-tone="fail"] { background: color-mix(in srgb, var(--danger) 16%, transparent); }
 .host-verdict[data-tone="ok"] > .host-verdict-mark { color: var(--done); }
 .host-verdict[data-tone="warn"] > .host-verdict-mark { color: var(--working); }
-.host-verdict[data-tone="fail"] > .host-verdict-mark { color: var(--blocked); }
+.host-verdict[data-tone="fail"] > .host-verdict-mark { color: var(--danger); }
 /* why Add machine waits, at the foot's left */
 .host-wants { margin-right: auto; align-self: center; }
 .host-form { display: flex; flex-direction: column; gap: var(--sp-md); }
@@ -67,7 +67,7 @@
 .host-mark { flex: none; display: grid; place-items: center; width: 12px; height: 1lh; color: var(--ink-3); }
 .host-step[data-status="ok"] .host-mark { color: var(--done); }
 .host-step[data-status="warn"] .host-mark { color: var(--working); }
-.host-step[data-status="fail"] .host-mark { color: var(--blocked); }
+.host-step[data-status="fail"] .host-mark { color: var(--danger); }
 .host-name { flex: none; width: var(--host-name); color: var(--ink); font-family: var(--sans); font-size: var(--text-sm); font-weight: var(--w-medium); overflow-wrap: break-word; }
 .host-said { min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
 /* a variable's value, typed for one machine: the field, Set, and a copy from this Mac when it has one */
@@ -85,7 +85,7 @@
 .host-now > .host-said { grid-column: 2 / -1; }
 /* a box with its word, which stands on the text's baseline, so the box is lowered onto the middle of the line */
 .host-tick { display: flex; align-items: baseline; gap: var(--sp-xs); color: var(--ink-2); white-space: nowrap; }
-.host-tick > input { flex: none; margin: 0; translate: 0 2px; accent-color: var(--sand); }
+.host-tick > input { flex: none; margin: 0; translate: 0 2px; }
 .host-tick:has(> input:disabled) { opacity: var(--disabled); }
 .host-ctl { display: flex; align-items: baseline; gap: var(--sp-md); }
 .host-body .host-step .btn { flex: none; }

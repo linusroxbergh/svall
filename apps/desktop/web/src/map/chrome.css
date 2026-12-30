@@ -44,7 +44,7 @@
   color: var(--ink); font-size: var(--text-md); max-width: 360px; pointer-events: none; opacity: 1; transition: opacity var(--dur-slow) var(--ease), transform var(--dur-slow) var(--ease); }
 .toast:not(:has(.toast-act)) { padding-right: var(--sp-xl); }
 .toast-mark { flex: none; align-self: flex-start; display: inline-grid; width: var(--mark-w); place-items: center; height: calc(var(--text-md) * var(--lh) + 2px); margin-top: calc(var(--sp-xs) - 1px); color: var(--done); }
-.toast[data-tone="error"] .toast-mark { color: var(--blocked); }
+.toast[data-tone="error"] .toast-mark { color: var(--danger); }
 @starting-style { .toast { opacity: 0; transform: translateY(8px); } }
 .toast[data-corner$="left"] { left: var(--map-inset); }
 .toast[data-corner$="right"] { right: var(--map-inset); }

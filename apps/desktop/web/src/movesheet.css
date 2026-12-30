@@ -4,7 +4,7 @@
 .move-state[data-state="blocked"] > .move-mark { color: var(--danger); }
 /* a choice the move sheet asks about again as it changes */
 .move-pick { display: flex; align-items: center; gap: var(--sp-md); font-size: var(--text-md); color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
-.move-pick > input { flex: none; margin: 0; accent-color: var(--sand); }
+.move-pick > input { flex: none; margin: 0; }
 .move-pick:has(> input:disabled) { opacity: var(--disabled); }
 /* a running move: a bar of its steps, and a line for each */
 .move-bar { display: flex; gap: var(--sp-2xs); }
