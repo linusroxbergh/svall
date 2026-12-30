@@ -51,7 +51,10 @@
 .ilabel b { font-weight: var(--w-semibold); font-size: var(--text-xs); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--ink); }
 .ilabel .ct { font-size: var(--text-xs); font-weight: var(--w-semibold); padding: var(--sp-2xs) var(--sp-sm); border-radius: var(--r-xs);
   background: var(--sand-fill); color: var(--sand); }
-.ilabel:hover, .map-world .island[data-selected="true"] .ilabel, .home[data-selected="true"] .ilabel { background: var(--glass-hi); border-color: var(--line-strong); }
+.ilabel:hover { background: var(--glass-hi); border-color: var(--line-strong); }
+/* a selected island is ringed in the selection's blue, as a selected robot is, and its label takes the sand */
+.map-world .island[data-selected="true"] .land:not(.grass) { stroke: var(--sel); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+:is(.map-world .island, .home)[data-selected="true"] .ilabel { background: linear-gradient(var(--sand-fill), var(--sand-fill)), var(--glass-hi); border-color: var(--sand); }
 
 .map-world .inew { position: absolute; z-index: 13; opacity: 0; pointer-events: none; transition: opacity var(--dur) var(--ease);
   padding: var(--sp-xs) var(--sp-xl); border-radius: var(--r-sm); font-size: var(--text-sm); font-weight: var(--w-semibold);
@@ -216,10 +219,11 @@
 .tok .mark.monitor { --mark-ring: color-mix(in oklab, var(--monitor) 40%, var(--white)); background: var(--monitor); color: var(--ink-on-monitor); }
 /* the subagent count, on the top-left corner clear of the other marks */
 .tok .corner .marks.left { right: auto; left: calc(var(--tok) * -.12); }
-.tok .mark.subs { width: auto; display: inline-flex; gap: calc(var(--tok) * .05); padding: 0 calc(var(--tok) * .13) 0 calc(var(--tok) * .1);
+.tok .mark:is(.subs, .ask) { width: auto; display: inline-flex; gap: calc(var(--tok) * .05); padding: 0 calc(var(--tok) * .13) 0 calc(var(--tok) * .1);
   border-radius: calc(var(--tok) * .27); color: var(--ink-land);
   font-size: calc(var(--tok) * .32); font-weight: var(--w-bold); line-height: 1; font-variant-numeric: tabular-nums; }
-.tok .mark.subs svg { flex: none; width: calc(var(--tok) * .32); height: calc(var(--tok) * .32); }
+.tok .mark.ask { --mark-ring: color-mix(in oklab, var(--sand) 40%, var(--white)); background: var(--sand); color: var(--ink-sand); }
+.tok .mark:is(.subs, .ask) svg { flex: none; width: calc(var(--tok) * .32); height: calc(var(--tok) * .32); }
 /* a robot's machine, wherever it shows; each place sets its size */
 .mline { display: flex; align-items: center; gap: var(--sp-xs); min-width: 0; color: var(--away); font-weight: var(--w-medium); white-space: nowrap; }
 .mline > span { overflow: hidden; text-overflow: ellipsis; }
