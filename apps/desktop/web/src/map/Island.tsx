@@ -79,7 +79,7 @@ export const Island = memoByValue(function Island({
         <button className="ib xs itog" data-testid={`island-toggle-${island.id}`} data-tip="Hide island" aria-label={`Hide ${island.name}`}
           onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onClick={onToggle}><Caret dir="up" /></button>
         <b>{island.name}</b>
-        <span className="ct">{count || 'empty'}</span>
+        <span className="ct">{count}</span>
       </div>
       <button
         className="inew"

@@ -133,6 +133,8 @@ export function Board() {
   const inIsland = (c: Robot) => (island ? c.islandId === island : !openOn || open(c));
   const islandOf = (c: Robot) => (island ? undefined : fleet.islands[c.islandId]?.name);
   const cols = boardColumns(shown, (c) => inIsland(c) && (!filter.needsYou || wantsUser(c, fleet, via)), arrived);
+  // the columns with robots the filters hide
+  const held = new Set(placesOf(shown).values());
   const all = Object.values(fleet.robots);
   const needs = all.filter((c) => inIsland(c) && wantsUser(c, fleet, via)).length;
   const now = Date.now();
@@ -230,15 +232,17 @@ export function Board() {
     const id = column.id;
     const target = lift?.over === id && lift.from !== id ? lift : undefined;
     const reorder = shift?.over?.id === id ? (shift.over.after ? 'after' : 'before') : undefined;
+    const attention = robots.filter((c) => wantsUser(c, fleet, via)).length;
     if (shut(id)) {
       return (
         <button key={id} className="kb-strip" data-col={id} data-testid={`col-strip-${id}`} data-target={Boolean(target)} data-reorder={reorder}
           aria-label={`${column.name}, collapsed`} data-tip={`Open ${column.name}`} onClick={() => fold(id, false)}>
-          <span className="kb-col-ct tnum">{robots.length}</span><span className="kb-strip-n">{column.name}</span>
+          <span className="kb-col-ct tnum">{robots.length}</span>
+          {attention > 0 && <span className="count tnum" data-testid={`col-strip-attention-${id}`} data-tip={`${attention} want you`}>{attention}</span>}
+          <span className="kb-strip-n">{column.name}</span>
         </button>
       );
     }
-    const attention = robots.filter((c) => wantsUser(c, fleet, via)).length;
     return (
       <section key={id} className="kb-col" aria-label={column.name} data-col={id} data-testid={`col-${id}`}
         data-target={Boolean(target)} data-reorder={reorder} data-moving={shift?.id === id}>
@@ -257,7 +261,7 @@ export function Board() {
         <Body onScroll={hov.end}>
           {target && <div className="kb-slot" data-testid="kb-slot" style={{ height: target.h }} />}
           {robots.map((c) => (
-            <BoardCard key={c.id} c={c} status={statusOf(c, fleet, via)} machine={machineOf(fleet, c, via)} island={islandOf(c)} selected={c.id === selectedId} arrived={now - (arrived.get(c.id) ?? -Infinity) < theme.board.arriveMs}
+            <BoardCard key={c.id} c={c} status={statusOf(c, fleet, via)} machine={machineOf(fleet, c, via)} island={islandOf(c)} placing={placing} selected={c.id === selectedId} arrived={now - (arrived.get(c.id) ?? -Infinity) < theme.board.arriveMs}
               dragging={lift?.id === c.id} fileHover={dropHover?.kind === 'robot' && dropHover.id === c.id}
               renaming={renamingRobot === c.id} onRename={(name) => saveRobot(deps(), c.id, { name })} onRenamed={() => setRenamingRobot(undefined)}
               on={{
@@ -270,7 +274,9 @@ export function Board() {
                 onPointerLeave: hov.end,
               }} />
           ))}
-          {robots.length === 0 && !target && <div className="kb-empty" data-testid={`col-empty-${id}`}><b>Nothing here yet</b>Drop a robot, or + for a new one</div>}
+          {robots.length === 0 && !target && (held.has(id)
+            ? <div className="kb-empty" data-testid={`col-empty-${id}`}>No match</div>
+            : <div className="kb-empty" data-testid={`col-empty-${id}`}>Nothing here yet. Drop a robot, or + for a new one</div>)}
         </Body>
       </section>
     );
@@ -317,7 +323,6 @@ export function Board() {
       <div ref={ground} className="kb-ground">
         <div className="kb-cols" data-testid="board-cols" data-dragging={Boolean(lift || shift)} onClick={blank}>
           {cols.map(lane)}
-          <button type="button" className="kb-add-col" data-testid="board-add-column-end" aria-label="Add a column" data-tip="Add a column" onClick={() => void add()}><Plus size="md" /></button>
         </div>
         <div className="kb-overlay">
           {hovered && hoverAt && <HoverCard c={hovered} x={hoverAt.x} y={hoverAt.y} flip={hoverAt.flip} />}

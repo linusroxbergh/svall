@@ -168,21 +168,59 @@ test('the half card keeps the size it was dragged to, for the next robot too', a
   await expect.poll(async () => Math.round((await card.boundingBox())!.height)).toBe(Math.round(grown.height));
 });
 
-test('a second click on the selected card opens its terminal', async ({ page, svall }) => {
+test('a click selects and a double click opens, in the sidebar, on the map and on the board', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('reclick') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'again' });
   await svall.open('map');
+  const card = page.getByTestId('terminal-card');
 
-  // the sidebar: the first click reads the card, the second opens the terminal
+  // a second click on the selected robot still only selects
   await page.getByTestId(`sb-robot-${c.id}`).click();
-  await expect(page.getByTestId('terminal-card')).toHaveCount(0);
+  await expect(page.getByTestId('side-name')).toHaveValue('again');
   await page.getByTestId(`sb-robot-${c.id}`).click();
-  await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-robot', c.id);
-
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('terminal-card')).toHaveCount(0);
-
-  // the map: the token is still selected, so one press opens it
   await page.getByTestId(`token-${c.id}`).click();
-  await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-robot', c.id);
+  await expect(card).toHaveCount(0);
+
+  await page.getByTestId(`sb-robot-${c.id}`).dblclick();
+  await expect(card).toHaveAttribute('data-robot', c.id);
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await page.getByTestId(`token-${c.id}`).dblclick();
+  await expect(card).toHaveAttribute('data-robot', c.id);
+  await page.keyboard.press('Escape');
+
+  await svall.open('board');
+  await page.getByTestId(`kc-${c.id}`).click();
+  await page.getByTestId(`kc-${c.id}`).click();
+  await expect(card).toHaveCount(0);
+  await page.getByTestId(`kc-${c.id}`).dblclick();
+  await expect(card).toHaveAttribute('data-robot', c.id);
+});
+
+test('a double click on a control inside a row or a card is the control\'s, and opens nothing', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('inner') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'inner' });
+  await svall.open('map');
+  const card = page.getByTestId('terminal-card');
+  const row = page.getByTestId(`sb-robot-${c.id}`);
+
+  // the star in the tree row, and in its Starred row once starred
+  await row.hover();
+  await page.getByTestId(`sb-robot-star-${c.id}`).dblclick();
+  await expect(page.getByTestId(`sb-star-${c.id}`)).toBeVisible();
+  await page.getByTestId(`sb-star-${c.id}`).hover();
+  await page.getByTestId(`sb-star-toggle-${c.id}`).dblclick();
+  // a word picked in the rename field
+  await row.click({ button: 'right' });
+  await page.getByTestId('menu-rename').click();
+  await page.getByTestId('robot-name-input').dblclick();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+
+  await svall.open('board');
+  await page.getByTestId(`kc-${c.id}`).click({ button: 'right' });
+  await page.getByTestId('menu-rename').click();
+  await page.getByTestId(`kc-name-input-${c.id}`).dblclick();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
 });
