@@ -72,17 +72,19 @@ function Screen() {
         : shell.log.length === 0 ? <>Run <code>{shim()} setup</code> in a terminal.</> : 'The end of its log is below.'];
     return (
       <div className="connect" data-testid="connect-screen">
-        <State mark title={fact.replace(/\.$/, '')} actions={<>
+        <State mark="still" title={fact.replace(/\.$/, '')} actions={<>
           <button className="btn pri" data-testid="connect-retry" onClick={() => window.location.reload()}>Try again</button>
           <button className="btn" data-testid="connect-feedback" onClick={() => app.store.getState().toggleFeedback()}>Send feedback</button>
         </>}>
-          <p>{todo}</p>
-          {log && (
-            <div className="setup-code">
-              <code>{log}</code>
-              <button className="btn sm" data-testid="connect-log-reveal" onClick={() => revealFile(app.bridge, log, shell.machine)}>Reveal</button>
-            </div>
-          )}
+          <div className="state-small">
+            <p>{todo}</p>
+            {log && (
+              <div className="setup-code">
+                <code>{log}</code>
+                <button className="btn sm" data-testid="connect-log-reveal" onClick={() => revealFile(app.bridge, log, shell.machine)}>Reveal</button>
+              </div>
+            )}
+          </div>
         </State>
         {log && shell.log.length > 0 && <pre className="connect-log" data-testid="connect-log">{shell.log.join('\n')}</pre>}
         {feedbackOpen && <FeedbackPopover onClose={() => app.store.getState().toggleFeedback(false)} hint="The last lines of svalld.log."

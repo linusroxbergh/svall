@@ -9,6 +9,7 @@ import { shortPath } from './paths.js';
 import { Caret, Close, Mark } from './icons.js';
 import { Glide } from './Glide.js';
 import { Said } from './Said.js';
+import { State } from './State.js';
 import { DEFAULT_SETTINGS, type Settings } from './settings.js';
 import { LIMITS_ASK_KEY, localAppStorage, TOUR_KEY } from './store/persist.js';
 import { LimitsAsk, limitsArg } from './Limits.js';
@@ -187,16 +188,15 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
     </Page>
   );
   if (!plan && error) return (
-    <Page>
-      <header className="setup-intro">
-        <h1>Svall could not check this Mac</h1>
+    <div className="connect" data-testid="setup">
+      <State className="setup-state" mark="still" title="Svall could not check this Mac"
+        actions={<button type="button" className="btn pri" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check again'}</button>}>
         <p>Setup first reads your shell and your agents&apos; settings. Fix what stopped it, then check again.</p>
-      </header>
-      <div role="alert"><Said {...splitRaw(error)} /></div>
-      <div className="setup-acts"><button type="button" className="btn pri" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check again'}</button></div>
-    </Page>
+        <div role="alert"><Said {...splitRaw(error)} /></div>
+      </State>
+    </div>
   );
-  if (!plan) return <div className="connect" data-testid="setup" role="status">Looking for Claude Code, Codex and OpenCode…</div>;
+  if (!plan) return <div className="connect" data-testid="setup"><State role="status" mark="waves" title="Looking for Claude Code, Codex and OpenCode…" /></div>;
   const on = plan.agents.filter((a) => !off.includes(a.kind));
   const writes = plan.writes.filter((w) => !w.agent || !off.includes(w.agent)).map((w) => ({ ...w,
     what: w.agent === 'claude' ? `Claude Code: hooks, status line${permissions ? ' and svall permissions' : ''}`

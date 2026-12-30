@@ -100,7 +100,7 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   const [retrying, setRetrying] = useState(false);
 
   if (!c) return null;
-  if (switching) return <div className="revive" data-testid="terminal-handover">Starting a fresh session…</div>;
+  if (switching) return <div className="revive" data-testid="terminal-handover"><State title="Starting a fresh session…" /></div>;
   if (movingTo) {
     const stopped = retrying ? undefined : c.moving?.error;
     return (
@@ -129,7 +129,7 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   }
   if (dormant) {
     // a second terminal with no record yet is still being opened; one with a record is dormant and waits for the button
-    if (second && !c.second) return <div className="revive" data-testid="second-starting">Starting the terminal…</div>;
+    if (second && !c.second) return <div className="revive" data-testid="second-starting"><State title="Starting the terminal…" /></div>;
     if (second || held || failed) {
       const old = failed ? (second ? c.second : c)?.agent : undefined;
       return (
@@ -151,7 +151,7 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
         </div>
       );
     }
-    return <div className="revive" data-testid="resuming">{c.revive?.command ? 'Resuming the session…' : 'Starting the terminal…'}</div>;
+    return <div className="revive" data-testid="resuming"><State title={c.revive?.command ? 'Resuming the session…' : 'Starting the terminal…'} /></div>;
   }
   return (
     <div ref={ref} className="surface" data-testid="surface" data-robot={id} data-term={key}>

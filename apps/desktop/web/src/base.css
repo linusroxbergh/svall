@@ -14,11 +14,16 @@ textarea { overflow-x: hidden; }
 .connect > :last-child { margin-bottom: auto; }
 /* a state: the mark, what happened, what to do and its buttons, in one centred column */
 .state { display: flex; flex-direction: column; align-items: center; gap: var(--sp-lg); width: min(100%, 420px); text-align: center; color: var(--ink-2); }
-.state > .island-mark { margin-bottom: calc(-1 * var(--sp-xl)); opacity: .6; }
-.state-title { margin: 0; font-size: var(--text-xl); font-weight: var(--w-semibold); line-height: var(--lh-tight); color: var(--ink); }
-.state-says { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-lg); width: 100%; font-size: var(--text-md); line-height: var(--lh); }
+.state > .island-mark { margin-bottom: calc(-1 * var(--sp-xl)); }
+.island-mark.still { opacity: .6; }
+/* at the body's size, the weight alone sets it over its lines; a setup page's keeps the page's heading size */
+.state-title { margin: 0; font-size: var(--text-lg); font-weight: var(--w-semibold); line-height: var(--lh); color: var(--ink); }
+.setup-state .state-title { font-size: var(--text-3xl); line-height: var(--lh-tight); letter-spacing: var(--track-tight); }
+.state-says { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-lg); width: 100%; line-height: var(--lh); }
+/* what to do on the connect screen, at the size its old small print had */
+.state-small { display: contents; font-size: smaller; }
 .state-says p { margin: 0; }
-.state-says code { font: var(--text-sm)/var(--lh) var(--mono); color: var(--ink); }
+.state-says code { font-family: var(--mono); color: var(--ink); }
 .state-says p code { white-space: nowrap; }
 .state-says :is(.setup-code, .said) { text-align: left; }
 .state-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-md); margin-top: var(--sp-sm); }
@@ -128,7 +133,7 @@ button.setup-row > svg { color: var(--ink-3); }
 /* the words of what went wrong can be selected and copied */
 .toast[data-tone="error"] .toast-text, .banner > span, .connect > div, .fb-error, .fleet-error, .host-failed,
 .host-step[data-status="fail"] .host-said, .host-verdict, .host-note, .move-steps > li[data-state="failed"] > span:last-child,
-.revive > span, .machine-said, .key-ask > span, .tree-err, .ide-empty, .modal-note, .baddr-err, [data-error="true"] { -webkit-user-select: text; user-select: text; }
+.revive :is(.state-title, .state-says), .machine-said, .key-ask > span, .tree-err, .ide-empty, .modal-note, .baddr-err, [data-error="true"] { -webkit-user-select: text; user-select: text; }
 /* surfaces: glass over the map; solid for a dialog and, a step lower, a popover (a menu, tip or utility panel) */
 .panel { background: var(--panel); backdrop-filter: blur(var(--blur-panel)) saturate(1.15); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-3); }
 .dialog, .popover { border: 1px solid var(--line); background: var(--surface-2); }
