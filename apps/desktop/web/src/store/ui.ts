@@ -53,6 +53,8 @@ export type UiState = {
   deletingArchive?: ArchiveRef & { focusAct?: boolean };
   archivingRobot?: string;
   closingRobot?: string;
+  // the delete was asked by Cmd+W, whose Enter or second press deletes
+  closingByKey?: boolean;
   // a working robot's sleep waits on the user's answer
   sleepingRobot?: string;
   // the robot the move sheet is about, and the worker it goes to: none is this Mac
@@ -145,7 +147,7 @@ export type UiActions = {
   setArchiveTarget(target?: ArchiveRef): void;
   setDeletingArchive(target?: UiState['deletingArchive']): void;
   setArchivingRobot(id?: string): void;
-  setClosingRobot(id?: string): void;
+  setClosingRobot(id?: string, byKey?: boolean): void;
   setSleepingRobot(id?: string): void;
   setMoveSheet(ask?: MoveAsk): void;
   setDeletingIsland(id?: string): void;
@@ -305,7 +307,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
       set({ deletingArchive });
     },
     setArchivingRobot: (id) => set({ archivingRobot: id }),
-    setClosingRobot: (id) => set({ closingRobot: id }),
+    setClosingRobot: (id, byKey) => set({ closingRobot: id, closingByKey: !!id && !!byKey }),
     setSleepingRobot: (id) => set({ sleepingRobot: id }),
     setMoveSheet: (ask) => set({ moveSheet: ask }),
     setDeletingIsland: (id) => set({ deletingIsland: id }),
