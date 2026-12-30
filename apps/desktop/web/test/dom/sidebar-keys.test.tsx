@@ -40,12 +40,12 @@ test('the arrows pick the row above or below without opening a terminal, and Lef
   expect(document.activeElement?.getAttribute('data-pick')).toBe('island:home');
 });
 
-test('Enter on a robot picks it and a second Enter opens its terminal; F2 renames it', () => {
+test('a click on a robot picks it, Enter opens its terminal, and F2 renames it', () => {
   const name = screen.getByTestId('sb-robot-c0').querySelector<HTMLElement>('.sb-pick')!;
   name.focus();
   fireEvent.click(name);
   expect([store.getState().selectedId, store.getState().card]).toEqual(['c0', undefined]);
-  fireEvent.click(name);
+  fireEvent.keyDown(name, { key: 'Enter' });
   expect(store.getState().card).toBe('c0');
   fireEvent.keyDown(name, { key: 'F2' });
   expect(screen.getByTestId('robot-name-input')).toBeTruthy();

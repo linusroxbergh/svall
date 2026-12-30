@@ -82,7 +82,7 @@ export const Island = memoByValue(function Island({
         {/* the pointer picks the island through the label, the keys through its name */}
         <b {...(onSelect && { tabIndex: 0, role: 'button', 'aria-label': `Select ${island.name}`, 'data-testid': `island-pick-${island.id}`,
           onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onSelect(); } } })}>{island.name}</b>
-        <span className="ct">{count || 'empty'}</span>
+        <span className="ct">{count}</span>
       </div>
       <button
         className="inew"

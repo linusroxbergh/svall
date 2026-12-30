@@ -1,7 +1,7 @@
 import type { Cell, Robot, ContextItem } from '@svall/protocol';
 import { memoByValue } from '../hooks.js';
-import { Crown, Bot, Eye, Pr, Shell } from '../icons.js';
-import { MachineLine, MONITORING, reviewText, SHELL_RUNNING, subagentsText } from '../indicators.js';
+import { Ask, Crown, Bot, Eye, Pr, Shell } from '../icons.js';
+import { asksText, MachineLine, MONITORING, reviewText, SHELL_RUNNING, subagentsText } from '../indicators.js';
 import { contextPctOf, inReview, isMonitoring, isShellRunning, isUnread, mainPr, subagentCount, type DisplayStatus } from '../selectors.js';
 import { LinkIcon } from './LinkIcon.js';
 import { Figure } from './Figure.js';
@@ -56,6 +56,7 @@ export const Token = memoByValue(function Token({
   const monitor = isMonitoring(c);
   const shell = isShellRunning(c);
   const subs = subagentCount(c);
+  const asks = c.asks?.open.length ?? 0;
   const pct = contextPctOf(c);
   const figure = figureOf(c);
   return (
@@ -104,9 +105,10 @@ export const Token = memoByValue(function Token({
           </svg>
         </button>
       </div>
-      {(review || monitor || shell || subs > 0) && (
+      {(review || monitor || shell || subs > 0 || asks > 0) && (
         <span className="corner">
           <span className="marks">
+            {asks > 0 && <span className="mark ask" role="img" data-tip={asksText(asks)} aria-label={asksText(asks)} data-testid={`token-asks-${c.id}`}><Ask /><b>{asks}</b></span>}
             {review && (
               <button
                 type="button"

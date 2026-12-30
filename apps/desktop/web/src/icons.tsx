@@ -132,6 +132,9 @@ export const Bot = ({ size }: Props) => (
   </Svg>
 );
 
+/** A question the robot saved for you. */
+export const Ask = ({ size }: Props) => <Svg grid={12} size={size}><path d="M2.6 2h6.8a1.2 1.2 0 0 1 1.2 1.2v4a1.2 1.2 0 0 1-1.2 1.2H5.4L3 10.2V8.4h-.4a1.2 1.2 0 0 1-1.2-1.2v-4A1.2 1.2 0 0 1 2.6 2z" /></Svg>;
+
 export const Eye = ({ size }: Props) => (
   <Svg grid={12} size={size}>
     <path d="M.9 6C2.2 3.7 3.9 2.6 6 2.6s3.8 1.1 5.1 3.4C9.8 8.3 8.1 9.4 6 9.4S2.2 8.3.9 6z" />

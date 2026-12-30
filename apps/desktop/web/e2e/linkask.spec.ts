@@ -35,8 +35,7 @@ test('a link followed in a terminal asks over the terminal, with the keys, and h
   const { sent, receive } = await svall.nativeShell();
   await svall.open('map');
   const token = page.getByTestId(`token-${c.id}`);
-  await token.click();
-  await token.click();
+  await token.dblclick();
   const card = page.getByTestId('terminal-card');
   await expect(card).toHaveAttribute('data-settled', 'true');
   // the shell's hole shows the page, so the ask must be drawn above the card that stands under the terminal
@@ -97,8 +96,7 @@ test('a svall link followed in a terminal selects the robot or island it names',
   const { receive } = await svall.nativeShell();
   await svall.open('map');
   const token = page.getByTestId(`token-${a.id}`);
-  await token.click();
-  await token.click();
+  await token.dblclick();
   const card = page.getByTestId('terminal-card');
   await expect(card).toHaveAttribute('data-robot', a.id);
   const follow = (url: string) => receive({ type: 'term.openUrl', id: a.id, url, x: 0, y: 0 });
