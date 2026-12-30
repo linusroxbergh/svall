@@ -990,7 +990,7 @@ test('the state reads under the name with how long ago, a PR in review and open 
   expect(line.querySelector('.side-ago')!.textContent).toBe('5m ago');
   expect(screen.getByTestId('side-pr').textContent).toBe('PR #41 in review');
   expect(screen.getByTestId('side-asks').textContent).toBe('2 questions');
-  expect(screen.getByTestId('side-hint').textContent).toBe('Needs you in its terminal');
+  expect(screen.getByTestId('side-hint').textContent).toBe('Answer it in its terminal');
   // the name, then the state, as the card is read
   expect(screen.getByTestId('side-name').compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

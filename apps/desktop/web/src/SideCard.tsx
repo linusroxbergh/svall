@@ -152,7 +152,7 @@ export function SideCard({ id }: { id: string }) {
           </div>
         )}
         {(c.hint || status === 'blocked' || isUnread(c)) && <div className="side-hint" data-testid="side-hint" data-unread={!c.hint && status !== 'blocked' || undefined}>
-          {c.hint ? hintText(c) : status === 'blocked' ? 'Needs you in its terminal' : 'Finished a turn you have not read'}</div>}
+          {c.hint ? hintText(c) : status === 'blocked' ? 'Answer it in its terminal' : 'Finished a turn you have not read'}</div>}
         {by && <div className="side-by" data-testid="side-started-by">Started by <RobotLink c={{ id: c.startedBy!, name: by }} /></div>}
         {c.relayed?.held && <Held id={id} n={c.relayed.n} promptId={c.relayed.held} refuse={refuse} />}
         {refuse && <span id={whyId} hidden>{refuse.why}</span>}
