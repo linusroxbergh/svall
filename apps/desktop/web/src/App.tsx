@@ -57,6 +57,15 @@ function useNarrowWindow(): void {
   }, [over, card]);
 }
 
+type EdgeTabProps = { className: string; testid: string; tip: string; label: string; dir: 'left' | 'right'; onClick(): void };
+
+/** The tab that brings a folded panel back. It stands over a terminal card, and takes its rect from the native surface drawn there. */
+function EdgeTab({ className, testid, tip, label, dir, onClick }: EdgeTabProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => (ref.current ? holdCutout(app.bridge, ref.current) : undefined), []);
+  return <button ref={ref} className={`${className} edge-tab`} data-testid={testid} data-tip={tip} aria-label={label} onClick={onClick}><Caret dir={dir} /></button>;
+}
+
 /** The side card beside the work, or over its right edge in a narrow window. */
 function SideDock({ children }: { children: React.ReactNode }) {
   const over = useNarrower(OVERLAY_BELOW);
@@ -137,8 +146,8 @@ function Screen() {
           {sidebarOpen && <Sidebar />}
           {sidebarOpen && <SideGrip side="sidebar" />}
           {!sidebarOpen && (
-            <button className="sb-show" data-testid="sidebar-show" data-tip="Show the islands" aria-label="Show the islands"
-              onClick={() => app.store.getState().toggleSidebar(true)}><Caret dir="right" /></button>
+            <EdgeTab className="sb-show" testid="sidebar-show" tip="Show the islands" label="Show the islands" dir="right"
+              onClick={() => app.store.getState().toggleSidebar(true)} />
           )}
           {view === 'map' ? <Map /> : <Board />}
           {sideCardOpen && (
@@ -149,8 +158,8 @@ function Screen() {
             </SideDock>
           )}
           {!sideCardOpen && (
-            <button className="side-show" data-testid="side-show" data-tip={keyTip('Show the side card', 'toggleSideCard', bindings)}
-              aria-label="Show the side card" onClick={() => app.store.getState().toggleSideCard(true)}><Caret dir="left" /></button>
+            <EdgeTab className="side-show" testid="side-show" tip={keyTip('Show the side card', 'toggleSideCard', bindings)} label="Show the side card" dir="left"
+              onClick={() => app.store.getState().toggleSideCard(true)} />
           )}
         </>}
         <UtilityDock />

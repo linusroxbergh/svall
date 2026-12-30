@@ -8,6 +8,8 @@ textarea { overflow-x: hidden; }
    under the bar row, whose controls stay in reach */
 .side-dock { display: contents; }
 .side-dock[data-over="true"] { position: absolute; top: var(--bar-h); right: 0; bottom: 0; z-index: calc(var(--z-card) + 1); display: flex; box-shadow: var(--shadow-3); }
+/* the tabs that bring a folded panel back stay within reach over a terminal card */
+.main > .edge-tab { z-index: calc(var(--z-card) + 1); }
 /* a grip drag changes a panel's width every frame; set on each element that reads it and not inherited, it restyles only
    those (WebKit never refreshes an explicit inherit of it). untyped: WebKit applies the page zoom to a typed length twice */
 @property --sb-w { syntax: '*'; inherits: false; }

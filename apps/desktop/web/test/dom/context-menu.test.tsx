@@ -124,3 +124,10 @@ test('a menu taller than the window takes the larger side of the pointer and scr
   expect(into).toHaveBeenLastCalledWith({ block: 'nearest' });
   expect(into.mock.contexts.at(-1)).toBe(screen.getByTestId('menu-island 1'));
 });
+
+test('a window that changes size closes the menu, whose place and height were measured for the old one', () => {
+  open();
+  expect(shown()).not.toBeNull();
+  act(() => { window.dispatchEvent(new Event('resize')); });
+  expect(shown()).toBeNull();
+});

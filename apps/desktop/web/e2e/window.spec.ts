@@ -176,11 +176,17 @@ test('the keys walk a long island menu to its last island, which stays in view, 
   test.setTimeout(120_000);
   const islands = [];
   for (let i = 0; i < 32; i++) islands.push(await svall.api.call('island.create', { name: svall.uniq(`isle ${String(i).padStart(2, '0')}`) }));
-  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.setViewportSize({ width: 1286, height: 800 });
   await svall.open('board');
   await page.getByTestId('board-island').focus();
   await page.keyboard.press('Enter');
   const menu = page.getByTestId('context-menu');
+  await expect(menu).toBeVisible();
+  // a menu measured for a window that then changes size goes, and opens again measured for the new one
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await expect(menu).toHaveCount(0);
+  await page.getByTestId('board-island').focus();
+  await page.keyboard.press('Enter');
   await expect(menu).toBeVisible();
   const items = await menu.getByRole('menuitem').count();
   for (let i = 0; i < items; i++) await page.keyboard.press('ArrowDown');
@@ -193,3 +199,37 @@ test('the keys walk a long island menu to its last island, which stays in view, 
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('board-island')).toContainText(last.replace(/\d+$/, '').trim());
 });
+
+for (const split of [false, true]) {
+  test(`the tabs that bring folded panels back are reached by the pointer over a full card${split ? ' split in two' : ''}`, async ({ page, svall }) => {
+    test.setTimeout(240_000);
+    const island = await svall.api.call('island.create', { name: svall.uniq('edge') });
+    const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'edged' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await svall.open('board');
+    await page.getByTestId(`kc-${c.id}`).dblclick();
+    const card = page.getByTestId('terminal-card'), side = page.getByTestId('side-card');
+    await page.getByTestId('card-size').click();
+    await expect(card).toHaveAttribute('data-size', 'full');
+    if (split) await card.getByTestId('pane-split').click();
+
+    for (const w of [1099, 1000]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await expect(side).toHaveCount(0, { timeout: 15_000 });
+      // a real click, which the card would take were it on top
+      await page.getByTestId('side-show').click({ timeout: 15_000 });
+      await expect(side).toBeVisible();
+      await page.getByTestId('side-collapse').click();
+    }
+    for (const w of [899, 720]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await expect(page.getByTestId('sidebar')).toHaveCount(0, { timeout: 15_000 });
+      await page.getByTestId('sidebar-show').click({ timeout: 15_000 });
+      await expect(page.getByTestId('sidebar')).toBeVisible();
+      await page.getByTestId('sidebar-hide').click();
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await page.getByTestId('sidebar-show').click({ timeout: 15_000 });
+    }
+    await expect(card).toBeVisible();
+  });
+}

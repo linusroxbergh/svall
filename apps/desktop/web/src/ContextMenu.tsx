@@ -94,6 +94,8 @@ export function ContextMenu() {
     const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) close(); };
     window.addEventListener('pointerdown', away, true);
     window.addEventListener('wheel', away, true);
+    // its place and height were measured for the window as it was
+    window.addEventListener('resize', close);
     // a press on a terminal never reaches the page; the shell answers for those
     const off = app.bridge.onMessage((m) => { if (m.type === 'shell.pressedAway') close(); });
     // a right-click leaves the keys where they were, a terminal perhaps, where Escape would reach its agent
@@ -102,6 +104,7 @@ export function ContextMenu() {
     return () => {
       window.removeEventListener('pointerdown', away, true);
       window.removeEventListener('wheel', away, true);
+      window.removeEventListener('resize', close);
       off();
       release?.();
     };
