@@ -114,6 +114,15 @@ export const frozenLine = (s: Standing, id: string): string | undefined => {
   return why && `${why.robot} runs on ${why.machine}${why.through ? `, reached through ${why.through}` : ''}, which ${why.which}; you can change it once ${why.once}.`;
 };
 
+/** The line a card that takes no change shows under its name: while the home moves, or until it answers again. An island's,
+ *  without `id`, stands while this window's copy cannot reach its home. */
+export const readOnlyLine = (s: Standing, id?: string): string | undefined => {
+  const move = s.homeMove && !s.homeMove.unmarked ? s.homeMove : undefined;
+  if (move) return `Read-only while the fleet moves to ${move.to === myMachine(s) ? 'this Mac' : move.name}.`;
+  if (id !== undefined) { const why = frozenWhy(s, id); return why && `Read-only until ${why.once}.`; }
+  return s.via && !s.via.online ? `Read-only until ${apartOf(homeName(s.fleet, s.via), s.home).once}.` : undefined;
+};
+
 // what keeps a window from its home, by what the home last answered, and what ends it
 type Apart = { line: string; which: string; once: string };
 const apartOf = (home: string, answer?: Answered): Apart => {

@@ -6,7 +6,7 @@ import { frozenLine } from './placement.js';
 /** What a try at changing this robot does when it is frozen, and why, and nothing for any other robot. */
 export function useRefusal(id: string | undefined): ((() => void) & { why: string }) | undefined {
   const line = useApp((s) => (id === undefined ? undefined : frozenLine(s, id)));
-  return line === undefined ? undefined : Object.assign(() => app.store.getState().showToast(line), { why: line });
+  return line === undefined ? undefined : Object.assign(() => app.store.getState().showToast(line, 'info'), { why: line });
 }
 
 // a field that takes no change reads as text and says why in its tip, and to a screen reader through `why`, the element holding it

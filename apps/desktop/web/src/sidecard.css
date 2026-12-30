@@ -30,6 +30,8 @@
 .side-branch { display: flex; align-items: center; min-width: 0; color: var(--ink-3); font-size: var(--text-sm); }
 .side-branch .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
 .side-branch .badge { flex: none; }
+/* a card that takes no change says so, and until when, under its name */
+.side-read-only { color: var(--ink-3); font-size: var(--text-sm); }
 .side-hint { color: var(--danger); font-size: var(--text-sm); }
 .side-hint[data-unread] { color: var(--ink-2); }
 /* the robot's state under its name, in its colour, then how long since it did anything and what waits on it */
