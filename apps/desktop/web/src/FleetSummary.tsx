@@ -4,7 +4,7 @@ import { app, deps } from './boot.js';
 import { useApp, usePanelWidth } from './hooks.js';
 import { Plus } from './icons.js';
 import { asksText } from './indicators.js';
-import { fleetActions } from './menus.js';
+import { fleetActions, showRobot } from './menus.js';
 import { MoreButton } from './MoreButton.js';
 import { countsByStatus, DISPLAY_STATUSES, islandsSorted, isUnread, robotsByPriority, statusName, statusOf, wantsUser, type DisplayStatus } from './selectors.js';
 
@@ -23,7 +23,7 @@ export function FleetSummary() {
   const needs = robotsByPriority(fleet, via).filter((c) => wantsUser(c, fleet, via));
   const states = [...DISPLAY_STATUSES, 'moving', 'unknown'].filter((s) => counts[s as DisplayStatus] > 0) as DisplayStatus[];
   // a state selects the first robot in it
-  const first = (s: DisplayStatus) => { const c = robots.find((k) => statusOf(k, fleet, via) === s); if (c) app.store.getState().select(c.id); };
+  const first = (s: DisplayStatus) => { const c = robots.find((k) => statusOf(k, fleet, via) === s); if (c) showRobot(c.id); };
   return (
     <aside className="side" style={width} data-testid="fleet-summary">
       <div className="kicker">The fleet</div>
@@ -35,7 +35,7 @@ export function FleetSummary() {
             {needs.map((c) => {
               const status = statusOf(c, fleet, via);
               return (
-                <button key={c.id} type="button" className="row fleet-row fleet-need" data-testid={`fleet-need-${c.id}`} onClick={() => app.store.getState().select(c.id)}>
+                <button key={c.id} type="button" className="row fleet-row fleet-need" data-testid={`fleet-need-${c.id}`} onClick={() => showRobot(c.id)}>
                   <span className="sname"><i className="sdot" data-status={status} />{c.name}</span>
                   <span className="fleet-why">{reasonOf(c, status)}</span>
                 </button>

@@ -26,7 +26,7 @@ function Item({ id, it, active, gutter, onEnter, onLeave, onPick, rowRef }: {
   // a row that cannot run says why in itself, where the keys and a screen reader reach it too
   const why = !live(it) && it.tip;
   return (
-    <div ref={rowRef} id={id} role="menuitem" className={`ctx-item menu-item${it.danger ? ' dan' : ''}`} aria-disabled={!live(it) || undefined} aria-haspopup={it.items ? 'menu' : undefined}
+    <div ref={rowRef} id={id} role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={it.checked} className={`ctx-item menu-item${it.danger ? ' dan' : ''}`} aria-disabled={!live(it) || undefined} aria-haspopup={it.items ? 'menu' : undefined}
       data-active={active} data-testid={`menu-${it.key ?? it.title.toLowerCase()}`} data-tip={why ? undefined : it.tip}
       onPointerEnter={onEnter} onPointerLeave={onLeave} onClick={onPick}>
       {gutter && <span className="ctx-gutter">{it.checked && <span className="ctx-check" data-testid="menu-checked"><Check /></span>}</span>}

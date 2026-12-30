@@ -6,7 +6,7 @@ import { dialogKeys, useApp, useMore } from './hooks.js';
 import { Search } from './icons.js';
 import { dispatchKey, openFleetPicker, type KeyDeps } from './keyboard.js';
 import { ACTIONS, actionIds, keyLabel, type Bindings } from './keys.js';
-import { fleetActions, islandActions, newIslandEntry, robotActions } from './menus.js';
+import { fleetActions, islandActions, newIslandEntry, robotActions, showRobot } from './menus.js';
 import { islandsSorted, robotsOf, statusOf, type DisplayStatus } from './selectors.js';
 import type { MenuEntry } from './store/ui.js';
 
@@ -57,7 +57,7 @@ const PLACES = 5;
 const placesOf = (): Place[] => {
   const { fleet, via } = app.store.getState();
   const robots = Object.values(fleet.robots).sort((a, b) => a.name.localeCompare(b.name)).map((c): Place => ({
-    section: 'Robots', label: c.name, status: statusOf(c, fleet, via), note: fleet.islands[c.islandId]?.name, run: () => app.store.getState().select(c.id),
+    section: 'Robots', label: c.name, status: statusOf(c, fleet, via), note: fleet.islands[c.islandId]?.name, run: () => showRobot(c.id),
   }));
   const islands = islandsSorted(fleet).map((i): Place => ({
     section: 'Islands', label: i.name, note: String(robotsOf(fleet, i.id).length), run: () => app.store.getState().selectIsland(i.id),

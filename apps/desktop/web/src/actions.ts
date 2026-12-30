@@ -4,7 +4,7 @@ import { copyText, shim, type Bridge } from './bridge.js';
 import type { DropTarget } from './drop.js';
 import { withoutSecond } from './panes.js';
 import { phoneProblem, phoneSaid } from './phoneText.js';
-import { myMachine, startMachines } from './placement.js';
+import { myMachine, readOnlyLine, startMachines } from './placement.js';
 import type { FieldRef } from './resources/model.js';
 import { robotsOf, islandsSorted, mapIslandsSorted, panesOf, selectedOf, startCwds, startOf } from './selectors.js';
 import type { AppState, AppStore } from './store/index.js';
@@ -199,9 +199,16 @@ export function reorderIsland(d: ActionDeps, id: string, targetId: string, after
 }
 
 // folding is the island's own state, so the map and the sidebar read the same flag on every client
+// while the fleet takes no change an island's change is not sent, and the user is told why
+const islandFrozen = (d: ActionDeps): boolean => {
+  const line = readOnlyLine(d.store.getState());
+  if (line) d.store.getState().showToast(line, 'info');
+  return line !== undefined;
+};
+
 export function toggleIsland(d: ActionDeps, id: string): void {
   const island = d.store.getState().fleet.islands[id];
-  if (!island) return;
+  if (!island || islandFrozen(d)) return;
   d.api.call('island.update', { id, collapsed: !island.collapsed }).catch(toast(d));
 }
 
@@ -396,13 +403,15 @@ export const openSecondTerminal = (d: ActionDeps, id: string): void => {
 };
 
 export const saveIsland = (d: ActionDeps, id: string, patch: Omit<Params<'island.update'>, 'id'>): Promise<boolean> =>
-  saved(d, d.api.call('island.update', { id, ...patch }), () => { void saveIsland(d, id, patch); });
+  islandFrozen(d) ? Promise.resolve(false) : saved(d, d.api.call('island.update', { id, ...patch }), () => { void saveIsland(d, id, patch); });
 
 export const saveIslandContext = (d: ActionDeps, id: string, context: ContextItem[], removed?: string): void => {
+  if (islandFrozen(d)) return;
   d.api.call('island.update', { id, context, ...(removed && { removed: [removed] }) }).catch(toast(d));
 };
 
 export const deleteIsland = (d: ActionDeps, id: string): void => {
+  if (islandFrozen(d)) return;
   d.api.call('island.delete', { id }).catch(toast(d));
 };
 

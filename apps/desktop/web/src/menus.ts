@@ -1,4 +1,4 @@
-import { archiveProblem, columnOf, type MachineId, type Robot } from '@svall/protocol';
+import { archiveProblem, columnOf, resumable, type MachineId, type Robot } from '@svall/protocol';
 import { deleteEmptyColumn, newIsland, placeNow, placeRobot, releaseRobot, reviveRobot, saveRobot, setPlacing, setStar, sleepRobot, toggleIsland } from './actions.js';
 import { app, deps } from './boot.js';
 import { openFolder } from './bridge.js';
@@ -6,7 +6,7 @@ import { cdLine, hasRoute } from './host.js';
 import { terminalOn } from './hostRun.js';
 import { revealPath } from './ide/files.js';
 import { openFleetPicker } from './keyboard.js';
-import { answers, awayLine, frozenLine, homeName, machineOf, readsOn, robotMachine } from './placement.js';
+import { answers, awayLine, frozenLine, homeName, machineOf, readOnlyLine, readsOn, robotMachine } from './placement.js';
 import { sourceOfRoot } from './resources/model.js';
 import { islandsSorted, robotsOf, scribePlaces, slotStatus } from './selectors.js';
 import type { AppState } from './store/index.js';
@@ -109,11 +109,20 @@ function folderEntry(id: string): MenuEntry | undefined {
   return { title: `Shell on ${placed}`, key: 'folder', tip: away ?? `A shell on ${placed} in ${c.cwd}`, run: away ? undefined : () => terminalOn(placed, cdLine(c.cwd)) };
 }
 
-// a robot mid-turn in either terminal, working or waiting on the user, would lose that turn, so its sleep asks first
-export function askSleep(c: Robot): void {
-  if (([1, 2] as const).some((t) => ['working', 'blocked'].includes(slotStatus(c, t)))) app.store.getState().setSleepingRobot(c.id);
-  else void sleepRobot(deps(), c.id);
+// read at the press, not when the menu opened: a robot mid-turn in either terminal, working or waiting on the user, would lose
+// that turn, so its sleep asks first; one the fleet cannot change or reach says why
+export function askSleep(id: string): void {
+  const s = app.store.getState();
+  const c = s.fleet.robots[id];
+  if (!c?.tmux) return;
+  const why = frozenLine(s, id) ?? awayLine(s.fleet, c, s.via, s.home);
+  if (why) s.showToast(why, 'info');
+  else if (([1, 2] as const).some((t) => ['working', 'blocked'].includes(slotStatus(c, t)))) s.setSleepingRobot(id);
+  else void sleepRobot(deps(), id);
 }
+
+// a robot picked from a list: an open card moves to it, as a pick on the map or the board does
+export const showRobot = (id: string): void => { const s = app.store.getState(); if (s.card) s.focus(id); else s.select(id); };
 
 /**
  * What can be done to a robot, in one order wherever it is offered: its card's ⋯, a right-click on it in the sidebar, map or
@@ -140,7 +149,7 @@ export function robotActions(id: string, o: { rename?: () => void; card?: boolea
     })) }),
     c.columnSource === 'manual' && guarded(id, { title: 'Let the scribe place it', key: 'place', run: () => releaseRobot(deps(), id) }),
     handover,
-    c.tmux ? !!c.agent?.sessionId && guarded(id, { title: 'Sleep', key: 'sleep', tip: 'Ends its terminal to free memory; opening it resumes the session', run: () => askSleep(c) })
+    c.tmux ? resumable(c.agent) && guarded(id, { title: 'Sleep', key: 'sleep', tip: away ?? 'Ends its terminal to free memory; opening it resumes the session', run: away ? undefined : () => askSleep(id) })
       : guarded(id, { title: 'Wake', key: 'wake', tip: away, run: away ? undefined : () => void reviveRobot(deps(), id) }),
     folder && { ...folder, sep: true },
     !o.card && { title: 'Resources…', key: 'resources', ...(!folder && { sep: true }), run: () => openResources(c.repo?.mainRoot ?? c.cwd, c.machine) },
@@ -155,18 +164,21 @@ export function robotActions(id: string, o: { rename?: () => void; card?: boolea
 
 // the daemon deletes only an empty island, so one with a crew shows Delete greyed out with what to do first
 export function islandActions(id: string, o: { rename?: () => void; card?: boolean } = {}): MenuEntry[] {
-  const f = app.store.getState().fleet;
+  const s = app.store.getState(), f = s.fleet;
   const i = f.islands[id];
   if (!i) return [];
+  // while the fleet takes no change, what would change the island stands greyed with why
+  const frozen = readOnlyLine(s);
+  const held = (e: MenuEntry): MenuEntry => (frozen ? { title: e.title, key: e.key, tip: frozen, ...(e.danger && { danger: true }), ...(e.sep && { sep: true }) } : e);
   const crew = robotsOf(f, id);
   const n = crew.length;
   const own = i.kind !== 'home';
   const items: (MenuEntry | false)[] = [
-    own && { title: 'Rename', key: 'rename', run: o.rename ?? renameInCard(() => app.store.getState().selectIsland(id), 'side-island-name') },
-    { title: i.collapsed ? 'Expand' : 'Collapse', key: 'collapse', run: () => toggleIsland(deps(), id) },
+    own && held({ title: 'Rename', key: 'rename', run: o.rename ?? renameInCard(() => app.store.getState().selectIsland(id), 'side-island-name') }),
+    held({ title: i.collapsed ? 'Expand' : 'Collapse', key: 'collapse', run: () => toggleIsland(deps(), id) }),
     !o.card && { title: 'Resources…', key: 'resources', run: () => { const r = islandRepo(crew); openResources(r.root, r.machine); } },
-    own && { title: 'Delete…', key: 'delete', danger: true, sep: true,
-      ...(n ? { tip: `Move or delete its ${n} ${n === 1 ? 'robot' : 'robots'} first` } : { run: () => app.store.getState().setDeletingIsland(id) }) },
+    own && held({ title: 'Delete…', key: 'delete', danger: true, sep: true,
+      ...(n ? { tip: `Move or delete its ${n} ${n === 1 ? 'robot' : 'robots'} first` } : { run: () => app.store.getState().setDeletingIsland(id) }) }),
   ];
   return items.filter((x): x is MenuEntry => !!x);
 }

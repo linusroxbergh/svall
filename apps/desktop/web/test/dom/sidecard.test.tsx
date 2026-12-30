@@ -36,6 +36,8 @@ const { dispatchKey } = await import('../../src/keyboard.js');
 const { FleetSummary } = await import('../../src/FleetSummary.js');
 const { followQuit } = await import('../../src/quit.js');
 const { ContextMenu } = await import('../../src/ContextMenu.js');
+const { CommandPalette } = await import('../../src/CommandPalette.js');
+const { Sidebar } = await import('../../src/Sidebar.js');
 
 // the side card as App mounts it: no key, the id from the map's selection
 function Side() {
@@ -946,7 +948,7 @@ test('the robot card ends in one row, Open terminal, Resources and ⋯, whose me
   row('delete');
   const menu = screen.getByTestId('context-menu');
   expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(
-    ['Move to island', 'Move to column', 'Hand over to a fresh conversation', 'Sleep', 'Show in Finder', 'Rename', 'Star', 'Archive…', 'Delete…']);
+    ['Move to island', 'Move to column', 'Hand over to a fresh conversation', 'Show in Finder', 'Rename', 'Star', 'Archive…', 'Delete…']);
   // a rule above the folder, above Rename, above Archive and above Delete
   expect([...menu.querySelectorAll('[role="separator"]')].map((el) => el.nextElementSibling?.getAttribute('data-testid')))
     .toEqual(['menu-folder', 'menu-rename', 'menu-archive', 'menu-delete']);
@@ -1102,17 +1104,79 @@ test('the pickers carry their whole value in a tip, and the machine check its wh
   expect(screen.getByTestId('side-away-run').getAttribute('aria-label')).toBe('Check linus-vault');
 });
 
-test('the robot menu puts a robot with a session to sleep, asking first while it works, and wakes one that sleeps', () => {
-  const f = store.getState().fleet;
-  const agent = { kind: 'claude' as const, sessionId: 's', status: 'working' as const, lastActivityAt: 0 };
-  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent } } }));
+const SESSION = '01a0cd02-8ea0-75c1-89b3-89718ecbd91f';
+const awake = (status: 'idle' | 'working' | 'blocked') => ({ kind: 'claude' as const, sessionId: SESSION, status, lastActivityAt: 0, transcriptPath: '/log' });
+const setC0 = (patch: Partial<Robot>) => act(() => { const f = store.getState().fleet; store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, ...patch } } }); });
+const sleeps = () => call.mock.calls.filter(([m]) => m === 'robot.sleep');
+
+test('Sleep reads the robot at the press: one that started work, or waits in its second terminal, since the menu opened asks first', () => {
+  setC0({ agent: awake('idle') });
   render(<Side />);
-  row('delete');
+  row('sleep');
+  setC0({ agent: awake('working') });
   pick('sleep');
-  expect(store.getState().sleepingRobot).toBe('c0');
-  const { tmux: _, ...asleep } = store.getState().fleet.robots.c0!;
-  act(() => store.getState().setFleet({ ...store.getState().fleet, robots: { ...store.getState().fleet.robots, c0: asleep } }));
-  row('delete');
-  pick('wake');
-  expect(call).toHaveBeenCalledWith('robot.revive', { id: 'c0' });
+  expect([store.getState().sleepingRobot, sleeps()]).toEqual(['c0', []]);
+  act(() => store.getState().setSleepingRobot(undefined));
+  setC0({ agent: awake('idle') });
+  row('sleep');
+  setC0({ second: { cwd: '/tmp', unread: false, agent: awake('blocked'), tmux: { windowId: '@2', paneId: '%2' } } });
+  pick('sleep');
+  expect([store.getState().sleepingRobot, sleeps()]).toEqual(['c0', []]);
+  act(() => store.getState().setSleepingRobot(undefined));
+  setC0({ second: undefined, agent: awake('idle') });
+  pick('sleep');
+  expect(sleeps()).toEqual([['robot.sleep', { id: 'c0' }]]);
+});
+
+test('Sleep is offered only for a session that can resume, and stands greyed with why for a machine out of reach', () => {
+  setC0({ agent: { ...awake('idle'), transcriptPath: undefined } });
+  render(<Side />);
+  expect(row('sleep')).toBeNull();
+  shut();
+  withVault(false, { machine: VAULT, agent: awake('idle') });
+  expect(disabled(row('sleep'))).toBe(true);
+  expect(why(row('sleep'))).toMatch(/linus-vault/);
+});
+
+test('the palette sleeps the selected robot by its state at the press, as the menu does', () => {
+  setC0({ agent: awake('idle') });
+  act(() => store.getState().select('c0'));
+  act(() => store.getState().setPalette(true));
+  render(<CommandPalette />);
+  fireEvent.change(screen.getByTestId('palette-query'), { target: { value: 'robot sleep' } });
+  setC0({ agent: awake('working') });
+  fireEvent.keyDown(screen.getByTestId('palette-query'), { key: 'Enter' });
+  expect([store.getState().sleepingRobot, sleeps()]).toEqual(['c0', []]);
+});
+
+test('a robot picked in the palette or on the fleet card moves an open card to it, and leaves a closed one closed', () => {
+  act(() => store.getState().focus('c0'));
+  act(() => store.getState().setPalette(true));
+  const { unmount } = render(<CommandPalette />);
+  fireEvent.change(screen.getByTestId('palette-query'), { target: { value: 'c1' } });
+  fireEvent.keyDown(screen.getByTestId('palette-query'), { key: 'Enter' });
+  expect([store.getState().selectedId, store.getState().card]).toEqual(['c1', 'c1']);
+  unmount();
+  setC0({ unread: true });
+  render(<FleetSummary />);
+  fireEvent.click(screen.getByTestId('fleet-need-c0'));
+  expect([store.getState().selectedId, store.getState().card]).toEqual(['c0', 'c0']);
+  act(() => store.getState().closeCard());
+  act(() => store.getState().select('c1'));
+  fireEvent.click(screen.getByTestId('fleet-need-c0'));
+  expect([store.getState().selectedId, store.getState().card]).toEqual(['c0', undefined]);
+});
+
+test.each([
+  ['a move of the home', () => store.getState().setHomeMove({ id: 'hm_0123456789', to: VAULT, name: 'gpu-box', asks: true } as never), 'Read-only while the fleet moves to gpu-box.'],
+  ['a copy cut off from its home', () => store.getState().setVia({ machine: '11111111-1111-4111-8111-111111111111' as MachineId, home: '22222222-2222-4222-8222-222222222222' as MachineId, name: 'studio' }), 'Read-only until it answers.'],
+])('while %s, an island\'s menu and the sidebar change nothing and say why', (_, freeze, line) => {
+  act(freeze);
+  act(() => store.getState().selectIsland('i_e'));
+  render(<><IslandSide /><Sidebar /></>);
+  for (const key of ['rename', 'collapse', 'delete']) { expect([disabled(row(key, 'side-island-more')), why(row(key, 'side-island-more'))]).toEqual([true, line]); }
+  shut();
+  fireEvent.click(screen.getByTestId('sb-island-toggle-i_e'));
+  expect(store.getState().toast).toEqual({ text: line, tone: 'info' });
+  expect(call.mock.calls.filter(([m]) => /^island\./.test(m))).toEqual([]);
 });

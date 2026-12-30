@@ -175,8 +175,9 @@ test('right-click Move to places the robot, and Let the scribe place it hands th
   await expect(page.getByTestId('menu-place')).toHaveCount(0);
   await page.getByTestId('menu-column').hover();
   const sub = page.getByTestId('context-submenu');
-  await expect(sub.getByRole('menuitem')).toHaveText(['To do', 'In progress', 'In review', 'Done']);
+  await expect(sub.getByRole('menuitemradio')).toHaveText(['To do', 'In progress', 'In review', 'Done']);
   await expect(sub.getByTestId('menu-to do').getByTestId('menu-checked')).toBeVisible();
+  await expect(sub.getByRole('menuitemradio', { checked: true })).toHaveText('To do');
   // its own column sends nothing, so the scribe keeps placing it
   await sub.getByTestId('menu-to do').click();
   await expect(page.getByTestId('context-menu')).toHaveCount(0);
@@ -306,7 +307,7 @@ test('the islands are one menu: each with its robots counted, the pick named in 
   const trigger = page.getByTestId('board-island');
   await trigger.click();
   const menu = page.getByTestId('context-menu');
-  await expect(menu.getByRole('menuitem').first()).toHaveText(/^All islands/);
+  await expect(menu.getByRole('menuitemradio').first()).toHaveText(/^All islands/);
   for (const i of islands) await expect(page.getByTestId(`menu-${i.name}`)).toBeVisible();
   await expect(page.getByTestId(`menu-${islands[11].name}`)).toContainText('1');
   await page.getByTestId(`menu-${islands[11].name}`).click();
@@ -709,8 +710,13 @@ test('the Auto-place chip says who places robots and switches it, and places the
   // with the scribe off, Place now says how to turn it on and Scribe leads there
   const on = 'Turn the scribe on in Settings → The fleet';
   const offScribe = ['Place now' + on, 'Offyou place robots', 'Scribeoff: turn on in Settings…', 'Scribe settings…'];
-  await expect(menu.getByRole('menuitem')).toHaveText(offScribe);
+  const rows = menu.locator('[role^="menuitem"]');
+  await expect(rows).toHaveText(offScribe);
   await expect(menu.getByTestId('menu-off').getByTestId('menu-checked')).toBeVisible();
+  // the choices are radios that say which is on; the commands around them are plain items
+  await expect(menu.getByRole('menuitemradio')).toHaveText(['Offyou place robots', 'Scribeoff: turn on in Settings…']);
+  await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('Offyou place robots');
+  await expect(menu.getByRole('menuitem')).toHaveText(['Place now' + on, 'Scribe settings…']);
   await expect(menu.getByRole('separator')).toHaveCount(2);
   await expect(menu.getByTestId('menu-place now')).toHaveAttribute('aria-disabled', 'true');
   await menu.getByTestId('menu-scribe').click();
@@ -729,15 +735,16 @@ test('the Auto-place chip says who places robots and switches it, and places the
   await svall.api.call('scribe.set', { enabled: false });
   await expect(chip).toHaveText('Auto-place: off');
   await chip.click();
-  await expect(menu.getByRole('menuitem')).toHaveText(offScribe);
-  await expect(menu.getByTestId('menu-off').getByTestId('menu-checked')).toBeVisible();
+  await expect(rows).toHaveText(offScribe);
+  await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('Offyou place robots');
   await page.keyboard.press('Escape');
   await svall.api.call('scribe.set', { enabled: true });
   await expect(chip).toHaveText('Auto-place: scribe');
 
   await chip.click();
-  await expect(menu.getByRole('menuitem')).toHaveText(['Place now', 'Offyou place robots', 'Scribeplaces them for you', 'Scribe settings…']);
+  await expect(rows).toHaveText(['Place now', 'Offyou place robots', 'Scribeplaces them for you', 'Scribe settings…']);
   await expect(menu.getByTestId('menu-scribe').getByTestId('menu-checked')).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('Scribeplaces them for you');
   await menu.getByTestId('menu-off').click();
   await expect.poll(async () => (await svall.api.call('state.get', {})).placingOff).toBe(true);
   await expect(chip).toHaveText('Auto-place: off');
