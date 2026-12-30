@@ -124,8 +124,11 @@ export function askSleep(id: string): void {
 // the Load panel's reading, while it is open, says which agents its machine could put to sleep and resume: none that has
 // stopped or whose transcript is gone, and no shell; without a reading the machine is asked at the press and says why it can't
 const NOT_SLEEPABLE = 'Its agent is not running or its session cannot resume, so it cannot sleep';
-const unsleepable = (s: Pick<AppState, 'loadSample'>, id: string): string | undefined => {
-  const row = s.loadSample?.machines.map((m) => m.load?.robots[id]).find(Boolean);
+// only the robot's own machine's reading counts: one taken before it moved speaks for a process it no longer has
+const unsleepable = (s: Pick<AppState, 'loadSample' | 'fleet' | 'via' | 'shell'>, id: string): string | undefined => {
+  const c = s.fleet.robots[id];
+  const on = c && robotMachine(c, s);
+  const row = on === undefined ? undefined : s.loadSample?.machines.find((m) => m.machine === on)?.load?.robots[id];
   return row && (!row.sleepable || row.shellOnly) ? NOT_SLEEPABLE : undefined;
 };
 

@@ -1149,16 +1149,16 @@ test('the palette sleeps the selected robot by its state at the press, as the me
   expect([store.getState().sleepingRobot, sleeps()]).toEqual(['c0', []]);
 });
 
-const sample = (row: { sleepable: boolean; shellOnly: boolean }) => {
+const sample = (row: { sleepable: boolean; shellOnly: boolean }, machine: string = VAULT) => {
   const use = { cpu: 0, mem: 0, procs: 1 };
-  return { machines: [{ machine: VAULT, load: { at: 0, cores: 8, total: use, app: use, robots: { c0: { ...use, ...row } } } }] };
+  return { machines: [{ machine, load: { at: 0, cores: 8, total: use, app: use, robots: { c0: { ...use, ...row } } } }] };
 };
 const NOT_SLEEPABLE = 'Its agent is not running or its session cannot resume, so it cannot sleep';
 
 test.each([['an agent that cannot resume', { sleepable: false, shellOnly: false }], ['a shell', { sleepable: true, shellOnly: true }]])(
   'where the Load reading says %s, Sleep stands greyed with why in the menu, is left out of the palette, and a press already made says why',
   (_, reading) => {
-    setC0({ agent: awake('idle') });
+    withVault(true, { machine: VAULT, agent: awake('idle') });
     render(<Side />);
     row('sleep');
     act(() => store.getState().setLoadSample(sample(reading) as never));
@@ -1172,6 +1172,16 @@ test.each([['an agent that cannot resume', { sleepable: false, shellOnly: false 
     fireEvent.change(screen.getByTestId('palette-query'), { target: { value: 'robot sleep' } });
     expect(screen.queryAllByTestId('palette-row')).toEqual([]);
   });
+
+test('a reading from the machine a robot has left does not grey its Sleep', () => {
+  const LAPTOP = '33333333-3333-4333-8333-333333333333';
+  withVault(true, { machine: VAULT, agent: awake('idle') });
+  act(() => store.getState().setLoadSample(sample({ sleepable: false, shellOnly: false }, LAPTOP) as never));
+  render(<Side />);
+  expect(disabled(row('sleep'))).toBe(false);
+  pick('sleep');
+  expect(sleeps()).toEqual([['robot.sleep', { id: 'c0' }]]);
+});
 
 test('without a Load reading Sleep is offered, and a sleep the machine refuses says why as information, no dialog left open', async () => {
   const { ApiError } = await import('../../src/api.js');
