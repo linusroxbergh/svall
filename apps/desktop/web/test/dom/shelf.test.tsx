@@ -108,7 +108,7 @@ test('the new doc field stands until Enter or Escape, and a refused name keeps i
   await act(async () => {});
   const field = screen.getByTestId('resources-new-doc-name') as HTMLInputElement;
   expect(document.activeElement).toBe(field);
-  expect(screen.getByText('New doc')).toBeTruthy();
+  expect(field.placeholder).toBe('New doc name');
 
   act(() => { fireEvent.blur(field); });
   expect(screen.getByTestId('resources-new-doc-name')).toBe(field);

@@ -24,14 +24,13 @@
 .use-panel { flex: none; box-sizing: border-box; width: 330px; max-height: calc(100vh - 24px); overflow: auto; margin: 0 0 var(--sp-md) var(--sp-lg);
   padding: var(--sp-2xl) var(--sp-3xl); pointer-events: auto; }
 /* the room beside the sidebar, or beside the rail while it is collapsed */
-.use-panel[data-load] { --room: calc(100vw - var(--sb-w, var(--cell)) - 2 * var(--sp-lg)); width: max-content; min-width: min(390px, var(--room)); max-width: var(--room); }
+.use-panel[data-load] { --room: calc(100vw - var(--sb-w, var(--cell)) - 2 * var(--sp-lg)); width: min(440px, var(--room)); }
 .use-panel-title { display: flex; align-items: center; gap: var(--sp-lg); margin-bottom: var(--sp-xl); font-size: var(--text-lg); font-weight: var(--w-semibold); color: var(--ink); }
 .use-panel-title > span { flex: 1; min-width: 0; }
 @media (max-width: 620px) {
   .use { flex-direction: column-reverse; align-items: flex-start; }
   .use-panel { width: min(330px, calc(100vw - 16px)); margin: 0 0 var(--sp-md) var(--sp-md); }
-  .use-panel[data-load] { width: min(390px, calc(100vw - 16px)); max-width: none; }
-  .load-machines { flex-wrap: wrap; }
+  .use-panel[data-load] { width: min(440px, calc(100vw - 16px)); }
 }
 /* the login the windows belong to, pulled up under the title */
 .use-account { margin: calc(-1 * var(--sp-lg)) 0 var(--sp-xl); font-size: var(--text-sm); color: var(--ink-3); overflow-wrap: anywhere; }
@@ -81,35 +80,33 @@
 .mob-steps { display: flex; flex-direction: column; gap: var(--sp-sm); margin: 0; padding-left: 1.4em; font-size: var(--text-md); line-height: var(--lh); color: var(--ink-2); }
 .mob-steps .modal-sub { margin-top: var(--sp-2xs); }
 
-/* the load lists what the app and each robot cost the machine; a robot's actions brighten as its row is hovered */
-.load-tot { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-md); margin-bottom: var(--sp-xl); }
-.load-tot span { display: block; }
-.load-tot b { font-size: var(--text-2xl); font-weight: var(--w-semibold); color: var(--ink); }
-.load-tot small { font-size: var(--text-sm); font-weight: var(--w-medium); color: var(--ink-3); }
-.load-grp { display: flex; justify-content: space-between; margin: var(--sp-xl) 0 var(--sp-xs); }
-.load-grp em { font-style: normal; font-weight: var(--w-medium); letter-spacing: 0; text-transform: none; color: var(--ink-3); }
-.load-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 54px 22px 48px; gap: var(--sp-md); align-items: center; width: auto; margin: 0 calc(-1 * var(--sp-md));
-  font-size: var(--text-sm); color: var(--ink-2); }
+/* the load: one table of what the app and each robot cost, a group per machine with its totals on its first row */
+.use-panel[data-load] > .use-note { margin-bottom: var(--sp-lg); }
+.load-table { display: flex; flex-direction: column; }
+.load-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 56px 40px 44px; gap: var(--sp-md); align-items: center; box-sizing: border-box; min-height: 24px; width: auto;
+  margin: 0 calc(-1 * var(--sp-md)); font-size: var(--text-sm); color: var(--ink-2); }
 .load-row:hover { color: var(--ink); }
-.load-head { padding: 0 var(--sp-md) var(--sp-xs); font-size: var(--text-xs); color: var(--ink-3); }
+/* the column names stay over the rows while they scroll */
+.load-head { position: sticky; top: calc(-1 * var(--sp-2xl)); z-index: 1; min-height: 0; padding: var(--sp-xs) var(--sp-md); border-bottom: 1px solid var(--line-soft);
+  border-radius: 0; background: var(--surface-2); font-size: var(--text-xs); font-weight: var(--w-medium); color: var(--ink-3); }
 .load-nm { overflow: hidden; min-width: 0; padding: 0; border-radius: 0; background: none; font-size: inherit; font-weight: inherit; text-align: left;
   text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 button.load-nm:hover { background: none; color: var(--sand); }
 .load-nm small { margin-left: var(--sp-sm); color: var(--ink-3); }
 .load-n { text-align: right; font-variant-numeric: tabular-nums; }
-.load-acts { display: flex; gap: var(--sp-2xs); justify-content: flex-end; }
-.load-ib.dan:hover { color: var(--danger); }
-.load-bar { grid-column: 1 / 5; height: 3px; margin-top: calc(-1 * var(--sp-2xs)); overflow: hidden; border-radius: var(--r-pill); background: var(--line-soft); }
+.load-cpu { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-sm); }
+.load-bar { flex: none; width: 24px; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--line-soft); }
 .load-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--sand); }
-.load-row[data-app] { margin-top: var(--sp-md); padding-top: var(--sp-md); border-top: 1px solid var(--line-soft); border-radius: 0 0 var(--r-sm) var(--r-sm); }
+.load-acts { display: flex; gap: var(--sp-2xs); justify-content: flex-end; }
+.load-ib { color: var(--ink-3); }
+.load-ib.dan:hover { color: var(--danger); }
+.load-row[data-app] { border-top: 1px solid var(--line-soft); border-radius: 0 0 var(--r-sm) var(--r-sm); }
 .load-row[data-app] .load-bar i { background: var(--ink-cool); }
-/* a column per machine, scrolled across when the window is too narrow; the padding keeps the rows' bleed clear of the scroll's clip */
-.load-machines { display: flex; gap: var(--sp-2xl) var(--sp-3xl); overflow-x: auto; margin: 0 calc(-1 * var(--sp-md)); padding: 0 var(--sp-md); }
-.load-mach { flex: none; width: 340px; max-width: 100%; }
-.load-mach-nm { margin-bottom: var(--sp-lg); font-size: var(--text-md); font-weight: var(--w-semibold); color: var(--ink); }
-/* the panel takes its width from the columns alone, however long an error */
-.use-panel[data-load] > .use-note { contain: inline-size; }
-
+/* a machine's group row: its name and what it all costs, or why there is no reading */
+.load-mach-nm { display: flex; align-items: baseline; gap: var(--sp-md); padding: var(--sp-lg) 0 var(--sp-xs); font-size: var(--text-sm); color: var(--ink-3); }
+.load-mach-nm b { font-size: var(--text-md); font-weight: var(--w-semibold); color: var(--ink); }
+.load-sum { font-variant-numeric: tabular-nums; }
+.load-mach + .load-mach { border-top: 1px solid var(--line-soft); margin-top: var(--sp-sm); }
 /* the feedback form under a panel title */
 .fb { display: flex; flex-direction: column; gap: var(--sp-lg); }
 .fb .seg { display: flex; }

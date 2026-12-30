@@ -23,6 +23,17 @@ test('a plan that is not the JSON asked for is shown as it came, not left on the
   expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
 });
 
+test('the first check waits, and a failed one says so with Check again first, in the state layout', () => {
+  window.webkit = { messageHandlers: { svall: { postMessage() {} } } };
+  render(<Setup />);
+  expect(screen.getByRole('status').textContent).toBe('Looking for Claude Code, Codex and OpenCode…');
+  expect(screen.getByRole('status').classList.contains('state')).toBe(true);
+  act(() => window.__svall!.receive(JSON.stringify({ type: 'setup.result', step: 'plan', ok: false, json: 'svall: could not read ~/.claude/settings.json' })));
+  expect(screen.getByRole('heading', { name: 'Svall could not check this Mac' })).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('could not read ~/.claude/settings.json');
+  expect(screen.getByRole('button', { name: 'Check again' }).classList.contains('pri')).toBe(true);
+});
+
 const ready: SetupPlan = {
   agents: [{ kind: 'claude', path: '/usr/local/bin/claude', version: '2.0' }, { kind: 'codex', path: '/usr/local/bin/codex', version: '0.155' }],
   projects: '~/Developer', blockers: [], shimDir: '/Users/test/.local/bin', shimOnPath: true,
@@ -100,7 +111,7 @@ test('rechecks on native activation, focus and visibility without duplicate in-f
   expect(screen.getByRole('button', { name: 'Checking…' }).hasAttribute('disabled')).toBe(true);
   expect(screen.getByRole('radio', { name: 'Codex' }).closest('fieldset')!.disabled).toBe(false);
   s.reply();
-  expect((screen.getByRole('radio', { name: 'Codex' }) as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByRole('radio', { name: 'Codex' }).getAttribute('aria-checked')).toBe('true');
   fireEvent(document, new Event('visibilitychange'));
   expect(s.sent.filter((m) => m.type === 'setup.plan')).toHaveLength(3);
   s.reply();

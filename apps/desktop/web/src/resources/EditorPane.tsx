@@ -1,4 +1,4 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { saveEntityField } from '../actions.js';
 import { app, deps } from '../boot.js';
 import { FollowTextarea } from '../Field.js';
@@ -30,7 +30,7 @@ function Field({ r }: { r: FieldRef }) {
 }
 
 /** The resource file that last opened, wherever its root; it stays up while the tree moves on. */
-export function EditorPane({ onClose }: { onClose(): void }) {
+export function EditorPane({ chain, onClose }: { chain?: ReactNode; onClose(): void }) {
   const sources = useApp((s) => s.resources);
   const shown = useApp((s) => s.resourcesShown);
   // a field whose island or robot the fleet has lost is no field at all, and the pane falls back to what it shows without one
@@ -56,11 +56,11 @@ export function EditorPane({ onClose }: { onClose(): void }) {
       <header>
         {field ? (
           <span className="res-crumb" data-testid="resources-editor-crumb">
-            <b style={{ color: `var(${tierOf(field.tier).colour})` }}>{tierOf(field.tier).one}</b><i>/</i>{name}<i>/</i>{fieldLabel(field)}
+            <span><b>{tierOf(field.tier).one}</b><i>/</i>{name}<i>/</i></span><span className="res-crumb-last">{fieldLabel(field)}</span>
           </span>
         ) : home ? (
           <span className="res-crumb" data-testid="resources-editor-crumb">
-            <b style={{ color: `var(${tierOf(home.s.tier).colour})` }}>{tierOf(home.s.tier).one}</b><i>/</i>{home.s.name}<i>/</i>{kindOf(home.g.kind).label}<i>/</i>{file}
+            <span><b>{tierOf(home.s.tier).one}</b><i>/</i>{home.s.name}<i>/</i>{kindOf(home.g.kind).label}<i>/</i></span><span className="res-crumb-last">{file}</span>
           </span>
         ) : <span className="res-crumb">{file}</span>}
         <span className="res-ctl">
@@ -69,6 +69,7 @@ export function EditorPane({ onClose }: { onClose(): void }) {
           <button className="ib bar res-x" data-testid="resources-close" aria-label="Close resources" onClick={onClose}><Close size="lg" /></button>
         </span>
       </header>
+      {chain}
       {field ? <Field r={field} /> : shown ? (
         <>
           {doc && <DocHeader key={`desc:${shown.rootId}:${shown.path}`} id={shown.rootId} path={shown.path} focus={fresh} />}

@@ -5,6 +5,7 @@ import { holdCutout } from './cutout.js';
 import { useApp, useCopied } from './hooks.js';
 import { splitRaw, withoutTokens } from './host.js';
 import { refocusSurface } from './keyboard.js';
+import { Close, Mark } from './icons.js';
 import { Fix } from './Said.js';
 import { theme } from './theme.js';
 
@@ -63,10 +64,11 @@ export function Toast({ corner = 'bottom-left' }: { corner?: Corner }) {
   return (
     <div ref={ref} className="toast" data-testid="toast" data-tone={toast.tone} data-corner={corner} data-leaving={!live || undefined}
       onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)} onPointerDown={() => { setOver(true); pressed.current = toast.tone === 'error'; }}>
+      {toast.tone !== 'info' && <i className="toast-mark" aria-hidden><Mark status={toast.tone === 'ok' ? 'ok' : 'warn'} /></i>}
       <span className="toast-text" data-testid="toast-text">{line}{toast.fix && <span className="toast-fix" data-testid="toast-fix"><Fix fix={toast.fix} run={toast.run} /></span>}</span>
-      {toast.action && <button className="toast-act" data-testid="toast-action" onClick={() => { pressed.current = false; app.store.getState().runToastAction(); }}>{toast.action.label}</button>}
-      {raw && <button className="toast-act" data-testid="toast-copy" onClick={() => { copyText(app.bridge, raw); setCopied(true); }}>{copied ? 'Copied' : 'Copy details'}</button>}
-      {(toast.dismiss || toast.tone === 'error') && <button className="toast-act toast-dismiss" data-testid="toast-dismiss" onClick={() => app.store.getState().clearToast()}>Dismiss</button>}
+      {toast.action && <button className="btn sm toast-act" data-testid="toast-action" onClick={() => { pressed.current = false; app.store.getState().runToastAction(); }}>{toast.action.label}</button>}
+      {raw && <button className="btn sm toast-act" data-testid="toast-copy" onClick={() => { copyText(app.bridge, raw); setCopied(true); }}>{copied ? 'Copied' : 'Copy details'}</button>}
+      {(toast.dismiss || toast.tone === 'error') && <button className="ib toast-act toast-dismiss" data-testid="toast-dismiss" data-tip="Dismiss" aria-label="Dismiss" onClick={() => app.store.getState().clearToast()}><Close /></button>}
     </div>
   );
 }
