@@ -61,7 +61,7 @@ export const answersInline = (c: Robot, ask: Ask, via?: Via): boolean => {
 };
 
 const LABEL: Record<DisplayStatus, string> = {
-  working: 'working', idle: 'idle', blocked: 'needs you', done: 'done', shell: 'shell', moving: 'moving', unknown: 'unknown',
+  working: 'working', idle: 'idle', blocked: 'needs you', done: 'done', shell: 'shell', moving: 'moving', unknown: 'not reachable',
 };
 export const statusLabel = (s: DisplayStatus): string => LABEL[s];
 
