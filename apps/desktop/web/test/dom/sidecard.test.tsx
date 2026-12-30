@@ -69,7 +69,11 @@ test('asks the selected agent to prepare a handover, and prevents a second switc
   act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: {
     ...c, handover: { phase: 'waiting', from: 'active', at: 1, note: 'carry on' },
   } } }));
-  expect((screen.getByTestId('side-handover') as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByTestId('side-handover').getAttribute('aria-disabled')).toBe('true');
+  call.mockClear();
+  await act(async () => { fireEvent.click(screen.getByTestId('side-handover')); });
+  expect(call).not.toHaveBeenCalledWith('robot.handover', expect.anything());
+  expect(store.getState().toast).toEqual({ text: 'A handover is already under way', tone: 'info' });
   act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: {
     ...c, handoverError: 'Interrupted', handover: { phase: 'starting', from: 'active', at: 1, note: 'carry on',
       original: { cwd: c.cwd, unread: false, agent: c.agent } },
@@ -604,11 +608,13 @@ test('a robot on a worker this Mac cannot reach says so under its machine line, 
   // the robot's status in the words its machine's line says, and why under it
   expect(document.querySelector('.side > .kicker')?.textContent).toBe('not reachable');
   expect(screen.getByTestId('side-away').textContent).toBe('linus-vault is not reachableCheck linus-vault');
-  // its terminal, a shell there and the move's check, which asks the machine, open onto nothing, so they wait, saying why
+  // its terminal, a shell there and the move's check, which asks the machine, open onto nothing, so they wait, saying why on a press too
   const button = (t: string) => screen.getByTestId(t) as HTMLButtonElement;
-  expect(['side-open', 'side-finder', 'side-move-home'].map((t) => [button(t).disabled, button(t).dataset.tip])).toEqual([
-    [true, 'linus-vault is not reachable'], [true, 'linus-vault is not reachable'], [true, 'linus-vault is not reachable'],
+  expect(['side-open', 'side-finder', 'side-move-home'].map((t) => [button(t).getAttribute('aria-disabled'), button(t).dataset.tip])).toEqual([
+    ['true', 'linus-vault is not reachable'], ['true', 'linus-vault is not reachable'], ['true', 'linus-vault is not reachable'],
   ]);
+  fireEvent.click(button('side-open'));
+  expect([store.getState().card, store.getState().toast]).toEqual([undefined, { text: 'linus-vault is not reachable', tone: 'info' }]);
   expect([button('side-resources').disabled, button('side-close').disabled]).toEqual([false, false]);
   sent.length = 0;
   fireEvent.click(screen.getByTestId('side-away-run'));
@@ -722,10 +728,27 @@ test('a window standing in for its home offers its move disabled, saying why, as
   render(<Side />);
   expect(moves()).toEqual(['Move to studio']);
   const move = () => screen.getByTestId('side-move-home') as HTMLButtonElement;
-  expect([move().disabled, move().dataset.tip]).toEqual([false, undefined]);
+  expect([move().getAttribute('aria-disabled'), move().dataset.tip]).toEqual([null, undefined]);
   act(() => store.getState().setVia({ machine: ME, home: HOME, name: 'studio' }));
   expect(moves()).toEqual(['Move to studio']);
-  expect([move().disabled, move().dataset.tip]).toEqual([true, 'studio is not reachable']);
+  expect([move().getAttribute('aria-disabled'), move().dataset.tip]).toEqual(['true', 'studio is not reachable']);
+});
+
+test('a robot on a home the window cannot reach keeps its moves, held back and saying why', () => {
+  const ME = 'aaaaaaaa-0000-4000-8000-000000000000' as MachineId;
+  const HOME = 'bbbbbbbb-0000-4000-8000-000000000000' as MachineId;
+  const f = store.getState().fleet;
+  act(() => {
+    store.getState().setFleet({ ...f, machines: { [ME]: { name: 'ada-mac', reachable: true, since: 0 } } });
+    store.getState().setVia({ machine: ME, home: HOME, name: 'studio' });
+  });
+  render(<Side />);
+  expect(moves()).toEqual(['Move to this Mac']);
+  const move = screen.getByTestId(`side-move-${ME}`);
+  expect([move.getAttribute('aria-disabled'), move.dataset.tip]).toEqual(['true', 'studio is not reachable']);
+  fireEvent.click(move);
+  expect(store.getState().moveSheet).toBeUndefined();
+  expect(store.getState().toast?.text).toBe('c0 runs on studio, which is not reachable; you can change it once it answers.');
 });
 
 test('the summary counts far robots as not reachable in a window standing in for its home', () => {

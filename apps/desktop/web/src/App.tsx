@@ -87,7 +87,7 @@ function Screen() {
   const lost = status === 'outdated' ? OUTDATED() : ['Lost the connection to Svall\'s background service.', 'Reconnecting…'];
   return (
     <div className="app">
-      {status !== 'online' && <div className="banner dan" data-testid="offline-banner"><span><b>{lost[0]}</b> <span className="banner-sub">{lost[1]}</span></span></div>}
+      {status !== 'online' && <div className="banner dan" data-testid="offline-banner" role="alert"><span><b>{lost[0]}</b> <span className="banner-sub">{lost[1]}</span></span></div>}
       <HomeBanner />
       <HomeMoveBanner />
       <CrewAwayBanner />
