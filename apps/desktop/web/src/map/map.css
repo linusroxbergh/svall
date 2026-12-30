@@ -294,7 +294,7 @@
   pointer-events: auto; padding: 0; border: 0; background: none; overflow: visible; filter: brightness(var(--map-tone, 1)); font-family: inherit;
   cursor: pointer; }
 .res-tower:focus-visible { outline: none; }
-.res-tower:focus-visible .res-tower-pill { outline: 2px solid var(--sand); outline-offset: 2px; }
+.res-tower:focus-visible .res-tower-pill { outline: 2px solid var(--sel); outline-offset: 2px; }
 .res-tower img { position: relative; z-index: 8; display: block; height: 100%; width: auto; max-width: none;
   filter: saturate(.9) contrast(.96) drop-shadow(0 2px 2px var(--shade-1)); transition: transform var(--dur) var(--ease); }
 .res-tower:hover img, .res-tower[data-selected="true"] img,

@@ -77,7 +77,7 @@ function SetupTicks({ rows, tick }: { rows: SetupRow[]; tick: (r: SetupRow, fiel
   };
   const sw = (r: SetupRow, id: string, fields: string[], on: boolean, field?: string) => (
     <b><button className="set-switch" role="switch" aria-checked={on} aria-label={`Send ${keyLabel(r, field)} to ${home}`} data-testid={`setup-tick-${id}`}
-      onClick={() => tick(r, fields, !on)}>{on ? 'on' : 'off'}</button></b>
+      onClick={() => tick(r, fields, !on)} /></b>
   );
   const row = (r: SetupRow) => {
     const t = r.tick!;

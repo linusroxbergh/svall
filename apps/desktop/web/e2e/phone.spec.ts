@@ -105,7 +105,7 @@ test('the tab stands while the fleet is not served, and the switch in it turns t
     const tab = page.getByTestId('mobile-tab');
     await expect(tab).toHaveAttribute('data-off', 'true');
     await tab.click();
-    await expect(page.getByTestId('mobile-switch')).toHaveText('off');
+    await expect(page.getByTestId('mobile-switch')).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByTestId('mobile-url')).toHaveCount(0);
 
     fake.status = SERVING;

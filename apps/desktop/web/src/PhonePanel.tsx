@@ -27,9 +27,7 @@ export function MobileSwitch({ testId, sw }: { testId: string; sw?: ReturnType<t
   const { status, busy, flip } = sw ?? own;
   const on = !!status?.serving;
   return (
-    <button className="set-switch" role="switch" aria-checked={on} data-testid={testId} disabled={busy} onClick={flip}>
-      {busy ? '…' : on ? 'on' : 'off'}
-    </button>
+    <button className="set-switch" role="switch" aria-checked={on} aria-label="Phone link" aria-busy={busy || undefined} data-testid={testId} disabled={busy} onClick={flip} />
   );
 }
 
