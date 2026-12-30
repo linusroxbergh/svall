@@ -72,7 +72,7 @@
 .side-portrait:hover .pnav, .side-portrait .pnav:focus-visible { opacity: 1; }
 .side-portrait .pnav:hover { background: var(--glass-hi); color: var(--ink); }
 .kicker { display: flex; align-items: center; gap: var(--sp-md); }
-.side .h2 { color: var(--ink); font: inherit; width: 100%; box-sizing: border-box; background: none; border: 0; padding: 0; margin: 0; font-size: var(--text-3xl); font-weight: var(--w-semibold); letter-spacing: var(--track-tight); line-height: var(--lh-tight); }
+.side .h2 { color: var(--ink); font: inherit; width: 100%; box-sizing: border-box; background: none; border: 0; padding: 0; margin: 0; font-size: var(--text-2xl); font-weight: var(--w-semibold); letter-spacing: var(--track-tight); line-height: var(--lh-tight); }
 /* the name is a one-line field that wraps a long name; its box is its text */
 .side textarea.h2 { flex: none; min-width: 0; font-size: var(--text-2xl); line-height: var(--lh-tight); resize: none; overflow: hidden; border-radius: 0; border-bottom: 1px solid transparent; }
 .side-head textarea.h2 { flex: 1; }
@@ -110,7 +110,7 @@
 .side .row { padding: var(--sp-xs) 0; align-items: center; }
 /* a robot's details read label and value on one line, a value that wraps going on under its first */
 .side [data-section="robot.details"] .row:not(:has(> .meter)) { align-items: baseline; }
-.side .row b.mono { font-size: var(--text-xs); }
+.side .row b:is(.mono, .side-model) { font-size: var(--text-xs); }
 .side .row .meter { flex: 1; margin: 0; }
 .side .row .meter > b { color: var(--ink); font-weight: var(--w-medium); }
 .side-docs-new { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-xs); padding: 0; border: 0; background: none;
@@ -172,7 +172,7 @@
 .set-group:first-child > .kicker { padding-top: calc(var(--sp-sm) / 2); }
 .set-group > .kicker > .btn { margin: calc(-1 * var(--sp-xs)) 0 calc(-1 * var(--sp-xs)) auto; height: var(--ctl-sm); text-transform: none; letter-spacing: normal; }
 .set-win .rows { border-top: 0; padding-top: 0; }
-.set-win .row { box-sizing: border-box; min-height: calc(var(--ctl-md) + var(--sp-xs)); align-items: center; }
+.set-win .row { box-sizing: border-box; min-height: calc(var(--ctl-md) + var(--sp-xs)); align-items: center; color: var(--ink); }
 .set-win .row.set-sub { padding-left: var(--sp-2xl); }
 .set-win .row small.mono { margin-left: var(--sp-xs); padding: 0 var(--sp-xs); border-radius: var(--r-xs); background: var(--fill-1); font-size: var(--text-2xs);
   color: color-mix(in srgb, var(--ink-3) 70%, transparent); }
