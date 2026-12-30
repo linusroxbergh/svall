@@ -6,6 +6,7 @@ import { RobotPanes } from '../RobotPanes.js';
 import { useHalfGrip } from '../halfGrip.js';
 import { Corner, Crown, Close, Expand, Shrink } from '../icons.js';
 import { statusOf } from '../selectors.js';
+import { clampHalf, HALF_CARD_RANGE } from '../store/index.js';
 import { theme } from '../theme.js';
 import { cardRect } from './card.js';
 
@@ -67,7 +68,17 @@ export function TerminalCard({ id, host, top = 0 }: Props) {
       {size === 'half' && (
         // the native terminal fills the body and is drawn over the web page, so the grip needs a rail of its own
         <div className="card-foot">
-          <i className="card-grip" data-testid="card-grip" data-tip="Drag to resize" {...grip}><Corner /></i>
+          <i className="card-grip" data-testid="card-grip" data-tip="Drag to resize" {...grip} role="separator" tabIndex={0} aria-label="Resize the card, wider or taller"
+            aria-valuenow={Math.round(half.w * 100)} aria-valuemin={Math.round(HALF_CARD_RANGE.min * 100)} aria-valuemax={Math.round(HALF_CARD_RANGE.max * 100)}
+            aria-valuetext={`${Math.round(half.w * 100)}% of the map wide, ${Math.round(half.h * 100)}% tall`}
+            onKeyDown={(e) => {
+              const [dw, dh] = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key] ?? [0, 0];
+              if (!dw && !dh) return;
+              e.preventDefault();
+              e.stopPropagation();
+              const step = e.shiftKey ? 0.08 : 0.02;
+              app.store.getState().setHalfCard({ w: clampHalf(half.w + dw * step), h: clampHalf(half.h + dh * step) });
+            }}><Corner /></i>
         </div>
       )}
     </div>

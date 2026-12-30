@@ -152,6 +152,7 @@ export function Map() {
             scale={place.homeScale} cards={k} extra={place.mode === 'pill' ? <ResourcesPill /> : undefined}
             onToggle={() => toggleIsland(deps(), HOME_ISLAND)}
             onArrange={() => arrange()}
+            onSelect={() => app.store.getState().selectIsland(HOME_ISLAND)}
             onNewIsland={() => newIsland(deps())}
             onAction={(a) => startHomeAction(deps(), a)}
             onNew={() => newRobotOn(deps(), HOME_ISLAND)}
