@@ -42,3 +42,17 @@ test('the hover card clears the band of a robot not here on a far home, and no b
   rerender(<HoverLayer c={{ ...c, machine: ME }} island={island} layout={layout} place={place} host={host} />);
   expect(top()).toBe(plain);
 });
+
+test('the board\'s compact hover card leaves out what the card shows, caps its height and shows three links and a count', async () => {
+  const { HoverCard } = await import('../../src/map/HoverCard.js');
+  const links = ['a', 'b', 'c', 'd', 'e'].map((n) => ({ kind: 'url' as const, ref: `https://example.com/${n}` }));
+  const c = { ...chr('c0', 'i_a', { x: 0, y: 0 }), note: 'what it does', context: links };
+  render(<HoverCard c={c} x={0} y={0} flip compact />);
+  const card = screen.getByTestId('hover-card');
+  expect(card.dataset.compact).toBe('true');
+  expect(card.style.maxHeight).toBe(`${theme.hoverCardMaxH}px`);
+  expect(card.querySelector('.hst')).toBeNull();
+  expect(card.querySelector('.hint')).toBeNull();
+  expect(card.querySelectorAll('.lp')).toHaveLength(3);
+  expect(screen.getByTestId('hover-card-more').textContent).toBe('+2');
+});

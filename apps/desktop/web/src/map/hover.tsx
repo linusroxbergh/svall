@@ -12,7 +12,7 @@ import type { Placement } from './resources.js';
 const HOVER_LIFT = 6;
 
 /** The robot whose hover card shows, after a moment over its token, and the island hot under the pointer. */
-export function useHover() {
+export function useHover(delayMs: number = theme.hoverDelayMs) {
   const [hover, setHover] = useState<string>();
   const [hotIsland, setHotIsland] = useState<string>();
   const hotRef = useRef<string>(undefined);
@@ -30,7 +30,7 @@ export function useHover() {
 
   const start = (id: string) => {
     clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => setHover(id), theme.hoverDelayMs);
+    hoverTimer.current = setTimeout(() => setHover(id), delayMs);
   };
   const end = () => { clearTimeout(hoverTimer.current); setHover(undefined); };
   // one overlay at a time: a menu sends the hover card away and keeps it away while it stands

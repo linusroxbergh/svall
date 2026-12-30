@@ -42,7 +42,7 @@ export const BoardCard = memoByValue(function BoardCard({ c, status, machine, is
   renaming?: boolean;
   onRename?(name: string): void;
   onRenamed?(): void;
-  on?: Pick<React.HTMLAttributes<HTMLElement>, 'onPointerDown' | 'onClick' | 'onDoubleClick' | 'onContextMenu' | 'onPointerEnter' | 'onPointerLeave'>;
+  on?: Pick<React.HTMLAttributes<HTMLElement>, 'onPointerDown' | 'onClick' | 'onDoubleClick' | 'onContextMenu' | 'onPointerEnter' | 'onPointerLeave' | 'onPointerOver'>;
 }) {
   const pct = contextPctOf(c);
   const pr = inReview(c) ? mainPr(c) : undefined;

@@ -71,6 +71,20 @@ test('draws the fleet in its columns, follows agent status, and a click selects 
   await expect(page.getByTestId(`kc-${shell.id}`)).toHaveAttribute('data-selected', 'false');
 });
 
+test('a card\'s hover card waits, stands beside it, and gives way to a tip on the card', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('hover') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'hovered' });
+  await svall.open();
+  const card = page.getByTestId(`kc-${c.id}`);
+  await card.hover();
+  const hover = page.getByTestId('hover-card');
+  await expect(hover).toBeVisible();
+  const [k, h] = [(await card.boundingBox())!, (await hover.boundingBox())!];
+  expect(h.x).toBeGreaterThanOrEqual(k.x + k.width);
+  await page.getByTestId(`kc-island-${c.id}`).hover();
+  await expect(hover).toHaveCount(0);
+});
+
 test('the view switch stands in one place over the map and the board, and switches them', async ({ page, svall }) => {
   await svall.open('map');
   const at = async () => (await page.getByTestId('view-board').boundingBox())!;
