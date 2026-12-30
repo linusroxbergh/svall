@@ -15,7 +15,7 @@ import { LimitsAskRow, limitsValue } from './Limits.js';
 import { MachineTerminal } from './MachineTerminal.js';
 import { answers, homeName } from './placement.js';
 import { Said } from './Said.js';
-import { placeTip } from './settings.js';
+import { clamp, placeTip } from './settings.js';
 import { Caret, Mark, More } from './icons.js';
 import type { App } from './store/index.js';
 import { VarField } from './VarField.js';
@@ -87,19 +87,27 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
     return () => { document.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key, true); };
   }, [open]);
   // fixed under ⋯, or over it where there is more room, so the panel scrolling it does not clip it; inside the dialog it is in and
-  // above that dialog's buttons, which it would hide. From ⋯'s left edge, or from its right edge where the dialog would end first
+  // above that dialog's buttons, which it would hide. From ⋯'s left edge, or from its right edge where the dialog would end first.
+  // Measured in the page's CSS pixels, which a page zoom set on the root scales away from the window's
   useMeasure(open, () => {
-    const at = more.current?.getBoundingClientRect();
     const el = menu.current;
-    if (!at || !el) return;
-    const dialog = more.current!.closest('.modal');
-    const box = dialog?.getBoundingClientRect();
-    const foot = dialog?.querySelector('.host-foot')?.getBoundingClientRect();
-    const { above, maxHeight } = placeTip(at, el.scrollHeight, { top: box?.top ?? 0, bottom: foot?.top ?? box?.bottom ?? window.innerHeight });
-    const edge = Math.min(window.innerWidth, box?.right ?? Infinity);
-    const left = at.left + el.offsetWidth <= edge ? at.left : at.right - el.offsetWidth;
-    setPlace({ left: Math.max(0, left), maxHeight: maxHeight || undefined,
-      ...(above ? { bottom: window.innerHeight - at.top + 4 } : { top: at.bottom + 4 }) });
+    if (!more.current || !el) return;
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const css = (r: DOMRect) => ({ left: r.left / z, right: r.right / z, top: r.top / z, bottom: r.bottom / z });
+    const at = css(more.current.getBoundingClientRect());
+    const dialog = more.current.closest('.modal');
+    const box = dialog && css(dialog.getBoundingClientRect());
+    const footEl = dialog?.querySelector('.host-foot');
+    const foot = footEl && css(footEl.getBoundingClientRect());
+    const [w, h] = [window.innerWidth / z, window.innerHeight / z];
+    const { above, maxHeight } = placeTip(at, el.scrollHeight, { top: box?.top ?? 0, bottom: foot?.top ?? box?.bottom ?? h });
+    // across, within the machine's page where Settings holds it, so it never lies over the panes' list
+    const page = more.current.closest('.host-page');
+    const across = page ? css(page.getBoundingClientRect()) : box;
+    const [start, end] = [Math.max(0, across?.left ?? 0), Math.min(w, across?.right ?? w)];
+    const left = at.left + el.offsetWidth <= end ? at.left : at.right - el.offsetWidth;
+    setPlace({ left: clamp(left, start, Math.max(start, end - el.offsetWidth)), maxHeight: maxHeight || undefined,
+      ...(above ? { bottom: h - at.top + 4 } : { top: at.bottom + 4 }) });
   });
   const store = () => app.store.getState();
   const far = row?.far ? { id: row.id } : {};
