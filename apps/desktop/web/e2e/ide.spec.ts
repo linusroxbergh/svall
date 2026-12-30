@@ -88,6 +88,9 @@ test('the Changes list is dragged wider, the Files tree takes the same width, an
   const changes = async () => {
     await page.locator('.kc').first().dblclick();
     await page.getByTestId('card-size').click();
+    // the list is drawn narrower while the card eases to its full size
+    await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-size', 'full');
+    await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-settled', 'true');
     await page.getByTestId('pane-left-changes').click();
     await expect(page.getByTestId('change-row')).toHaveCount(1);
   };
