@@ -18,7 +18,7 @@ const AskCard = memoByValue(function AskCard({ c, onOpen }: { c: Robot; onOpen(i
   const ask = blockedAsk(c);
   const { answering, error, answer } = useAnswer(c.id, ask?.agent.promptId, !!ask);
   if (!ask) return null;
-  const prompt = ask.agent.prompt ?? `${c.name} is waiting on you`;
+  const prompt = ask.agent.prompt ?? 'Needs your answer';
   const command = ask.agent.askedFor !== ask.agent.prompt ? ask.agent.askedFor : undefined;
   const inline = answersInline(c, ask, via);
   return (
@@ -36,8 +36,8 @@ const AskCard = memoByValue(function AskCard({ c, onOpen }: { c: Robot; onOpen(i
       {command && <code>{command}</code>}
       {inline && (
         <span className="ask-acts">
-          <button type="button" className="ask-yes" disabled={answering || !online} onClick={() => void answer('approve')}>approve</button>
-          <button type="button" disabled={answering || !online} onClick={() => void answer('deny')}>deny</button>
+          <button type="button" disabled={answering || !online} onClick={() => void answer('deny')}>Deny</button>
+          <button type="button" className="ask-yes" disabled={answering || !online} onClick={() => void answer('approve')}>Approve</button>
         </span>
       )}
       {error && <p className="sheet-error">{error}</p>}
@@ -57,7 +57,7 @@ export function Waiting({ onOpen, onBack }: { onOpen(id: string): void; onBack()
   return (
     <div className="fleet waiting">
       <header className="top">
-        <button type="button" className="back" onClick={onBack}><Caret dir="left" /> fleet</button>
+        <button type="button" className="ib touch" aria-label="Back to fleet" onClick={onBack}><Caret dir="left" size="lg" /></button>
         <h1>Waiting</h1>
         {status !== 'online' && <span className="conn" data-status={status}>{status}</span>}
       </header>

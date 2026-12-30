@@ -111,6 +111,17 @@ test('an empty island is deleted on a second tap', async () => {
   expect(onClose).toHaveBeenCalled();
 });
 
+test('Rename shows once the name is changed, and Enter on the name as it was renames nothing', async () => {
+  await act(async () => { render(<IslandSheet islandId="i_b" onClose={() => {}} onNewRobot={() => {}} onOpen={() => {}} />); });
+  const name = screen.getByRole('textbox', { name: 'Name' });
+  expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
+  await act(async () => { fireEvent.submit(name.closest('form')!); });
+  expect(calls.filter(([m]) => m === 'island.update')).toEqual([]);
+  fireEvent.change(name, { target: { value: '  gamma ' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Rename' })); });
+  expect(calls.filter(([m]) => m === 'island.update')).toEqual([['island.update', { id: 'i_b', name: 'gamma' }]]);
+});
+
 test('mission control is never offered for deleting', async () => {
   await act(async () => { render(<IslandSheet islandId="home" onClose={() => {}} onNewRobot={() => {}} onOpen={() => {}} />); });
   expect(screen.queryByRole('button', { name: 'Delete island' })).toBeNull();
