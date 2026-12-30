@@ -4,7 +4,8 @@
 /* an icon button: a fixed square, ghost until pointed at or pressed */
 .ib { box-sizing: border-box; flex: none; width: var(--ctl-sm); height: var(--ctl-sm); padding: 0; border: 0; border-radius: var(--r-xs);
   background: none; color: var(--ink-3); font: inherit; line-height: 0; cursor: pointer; transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
-.ib.xs { position: relative; width: var(--ctl-xs); height: var(--ctl-xs); }
+.ib.xs { width: var(--ctl-xs); height: var(--ctl-xs); }
+:where(.ib.xs) { position: relative; }
 /* a small icon button still takes a press over the row height's square around it */
 .ib.xs::after { content: ''; position: absolute; inset: calc((var(--ctl-xs) - var(--ctl-sm)) / 2); }
 /* a finger's target, on the phone */

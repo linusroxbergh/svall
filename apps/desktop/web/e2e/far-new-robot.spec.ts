@@ -196,9 +196,9 @@ test('a Mac home with a worker that answers asks which machine, keeps its size b
     await expect(page.getByTestId('new-robot-where')).toHaveText('Folder on linus-vault');
     await expect(page.getByTestId('new-robot-at')).toHaveText('~/app will clone (first time)');
     expect(await size()).toBe(before);
-    // a machine's name and the folder under it start on one edge
-    const edge = (testid: string) => page.getByTestId(testid).evaluate((e) => { const c = getComputedStyle(e); return e.getBoundingClientRect().left + parseFloat(c.borderLeftWidth) + parseFloat(c.paddingLeft); });
-    expect(Math.abs(await edge('new-robot-at') - await edge('new-robot-machine-home'))).toBeLessThan(0.5);
+    // the machines are segments of one control, side by side
+    const top = async (testid: string) => (await page.getByTestId(testid).boundingBox())!.y;
+    expect(await top(`new-robot-machine-${VAULT}`)).toBe(await top('new-robot-machine-home'));
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('new-robot')).toBeHidden();
     expect(home.calls.filter((c) => c.method === 'robot.create').map((c) => c.params)).toEqual([expect.objectContaining({ name: 'far', cwd: there.path, remote: there.remote, machine: VAULT })]);
