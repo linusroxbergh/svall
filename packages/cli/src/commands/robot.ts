@@ -276,17 +276,22 @@ export function robotActions(connect: () => Promise<Client>, json: () => boolean
     }),
 
     update: async (id: string, o: { name?: string; note?: string; noteFile?: string; island?: string; leader?: boolean } & ContextFlags) => {
-      if (o.leader !== undefined && callerRobot()) throw new Error('only the user can change a Leader role, outside a robot');
+      const by = callerRobot();
+      if (o.leader === false && by) throw new Error('only the user can remove a Leader role, outside a robot');
+      if (o.leader && process.env.SVALL_TERM === '2') throw new Error("become a leader from the robot's first terminal");
       if (o.note !== undefined && o.noteFile) throw new Error('use --note or --note-file, not both');
       await withFleet(connect, async (c, state) => {
         const current = state.robots[robotId(state, id)];
+        if (o.leader && by && by !== current.id) throw new Error('a robot can make only itself a leader');
         const ch = await c.call('robot.update', {
           id: current.id, leader: o.leader, name: o.name,
           note: o.noteFile ? fs.readFileSync(expandHome(o.noteFile), 'utf8').trim() : o.note,
           islandId: o.island && islandId(state, o.island), context: editContext(current.context, o), removed: o.drop.length ? o.drop : undefined,
         });
         if (o.leader !== undefined && !!ch.leader !== o.leader) throw new Error(`the Leader role on ${ch.id} did not change. Check the fleet version.`);
-        printResult(ch, json(), () => `${ch.id} ${ch.name}`);
+        // the brief reaches a session only with its next prompt, and the role must hold for the rest of this turn
+        const role = o.leader && by && !current.leader ? `\nYou are now a leader.\n${leaderLines(leadershipOf(state)).join('\n')}` : '';
+        printResult(ch, json(), () => `${ch.id} ${ch.name}${role}`);
       });
     },
 

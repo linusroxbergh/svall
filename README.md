@@ -370,12 +370,13 @@ and `input` are ignored.
   (60% by default). A reminder never schedules a handover.
 - Robots start without the Leader role by default. Select Leader in the app or
   use `--leader` with `svall robot new` or `svall robot update <id>`.
-  A crown marks leaders. By default they let workers work independently and
+  A robot can also start a leader, or make itself one when its task needs
+  several robots. A crown marks leaders. By default they let workers work independently and
   hand over to a fresh session at the next safe checkpoint after the context
   reminder if work remains. Leaders keep workers for pending follow-up, then
   delete their own finished workers unless a specific future task calls for
   archiving them. In Settings → Leaders you can preview instructions, turn off
-  the built-in text, add your own and allow leaders to start other leaders.
+  the built-in text and add your own.
   Leaders and their workers share a limit of eight unarchived robots they
   start per island by default. Merges, releases and deployments still require
   separate authorization.
@@ -398,7 +399,8 @@ and `input` are ignored.
   Both commands and `robot update` accept `--context "<url or ~/path>[ label]"`
   for links, files or folders. Use `--pin <ref>` to mark one to read first.
 - `robot new --leader` starts a leader. Use `robot update <id> --leader` or
-  `--no-leader` to change the role. Edit shared guidance in Settings → Leaders.
+  `--no-leader` to change the role; only you can remove it. Edit shared
+  guidance in Settings → Leaders.
 - `svall <command> --help` lists the rest.
 
 ## Phone
