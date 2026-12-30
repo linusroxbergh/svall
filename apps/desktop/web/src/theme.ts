@@ -12,6 +12,8 @@ export const theme = {
   fitEaseMs: 200,                 // tokens.css --dur-slow
   dragSettleMs: 140,
   hoverDelayMs: 300,
+  // the board's cards already say most of it, so its hover card waits for a longer rest
+  boardHoverDelayMs: 600,
   hoverCardWidth: 274,
   hoverCardMaxH: 320,             // the hover card's tallest form; the flip threshold
   islandHotGraceMs: 400,

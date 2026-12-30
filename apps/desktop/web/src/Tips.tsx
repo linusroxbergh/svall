@@ -8,7 +8,7 @@ const DELAY = 300;
 const WARM = 500;
 const GAP = 6;
 const EDGE = 8;
-const TIPPED = '[data-tip]:not([data-tip=""])';
+export const TIPPED = '[data-tip]:not([data-tip=""])';
 
 // one tip for the window, said by whatever the pointer rests on with a data-tip; a line starting `• ` is a bullet.
 // `bridge`: the page's own, where it has no app

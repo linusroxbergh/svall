@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Banner } from '../Banner.js';
 import { app, deps } from '../boot.js';
 import { Glide } from '../Glide.js';
 import { useApp } from '../hooks.js';
@@ -51,11 +52,12 @@ export function Editor({ id, path, takes, panel }: { id: string; path: string; t
       </div>}
       {!markdown && cue && <div className="editor-mode">{cue}</div>}
       {conflict && (
-        <div className="banner warn" data-testid="conflict-banner">
-          <span>{path} changed on disk.</span>
-          <button className="btn sm" data-testid="conflict-reload" onClick={() => { void reloadFile(deps(), id, path); }}>Reload</button>
-          <button className="btn sm pri" data-testid="conflict-overwrite" onClick={() => { void overwriteFile(deps(), id, path); }}>Overwrite</button>
-        </div>
+        <Banner tone="warn" testid="conflict-banner">
+          <span><b>{path} changed on disk.</b> <span className="banner-sub">Reload discards your edits; Overwrite replaces the version on disk.</span></span>
+          {/* taking what is on disk loses nothing written there, so it is the one primary; Overwrite discards it */}
+          <button className="btn sm pri" data-testid="conflict-reload" onClick={() => { void reloadFile(deps(), id, path); }}>Reload</button>
+          <button className="btn sm" data-testid="conflict-overwrite" onClick={() => { void overwriteFile(deps(), id, path); }}>Overwrite</button>
+        </Banner>
       )}
       {preview && markdown && <Suspense fallback={<div className="ide-empty">Loading preview…</div>}><MarkdownPreview id={id} path={path} text={text} /></Suspense>}
       <div ref={host} className="editor-host" style={preview ? { display: 'none' } : undefined} />
