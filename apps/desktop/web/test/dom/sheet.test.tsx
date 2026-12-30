@@ -13,7 +13,7 @@ test('the sheet is a dialog carrying its title and its children', () => {
 test('the close button closes it', () => {
   const onClose = vi.fn();
   render(<Sheet title="Docs" onClose={onClose}><p>a doc</p></Sheet>);
-  fireEvent.click(screen.getByRole('button', { name: 'close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(onClose).toHaveBeenCalled();
 });
 

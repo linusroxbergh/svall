@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react';
 import { createRobot } from '../actions.js';
 import { useApp } from '../hooks.js';
+import { Check } from '../icons.js';
 import { machineName } from '../placement.js';
 import { islandCwd, startCwds, startOf } from '../selectors.js';
 import { phone } from './boot.js';
@@ -38,12 +39,13 @@ export function NewRobot({ islandId, onClose, onCreated }: { islandId: string; o
   return (
     <Sheet title={`New robot on ${island?.name ?? 'island'}`} onClose={onClose}>
       <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        <input value={name} placeholder="name (optional)" aria-label="Name" enterKeyHint="done" autoCapitalize="off" onChange={(e) => setName(e.target.value)} />
+        <input value={name} placeholder="Name (optional)" aria-label="Name" enterKeyHint="done" autoCapitalize="off" onChange={(e) => setName(e.target.value)} />
         <div className="choices" role="radiogroup" aria-label="Directory">
           {choices.map((c) => (
             <label key={c.path} className="choice">
               <input type="radio" name="cwd" value={c.path} checked={cwd === c.path} onChange={() => setPicked(c.path)} />
               <span>{c.label}</span>
+              {cwd === c.path && <Check size="md" />}
             </label>
           ))}
         </div>

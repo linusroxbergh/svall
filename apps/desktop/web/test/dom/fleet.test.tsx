@@ -53,7 +53,7 @@ test('starred robots lead the list in star order, and stay on their islands too'
   expect(screen.getAllByText('c0')).toHaveLength(2);
 });
 
-test('a robot on a worker out of reach reads unknown, and its last question asks nothing', () => {
+test('a robot on a worker out of reach reads not reachable, and its last question asks nothing', () => {
   const f = fleet();
   const vault = '4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a' as MachineId;
   f.machines = { [vault]: { name: 'linus-vault', reachable: false, since: 0 } };
@@ -62,7 +62,7 @@ test('a robot on a worker out of reach reads unknown, and its last question asks
   const { container } = render(<Fleet onWaiting={() => {}} onOpen={() => {}} />);
   const row = [...container.querySelectorAll('.row')].find((r) => r.querySelector('.row-name > span')?.textContent === 'c0')!;
   expect(row.getAttribute('data-status')).toBe('unknown');
-  expect(row.querySelector('.row-status')?.textContent).toBe('unknown');
+  expect(row.querySelector('.row-status')?.textContent).toBe('not reachable');
   expect(row.querySelector('.pip')).toBeNull();
 });
 
@@ -129,12 +129,14 @@ test('folding an island asks the daemon to remember it', () => {
   expect(call).toHaveBeenCalledWith('island.update', { id: 'i_b', collapsed: true });
 });
 
-test('a row with unread output offers to mark it read', () => {
+test('a row with unread output reads done and offers to mark it read', () => {
   const f = fleet();
   f.robots.c2 = chr('c2', 'i_a', { x: 1, y: 1 }, { unread: true });
   store.getState().setFleet(f);
   render(<Fleet onWaiting={() => {}} onOpen={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Mark c2 read' }));
+  const mark = screen.getByRole('button', { name: 'Mark c2 read' });
+  expect([mark.textContent, mark.getAttribute('data-status')]).toEqual(['done', 'done']);
+  fireEvent.click(mark);
   expect(fire).toHaveBeenCalledWith('robot.seen', { id: 'c2' });
 });
 
@@ -195,7 +197,21 @@ test('a robot made on mission control from the phone starts the home command, by
 test('an empty fleet says so', () => {
   store.getState().setFleet({ ...fleet(), islands: {}, robots: {} });
   render(<Fleet onWaiting={() => {}} onOpen={() => {}} />);
-  expect(screen.getByText('No islands yet. Tap + to make one.')).toBeTruthy();
+  expect(screen.getByText('No islands yet.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'New island' })).toBeTruthy();
+});
+
+test('a page its Mac does not answer says so over the last list, which it dims, and offers no new island', () => {
+  store.getState().setFleet(fleet());
+  store.getState().setStatus('offline');
+  const { container } = render(<Fleet onWaiting={() => {}} onOpen={() => {}} />);
+  expect(screen.getByTestId('phone-offline').textContent).toContain("Can't reach your Mac");
+  expect(container.querySelector('.fleet')!.hasAttribute('data-stale')).toBe(true);
+  expect(screen.getByText('c0')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'New island' })).toBeNull();
+  act(() => store.getState().setStatus('online'));
+  expect(screen.queryByTestId('phone-offline')).toBeNull();
+  expect(container.querySelector('.fleet')!.hasAttribute('data-stale')).toBe(false);
 });
 
 test('a refused login is pointed at fleet.json, where the fleet keeps its logins', () => {

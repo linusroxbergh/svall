@@ -23,7 +23,8 @@ export function IslandSheet({ islandId, onClose, onNewRobot, onOpen }: Props): J
     setBusy(true);
     try { await call(); onClose(); } catch (e) { setError((e as Error).message); setBusy(false); }
   };
-  const rename = () => run(() => phone.api().call('island.update', { id: islandId, name: name.trim() }));
+  const renamed = name.trim() !== '' && name.trim() !== island.name;
+  const rename = () => (renamed ? run(() => phone.api().call('island.update', { id: islandId, name: name.trim() })) : undefined);
   const remove = () => run(() => phone.api().call('island.delete', { id: islandId }));
   const deletable = island.kind !== 'home' && crew === 0;
   // a button starts a home robot on its skill and opens it, as the island's own buttons do on the Mac
@@ -33,7 +34,7 @@ export function IslandSheet({ islandId, onClose, onNewRobot, onOpen }: Props): J
     <Sheet title={island.name} onClose={onClose}>
       <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); void rename(); }}>
         <input value={name} aria-label="Name" enterKeyHint="done" autoCapitalize="off" onChange={(e) => setName(e.target.value)} />
-        <button type="submit" className="pri" disabled={busy || !name.trim() || name.trim() === island.name}>Rename</button>
+        {renamed && <button type="submit" disabled={busy}>Rename</button>}
       </form>
       {island.kind === 'home' && fleet.home.actions.length > 0 && (
         <div className="sheet-form m-shortcuts">
@@ -44,7 +45,7 @@ export function IslandSheet({ islandId, onClose, onNewRobot, onOpen }: Props): J
       )}
       <DocsList tier="island" id={islandId} />
       <div className="sheet-form">
-        <button type="button" onClick={onNewRobot}>New robot in another directory</button>
+        <button type="button" className="pri" onClick={onNewRobot}>New robot in another directory</button>
       </div>
       {island.kind !== 'home' && (
         <div className="sheet-form">
