@@ -17,8 +17,11 @@ export const step = <T,>(items: T[], from: number, by: number, ok: (it: T) => bo
   return from;
 };
 
-function Item({ id, it, active, onEnter, onLeave, onPick, rowRef }: {
-  id: string; it: MenuEntry; active: boolean; onEnter(): void; onLeave(): void; onPick(): void; rowRef?: (el: HTMLDivElement | null) => void;
+// a menu of choices keeps a gutter at the left of every row for the check on the one picked
+export const choices = (items: MenuEntry[]): boolean => items.some((it) => it.checked !== undefined);
+
+function Item({ id, it, active, gutter, onEnter, onLeave, onPick, rowRef }: {
+  id: string; it: MenuEntry; active: boolean; gutter?: boolean; onEnter(): void; onLeave(): void; onPick(): void; rowRef?: (el: HTMLDivElement | null) => void;
 }) {
   // a row that cannot run says why in itself, where the keys and a screen reader reach it too
   const why = !live(it) && it.tip;
@@ -26,10 +29,11 @@ function Item({ id, it, active, onEnter, onLeave, onPick, rowRef }: {
     <div ref={rowRef} id={id} role="menuitem" className={`ctx-item menu-item${it.danger ? ' dan' : ''}`} aria-disabled={!live(it) || undefined} aria-haspopup={it.items ? 'menu' : undefined}
       data-active={active} data-testid={`menu-${it.key ?? it.title.toLowerCase()}`} data-tip={why ? undefined : it.tip}
       onPointerEnter={onEnter} onPointerLeave={onLeave} onClick={onPick}>
+      {gutter && <span className="ctx-gutter">{it.checked && <span className="ctx-check" data-testid="menu-checked"><Check /></span>}</span>}
       <span className="ctx-text">{it.title}{why && <small className="ctx-why">{why}</small>}</span>
       {it.items && <span className="ctx-mark"><Caret dir="right" /></span>}
       {it.note && <small className="ctx-mark ctx-note">{it.note}</small>}
-      {it.checked && <span className="ctx-mark ctx-check" data-testid="menu-checked"><Check /></span>}
+      {!gutter && it.checked && <span className="ctx-mark ctx-check" data-testid="menu-checked"><Check /></span>}
     </div>
   );
 }
@@ -56,10 +60,11 @@ function SubMenu({ base, items, anchor, active, setActive, pick }: {
   }, [anchor]);
   useEffect(() => (box.current ? holdCutout(app.bridge, box.current) : undefined), []);
   useEffect(() => { rows.current[active]?.scrollIntoView?.({ block: 'nearest' }); }, [active]);
+  const gutter = choices(items);
   return (
     <div ref={box} className="ctx-menu menu popover" role="menu" data-testid="context-submenu">
       {items.map((it, i) => (
-        <Item key={i} id={`${base}-s${i}`} rowRef={(el) => { rows.current[i] = el; }} it={it} active={i === active} onEnter={() => setActive(live(it) ? i : -1)} onLeave={() => setActive(-1)} onPick={() => pick(it)} />
+        <Item key={i} id={`${base}-s${i}`} rowRef={(el) => { rows.current[i] = el; }} it={it} active={i === active} gutter={gutter} onEnter={() => setActive(live(it) ? i : -1)} onLeave={() => setActive(-1)} onPick={() => pick(it)} />
       ))}
     </div>
   );
@@ -159,6 +164,7 @@ export function ContextMenu() {
 
   if (!menu) return null;
   const anchor = rows.current[sub];
+  const gutter = choices(items);
   return (
     <div ref={box} className="ctx-menu menu popover" role="menu" data-testid="context-menu" tabIndex={-1}
       aria-activedescendant={subActive >= 0 ? `${base}-s${subActive}` : active >= 0 ? `${base}-${active}` : undefined}
@@ -166,7 +172,7 @@ export function ContextMenu() {
       {items.map((it, i) => (
         <Fragment key={i}>
           {it.sep && i > 0 && <div className="menu-sep" role="separator" />}
-          <Item id={`${base}-${i}`} it={it} active={i === active} rowRef={(el) => { rows.current[i] = el; }}
+          <Item id={`${base}-${i}`} it={it} active={i === active} gutter={gutter} rowRef={(el) => { rows.current[i] = el; }}
             onEnter={() => { setActive(live(it) ? i : -1); if (it.items && live(it)) open(i, false); else setSub(-1); }}
             onLeave={() => setActive(-1)} onPick={() => press(i)} />
         </Fragment>

@@ -1,14 +1,19 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { app, deps } from './boot.js';
 import { useModal } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
-import { dialogKeys, useApp } from './hooks.js';
+import { dialogKeys, useApp, useMore } from './hooks.js';
+import { Search } from './icons.js';
 import { dispatchKey, openFleetPicker, type KeyDeps } from './keyboard.js';
 import { ACTIONS, actionIds, keyLabel, type Bindings } from './keys.js';
 import { fleetActions, islandActions, newIslandEntry, robotActions } from './menus.js';
+import { islandsSorted, robotsOf, statusOf, type DisplayStatus } from './selectors.js';
 import type { MenuEntry } from './store/ui.js';
 
 type Command = { label: string; key?: string; run: () => void };
+// a robot or an island the typed words name, to go to
+type Place = Command & { section: 'Robots' | 'Islands'; status?: DisplayStatus; note?: string };
+type Row = Command & { section: string; status?: DisplayStatus; note?: string };
 
 // the browser comes up with the socket, and only the first-link command needs it
 const keyDeps = (): KeyDeps => { const d = deps(); try { return { ...d, browser: app.browser() }; } catch { return d; } };
@@ -44,9 +49,30 @@ const commandsOf = (b: Bindings): Command[] => [
 ];
 
 // each word typed has to be in the label, in any order
-const matching = (list: Command[], query: string): Command[] => {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return list.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
+const wordsOf = (query: string): string[] => query.toLowerCase().split(/\s+/).filter(Boolean);
+const matching = <T extends Command>(list: T[], words: string[]): T[] => list.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
+
+// the robots and islands, by name, that a typed query can go to; a few of each, so the commands stay in view
+const PLACES = 5;
+const placesOf = (): Place[] => {
+  const { fleet, via } = app.store.getState();
+  const robots = Object.values(fleet.robots).sort((a, b) => a.name.localeCompare(b.name)).map((c): Place => ({
+    section: 'Robots', label: c.name, status: statusOf(c, fleet, via), note: fleet.islands[c.islandId]?.name, run: () => app.store.getState().select(c.id),
+  }));
+  const islands = islandsSorted(fleet).map((i): Place => ({
+    section: 'Islands', label: i.name, note: String(robotsOf(fleet, i.id).length), run: () => app.store.getState().selectIsland(i.id),
+  }));
+  return [...robots, ...islands];
+};
+
+const rowsOf = (b: Bindings, query: string): Row[] => {
+  const words = wordsOf(query);
+  const places = words.length ? matching(placesOf(), words) : [];
+  return [
+    ...places.filter((p) => p.section === 'Robots').slice(0, PLACES),
+    ...places.filter((p) => p.section === 'Islands').slice(0, PLACES),
+    ...matching(commandsOf(b), words).map((c) => ({ ...c, section: 'Commands' })),
+  ];
 };
 
 export function CommandPalette() {
@@ -62,8 +88,11 @@ function Palette() {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   useModal(panel);
-  const list = matching(commandsOf(bindings), query);
+  const list = rowsOf(bindings, query);
   const rows = useRef<HTMLDivElement>(null);
+  const [more, readMore] = useMore(rows, 'y');
+  // a section is named only beside another
+  const sections = new Set(list.map((r) => r.section)).size > 1;
   useEffect(() => { rows.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }); }, [active]);
 
   const close = () => app.store.getState().setPalette(false);
@@ -74,7 +103,8 @@ function Palette() {
   return (
     <div className="modal-back palette-back" data-testid="palette" onPointerDown={close}>
       <div ref={panel} className="modal dialog palette" role="dialog" aria-modal="true" aria-label="Command palette" onPointerDown={(e) => e.stopPropagation()} onKeyDown={dialogKeys(close)}>
-        <input className="fld" placeholder="Type a command" aria-label="Command" autoFocus value={query} data-testid="palette-query" {...AS_TYPED}
+        <label className="palette-q"><Search />
+        <input placeholder="Type a command, a robot or an island" aria-label="Command" autoFocus value={query} data-testid="palette-query" {...AS_TYPED}
           role="combobox" aria-expanded="true" aria-controls={`${id}-rows`} aria-activedescendant={list[active] ? `${id}-${active}` : undefined}
           onChange={(e) => { setQuery(e.target.value); setActive(0); }}
           onKeyDown={(e) => {
@@ -84,17 +114,23 @@ function Palette() {
             e.preventDefault();
             e.stopPropagation();
             act();
-          }} />
-        <div className="palette-rows" ref={rows} role="listbox" aria-label="Commands" id={`${id}-rows`} tabIndex={-1}>
+          }} /></label>
+        <div className="palette-rows" ref={rows} role="listbox" aria-label="Commands" id={`${id}-rows`} tabIndex={-1} data-more={more} onScroll={readMore}>
           {list.map((c, i) => (
-            <button key={c.label} id={`${id}-${i}`} className="palette-row menu-item wide" role="option" aria-selected={i === active} data-active={i === active} data-testid="palette-row"
-              tabIndex={-1} onMouseMove={() => setActive(i)} onClick={() => run(c)}>
-              <span className="palette-label">{c.label}</span>
-              {c.key && <kbd className="palette-key">{c.key}</kbd>}
-            </button>
+            <Fragment key={`${c.section}-${i}`}>
+              {sections && c.section !== list[i - 1]?.section && <div className="palette-sec" role="presentation">{c.section}</div>}
+              <button id={`${id}-${i}`} className="palette-row menu-item wide" role="option" aria-selected={i === active} data-active={i === active}
+                data-testid={c.section === 'Commands' ? 'palette-row' : 'palette-place'} tabIndex={-1} onMouseMove={() => setActive(i)} onClick={() => run(c)}>
+                {c.section === 'Robots' && <i className="sdot" data-status={c.status} />}
+                <span className="palette-label">{c.label}</span>
+                {c.note && <small className="palette-note">{c.note}</small>}
+                {c.key && <kbd className="palette-key">{c.key}</kbd>}
+              </button>
+            </Fragment>
           ))}
-          {list.length === 0 && <div className="modal-note" data-testid="palette-none">No command matches.</div>}
+          {list.length === 0 && <div className="modal-note" data-testid="palette-none">No command, robot or island matches.</div>}
         </div>
+        <div className="palette-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> run</span><span><kbd>esc</kbd> close</span></div>
       </div>
     </div>
   );

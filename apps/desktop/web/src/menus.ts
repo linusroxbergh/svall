@@ -1,5 +1,5 @@
 import { archiveProblem, columnOf, type MachineId, type Robot } from '@svall/protocol';
-import { deleteEmptyColumn, newIsland, placeNow, placeRobot, releaseRobot, saveRobot, setPlacing, setStar, toggleIsland } from './actions.js';
+import { deleteEmptyColumn, newIsland, placeNow, placeRobot, releaseRobot, reviveRobot, saveRobot, setPlacing, setStar, sleepRobot, toggleIsland } from './actions.js';
 import { app, deps } from './boot.js';
 import { openFolder } from './bridge.js';
 import { cdLine, hasRoute } from './host.js';
@@ -8,7 +8,7 @@ import { revealPath } from './ide/files.js';
 import { openFleetPicker } from './keyboard.js';
 import { answers, awayLine, frozenLine, homeName, machineOf, readsOn, robotMachine } from './placement.js';
 import { sourceOfRoot } from './resources/model.js';
-import { islandsSorted, robotsOf, scribePlaces } from './selectors.js';
+import { islandsSorted, robotsOf, scribePlaces, slotStatus } from './selectors.js';
 import type { AppState } from './store/index.js';
 import type { MenuEntry } from './store/ui.js';
 
@@ -109,6 +109,12 @@ function folderEntry(id: string): MenuEntry | undefined {
   return { title: `Shell on ${placed}`, key: 'folder', tip: away ?? `A shell on ${placed} in ${c.cwd}`, run: away ? undefined : () => terminalOn(placed, cdLine(c.cwd)) };
 }
 
+// a robot mid-turn in either terminal, working or waiting on the user, would lose that turn, so its sleep asks first
+export function askSleep(c: Robot): void {
+  if (([1, 2] as const).some((t) => ['working', 'blocked'].includes(slotStatus(c, t)))) app.store.getState().setSleepingRobot(c.id);
+  else void sleepRobot(deps(), c.id);
+}
+
 /**
  * What can be done to a robot, in one order wherever it is offered: its card's ⋯, a right-click on it in the sidebar, map or
  * board, and the palette. `card` leaves out what the card's own row already shows.
@@ -134,6 +140,8 @@ export function robotActions(id: string, o: { rename?: () => void; card?: boolea
     })) }),
     c.columnSource === 'manual' && guarded(id, { title: 'Let the scribe place it', key: 'place', run: () => releaseRobot(deps(), id) }),
     handover,
+    c.tmux ? !!c.agent?.sessionId && guarded(id, { title: 'Sleep', key: 'sleep', tip: 'Ends its terminal to free memory; opening it resumes the session', run: () => askSleep(c) })
+      : guarded(id, { title: 'Wake', key: 'wake', tip: away, run: away ? undefined : () => void reviveRobot(deps(), id) }),
     folder && { ...folder, sep: true },
     !o.card && { title: 'Resources…', key: 'resources', ...(!folder && { sep: true }), run: () => openResources(c.repo?.mainRoot ?? c.cwd, c.machine) },
     guarded(id, { title: 'Rename', key: 'rename', sep: true, run: o.rename ?? renameInCard(() => app.store.getState().select(id), 'side-name') }),
@@ -209,11 +217,13 @@ export const placingMenu = (x: number, y: number): void => {
   const f = app.store.getState().fleet;
   const on = scribePlaces(f);
   const scribe = !f.scribeOff && !f.scribeAsk;
-  const off = scribe ? {} : { tip: 'Turn the scribe on in Settings → The fleet' };
+  const settings = () => app.store.getState().toggleSettings(true, 'fleet');
   app.store.getState().openMenu({ x, y, items: [
-    { title: 'Place now', ...(scribe ? { run: () => void placeNow(deps()) } : off) },
-    { title: 'Off', note: 'by hand only', checked: !on, sep: true, run: () => setPlacing(deps(), false) },
-    { title: 'Scribe', checked: on, ...(scribe ? { run: () => setPlacing(deps(), true) } : off) },
-    { title: 'Scribe settings…', sep: true, run: () => app.store.getState().toggleSettings(true, 'fleet') },
+    { title: 'Place now', ...(scribe ? { run: () => void placeNow(deps()) } : { tip: 'Turn the scribe on in Settings → The fleet' }) },
+    { title: 'Off', note: 'you place robots', checked: !on, sep: true, run: () => setPlacing(deps(), false) },
+    // with the scribe off, its row says so and leads to where it turns on
+    scribe ? { title: 'Scribe', note: 'places them for you', checked: on, run: () => setPlacing(deps(), true) }
+      : { title: 'Scribe', note: 'off: turn on in Settings…', checked: false, run: settings },
+    { title: 'Scribe settings…', sep: true, run: settings },
   ] });
 };

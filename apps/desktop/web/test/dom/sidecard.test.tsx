@@ -946,7 +946,7 @@ test('the robot card ends in one row, Open terminal, Resources and ⋯, whose me
   row('delete');
   const menu = screen.getByTestId('context-menu');
   expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(
-    ['Move to island', 'Move to column', 'Hand over to a fresh conversation', 'Show in Finder', 'Rename', 'Star', 'Archive…', 'Delete…']);
+    ['Move to island', 'Move to column', 'Hand over to a fresh conversation', 'Sleep', 'Show in Finder', 'Rename', 'Star', 'Archive…', 'Delete…']);
   // a rule above the folder, above Rename, above Archive and above Delete
   expect([...menu.querySelectorAll('[role="separator"]')].map((el) => el.nextElementSibling?.getAttribute('data-testid')))
     .toEqual(['menu-folder', 'menu-rename', 'menu-archive', 'menu-delete']);
@@ -1030,4 +1030,19 @@ test('Archive from the card\'s ⋯ asks in its dialog and archives, and waits wi
   pick('archive');
   fireEvent.click(screen.getByTestId('confirm-archive-archive'));
   expect(calls()).toContainEqual(['robot.archive', { id: 'c0' }]);
+});
+
+test('the robot menu puts a robot with a session to sleep, asking first while it works, and wakes one that sleeps', () => {
+  const f = store.getState().fleet;
+  const agent = { kind: 'claude' as const, sessionId: 's', status: 'working' as const, lastActivityAt: 0 };
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent } } }));
+  render(<Side />);
+  row('delete');
+  pick('sleep');
+  expect(store.getState().sleepingRobot).toBe('c0');
+  const { tmux: _, ...asleep } = store.getState().fleet.robots.c0!;
+  act(() => store.getState().setFleet({ ...store.getState().fleet, robots: { ...store.getState().fleet.robots, c0: asleep } }));
+  row('delete');
+  pick('wake');
+  expect(call).toHaveBeenCalledWith('robot.revive', { id: 'c0' });
 });

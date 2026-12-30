@@ -706,15 +706,16 @@ test('the Auto-place chip says who places robots and switches it, and places the
   await expect(chip).toHaveAttribute('data-on', 'false');
   await chip.click();
   const menu = page.getByTestId('context-menu');
-  // with the scribe off, Place now and Scribe say how to turn it on
+  // with the scribe off, Place now says how to turn it on and Scribe leads there
   const on = 'Turn the scribe on in Settings → The fleet';
-  await expect(menu.getByRole('menuitem')).toHaveText([`Place now${on}`, 'Offby hand only', `Scribe${on}`, 'Scribe settings…']);
+  const offScribe = ['Place now' + on, 'Offyou place robots', 'Scribeoff: turn on in Settings…', 'Scribe settings…'];
+  await expect(menu.getByRole('menuitem')).toHaveText(offScribe);
   await expect(menu.getByTestId('menu-off').getByTestId('menu-checked')).toBeVisible();
   await expect(menu.getByRole('separator')).toHaveCount(2);
   await expect(menu.getByTestId('menu-place now')).toHaveAttribute('aria-disabled', 'true');
-  await expect(menu.getByTestId('menu-scribe')).toHaveAttribute('aria-disabled', 'true');
-  await page.keyboard.press('Escape');
-  await expect(menu).toHaveCount(0);
+  await menu.getByTestId('menu-scribe').click();
+  await expect(page.getByTestId('settings-tab-fleet')).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('settings-close').click();
 
   await svall.api.call('scribe.set', { enabled: true });
   await chip.click();
@@ -728,14 +729,14 @@ test('the Auto-place chip says who places robots and switches it, and places the
   await svall.api.call('scribe.set', { enabled: false });
   await expect(chip).toHaveText('Auto-place: off');
   await chip.click();
-  await expect(menu.getByRole('menuitem')).toHaveText([`Place now${on}`, 'Offby hand only', `Scribe${on}`, 'Scribe settings…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(offScribe);
   await expect(menu.getByTestId('menu-off').getByTestId('menu-checked')).toBeVisible();
   await page.keyboard.press('Escape');
   await svall.api.call('scribe.set', { enabled: true });
   await expect(chip).toHaveText('Auto-place: scribe');
 
   await chip.click();
-  await expect(menu.getByRole('menuitem')).toHaveText(['Place now', 'Offby hand only', 'Scribe', 'Scribe settings…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Place now', 'Offyou place robots', 'Scribeplaces them for you', 'Scribe settings…']);
   await expect(menu.getByTestId('menu-scribe').getByTestId('menu-checked')).toBeVisible();
   await menu.getByTestId('menu-off').click();
   await expect.poll(async () => (await svall.api.call('state.get', {})).placingOff).toBe(true);

@@ -1,8 +1,9 @@
 import type { Robot, ContextItem, Home as HomeConfig, HomeAction, Island } from '@svall/protocol';
 import { useMemo, useState } from 'react';
+import { app } from '../boot.js';
 import type { DropTarget } from '../drop.js';
 import { stop } from '../hooks.js';
-import { Caret, Plus } from '../icons.js';
+import { Caret, More, Plus } from '../icons.js';
 import { islandMenu } from '../menus.js';
 import type { DisplayStatus } from '../selectors.js';
 import { theme } from '../theme.js';
@@ -11,6 +12,9 @@ import { LandTexture } from './LandTexture.js';
 import { Seabed, Waterline } from './Relief.js';
 import { Token } from './Token.js';
 import type { Drag, PointerHandlers } from './types.js';
+
+// a map narrower than this folds mission control's prompts and creates into one menu beside its name
+const COMPACT_W = 480;
 
 const PAD_CELLS = theme.pad / theme.cell;
 
@@ -29,7 +33,7 @@ const actionTip = (a: HomeAction): string => (SKILLS[a.prompt]
 // the land shrinks by `scale` towards the bottom centre, its cards stand at `cards`, and the row stays full size above them
 export function Home({
   island, crew, config, collapsed, selected, selectedId, drag, status, failed, links, shift, rowShift, mapW, scale, cards = scale, extra,
-  onToggle, onAction, onArrange, onNewIsland, onNew, label, tokenPointer, onHoverStart, onHoverEnd, onOpen, onLink, onMenu, dropHover,
+  onToggle, onAction, onNewIsland, onNew, label, tokenPointer, onHoverStart, onHoverEnd, onOpen, onLink, onMenu, dropHover,
 }: {
   island: Island;
   crew: Robot[];
@@ -51,7 +55,6 @@ export function Home({
   extra?: React.ReactNode;
   onToggle(): void;
   onAction(a: HomeAction): Promise<void>;
-  onArrange(): void;
   onNewIsland(): void;
   onNew(): void;
   label: PointerHandlers;
@@ -66,6 +69,15 @@ export function Home({
   // an action holds the daemon for up to the run timeout; the row stays disabled so one press is one crew member
   const [busy, setBusy] = useState<string>();
   const press = (a: HomeAction) => { setBusy(a.label); void onAction(a).finally(() => setBusy(undefined)); };
+  const compact = mapW > 0 && mapW < COMPACT_W;
+  const menu = (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    app.store.getState().openMenu({ x: r.left, y: r.bottom + 4, up: r.top, items: [
+      { title: 'New robot', key: 'new', run: onNew },
+      { title: 'New island', key: 'new island', run: onNewIsland },
+      ...config.actions.map((a, i) => ({ title: a.label, key: `action-${a.label}`, sep: i === 0, tip: actionTip(a), ...(busy === undefined && { run: () => press(a) }) })),
+    ] });
+  };
   const { cell, pad } = theme;
   const fw = island.size.w * cell, fh = island.size.h * cell;
   const bw = fw + pad * 2, bh = fh + pad * 2;
@@ -122,17 +134,17 @@ export function Home({
           <b>{island.name}</b>
           <span className="ct">{count}</span>
         </div>
-        <button className="hact dim" data-testid="home-arrange" data-tip="Fit islands to their crews and pack them together"
-          onPointerDown={stop} onClick={onArrange}>arrange</button>
-        {config.actions.map((a, i) => (
+        {compact && <button className="hact dim home-more" data-testid="home-more" aria-label="Mission control actions" aria-haspopup="menu"
+          onPointerDown={stop} onClick={menu}><More size="sm" /></button>}
+        {!compact && config.actions.map((a, i) => (
           <button key={`${a.label}-${i}`} className="hact dim" data-testid={`home-action-${a.label}`} disabled={busy !== undefined}
             data-tip={actionTip(a)} onPointerDown={stop} onClick={() => press(a)}>{a.label}</button>
         ))}
-        <div className="home-create">
+        {!compact && <div className="home-create">
           <button className="hact dim" data-testid="home-new-island" data-tip="Adds an empty island to the map" onPointerDown={stop} onClick={onNewIsland}><Plus size="xs" />New island</button>
           <button className="hact" data-testid="home-new" data-tip={"Starts a mission control robot for you to talk to\nIt looks after the fleet, not your code"}
             onPointerDown={stop} onClick={onNew}><Plus size="xs" />New robot</button>
-        </div>
+        </div>}
         {extra}
       </div>
     </div>
