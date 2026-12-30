@@ -86,7 +86,7 @@ test('a command on a machine this Mac has no route to, and no fix that quotes it
   expect(screen.queryByTestId('said-copy')).toBeNull();
 });
 
-test('a command that runs on this Mac stands whole in mono with Copy beside it, which copies it and says so for a moment; a tool\'s words stay behind details', () => {
+test('a command that runs on this Mac stands whole in mono with Copy beside it, which copies it and says so for a moment; a tool\'s words stay behind details', async () => {
   vi.useFakeTimers();
   bridge.present = true;
   try {
@@ -99,7 +99,7 @@ test('a command that runs on this Mac stands whole in mono with Copy beside it, 
     expect(terminal()).toBeNull();
     const copy = screen.getByTestId('said-copy');
     sent.length = 0;
-    fireEvent.click(copy);
+    await act(async () => { fireEvent.click(copy); });
     expect(sent).toContainEqual({ type: 'copy', text: 'sudo tailscale set --operator=$USER' });
     expect(copy.textContent).toBe('Copied');
     act(() => { vi.advanceTimersByTime(1500); });
@@ -109,4 +109,10 @@ test('a command that runs on this Mac stands whole in mono with Copy beside it, 
     expect(container.querySelector('.said > div > code.said-run')!.textContent).toBe('svall restart');
     expect(container.querySelector('details')).toBeNull();
   } finally { vi.useRealTimers(); bridge.present = false; }
+});
+
+test('a copy the clipboard refuses never says Copied', async () => {
+  render(<Said line="x" run="svall restart" copy={() => Promise.reject(new Error('Write permission denied.'))} />);
+  await act(async () => { fireEvent.click(screen.getByTestId('said-copy')); });
+  expect(screen.getByTestId('said-copy').textContent).toBe('Copy');
 });

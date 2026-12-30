@@ -146,6 +146,16 @@ describe('dispatchKey', () => {
     await dispatchKey({ type: 'selectIsland' }, c);
     expect(c.store.getState()).toMatchObject({ selectedIslandId: 'i_b', selectedId: undefined, sideCardOpen: true });
   });
+  it('Select island keeps an island already picked over the robot focused before it, and opens a collapsed card', async () => {
+    const c = ctx();
+    c.store.getState().focus('c2');
+    c.store.getState().closeCard();
+    c.store.getState().toggleSideCard(false);
+    c.store.getState().selectIsland('i_e');
+    expect(c.store.getState().sideCardOpen).toBe(false);
+    await dispatchKey({ type: 'selectIsland' }, c);
+    expect(c.store.getState()).toMatchObject({ selectedIslandId: 'i_e', selectedId: undefined, sideCardOpen: true, sideCardCollapsed: false });
+  });
   it('on the board the navigation chords move the selection as on the map, and stay on the board', async () => {
     const c = ctx();
     c.store.getState().setView('board');

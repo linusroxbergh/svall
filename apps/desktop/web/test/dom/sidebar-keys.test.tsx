@@ -57,8 +57,10 @@ test('a focused width grip takes the arrows, a long step with Shift, and the car
   const { sidebar, card } = store.getState().sideWidths;
   const grip = screen.getByTestId('side-drag-sidebar');
   expect(grip.tabIndex).toBe(0);
+  expect([grip.getAttribute('aria-valuenow'), grip.getAttribute('aria-valuemin'), grip.getAttribute('aria-valuemax')]).toEqual([String(sidebar), '180', '480']);
   fireEvent.keyDown(grip, { key: 'ArrowRight' });
   expect(store.getState().sideWidths.sidebar).toBe(sidebar + 16);
+  expect(grip.getAttribute('aria-valuenow')).toBe(String(sidebar + 16));
   fireEvent.keyDown(grip, { key: 'ArrowLeft', shiftKey: true });
   expect(store.getState().sideWidths.sidebar).toBe(sidebar + 16 - 64);
   fireEvent.keyDown(screen.getByTestId('side-drag-card'), { key: 'ArrowLeft' });
@@ -70,4 +72,14 @@ test('a pick by a chord while a row holds the focus takes the focus to the row p
   rowOf('c2').focus();
   act(() => store.getState().select('c0'));
   expect(document.activeElement).toBe(rowOf('c0'));
+});
+
+test('a section\'s grip says the height it is drawn at and how far it can go', async () => {
+  const { Section } = await import('../../src/Section.js');
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('sec') ? 120 : 20; });
+  render(<div><Section name="robot.note" title="Note"><p>hi</p></Section></div>);
+  const grip = screen.getByTestId('sec-grip-robot.note');
+  expect(grip.getAttribute('aria-valuenow')).toBe('120');
+  expect(Number(grip.getAttribute('aria-valuemax'))).toBeGreaterThanOrEqual(120);
+  vi.restoreAllMocks();
 });

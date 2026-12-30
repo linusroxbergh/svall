@@ -7,7 +7,7 @@ import { basename } from '../paths.js';
 import { readsOn } from '../placement.js';
 import { closeFile, revealPath } from './files.js';
 
-export function FileTabs({ id }: { id: string }) {
+export function FileTabs({ id, strip }: { id: string; strip: string }) {
   const ide = useApp((s) => s.ide[id]);
   const away = useApp((s) => readsOn(s.fleet, id, s.via));
   const [closing, setClosing] = useState<string>();
@@ -17,10 +17,10 @@ export function FileTabs({ id }: { id: string }) {
     <div className="ftabs" data-testid="file-tabs">
       <DocTabs label="Files">
         {ide.open.map((path) => (
-          <DocTab key={path} name={basename(path)} active={path === ide.active} dirty={ide.dirty.includes(path)} tip={path} testid={`file-tab-${path}`}
-            onPick={() => app.store.getState().activateFile(id, path)}>
+          <DocTab key={path} base={strip} tabKey={path} name={basename(path)} active={path === ide.active} dirty={ide.dirty.includes(path)} tip={path} testid={`file-tab-${path}`}
+            onPick={() => app.store.getState().activateFile(id, path)} onClose={() => (ide.dirty.includes(path) ? setClosing(path) : close(path))}>
             {ide.dirty.includes(path) && <span className="dtab-dot" role="img" aria-label="Unsaved" />}
-            <button className="ib bar" data-testid={`file-close-${path}`} aria-label={`Close ${basename(path)}`}
+            <button className="ib bar" data-testid={`file-close-${path}`} aria-label={`Close ${basename(path)}`} tabIndex={-1}
               onClick={(e) => { e.stopPropagation(); if (ide.dirty.includes(path)) setClosing(path); else close(path); }}><Close size="xs" /></button>
           </DocTab>
         ))}

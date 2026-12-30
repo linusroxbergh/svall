@@ -183,12 +183,13 @@ export async function dispatchKey(action: KeyAction, ctx: KeyDeps): Promise<void
       return;
     }
     case 'nextIsland': go(firstOfNextIsland(f, current)?.id); return;
-    // the island of the robot picked, else the first, with its card: its folder, instructions and context
+    // the island picked, else the picked robot's, else the first, with its card open: its folder, instructions and context
     case 'selectIsland': {
-      const id = (current && f.robots[current]?.islandId) ?? s.selectedIslandId ?? islandsSorted(f)[0]?.id;
+      const id = s.selectedIslandId ?? (current && f.robots[current]?.islandId) ?? islandsSorted(f)[0]?.id;
       if (!id) return;
       commitFocused();
       store.getState().selectIsland(id);
+      store.getState().toggleSideCard(true);
       return;
     }
     case 'toggleBrowser': {

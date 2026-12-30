@@ -1,9 +1,9 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { openSecondTerminal } from './actions.js';
 import { AsksPane } from './AsksPane.js';
 import { app, deps } from './boot.js';
 import { BrowserArea } from './BrowserArea.js';
-import { walkTabs } from './DocTabs.js';
+import { panelId, panelOf, tabId, walkTabs } from './DocTabs.js';
 import { useApp } from './hooks.js';
 import { Split, Unsplit } from './icons.js';
 import { Changes } from './ide/Changes.js';
@@ -32,6 +32,7 @@ type Props = { id: string; opacity?: number; lead?: React.ReactNode; trail?: Rea
 export function RobotPanes({ id, opacity, lead, trail }: Props) {
   const c = useApp((s) => s.fleet.robots[id]);
   const panes = useApp((s) => panesOf(s, id));
+  const strip = useId();
   const ratio = useApp((s) => s.ide[id]?.ratio ?? 0.5);
   const bindings = useApp((s) => s.settings.bindings);
   const machines = useApp((s) => s.fleet.machines);
@@ -72,10 +73,11 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
     <div className="pane" data-testid={`pane-${side}`} style={side === 'left' && two ? { flex: `0 0 ${ratio * 100}%` } : undefined}>
       <div className="phead" onPointerDown={(e) => e.stopPropagation()}>
         {side === 'left' && lead}
-        <span className="seg" role="tablist" aria-label="Panes" onKeyDown={walkTabs}>
+        <span className="seg" role="tablist" aria-label={two ? `${side === 'left' ? 'Left' : 'Right'} pane` : 'Pane'} onKeyDown={walkTabs}>
           <Glide at={kindOf(surface)} />
           {KINDS.map(({ kind, label, action }) => (
-            <button key={kind} role="tab" aria-selected={kindOf(surface) === kind} tabIndex={kindOf(surface) === kind ? 0 : -1} data-testid={`pane-${side}-${kind}`} data-active={kindOf(surface) === kind}
+            <button key={kind} role="tab" id={tabId(`${strip}-${side}`, kind)} aria-selected={kindOf(surface) === kind} aria-controls={kindOf(surface) === kind ? panelId(`${strip}-${side}`) : undefined}
+              tabIndex={kindOf(surface) === kind ? 0 : -1} data-testid={`pane-${side}-${kind}`} data-active={kindOf(surface) === kind}
               data-tip={side === 'left' ? keyTip(label, action, bindings) : label} onClick={() => set(pick(panes, side, kind))}>
               {kind === 'terminal' && c.second && isTerminal(surface) && <i className="sdot" data-status={slotStatus(c, surface === 'terminal2' ? 2 : 1)} />}
               {kind === 'terminal' && surface === 'terminal2' ? 'Terminal 2' : label}
@@ -95,7 +97,7 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
           <TerminalThere name={on} dir={c.cwd} className="pon-there" testid={`pane-${side}-terminal-there`} away={away} />
         </div>
       )}
-      <div className="pbody">{body(surface, side)}</div>
+      <div className="pbody" {...panelOf(`${strip}-${side}`, kindOf(surface))}>{body(surface, side)}</div>
     </div>
   );
 

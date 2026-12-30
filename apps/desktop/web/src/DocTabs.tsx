@@ -19,18 +19,30 @@ export function walkTabs(e: KeyboardEvent<HTMLElement>): void {
   next.click();
 }
 
-/** A strip of document tabs, which Tab enters at the open one. */
-export function DocTabs({ label, testid, children }: { label: string; testid?: string; children: ReactNode }) {
-  return <div className="dtabs" role="tablist" aria-label={label} data-testid={testid} onKeyDown={walkTabs}>{children}</div>;
+/** The ids that tie a strip's tabs to the panel the open one shows, from an id of the strip's own. */
+export const tabId = (base: string, key: string): string => `${base}-tab-${encodeURIComponent(key)}`;
+export const panelId = (base: string): string => `${base}-panel`;
+export const panelOf = (base: string, open?: string) =>
+  (open === undefined ? {} : { role: 'tabpanel', id: panelId(base), 'aria-labelledby': tabId(base, open) });
+
+/** A strip of document tabs, which Tab enters at the open one; `end` holds its own buttons, outside the tabs. */
+export function DocTabs({ label, testid, end, children }: { label: string; testid?: string; end?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="dtabs" data-testid={testid}>
+      <div className="dtabs-list" role="tablist" aria-label={label} onKeyDown={walkTabs}>{children}</div>
+      {end}
+    </div>
+  );
 }
 
-/** A tab: its name a button that opens it, then what stands beside the name, as its close. */
-export function DocTab({ name, active, tip, onPick, testid, dirty, children }: {
-  name: string; active: boolean; tip?: string; onPick(): void; testid: string; dirty?: boolean; children?: ReactNode;
+/** A tab: its name a button that opens it, then what stands beside the name; its close is a press, or Delete on the tab. */
+export function DocTab({ base, tabKey, name, active, tip, onPick, onClose, testid, dirty, children }: {
+  base: string; tabKey: string; name: string; active: boolean; tip?: string; onPick(): void; onClose(): void; testid: string; dirty?: boolean; children?: ReactNode;
 }) {
   return (
     <span className="dtab" data-testid={testid} data-active={active} data-dirty={dirty} data-tip={tip} onClick={onPick}>
-      <button type="button" className="dtab-name" role="tab" aria-selected={active} tabIndex={active ? 0 : -1}>{name}</button>
+      <button type="button" className="dtab-name" role="tab" id={tabId(base, tabKey)} aria-selected={active} aria-controls={active ? panelId(base) : undefined}
+        tabIndex={active ? 0 : -1} onKeyDown={(e) => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onClose(); } }}>{name}</button>
       {children}
     </span>
   );

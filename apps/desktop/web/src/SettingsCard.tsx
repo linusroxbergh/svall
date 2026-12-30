@@ -24,7 +24,7 @@ import { openFleetConfig } from './resources/docs.js';
 import { Said } from './Said.js';
 import { directoryName, NO_AGENTS } from './selectors.js';
 import { canFill, OPACITY, SETTINGS_SIZE, zoomBy, type KeepAwake, type NotifySettings, type Settings } from './settings.js';
-import { useWidthGrip } from './widthGrip.js';
+import { useGripValue, useWidthGrip } from './widthGrip.js';
 
 const set = (patch: Partial<Settings>) => app.store.getState().setSettings(patch);
 // why a control the shell answers is off in a page with no shell
@@ -698,6 +698,11 @@ export function SettingsCard() {
   const save = () => { if (drag && box.current) set({ settingsSize: { w: box.current.offsetWidth, h: box.current.offsetHeight } }); setDrag(undefined); };
   const wide = useWidthGrip(() => box.current!.offsetWidth, (from, dx) => setDrag((d) => ({ ...(d ?? saved), w: from + 2 * dx })), save);
   const tall = useWidthGrip(() => box.current!.offsetHeight, (from, dy) => setDrag((d) => ({ ...(d ?? saved), h: from + 2 * dy })), save, 'y');
+  // one handle sizes both ways: its value is the width, and its words say both
+  const value = useGripValue(() => {
+    const el = box.current!, css = getComputedStyle(el), px = (v: string, none: number) => (v === 'none' || v === 'auto' ? none : parseFloat(v));
+    return { now: el.offsetWidth, min: px(css.minWidth, 0), max: px(css.maxWidth, window.innerWidth), text: `${el.offsetWidth} by ${el.offsetHeight} pixels` };
+  });
   const grip = Object.fromEntries(Object.keys(wide).map((k) => [k, (e: React.PointerEvent<HTMLElement> & React.KeyboardEvent<HTMLElement>) => {
     const on = k as keyof typeof wide;
     wide[on](e);
@@ -735,7 +740,7 @@ export function SettingsCard() {
       <div ref={panel} className="side" role="tabpanel" id="set-panel" aria-labelledby={`set-tab-${pane}`} data-testid="settings-panel" data-more={more} onScroll={readMore}>
         <div ref={rows}><Shown /></div>
       </div>
-      <i className="set-grip" data-testid="settings-grip" role="separator" tabIndex={0} aria-label="Resize the settings" data-tip="Drag to resize, double-click to reset" {...grip}
+      <i className="set-grip" data-testid="settings-grip" role="separator" tabIndex={0} {...value} aria-label="Resize the settings, wider or taller" data-tip="Drag to resize, double-click to reset" {...grip}
         onDoubleClick={() => { setDrag(undefined); set({ settingsSize: undefined }); }} />
     </div>
   );

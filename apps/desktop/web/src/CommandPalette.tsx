@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { app, deps } from './boot.js';
+import { useModal } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
-import { useApp } from './hooks.js';
+import { dialogKeys, useApp } from './hooks.js';
 import { dispatchKey, openFleetPicker, type KeyDeps } from './keyboard.js';
 import { ACTIONS, actionIds, keyLabel, type Bindings } from './keys.js';
 
@@ -42,6 +43,8 @@ function Palette() {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  useModal(panel);
   const list = matching(commandsOf(bindings), query);
   const rows = useRef<HTMLDivElement>(null);
   useEffect(() => { rows.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }); }, [active]);
@@ -53,7 +56,7 @@ function Palette() {
 
   return (
     <div className="modal-back palette-back" data-testid="palette" onPointerDown={close}>
-      <div className="modal dialog palette" role="dialog" aria-modal="true" aria-label="Command palette" onPointerDown={(e) => e.stopPropagation()}>
+      <div ref={panel} className="modal dialog palette" role="dialog" aria-modal="true" aria-label="Command palette" onPointerDown={(e) => e.stopPropagation()} onKeyDown={dialogKeys(close)}>
         <input className="fld" placeholder="Type a command" aria-label="Command" autoFocus value={query} data-testid="palette-query" {...AS_TYPED}
           role="combobox" aria-expanded="true" aria-controls={`${id}-rows`} aria-activedescendant={list[active] ? `${id}-${active}` : undefined}
           onChange={(e) => { setQuery(e.target.value); setActive(0); }}
@@ -65,7 +68,7 @@ function Palette() {
             e.stopPropagation();
             act();
           }} />
-        <div className="palette-rows" ref={rows} role="listbox" aria-label="Commands" id={`${id}-rows`}>
+        <div className="palette-rows" ref={rows} role="listbox" aria-label="Commands" id={`${id}-rows`} tabIndex={-1}>
           {list.map((c, i) => (
             <button key={c.label} id={`${id}-${i}`} className="palette-row menu-item wide" role="option" aria-selected={i === active} data-active={i === active} data-testid="palette-row"
               tabIndex={-1} onMouseMove={() => setActive(i)} onClick={() => run(c)}>

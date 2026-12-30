@@ -1,10 +1,12 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { app, deps } from '../boot.js';
+import { panelOf } from '../DocTabs.js';
 import { useApp } from '../hooks.js';
+import { FILES_TREE_RANGE } from '../store/index.js';
 import { Caret, Return } from '../icons.js';
 import { fileMenu } from '../menus.js';
 import { accountHome, basename } from '../paths.js';
-import { useWidthGrip } from '../widthGrip.js';
+import { useGripValue, useWidthGrip } from '../widthGrip.js';
 import { Editor } from './Editor.js';
 import { checkDisk, openFile } from './files.js';
 import { FileTabs } from './FileTabs.js';
@@ -18,7 +20,9 @@ export function TreeGrip({ testid, label }: { testid: string; label: string }) {
     (el) => el.previousElementSibling!.getBoundingClientRect().width,
     (from, dx) => app.store.getState().setFilesTreeWidth(from + dx, false),
     () => { const { filesTree, setFilesTreeWidth } = app.store.getState(); if (filesTree.width !== undefined) setFilesTreeWidth(filesTree.width); });
-  return <i className="width-grip" data-testid={testid} role="separator" tabIndex={0} aria-orientation="vertical" aria-label={label} data-tip="Drag to resize" {...grip} />;
+  useApp((s) => s.filesTree.width);
+  const value = useGripValue((g) => ({ now: g.previousElementSibling!.getBoundingClientRect().width, ...FILES_TREE_RANGE }));
+  return <i className="width-grip" data-testid={testid} role="separator" tabIndex={0} {...value} aria-orientation="vertical" aria-label={label} data-tip="Drag to resize" {...grip} />;
 }
 
 /** The folders from the home folder, or the disk's top, down to the tree's top; each takes the tree up to it. */
@@ -53,6 +57,7 @@ export function FilesArea({ id }: { id: string }) {
   const root = useApp((s) => { const c = s.fleet.robots[id]; return c ? rootOf(c) : ''; });
   const top = useApp((s) => s.ide[id]?.top ?? '');
   const [tick, setTick] = useState(0);
+  const strip = useId();
 
   // the root is watched while the tab shows; a change refreshes the open folders and checks the open files.
   // nobody watched while the tab was away, so the open files are checked on arrival too
@@ -80,8 +85,8 @@ export function FilesArea({ id }: { id: string }) {
         ? <button className="ide-hide" data-testid="files-tree-hide" data-tip="Hide the files" aria-label="Hide the files" onClick={() => app.store.getState().toggleFilesTree(false)}><Caret dir="left" /></button>
         : <button className="ide-show" data-testid="files-tree-show" data-tip="Show the files" aria-label="Show the files" onClick={() => app.store.getState().toggleFilesTree(true)}><Caret dir="right" /></button>}
       <div className="ide-main">
-        <FileTabs id={id} />
-        {active ? <Editor key={`${id}:${active}`} id={id} path={active} /> : <div className="ide-empty">Pick a file</div>}
+        <FileTabs id={id} strip={strip} />
+        {active ? <Editor key={`${id}:${active}`} id={id} path={active} panel={panelOf(strip, active)} /> : <div className="ide-empty">Pick a file</div>}
       </div>
     </div>
   );

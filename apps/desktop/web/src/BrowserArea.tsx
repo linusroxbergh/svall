@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ellipsis } from '@svall/protocol';
 import { activateBrowserTab, closeBrowserTab } from './actions.js';
 import { app, deps } from './boot.js';
 import { rectOf } from './bridge.js';
-import { DocTab, DocTabs } from './DocTabs.js';
+import { DocTab, DocTabs, panelOf } from './DocTabs.js';
 import { AS_TYPED } from './Field.js';
 import { useApp } from './hooks.js';
 import { Caret, Close, More, Plus, Reload } from './icons.js';
@@ -12,6 +12,7 @@ import { isVeiled } from './selectors.js';
 
 export function BrowserArea({ id, aside }: { id: string; aside?: boolean }) {
   const c = useApp((s) => s.fleet.robots[id]);
+  const strip = useId();
   const veiled = useApp(isVeiled);
   // read as the veil lifts, from the render that lifted it
   const keepPageFocus = useApp((s) => s.keepPageFocus);
@@ -77,16 +78,7 @@ export function BrowserArea({ id, aside }: { id: string; aside?: boolean }) {
 
   return (
     <div className="browser" data-testid="browser-area">
-      <DocTabs label="Pages" testid="browser-tabs">
-        {tabs.map((t) => {
-          const name = ellipsis(t.title || t.url.replace(/^https?:\/\//, '') || 'New tab', 24);
-          return (
-            <DocTab key={t.id} name={name} active={t.id === active} tip={t.url} testid={`btab-${t.id}`} onPick={() => activateBrowserTab(deps(), id, t.id)}>
-              <button className="ib bar" data-testid={`btab-close-${t.id}`} aria-label={`Close ${name}`}
-                onClick={(e) => { e.stopPropagation(); closeBrowserTab(deps(), id, t.id); }}><Close size="xs" /></button>
-            </DocTab>
-          );
-        })}
+      <DocTabs label="Pages" testid="browser-tabs" end={
         <span className="bstrip-end">
           <button className="ib" data-testid="browser-new" data-tip="New tab" aria-label="New tab" onClick={() => { fresh.current = true; setDraft(''); input.current?.focus(); }}><Plus /></button>
           <button className="ib" data-testid="browser-more" data-tip="More" aria-label="More for the browser" aria-haspopup="menu"
@@ -97,6 +89,17 @@ export function BrowserArea({ id, aside }: { id: string; aside?: boolean }) {
               ] });
             }}><More /></button>
         </span>
+      }>
+        {tabs.map((t) => {
+          const name = ellipsis(t.title || t.url.replace(/^https?:\/\//, '') || 'New tab', 24);
+          return (
+            <DocTab key={t.id} base={strip} tabKey={t.id} name={name} active={t.id === active} tip={t.url} testid={`btab-${t.id}`}
+              onPick={() => activateBrowserTab(deps(), id, t.id)} onClose={() => closeBrowserTab(deps(), id, t.id)}>
+              <button className="ib bar" data-testid={`btab-close-${t.id}`} aria-label={`Close ${name}`} tabIndex={-1}
+                onClick={(e) => { e.stopPropagation(); closeBrowserTab(deps(), id, t.id); }}><Close size="xs" /></button>
+            </DocTab>
+          );
+        })}
       </DocTabs>
       <div className="baddr">
         <button className="ib bar" data-testid="browser-back" aria-label="Back" data-tip="Back" disabled={!view?.canGoBack} onClick={() => active && app.browser().go(active, 'back')}><Caret dir="left" /></button>
@@ -114,7 +117,7 @@ export function BrowserArea({ id, aside }: { id: string; aside?: boolean }) {
           onClick={() => active && app.bridge.send({ type: 'browser.fill', tab: active })}>⚿</button>}
       </div>
       {active ? (
-        <div ref={ref} className="bsurface" data-testid="browser-surface" data-tab={active}>
+        <div ref={ref} className="bsurface" data-testid="browser-surface" data-tab={active} {...panelOf(strip, active)}>
           {!app.bridge.present && <span>browser · {tabs.find((t) => t.id === active)?.url}</span>}
         </div>
       ) : (

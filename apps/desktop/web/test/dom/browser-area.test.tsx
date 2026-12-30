@@ -73,3 +73,22 @@ test('the arrows walk the page tabs and open the one they land on', () => {
   expect(document.activeElement).toBe(b);
   expect(fire).toHaveBeenCalledWith('browser.activate', { id: 'c0', tab: 't_2' });
 });
+
+test('the page tabs alone make the tablist, the open one names its panel both ways, and Delete closes the tab the keys are on', () => {
+  store = createAppStore();
+  setAppStore(store);
+  const f = fleet();
+  const tabs = [{ id: 't_1', url: 'https://a.test/', title: 'A' }, { id: 't_2', url: 'https://b.test/', title: 'B' }];
+  f.robots.c0 = chr('c0', 'i_b', { x: 1, y: 1 }, { browser: { tabs, active: 't_1' } });
+  store.getState().setFleet(f);
+  render(<BrowserArea id="c0" />);
+  const list = screen.getByRole('tablist', { name: 'Pages' });
+  expect(list.contains(screen.getByTestId('browser-new'))).toBe(false);
+  expect(list.contains(screen.getByTestId('browser-more'))).toBe(false);
+  expect(screen.getByTestId('btab-close-t_1').tabIndex).toBe(-1);
+  const [a] = screen.getAllByRole('tab');
+  const panel = document.getElementById(a!.getAttribute('aria-controls')!)!;
+  expect([panel.getAttribute('role'), panel.getAttribute('aria-labelledby'), panel.dataset.testid]).toEqual(['tabpanel', a!.id, 'browser-surface']);
+  fireEvent.keyDown(a!, { key: 'Delete' });
+  expect(fire).toHaveBeenCalledWith('browser.close', { id: 'c0', tab: 't_1' });
+});

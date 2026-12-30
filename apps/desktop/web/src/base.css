@@ -287,6 +287,7 @@ button.pill:hover { background: var(--fill-2); color: var(--ink); }
 .dtabs { flex: none; display: flex; align-items: center; gap: var(--sp-2xs); padding: var(--sp-sm) var(--sp-md) 0; border-bottom: 1px solid var(--line-soft);
   overflow-x: auto; scrollbar-width: none; }
 .dtabs::-webkit-scrollbar { display: none; }
+.dtabs-list { flex: 0 1 auto; display: flex; align-items: center; gap: var(--sp-2xs); }
 .dtab { display: inline-flex; align-items: center; gap: var(--sp-sm); min-width: 8ch; max-width: 200px; overflow: hidden; margin-bottom: -1px; padding: var(--sp-xs) var(--sp-md) var(--sp-sm);
   border-bottom: 2px solid transparent; font-size: var(--text-md); color: var(--ink-2); white-space: nowrap; cursor: default; }
 .dtab:hover { color: var(--ink); }

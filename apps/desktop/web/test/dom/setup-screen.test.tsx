@@ -88,15 +88,17 @@ test('the background service is listed by what it does, its launchd file nowhere
   expect(screen.getByText('~/.svall')).toBeTruthy();
 });
 
-test('missing agents show one installer at a time', () => {
+test('missing agents show one installer at a time', async () => {
   const s = shell(missing);
   expect(screen.getByText('install-claude')).toBeTruthy();
   expect(screen.queryByText('install-codex')).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Codex' }));
   expect(screen.getByText('install-codex')).toBeTruthy();
   expect(screen.queryByText('install-claude')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+  const copy = screen.getByRole('button', { name: 'Copy' });
+  await act(async () => { fireEvent.click(copy); });
   expect(s.sent.at(-1)).toMatchObject({ type: 'copy', text: 'install-codex' });
+  expect(copy.textContent).toBe('Copied');
 });
 
 test('rechecks on native activation, focus and visibility without duplicate in-flight requests or locking choices', () => {
@@ -398,7 +400,7 @@ describe('the first run forks three ways', () => {
     expect(screen.getByTestId('said-copy').textContent).toBe('Copy');
   });
 
-  test('a failed step the CLI words for the window says what to do in a line, its command on a line of its own with Copy', () => {
+  test('a failed step the CLI words for the window says what to do in a line, its command on a line of its own with Copy', async () => {
     const { sent, receive } = shell(ready, { fork: false });
     fireEvent.click(screen.getByTestId('fork-server'));
     toSsh('ada@studio');
@@ -413,7 +415,7 @@ describe('the first run forks three ways', () => {
     expect(failed.querySelector('details')).toBeNull();
     // it runs on the server, which the tip names
     expect(screen.getByTestId('said-copy').dataset.tip).toBe('Copy sudo apt install git to run in a terminal on ada@studio');
-    fireEvent.click(screen.getByTestId('said-copy'));
+    await act(async () => { fireEvent.click(screen.getByTestId('said-copy')); });
     expect(sent).toContainEqual({ type: 'copy', text: 'sudo apt install git' });
     expect(screen.getByTestId('said-copy').textContent).toBe('Copied');
   });

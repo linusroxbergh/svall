@@ -143,3 +143,17 @@ test('a pane\'s tabs say which is open, Tab stops on that one, and the arrows op
   expect(document.activeElement).toBe(tab('changes'));
   expect(reached).not.toHaveBeenCalled();
 });
+
+test('with both panes open each strip has a name of its own, and each open tab and its pane name each other', () => {
+  act(() => store.getState().applyPatch([{ op: 'add', path: '/robots/c0/machine', value: VAULT }]));
+  act(() => store.getState().applyPatch([{ op: 'replace', path: `/machines/${VAULT}/reachable`, value: false }]));
+  act(() => store.getState().setPanes('c0', { left: 'files', right: 'changes' }));
+  render(<RobotPanes id="c0" />);
+  expect(screen.getAllByRole('tablist').map((l) => l.getAttribute('aria-label'))).toEqual(['Left pane', 'Right pane']);
+  for (const side of ['left', 'right']) {
+    const tab = screen.getAllByRole('tab', { selected: true }).find((t) => t.dataset.testid?.startsWith(`pane-${side}-`))!;
+    const panel = document.getElementById(tab.getAttribute('aria-controls')!)!;
+    expect([panel.getAttribute('role'), panel.getAttribute('aria-labelledby')]).toEqual(['tabpanel', tab.id]);
+    expect(screen.getByTestId(`pane-${side}`).contains(panel)).toBe(true);
+  }
+});
