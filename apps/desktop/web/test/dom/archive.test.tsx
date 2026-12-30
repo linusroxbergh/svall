@@ -97,7 +97,7 @@ it('offers Archive only after work settles and asks before ending the session', 
     const c = { ...fleet.robots.c1, agent: { status, sessionId: 's', kind: 'codex' as const, transcriptPath: '/log', lastActivityAt: 1 } };
     s.setFleet({ ...fleet, robots: { ...fleet.robots, c1: c } });
     robotMenu({ clientX: 0, clientY: 0, preventDefault: vi.fn() }, 'c1');
-    return store.getState().menu!.items.find(i => i.title === 'Archive')!;
+    return store.getState().menu!.items.find(i => i.key === 'archive')!;
   };
   expect(menu('working').run).toBeUndefined();
   menu('idle').run!();
@@ -173,7 +173,7 @@ it('right-click deletes the clicked archive entry without changing the reader or
   addNewer();
   expect(await screen.findByRole('heading', { name: 'Newer' })).toBeTruthy();
   fireEvent.contextMenu(screen.getByTestId('archive-row-c_old'));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }));
   expect(screen.getByTestId('confirm-archive-delete').textContent).toContain('Booking');
   expect(document.activeElement).toBe(screen.getByTestId('confirm-archive-delete-delete'));
   expect(call).not.toHaveBeenCalledWith('robot.archiveDelete', expect.anything());

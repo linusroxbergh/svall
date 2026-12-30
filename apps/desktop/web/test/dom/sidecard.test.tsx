@@ -29,15 +29,18 @@ const { SideCard } = await import('../../src/SideCard.js');
 const { followLink } = await import('../../src/LinkAsk.js');
 const { cdLine } = await import('../../src/OnMachine.js');
 const { IslandCard } = await import('../../src/IslandCard.js');
-const { ConfirmClose, ConfirmDeleteIsland } = await import('../../src/Confirm.js');
+const { ConfirmArchive, ConfirmClose, ConfirmDeleteIsland } = await import('../../src/Confirm.js');
+const { islandMenu } = await import('../../src/menus.js');
+const islandMenuAt = (id: string) => islandMenu({ clientX: 0, clientY: 0, preventDefault() {} }, id);
 const { dispatchKey } = await import('../../src/keyboard.js');
 const { FleetSummary } = await import('../../src/FleetSummary.js');
 const { followQuit } = await import('../../src/quit.js');
+const { ContextMenu } = await import('../../src/ContextMenu.js');
 
 // the side card as App mounts it: no key, the id from the map's selection
 function Side() {
   const id = useApp((s) => (s.selectedId && s.fleet.robots[s.selectedId] ? s.selectedId : undefined));
-  return id ? <SideCard id={id} /> : null;
+  return id ? <><SideCard id={id} /><ContextMenu /></> : null;
 }
 // the board shows a card of its own
 function MapCard() {
@@ -46,8 +49,19 @@ function MapCard() {
 }
 function IslandSide() {
   const id = useApp((s) => s.selectedIslandId);
-  return id ? <IslandCard id={id} /> : null;
+  return id ? <><IslandCard id={id} /><ContextMenu /></> : null;
 }
+
+// a row of the card's ⋯ menu, opened for it; and a press on one
+const row = (key: string, more = 'side-more') => {
+  if (!screen.queryByTestId('context-menu')) fireEvent.click(screen.getByTestId(more));
+  return screen.queryByTestId(`menu-${key}`) as HTMLElement | null;
+};
+const pick = (key: string, more = 'side-more') => fireEvent.click(row(key, more)!);
+const shut = () => act(() => store.getState().closeMenu());
+const disabled = (el: Element | null) => el?.getAttribute('aria-disabled') === 'true';
+// what a greyed row says of why, in the row itself
+const why = (el: Element | null) => el?.querySelector('.ctx-why')?.textContent ?? undefined;
 
 const updates = () => calls().filter(([m]) => m === 'robot.update' || m === 'island.update');
 const field = (testId: string) => screen.getByTestId(testId) as HTMLTextAreaElement;
@@ -59,27 +73,36 @@ beforeEach(() => {
   store.getState().select('c0', true);
 });
 
-test('asks the selected agent to prepare a handover, and prevents a second switch', async () => {
+test('asks the selected agent to hand over from its ⋯ menu, shows the handover under its name, and finishes a stopped one there', async () => {
   const f = store.getState().fleet;
   const c: Robot = { ...f.robots.c0!, agent: { kind: 'codex', sessionId: 'active', status: 'working', lastActivityAt: 0 } };
   store.getState().setFleet({ ...f, robots: { ...f.robots, c0: c } });
   render(<Side />);
-  await act(async () => { fireEvent.click(screen.getByTestId('side-handover')); });
+  row('handover');
+  await act(async () => { pick('handover'); });
   expect(call).toHaveBeenCalledWith('robot.handover', { id: 'c0', sessionId: 'active' });
+  expect(store.getState().toast?.text).toBe('Handover started');
   act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: {
     ...c, handover: { phase: 'waiting', from: 'active', at: 1, note: 'carry on' },
   } } }));
-  expect(screen.getByTestId('side-handover').getAttribute('aria-disabled')).toBe('true');
-  call.mockClear();
-  await act(async () => { fireEvent.click(screen.getByTestId('side-handover')); });
-  expect(call).not.toHaveBeenCalledWith('robot.handover', expect.anything());
-  expect(store.getState().toast).toEqual({ text: 'A handover is already under way', tone: 'info' });
+  expect(screen.getByTestId('side-handover-state').textContent).toBe('Handing over · waiting for the turn to end');
+  expect(row('handover')).toBeNull();
+  shut();
   act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: {
     ...c, handoverError: 'Interrupted', handover: { phase: 'starting', from: 'active', at: 1, note: 'carry on',
       original: { cwd: c.cwd, unread: false, agent: c.agent } },
   } } }));
-  await act(async () => { fireEvent.click(screen.getByText('Recover handover')); });
+  await act(async () => { fireEvent.click(screen.getByTestId('side-handover')); });
   expect(call).toHaveBeenCalledWith('robot.handover', { id: 'c0', recover: true });
+});
+
+test('a blocked agent cannot be asked to hand over, and its menu row says what to do first', () => {
+  const f = store.getState().fleet;
+  store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: { kind: 'codex', sessionId: 'a', status: 'blocked', lastActivityAt: 0 } } } });
+  render(<Side />);
+  expect(disabled(row('handover'))).toBe(true);
+  expect(why(row('handover'))).toBe('Answer its question first');
+  expect(row('handover')!.textContent).toBe('Hand over to a fresh conversationAnswer its question first');
 });
 
 test('a robot names the robot that started it and lists those it started, each selecting its robot', () => {
@@ -475,7 +498,7 @@ test('the fleet summary counts one robot on one island in the singular', () => {
 test('Delete robot asks first, naming the unsaved files, and moves the selection on before the robot goes', async () => {
   store.getState().markFile('c0', '/tmp/a.ts', { dirty: true });
   render(<><Side /><ConfirmClose /></>);
-  fireEvent.click(screen.getByTestId('side-close'));
+  pick('delete');
   expect(screen.getByTestId('confirm-close-note').textContent).toContain('1 unsaved file goes with it');
   expect(calls().filter(([m]) => m === 'robot.close')).toEqual([]);
   fireEvent.click(screen.getByTestId('confirm-close-delete'));
@@ -490,16 +513,16 @@ test('an island delete asks in a dialog, and Cancel, Esc or a press outside keep
   store.getState().selectIsland('i_e');
   render(<><IslandSide /><ConfirmDeleteIsland /></>);
   expect(screen.queryByTestId('confirm-delete-island')).toBeNull();
-  fireEvent.click(screen.getByTestId('side-island-delete'));
+  pick('delete', 'side-island-more');
   expect(screen.getByTestId('confirm-delete-island').textContent).toContain('empty');
   fireEvent.click(screen.getByTestId('confirm-delete-island-cancel'));
-  fireEvent.click(screen.getByTestId('side-island-delete'));
+  pick('delete', 'side-island-more');
   fireEvent.keyDown(screen.getByTestId('confirm-delete-island-cancel'), { key: 'Escape' });
-  fireEvent.click(screen.getByTestId('side-island-delete'));
+  pick('delete', 'side-island-more');
   fireEvent.pointerDown(screen.getByTestId('confirm-delete-island'));
   expect(screen.queryByTestId('confirm-delete-island')).toBeNull();
   expect(deletes()).toEqual([]);
-  fireEvent.click(screen.getByTestId('side-island-delete'));
+  pick('delete', 'side-island-more');
   // the second press of a double click on an opener beneath does not answer it
   fireEvent.click(screen.getByTestId('confirm-delete-island-delete'), { detail: 2 });
   expect(deletes()).toEqual([]);
@@ -511,12 +534,12 @@ test('an island delete asks in a dialog, and Cancel, Esc or a press outside keep
 test('the island delete dialog veils the terminals and closes when the island goes or gains a crew', () => {
   store.getState().selectIsland('i_e');
   render(<><IslandSide /><ConfirmDeleteIsland /></>);
-  fireEvent.click(screen.getByTestId('side-island-delete'));
+  pick('delete', 'side-island-more');
   expect(isVeiled(store.getState())).toBe(true);
   act(() => store.getState().applyPatch([{ op: 'add', path: '/robots/c9', value: chr('c9', 'i_e', { x: 1, y: 1 }) }]));
   expect(screen.queryByTestId('confirm-delete-island')).toBeNull();
   act(() => store.getState().setFleet(fleet()));
-  fireEvent.click(screen.getByTestId('side-island-delete'));
+  pick('delete', 'side-island-more');
   expect(screen.getByTestId('confirm-delete-island')).toBeTruthy();
   const f = fleet();
   delete f.islands.i_e;
@@ -531,7 +554,7 @@ test('Enter in the island delete dialog stays with the button in focus, Cancel f
   const page = vi.fn();
   window.addEventListener('keydown', page);
   try {
-    fireEvent.click(screen.getByTestId('side-island-delete'));
+    pick('delete', 'side-island-more');
     expect(document.activeElement).toBe(screen.getByTestId('confirm-delete-island-cancel'));
     fireEvent.keyDown(screen.getByTestId('confirm-delete-island-cancel'), { key: 'Enter' });
     fireEvent.keyDown(screen.getByTestId('confirm-delete-island-delete'), { key: 'Enter' });
@@ -548,7 +571,12 @@ const withVault = (reachable: boolean, c0: Partial<Robot> = {}) => {
   Object.assign(f.robots.c0, c0);
   act(() => store.getState().setFleet(f));
 };
-const moves = () => [...document.querySelectorAll('[data-testid^="side-move"]')].map((b) => b.textContent);
+const moves = () => {
+  row('none');
+  const out = [...document.querySelectorAll('[data-testid^="menu-move-"] .ctx-text')].map((b) => b.firstChild!.textContent);
+  shut();
+  return out;
+};
 // the card's buttons, in the one block at its foot
 const foot = () => [...document.querySelectorAll('.side > .acts button')].map((b) => b.textContent);
 
@@ -557,10 +585,10 @@ test('a robot here offers a move to each worker within reach, which opens the mo
   f.machines = { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 }, ['0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f' as MachineId]: { name: 'studio', reachable: false, since: 0 } };
   act(() => store.getState().setFleet(f));
   render(<Side />);
-  expect(moves()).toEqual(['Move to linus-vault']);
-  expect(foot()).toEqual(['Move to linus-vault', 'Finder', 'Resources', 'Open terminal', 'Delete robot']);
+  expect(moves()).toEqual(['Move to linus-vault…']);
+  expect(foot()).toEqual(['Open terminal', 'Resources', '']);
   expect(screen.queryByTestId('side-machine')).toBeNull();
-  fireEvent.click(screen.getByTestId(`side-move-${VAULT}`));
+  pick(`move-${VAULT}`);
   expect(store.getState().moveSheet).toEqual({ id: 'c0', to: VAULT });
 });
 
@@ -569,7 +597,7 @@ test('a worker on another build answers, so a robot here still offers to move th
   f.machines = { [VAULT]: { name: 'linus-vault', reachable: false, since: 0, mismatch: true } };
   act(() => store.getState().setFleet(f));
   render(<Side />);
-  expect(moves()).toEqual(['Move to linus-vault']);
+  expect(moves()).toEqual(['Move to linus-vault…']);
 });
 
 test('a placed robot wears its machine, moves back to this Mac, and its folder buttons act there', async () => {
@@ -579,8 +607,8 @@ test('a placed robot wears its machine, moves back to this Mac, and its folder b
   expect(screen.getByTestId('side-machine').querySelector('b')?.textContent).toBe('linus-vault');
   expect(screen.getByTestId('side-machine').getAttribute('data-tip')).toBeNull();
   expect(screen.getByTestId('side-machine').closest('.kicker')).toBeNull();
-  expect(moves()).toEqual(['Move to this Mac']);
-  expect(foot()).toEqual(['Move to this Mac', 'Shell on linus-vault', 'Resources', 'Open terminal', 'Delete robot']);
+  expect(moves()).toEqual(['Move to this Mac…']);
+  expect(foot()).toEqual(['Open terminal', 'Resources', '']);
   // what of its agent setup will not work there, which here is nothing
   expect(calls()).toContainEqual(['machines.setup', { machine: VAULT, robot: 'c0' }]);
   expect(screen.queryByTestId('side-setup')).toBeNull();
@@ -593,12 +621,12 @@ test('a placed robot wears its machine, moves back to this Mac, and its folder b
   bridge.present = true;
   try { fireEvent.click(screen.getByTestId('side-cwd')); } finally { bridge.present = false; }
   expect(sent).toContainEqual({ type: 'copy', text: 'linus-vault:/home/ada/svall' });
-  fireEvent.click(screen.getByTestId('side-finder'));
-  expect(screen.getByTestId('side-finder').textContent).toBe('Shell on linus-vault');
-  expect(screen.getByTestId('side-finder').dataset.tip).toBe('A shell on linus-vault in /home/ada/svall');
+  expect(row('folder')!.textContent).toBe('Shell on linus-vault');
+  expect(row('folder')!.dataset.tip).toBe('A shell on linus-vault in /home/ada/svall');
+  pick('folder');
   expect(sent).toContainEqual({ type: 'host.list' });
   expect(store.getState().hostTerminal).toEqual({ run: "cd '/home/ada/svall'" });
-  fireEvent.click(screen.getByTestId('side-move-home'));
+  pick('move-home');
   expect(store.getState().moveSheet).toEqual({ id: 'c0' });
 });
 
@@ -607,15 +635,15 @@ test('a robot on a worker this Mac cannot reach says so under its machine line, 
   render(<Side />);
   // the robot's status in the words its machine's line says, and why under it
   expect(document.querySelector('.side > .kicker')?.textContent).toBe('not reachable');
-  expect(screen.getByTestId('side-away').textContent).toBe('linus-vault is not reachableCheck linus-vault');
-  // its terminal, a shell there and the move's check, which asks the machine, open onto nothing, so they wait, saying why on a press too
-  const button = (t: string) => screen.getByTestId(t) as HTMLButtonElement;
-  expect(['side-open', 'side-finder', 'side-move-home'].map((t) => [button(t).getAttribute('aria-disabled'), button(t).dataset.tip])).toEqual([
-    ['true', 'linus-vault is not reachable'], ['true', 'linus-vault is not reachable'], ['true', 'linus-vault is not reachable'],
+  expect(screen.getByTestId('side-away').textContent).toBe('linus-vault is not reachable');
+  // the card's first button checks the machine in place of a terminal that would open onto nothing
+  expect(foot()).toEqual(['Check linus-vault', 'Resources', '']);
+  // a shell there and the move's check, which asks the machine, wait, saying why
+  expect(['folder', 'move-home'].map((k) => [disabled(row(k)), why(row(k))])).toEqual([
+    [true, 'linus-vault is not reachable'], [true, 'linus-vault is not reachable'],
   ]);
-  fireEvent.click(button('side-open'));
-  expect([store.getState().card, store.getState().toast]).toEqual([undefined, { text: 'linus-vault is not reachable', tone: 'info' }]);
-  expect([button('side-resources').disabled, button('side-close').disabled]).toEqual([false, false]);
+  expect(disabled(row('delete'))).toBe(false);
+  shut();
   sent.length = 0;
   fireEvent.click(screen.getByTestId('side-away-run'));
   expect(sent).toEqual([{ type: 'host.start', op: 'doctor', args: { name: 'linus-vault' } }]);
@@ -628,7 +656,7 @@ test('a robot on a worker this Mac cannot reach says so under its machine line, 
   f.machines = { [VAULT]: { name: 'linus-vault', reachable: false, since: 0, mismatch: true } };
   Object.assign(f.robots.c0, { machine: VAULT, cwd: '/home/ada/svall' });
   act(() => { store.getState().hostDone('doctor', 0); store.getState().setFleet(f); });
-  expect(screen.getByTestId('side-away').textContent).toBe('linus-vault runs a different build; upgrade it under MachinesCheck linus-vault');
+  expect(screen.getByTestId('side-away').textContent).toBe('linus-vault runs a different build; upgrade it under Machines');
   sent.length = 0;
   fireEvent.click(screen.getByTestId('side-away-run'));
   expect(sent).toEqual([{ type: 'host.start', op: 'doctor', args: { name: 'linus-vault' } }]);
@@ -686,13 +714,14 @@ test('a card mounted for a robot the fleet does not list yet shows it once it ap
   later.robots.c9 = chr('c9', 'i_b', { x: 3, y: 3 }, { name: 'nine', machine: VAULT, cwd: '/home/ada/svall' });
   act(() => store.getState().setFleet(later));
   expect((screen.getByTestId('side-name') as HTMLInputElement).value).toBe('nine');
-  expect(screen.getByTestId('side-away').textContent).toBe('linus-vault is not reachableCheck linus-vault');
+  expect(screen.getByTestId('side-away').textContent).toBe('linus-vault is not reachable');
+  expect(screen.getByTestId('side-away-run').textContent).toBe('Check linus-vault');
 });
 
 test('a placed robot that landed on mission control can still move back to this Mac', () => {
   withVault(true, { machine: VAULT, islandId: 'home' });
   render(<Side />);
-  expect(moves()).toEqual(['Move to this Mac']);
+  expect(moves()).toEqual(['Move to this Mac…']);
 });
 
 test('a robot on a worker the fleet no longer lists goes by the machine\'s id', () => {
@@ -726,12 +755,12 @@ test('a window standing in for its home offers its move disabled, saying why, as
     store.getState().setVia({ machine: ME, home: HOME, name: 'studio', online: true });
   });
   render(<Side />);
-  expect(moves()).toEqual(['Move to studio']);
-  const move = () => screen.getByTestId('side-move-home') as HTMLButtonElement;
-  expect([move().getAttribute('aria-disabled'), move().dataset.tip]).toEqual([null, undefined]);
+  expect(moves()).toEqual(['Move to studio…']);
+  expect([disabled(row('move-home')), why(row('move-home'))]).toEqual([false, undefined]);
+  shut();
   act(() => store.getState().setVia({ machine: ME, home: HOME, name: 'studio' }));
-  expect(moves()).toEqual(['Move to studio']);
-  expect([move().getAttribute('aria-disabled'), move().dataset.tip]).toEqual(['true', 'studio is not reachable']);
+  expect(moves()).toEqual(['Move to studio…']);
+  expect([disabled(row('move-home')), why(row('move-home'))]).toEqual([true, 'studio is not reachable']);
 });
 
 test('a robot on a home the window cannot reach keeps its moves, held back and saying why', () => {
@@ -743,12 +772,10 @@ test('a robot on a home the window cannot reach keeps its moves, held back and s
     store.getState().setVia({ machine: ME, home: HOME, name: 'studio' });
   });
   render(<Side />);
-  expect(moves()).toEqual(['Move to this Mac']);
-  const move = screen.getByTestId(`side-move-${ME}`);
-  expect([move.getAttribute('aria-disabled'), move.dataset.tip]).toEqual(['true', 'studio is not reachable']);
-  fireEvent.click(move);
+  expect(moves()).toEqual(['Move to this Mac…']);
+  expect([disabled(row(`move-${ME}`)), why(row(`move-${ME}`))]).toEqual([true, 'c0 runs on studio, which is not reachable; you can change it once it answers.']);
+  pick(`move-${ME}`);
   expect(store.getState().moveSheet).toBeUndefined();
-  expect(store.getState().toast?.text).toBe('c0 runs on studio, which is not reachable; you can change it once it answers.');
 });
 
 test('the summary counts far robots as not reachable in a window standing in for its home', () => {
@@ -769,16 +796,19 @@ describe('what a robot offers by where it runs', () => {
     act(() => { store.getState().setFleet(f); store.getState().setVia({ machine: MAC, home: STUDIO, name: 'studio', online: true }); });
   };
   const finder = async () => {
+    row('folder');
     bridge.present = true;
-    try { await act(async () => { fireEvent.click(screen.getByTestId('side-finder')); }); } finally { bridge.present = false; }
+    try { await act(async () => { pick('folder'); }); } finally { bridge.present = false; }
   };
+  // what the ⋯ menu offers for the robot's folder, or null for nothing
+  const folder = () => { const t = row('folder')?.textContent ?? null; shut(); return t; };
   const shownInFinder = () => sent.filter((m) => m.type === 'openFolder' || m.type === 'reveal' || m.type === 'openFile');
 
   test('on a Mac home a robot here opens in Finder, naming this machine', async () => {
     withVault(true);
     act(() => store.getState().setShell({ home: '/h', log: [], op: false, machine: MAC }));
     await act(async () => { render(<Side />); });
-    expect(screen.getByTestId('side-finder').textContent).toBe('Finder');
+    expect(folder()).toBe('Show in Finder');
     await finder();
     expect(shownInFinder()).toEqual([{ type: 'openFolder', path: '/tmp', machine: MAC }]);
     expect(screen.queryByTestId('side-machine')).toBeNull();
@@ -788,7 +818,7 @@ describe('what a robot offers by where it runs', () => {
     onFar({ cwd: '/home/linus/app' });
     await act(async () => { render(<Side />); });
     expect(screen.getByTestId('side-machine').textContent).toBe('Runs on studio');
-    expect(screen.getByTestId('side-finder').textContent).toBe('Shell on studio');
+    expect(folder()).toBe('Shell on studio');
     await finder();
     expect(shownInFinder()).toEqual([]);
     expect(store.getState().hostMachine).toBe('studio');
@@ -798,7 +828,7 @@ describe('what a robot offers by where it runs', () => {
   test('on a far home a robot on this Mac keeps Finder, whatever machine id it names', async () => {
     onFar({ machine: MAC, cwd: '/Users/ada/app' });
     await act(async () => { render(<Side />); });
-    expect(screen.getByTestId('side-finder').textContent).toBe('Finder');
+    expect(folder()).toBe('Show in Finder');
     await finder();
     expect(shownInFinder()).toEqual([{ type: 'openFolder', path: '/Users/ada/app', machine: MAC }]);
   });
@@ -807,9 +837,9 @@ describe('what a robot offers by where it runs', () => {
     onFar({ machine: LAPTOP }, { [LAPTOP]: { name: 'ada-laptop', reachable: true, since: 0 } });
     await act(async () => { render(<Side />); });
     expect(sent).toContainEqual({ type: 'host.list' });
-    expect(screen.getByTestId('side-finder').textContent).toBe('Shell on ada-laptop');
+    expect(folder()).toBe('Shell on ada-laptop');
     act(() => store.getState().setMachines([{ name: 'studio', id: STUDIO, ssh: 'linus@studio', platform: 'linux' }, { name: 'ada-laptop', id: LAPTOP, platform: 'darwin' }]));
-    expect(screen.queryByTestId('side-finder')).toBeNull();
+    expect(folder()).toBeNull();
     expect(screen.getByTestId('side-machine').textContent).toBe('Runs on ada-laptop');
   });
 
@@ -883,17 +913,17 @@ describe('what a robot offers by where it runs', () => {
     onFar({ machine: LAPTOP }, { [LAPTOP]: { name: 'ada-laptop', reachable: true, since: 0 } });
     act(() => store.getState().setMachines([], 'svall host list exited with code 1'));
     await act(async () => { render(<Side />); });
-    expect(screen.getByTestId('side-finder').textContent).toBe('Shell on ada-laptop');
+    expect(folder()).toBe('Shell on ada-laptop');
   });
 
   test('a machine missing from the list is asked for once more, and offers its terminal once it is there', async () => {
     onFar({ machine: LAPTOP }, { [LAPTOP]: { name: 'added', reachable: true, since: 0 } });
     act(() => store.getState().setMachines([{ name: 'studio', id: STUDIO, ssh: 'linus@studio', platform: 'linux' }]));
     await act(async () => { render(<Side />); });
-    expect(screen.queryByTestId('side-finder')).toBeNull();
+    expect(folder()).toBeNull();
     expect(sent.filter((m) => m.type === 'host.list')).toHaveLength(1);
     act(() => store.getState().setMachines([{ name: 'added', id: LAPTOP, ssh: 'linus@added', platform: 'linux' }]));
-    expect(screen.getByTestId('side-finder').textContent).toBe('Shell on added');
+    expect(folder()).toBe('Shell on added');
     expect(sent.filter((m) => m.type === 'host.list')).toHaveLength(1);
   });
 
@@ -905,4 +935,99 @@ describe('what a robot offers by where it runs', () => {
     expect(store.getState().toast).toEqual({ text: '/Users/bo/app is on ada-laptop.', tone: 'info' });
     expect(store.getState().hostTerminal).toBeUndefined();
   });
+});
+
+test('the robot card ends in one row, Open terminal, Resources and ⋯, whose menu lists the rest with Delete last and alone', async () => {
+  const f = store.getState().fleet;
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: { kind: 'codex', sessionId: 's', status: 'idle', lastActivityAt: 0, transcriptPath: '/log' } } } }));
+  render(<Side />);
+  expect(foot()).toEqual(['Open terminal', 'Resources', '']);
+  expect(screen.getByTestId('side-more').getAttribute('aria-label')).toBe(`More actions for ${f.robots.c0!.name}`);
+  row('delete');
+  const menu = screen.getByTestId('context-menu');
+  expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(
+    ['Move to island', 'Move to column', 'Hand over to a fresh conversation', 'Show in Finder', 'Rename', 'Star', 'Archive…', 'Delete…']);
+  // a rule above the folder, above Rename, above Archive and above Delete
+  expect([...menu.querySelectorAll('[role="separator"]')].map((el) => el.nextElementSibling?.getAttribute('data-testid')))
+    .toEqual(['menu-folder', 'menu-rename', 'menu-archive', 'menu-delete']);
+  pick('rename');
+  await act(async () => { await new Promise((r) => requestAnimationFrame(r)); });
+  expect(document.activeElement).toBe(screen.getByTestId('side-name'));
+});
+
+test('the island card ends in New robot, Resources and ⋯, whose Delete says what to do first while the island has a crew', () => {
+  store.getState().selectIsland('i_b');
+  render(<IslandSide />);
+  expect(foot()).toEqual(['New robot', 'Resources', '']);
+  expect(row('delete', 'side-island-more')!.firstElementChild!.firstChild!.textContent).toBe('Delete…');
+  expect(disabled(row('delete', 'side-island-more'))).toBe(true);
+  expect(why(row('delete', 'side-island-more'))).toMatch(/^Move or delete its \d robots? first$/);
+});
+
+test('the fleet summary ends in New robot, New island and ⋯, and its rows select what they count', () => {
+  render(<><FleetSummary /><ContextMenu /></>);
+  expect(foot()).toEqual(['New robot', 'New island', '']);
+  fireEvent.click(screen.getByTestId('fleet-island-i_b'));
+  expect(store.getState().selectedIslandId).toBe('i_b');
+  const counted = [...document.querySelectorAll<HTMLButtonElement>('[data-testid^="fleet-status-"]')].find((b) => !b.disabled)!;
+  fireEvent.click(counted);
+  expect(store.getState().selectedId).toBeDefined();
+  fireEvent.click(screen.getByTestId('fleet-new-robot'));
+  expect(store.getState().namingRobot).toBe(true);
+  fireEvent.click(screen.getByTestId('fleet-more'));
+  expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Arrange islands', 'Ask mission control…', 'Open archive', 'Machines…', 'Open a fleet…']);
+});
+
+test('a stopped handover stays in sight while its machine is out of reach, and is finished only once it answers', async () => {
+  const agent = { kind: 'claude' as const, sessionId: 'new', status: 'idle' as const, lastActivityAt: 0 };
+  const stopped = { machine: VAULT, cwd: '/home/ada/svall', agent, handoverError: 'Interrupted',
+    handover: { phase: 'starting' as const, from: 'old', at: 1, note: 'carry on', original: { cwd: '/home/ada/svall', unread: false, agent } } };
+  withVault(false, stopped);
+  render(<Side />);
+  expect(screen.getByTestId('side-handover-state').textContent).toBe('Handover stoppedlinus-vault is not reachableFinish handover');
+  const finish = () => screen.getByTestId('side-handover');
+  const held = () => finish().getAttribute('aria-disabled') === 'true';
+  expect(held()).toBe(true);
+  fireEvent.click(finish());
+  expect(calls().some(([m]) => m === 'robot.handover')).toBe(false);
+  expect(store.getState().toast).toEqual({ text: 'linus-vault is not reachable', tone: 'info' });
+  withVault(true, { ...stopped, moving: { id: 'mv_0123456789', to: VAULT, phase: 'bundle' } });
+  expect([held(), screen.getByTestId('side-handover-held').textContent]).toEqual([true, 'Wait for the move to finish']);
+  withVault(true, stopped);
+  expect(held()).toBe(false);
+  expect(screen.queryByTestId('side-handover-held')).toBeNull();
+  await act(async () => { fireEvent.click(finish()); });
+  expect(call).toHaveBeenCalledWith('robot.handover', { id: 'c0', recover: true });
+});
+
+test('the island\'s Resources open the same repository from its card and from its menu, the one most of its crew stand in on their machine', () => {
+  const f = fleet();
+  for (const k of Object.keys(f.robots)) delete f.robots[k];
+  f.robots.a = chr('a', 'i_b', { x: 1, y: 1 }, { cwd: '/w/alpha' });
+  f.robots.b = chr('b', 'i_b', { x: 2, y: 1 }, { cwd: '/w/beta', machine: VAULT });
+  f.robots.c = chr('c', 'i_b', { x: 3, y: 1 }, { cwd: '/w/beta', machine: VAULT });
+  f.machines = { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 } };
+  const repo = (rootId: string, root: string): ResourceSource => ({ rootId, root, name: root, tier: 'repo', islandIds: [], robotIds: [], groups: [] });
+  act(() => { store.getState().setFleet(f); store.getState().setResources([repo('r:/w/alpha', '/w/alpha'), repo('r:/w/beta', '/w/beta'), repo(farRootId(VAULT, '/w/beta'), '/w/beta')]); store.getState().selectIsland('i_b'); });
+  render(<IslandSide />);
+  fireEvent.click(screen.getByTestId('side-island-resources'));
+  const fromCard = store.getState().resourcesWhere;
+  act(() => store.getState().toggleResources(false));
+  act(() => { islandMenuAt('i_b'); });
+  fireEvent.click(screen.getByTestId('menu-resources'));
+  expect([fromCard, store.getState().resourcesWhere]).toEqual([farRootId(VAULT, '/w/beta'), farRootId(VAULT, '/w/beta')]);
+});
+
+test('Archive from the card\'s ⋯ asks in its dialog and archives, and waits with its reason in the row while work is under way', () => {
+  const f = store.getState().fleet;
+  const agent = (status: 'idle' | 'working') => ({ kind: 'codex' as const, sessionId: 's', status, lastActivityAt: 0, transcriptPath: '/log' });
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: agent('working') } } }));
+  render(<><Side /><ConfirmArchive /></>);
+  expect(disabled(row('archive'))).toBe(true);
+  expect(why(row('archive'))).toBeTruthy();
+  shut();
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: agent('idle') } } }));
+  pick('archive');
+  fireEvent.click(screen.getByTestId('confirm-archive-archive'));
+  expect(calls()).toContainEqual(['robot.archive', { id: 'c0' }]);
 });

@@ -51,7 +51,7 @@ const STEPS: Step[] = [
   {
     at: () => ({ sel: '', side: 'bottom' }),
     title: 'Keep working while your Mac sleeps',
-    body: (k) => <>Svall works best with an always-on Linux server you reach with ssh. Add one in Settings → Machines, and <b>Move to</b> on a robot&apos;s card takes it there with its conversation and changes.{k('toggleSettings', 'opens Settings.')}</>,
+    body: (k) => <>Svall works best with an always-on Linux server you reach with ssh. Add one in Settings → Machines, and <b>Move to</b> in a robot&apos;s ⋯ menu takes it there with its conversation and changes.{k('toggleSettings', 'opens Settings.')}</>,
     local: true,
   },
   {

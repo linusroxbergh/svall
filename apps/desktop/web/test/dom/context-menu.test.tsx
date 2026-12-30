@@ -7,6 +7,7 @@ bridge.present = true;
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
 const { ContextMenu } = await import('../../src/ContextMenu.js');
+const { theme } = await import('../../src/theme.js');
 
 const rename = vi.fn();
 const remove = vi.fn();
@@ -57,16 +58,17 @@ test('the menu takes the keys from a terminal and holds a hole in the surfaces u
   expect(cutouts().at(-1)).toEqual({ type: 'shell.cutout', rects: [], passive: [] });
 });
 
-test('the arrows walk past a greyed entry and Enter picks, while the keys reach nothing behind the menu', () => {
+test('the arrows stop on a greyed entry too, which Enter leaves be, and Enter picks a live one, while the keys reach nothing behind the menu', () => {
   const behind = vi.fn();
   window.addEventListener('keydown', behind);
   try {
     open(40, 90, false);
+    key('ArrowUp');
+    expect(screen.getByTestId('menu-delete').dataset.active).toBe('true');
     key('Enter');
+    expect(remove).not.toHaveBeenCalled();
     expect(shown()).not.toBeNull();
     key('ArrowUp');
-    expect(screen.getByTestId('menu-rename').dataset.active).toBe('true');
-    key('ArrowDown');
     expect(screen.getByTestId('menu-rename').dataset.active).toBe('true');
     key('Enter');
     expect(rename).toHaveBeenCalledOnce();
@@ -75,6 +77,27 @@ test('the arrows walk past a greyed entry and Enter picks, while the keys reach 
   } finally {
     window.removeEventListener('keydown', behind);
   }
+});
+
+test('a greyed entry says why in its row, for the eye and a screen reader alike, and a live one keeps its reason as a tip', () => {
+  act(() => store.getState().openMenu({ x: 40, y: 90, items: [{ title: 'Archive…', key: 'archive', tip: 'Waits for its report' }, { title: 'Delete…', key: 'delete', tip: 'Ends its terminal', run: remove }] }));
+  const archive = screen.getByTestId('menu-archive');
+  expect([archive.getAttribute('aria-disabled'), archive.textContent, archive.dataset.tip]).toEqual(['true', 'Archive…Waits for its report', undefined]);
+  expect(screen.getByRole('menuitem', { name: 'Archive…Waits for its report' })).toBe(archive);
+  expect([screen.getByTestId('menu-delete').textContent, screen.getByTestId('menu-delete').dataset.tip]).toEqual(['Delete…', 'Ends its terminal']);
+});
+
+test('a ⋯ button\'s menu too tall for the room below rises from the button\'s top, held to the room above, and scrolls the keys\' row into sight', () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(2000);
+  const into = vi.fn();
+  Element.prototype.scrollIntoView = into;
+  const items = Array.from({ length: 30 }, (_, i) => ({ title: `Move to worker ${i}…`, key: `move-${i}`, run: vi.fn() }));
+  act(() => store.getState().openMenu({ x: 40, y: 500, up: 480, items: [...items, { title: 'Delete…', key: 'delete', run: remove }] }));
+  const m = theme.menu.margin;
+  expect([screen.getByTestId('context-menu').style.maxHeight, screen.getByTestId('context-menu').style.top]).toEqual([`${480 - m}px`, `${m}px`]);
+  key('ArrowUp');
+  expect(screen.getByTestId('menu-delete').dataset.active).toBe('true');
+  expect(into.mock.contexts.at(-1)).toBe(screen.getByTestId('menu-delete'));
 });
 
 test('Escape closes the menu unpicked and hands the keys back to the terminal on show', () => {
@@ -110,6 +133,41 @@ test('the menu opens down and right of the pointer, and flips where the window h
   expect(box.style.top).toBe(`${window.innerHeight - 20 - 90}px`);
 });
 
+test('a submenu taller than the window is held inside it, keeps the keys\' row in sight, and Left goes back to its row', () => {
+  const into = vi.fn();
+  Element.prototype.scrollIntoView = into;
+  const islands = Array.from({ length: 25 }, (_, i) => ({ title: `island ${i}`, key: `island-${i}`, run: vi.fn() }));
+  act(() => store.getState().openMenu({ x: 40, y: 90, items: [{ title: 'Rename', run: rename }, { title: 'Move to island', key: 'island', items: islands }] }));
+  key('ArrowDown');
+  key('ArrowDown');
+  key('ArrowRight');
+  const submenu = screen.getByTestId('context-submenu');
+  expect(submenu.style.maxHeight).toBe(`${window.innerHeight - 2 * theme.menu.margin}px`);
+  for (let i = 0; i < 24; i++) key('ArrowDown');
+  expect(screen.getByTestId('menu-island-24').dataset.active).toBe('true');
+  expect(into.mock.contexts.at(-1)).toBe(screen.getByTestId('menu-island-24'));
+  key('ArrowLeft');
+  expect(screen.queryByTestId('context-submenu')).toBeNull();
+  expect(screen.getByTestId('menu-island').dataset.active).toBe('true');
+  key('Enter');
+  expect(screen.getByTestId('context-submenu')).toBeTruthy();
+});
+
+test('the menu holds the focus while it stands, names the keys\' row, a greyed one too, as the active one, and hands the focus back', () => {
+  const before = document.body.appendChild(document.createElement('button'));
+  before.focus();
+  open(40, 90, false);
+  const menu = screen.getByTestId('context-menu');
+  expect(document.activeElement).toBe(menu);
+  key('ArrowUp');
+  expect(menu.getAttribute('aria-activedescendant')).toBe(screen.getByTestId('menu-delete').id);
+  key('ArrowUp');
+  expect(menu.getAttribute('aria-activedescendant')).toBe(screen.getByTestId('menu-rename').id);
+  act(() => store.getState().closeMenu());
+  expect(document.activeElement).toBe(before);
+  before.remove();
+});
+
 test('a menu taller than the window takes the larger side of the pointer and scrolls, keeping the keys\' row in view', () => {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(2000);
   const into = vi.fn();
@@ -130,4 +188,17 @@ test('a window that changes size closes the menu, whose place and height were me
   expect(shown()).not.toBeNull();
   act(() => { window.dispatchEvent(new Event('resize')); });
   expect(shown()).toBeNull();
+});
+
+test('Tab closes the menu and hands the focus back where it was, as a dismissal does', () => {
+  const before = document.body.appendChild(document.createElement('button'));
+  before.focus();
+  open();
+  expect(document.activeElement).toBe(screen.getByTestId('context-menu'));
+  const tab = fireEvent.keyDown(window, { key: 'Tab' });
+  expect(tab).toBe(false);
+  expect(shown()).toBeNull();
+  expect(document.activeElement).toBe(before);
+  expect(rename).not.toHaveBeenCalled();
+  before.remove();
 });

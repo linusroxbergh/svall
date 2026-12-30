@@ -94,7 +94,8 @@ test('edits a robot from the side card', async ({ page, svall }) => {
   await expect(page.getByTestId('board')).toBeVisible();
   await expect(card).toBeVisible();
 
-  await card.getByTestId('side-close').click();
+  await card.getByTestId('side-more').click();
+  await page.getByTestId('menu-delete').click();
   await page.getByTestId('confirm-close-delete').click();
   await expect(page.getByTestId(`sb-robot-${c.id}`)).toHaveCount(0);
   await expect(card).toBeHidden();
@@ -132,14 +133,20 @@ test('edits an island from the side card on the map', async ({ page, svall }) =>
   await expect(card.getByTestId('side-island-description')).toHaveValue('what this island is for');
   await card.getByTestId('side-island-new').click();
   await expect(page.getByTestId('terminal-card')).toBeVisible();
-  await expect(card.getByTestId('side-island-delete')).toHaveCount(0);
+  // with a crew, Delete waits in the ⋯ menu, saying what to do first
   const created = (await page.getByTestId('terminal-card').getAttribute('data-robot'))!;
+  await page.getByTestId(`island-label-${island.id}`).click();
+  await card.getByTestId('side-island-more').click();
+  await expect(page.getByTestId('menu-delete')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('menu-delete').locator('.ctx-why')).toHaveText('Move or delete its 1 robot first');
+  await page.keyboard.press('Escape');
   await svall.api.call('robot.close', { id: created });
   await page.getByTestId(`island-label-${island.id}`).click();
-  await expect(card.getByTestId('side-island-delete')).toBeVisible();
-  await card.getByTestId('side-island-delete').click();
+  await card.getByTestId('side-island-more').click();
+  await page.getByTestId('menu-delete').click();
   await page.getByTestId('confirm-delete-island-cancel').click();
-  await card.getByTestId('side-island-delete').click();
+  await card.getByTestId('side-island-more').click();
+  await page.getByTestId('menu-delete').click();
   await expect(page.getByTestId(`island-label-${island.id}`)).toHaveCount(1);
   await page.getByTestId('confirm-delete-island-delete').click();
   await expect(page.getByTestId(`island-label-${island.id}`)).toHaveCount(0);
@@ -311,14 +318,12 @@ test('the card never scrolls: a section folds, a dragged one keeps its height, a
   const card = page.getByTestId('side-card');
   const scrolls = () => card.evaluate((el) => el.scrollHeight > el.clientHeight);
 
-  // more than fits: the sections share the card, and Finder and Resources stay in sight
+  // more than fits: the sections share the card, and its row of buttons stays in sight
   expect(await scrolls()).toBe(false);
-  await expect(card.getByTestId('side-finder')).toBeInViewport({ ratio: 1 });
-  await expect(card.getByTestId('side-resources')).toBeInViewport({ ratio: 1 });
-  await expect(card.getByTestId('side-close')).toBeInViewport({ ratio: 1 });
+  for (const t of ['side-open', 'side-resources', 'side-more']) await expect(card.getByTestId(t)).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 1280, height: 520 });
   expect(await scrolls()).toBe(false);
-  await expect(card.getByTestId('side-finder')).toBeInViewport({ ratio: 1 });
+  await expect(card.getByTestId('side-more')).toBeInViewport({ ratio: 1 });
   // in a short window every title and edge is still in sight, and the island field at the bottom is still reachable
   for (const el of await card.locator('[data-testid^="sec-fold-"], [data-testid^="sec-grip-"]').all()) await expect(el).toBeInViewport();
   await card.getByTestId('side-island').focus();
@@ -330,7 +335,7 @@ test('the card never scrolls: a section folds, a dragged one keeps its height, a
   await details.click();
   await expect(details).toHaveAttribute('aria-expanded', 'false');
   await expect(card.getByTestId('side-island')).toHaveCount(0);
-  await expect(card.getByTestId('side-finder')).toBeInViewport({ ratio: 1 });
+  await expect(card.getByTestId('side-more')).toBeInViewport({ ratio: 1 });
 
   const grip = card.getByTestId('sec-grip-robot.note');
   const note = grip.locator('..');

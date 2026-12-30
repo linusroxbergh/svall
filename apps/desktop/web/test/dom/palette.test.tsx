@@ -82,6 +82,38 @@ test('Leader settings opens the Leaders tab directly', () => {
   expect(store.getState().settingsAsk?.pane).toBe('leaders');
 });
 
+test('the selected robot\'s menu comes first under its kind, a submenu\'s rows under theirs, and runs from here', () => {
+  store.getState().select('c0');
+  store.getState().setPalette(true);
+  render(<CommandPalette />);
+  const robot = labels().filter((l) => l?.startsWith('Robot: '));
+  expect(robot.slice(0, 3)).toEqual(['Robot: Open terminal', 'Robot: Move to island › alpha', 'Robot: Move to island › beta']);
+  expect(robot.at(-1)).toBe('Robot: Delete…');
+  expect(labels()[0]).toBe('Robot: Open terminal');
+  fireEvent.change(query(), { target: { value: 'robot delete' } });
+  fireEvent.keyDown(query(), { key: 'Enter' });
+  expect(store.getState().closingRobot).toBe('c0');
+});
+
+test('a selected island offers its own rows, leaving out a Delete it cannot run yet', () => {
+  store.getState().selectIsland('i_b');
+  store.getState().setPalette(true);
+  render(<CommandPalette />);
+  expect(labels().filter((l) => l?.startsWith('Island: '))).toEqual(['Island: Rename', 'Island: Collapse', 'Island: Resources…']);
+  expect(labels()).toContain('New island…');
+});
+
+test('the fleet\'s commands are listed once: the ones the keys reach under their key, the rest from the fleet menu', () => {
+  store.getState().setPalette(true);
+  render(<CommandPalette />);
+  expect(labels()).toContain('Machines…');
+  expect(labels()).toContain('Open archive');
+  expect(labels().filter((l) => /^(Ask mission control…|Arrange islands|Open a fleet…)$/.test(l ?? ''))).toEqual([]);
+  fireEvent.change(query(), { target: { value: 'machines' } });
+  fireEvent.keyDown(query(), { key: 'Enter' });
+  expect(store.getState().hostOpen).toBe(true);
+});
+
 test('a screen reader hears a modal dialog, and the field names the command the arrows are on', () => {
   store.getState().setPalette(true);
   render(<CommandPalette />);

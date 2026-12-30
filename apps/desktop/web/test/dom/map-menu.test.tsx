@@ -28,15 +28,23 @@ beforeEach(async () => {
 // fireEvent returns false when a listener called preventDefault, which is what keeps WebKit's own menu away
 const rightClick = (testid: string): boolean => !fireEvent.contextMenu(screen.getByTestId(testid), { clientX: 40, clientY: 90 });
 const pick = () => fireEvent.click(screen.getByTestId('menu-delete'));
-const entries = () => screen.getAllByRole('menuitem').map((el) => [el.textContent, el.getAttribute('aria-disabled') !== 'true']);
-const menu = (deletable: boolean) => [['Delete', deletable]];
+// each row's title, a greyed one's reason left out, and whether it runs
+const entries = () => screen.getAllByRole('menuitem').map((el) => [el.querySelector('.ctx-text')!.firstChild!.textContent, el.getAttribute('aria-disabled') !== 'true']);
+const menu = (deletable: boolean) => [['Rename', true], ['Collapse', true], ['Resources…', true], ['Delete…', deletable]];
 
-test('a robot on the map offers Open terminal, Star and Delete, which opens the delete confirmation', () => {
+test('a robot on the map offers the same menu as the sidebar, and Delete opens the delete confirmation', () => {
   expect(rightClick('token-c0')).toBe(true);
-  expect(entries()).toEqual([['Open terminal', true], ['Star', true], ...menu(true)]);
+  expect(entries()).toEqual([['Open terminal', true], ['Move to island', true], ['Move to column', true], ['Show in Finder', true], ['Resources…', true], ['Rename', true], ['Star', true], ['Delete…', true]]);
   pick();
   expect(store.getState().closingRobot).toBe('c0');
   expect(call).not.toHaveBeenCalled();
+});
+
+test('Rename on the map selects the robot and opens its card for the name', () => {
+  rightClick('token-c0');
+  fireEvent.click(screen.getByTestId('menu-rename'));
+  expect(store.getState().selectedId).toBe('c0');
+  expect(store.getState().sideCardOpen).toBe(true);
 });
 
 test('a crew member on mission control offers Delete too', () => {
@@ -59,9 +67,9 @@ test('an island with robots shows Delete greyed out, as the daemon refuses it', 
   expect(entries()).toEqual(menu(false));
 });
 
-test('mission control keeps the default menu', () => {
-  expect(rightClick('island-label-home')).toBe(false);
-  expect(screen.queryByTestId('context-menu')).toBeNull();
+test('mission control offers its fold and Resources, and neither Rename nor Delete', () => {
+  expect(rightClick('island-label-home')).toBe(true);
+  expect(entries()).toEqual([['Collapse', true], ['Resources…', true]]);
 });
 
 test('a right press or a control press on a card selects nothing', () => {

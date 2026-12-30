@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { DropTarget } from '../drop.js';
 import { stop } from '../hooks.js';
 import { Caret, Plus } from '../icons.js';
+import { islandMenu } from '../menus.js';
 import type { DisplayStatus } from '../selectors.js';
 import { theme } from '../theme.js';
 import { coastPath } from './coast.js';
@@ -117,19 +118,19 @@ export function Home({
           aria-label={collapsed ? 'Show island' : 'Hide island'} aria-expanded={!collapsed} onPointerDown={stop} onClick={onToggle}>
           <Caret dir={collapsed ? 'up' : 'down'} />
         </button>
-        <div className="ilabel" data-testid="island-label-home" {...label}>
+        <div className="ilabel" data-testid="island-label-home" {...label} onContextMenu={(e) => islandMenu(e, island.id)}>
           <b>{island.name}</b>
           <span className="ct">{count}</span>
         </div>
-        <button className="hact" data-testid="home-arrange" data-tip="Fit islands to their crews and pack them together"
+        <button className="hact dim" data-testid="home-arrange" data-tip="Fit islands to their crews and pack them together"
           onPointerDown={stop} onClick={onArrange}>arrange</button>
         {config.actions.map((a, i) => (
-          <button key={`${a.label}-${i}`} className="hact" data-testid={`home-action-${a.label}`} disabled={busy !== undefined}
+          <button key={`${a.label}-${i}`} className="hact dim" data-testid={`home-action-${a.label}`} disabled={busy !== undefined}
             data-tip={actionTip(a)} onPointerDown={stop} onClick={() => press(a)}>{a.label}</button>
         ))}
         <div className="home-create">
           <button className="hact dim" data-testid="home-new-island" data-tip="Adds an empty island to the map" onPointerDown={stop} onClick={onNewIsland}><Plus size="xs" />New island</button>
-          <button className="hact dim" data-testid="home-new" data-tip={"Starts a mission control robot for you to talk to\nIt looks after the fleet, not your code"}
+          <button className="hact" data-testid="home-new" data-tip={"Starts a mission control robot for you to talk to\nIt looks after the fleet, not your code"}
             onPointerDown={stop} onClick={onNew}><Plus size="xs" />New robot</button>
         </div>
         {extra}

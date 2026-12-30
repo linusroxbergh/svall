@@ -9,7 +9,7 @@ import { cardRect } from './map/card.js';
 import { useHover } from './map/hover.js';
 import { HoverCard } from './map/HoverCard.js';
 import { TerminalCard } from './map/TerminalCard.js';
-import { boardRobotMenu, columnMenu, placingMenu } from './menus.js';
+import { columnMenu, placingMenu, robotMenu } from './menus.js';
 import { frozenLine, machineOf } from './placement.js';
 import { boardColumns, islandsSorted, placesOf, robotsOf, scribePlaces, statusOf, wantsUser, type BoardColumn } from './selectors.js';
 import { COLUMN_SECTION } from './store/index.js';
@@ -275,7 +275,7 @@ export function Board() {
                 onClick: () => pick(c.id),
                 onDoubleClick: () => app.store.getState().focus(c.id),
                 // the rename field keeps the text menu
-                onContextMenu: (e) => { if (!(e.target as Element).closest('input')) boardRobotMenu(e, c.id, () => setRenamingRobot(c.id)); },
+                onContextMenu: (e) => { if (!(e.target as Element).closest('input')) robotMenu(e, c.id, () => setRenamingRobot(c.id)); },
                 onPointerEnter: (e) => { if (lifting.current || app.store.getState().card) return; hoverRect.current = e.currentTarget.getBoundingClientRect(); hov.start(c.id); },
                 onPointerLeave: hov.end,
                 // a tip on the card stands alone: one transient overlay at a time

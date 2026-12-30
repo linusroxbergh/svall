@@ -18,9 +18,10 @@ beforeEach(() => {
 const rightClick = (testid: string): boolean => !fireEvent.contextMenu(screen.getByTestId(testid), { clientX: 40, clientY: 90 });
 
 const pick = (title: string) => fireEvent.click(screen.getByTestId(`menu-${title}`));
-const entries = () => screen.getAllByRole('menuitem').map((el) => [el.textContent, el.getAttribute('aria-disabled') !== 'true']);
-const menu = (deletable: boolean) => [['Rename', true], ['Delete', deletable]];
-const robotMenu = [['Open terminal', true], ['Rename', true], ['Star', true], ['Delete', true]];
+// each row's title, a greyed one's reason left out, and whether it runs
+const entries = () => screen.getAllByRole('menuitem').map((el) => [el.querySelector('.ctx-text')!.firstChild!.textContent, el.getAttribute('aria-disabled') !== 'true']);
+const menu = (deletable: boolean) => [['Rename', true], ['Collapse', true], ['Resources…', true], ['Delete…', deletable]];
+const robotMenu = [['Open terminal', true], ['Move to island', true], ['Move to column', true], ['Show in Finder', true], ['Resources…', true], ['Rename', true], ['Star', true], ['Delete…', true]];
 
 test('a robot row opens the app menu at the pointer, and Delete opens the delete confirmation', () => {
   expect(rightClick('sb-robot-c0')).toBe(true);
@@ -75,8 +76,10 @@ test('Rename puts an island row into its name field', () => {
   expect(call).toHaveBeenCalledWith('island.update', { id: 'i_b', name: 'gamma' });
 });
 
-test('mission control and a row being renamed keep the default menu', () => {
-  expect(rightClick('sb-island-home')).toBe(false);
+test('mission control offers its fold and Resources, and a row being renamed keeps the default menu', () => {
+  expect(rightClick('sb-island-home')).toBe(true);
+  expect(entries()).toEqual([['Collapse', true], ['Resources…', true]]);
+  act(() => store.getState().closeMenu());
   fireEvent.doubleClick(screen.getByTestId('sb-island-i_a'));
   expect(rightClick('island-name-input')).toBe(false);
   rightClick('sb-robot-c0');

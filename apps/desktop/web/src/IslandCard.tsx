@@ -1,26 +1,17 @@
-import type { Robot, ContextItem, Params } from '@svall/protocol';
+import type { ContextItem, Params } from '@svall/protocol';
 import { newRobotOn, saveIsland, saveIslandContext } from './actions.js';
-import { app, deps } from './boot.js';
+import { deps } from './boot.js';
 import { AddLink, ContextPills } from './ContextList.js';
 import { AS_TYPED, FollowLine, FollowTextarea } from './Field.js';
 import { useApp, usePanelWidth } from './hooks.js';
 import { Plus } from './icons.js';
+import { islandActions, islandRepo } from './menus.js';
+import { MoreButton } from './MoreButton.js';
 import { DocsList } from './resources/DocsList.js';
 import { ResourcesButton } from './ResourcesButton.js';
 import { Section } from './Section.js';
 import { shortPath } from './paths.js';
 import { islandCwd, robotsOf } from './selectors.js';
-
-function DeleteIsland({ id, testid, label }: { id: string; testid: string; label: string }) {
-  return <button className="btn sm dan" data-testid={testid} onClick={() => app.store.getState().setDeletingIsland(id)}>{label}</button>;
-}
-
-// the repository most of the island's robots stand in
-const commonRoot = (robots: Robot[]): string | undefined => {
-  const n = new Map<string, number>();
-  for (const c of robots) { const r = c.repo?.mainRoot ?? c.cwd; n.set(r, (n.get(r) ?? 0) + 1); }
-  return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-};
 
 export function IslandCard({ id }: { id: string }) {
   const i = useApp((s) => s.fleet.islands[id]);
@@ -38,7 +29,6 @@ export function IslandCard({ id }: { id: string }) {
       <div className="side-island-head">
         <FollowLine className="h2" aria-label="Island name" key={`name-${id}`} value={i.name} data-testid="side-island-name"
           onSave={(v) => { const name = v.trim(); if (!name || name === i.name) return false; return save({ name }); }} />
-        <button className="btn pri sm" data-testid="side-island-new" onClick={() => newRobotOn(deps(), id)}><Plus size="xs" />New robot</button>
       </div>
       <div className="side-secs">
         <Section name="island.description" title="Description">
@@ -62,10 +52,11 @@ export function IslandCard({ id }: { id: string }) {
         </Section>
         <DocsList tier="island" id={id} />
       </div>
-      <div className="opens"><ResourcesButton root={commonRoot(robots)} testid="side-island-resources" /></div>
-      {robots.length === 0 && i.kind !== 'home' && <div className="acts">
-        <DeleteIsland id={id} testid="side-island-delete" label="Delete" />
-      </div>}
+      <div className="acts">
+        <button className="btn sm pri" data-testid="side-island-new" onClick={() => newRobotOn(deps(), id)}><Plus size="xs" />New robot</button>
+        <ResourcesButton {...islandRepo(robots)} testid="side-island-resources" />
+        <MoreButton label={`More actions for ${i.name}`} testid="side-island-more" items={() => islandActions(id, { card: true })} />
+      </div>
     </aside>
   );
 }

@@ -50,7 +50,8 @@ test('creation actions stay findable and create on the intended island', async (
   const heading = page.getByTestId('side-island-name');
   const description = page.getByTestId('side-island-description');
   await expect(cardAction).toBeVisible();
-  expect((await cardAction.boundingBox())!.y).toBeLessThan((await description.boundingBox())!.y);
+  // the island's New robot is the first button of the card's foot, under its sections
+  expect((await cardAction.boundingBox())!.y).toBeGreaterThan((await description.boundingBox())!.y);
   expect((await heading.boundingBox())!.y).toBeLessThan((await description.boundingBox())!.y);
 });
 
