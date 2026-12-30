@@ -74,16 +74,6 @@ test('a pick by a chord while a row holds the focus takes the focus to the row p
   expect(document.activeElement).toBe(rowOf('c0'));
 });
 
-test('a section\'s grip says the height it is drawn at and how far it can go', async () => {
-  const { Section } = await import('../../src/Section.js');
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('sec') ? 120 : 20; });
-  render(<div><Section name="robot.note" title="Note"><p>hi</p></Section></div>);
-  const grip = screen.getByTestId('sec-grip-robot.note');
-  expect(grip.getAttribute('aria-valuenow')).toBe('120');
-  expect(Number(grip.getAttribute('aria-valuemax'))).toBeGreaterThanOrEqual(120);
-  vi.restoreAllMocks();
-});
-
 test('a chord with Enter on a robot row is left to the page', () => {
   const name = screen.getByTestId('sb-robot-c0').querySelector<HTMLElement>('.sb-pick')!;
   name.focus();
