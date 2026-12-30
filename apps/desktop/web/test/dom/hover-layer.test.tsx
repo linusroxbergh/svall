@@ -45,7 +45,7 @@ test('the hover card clears the band of a robot not here on a far home, and no b
 
 test('the board\'s compact hover card leaves out what the card shows, caps its height and shows three links and a count', async () => {
   const { HoverCard } = await import('../../src/map/HoverCard.js');
-  const links = ['a', 'b', 'c', 'd', 'e'].map((n) => ({ kind: 'url' as const, ref: `https://example.com/${n}` }));
+  const links = ['a', 'b', 'c', 'd', 'e'].map((n) => ({ kind: 'linear' as const, ref: `https://example.com/${n}`, label: '', source: 'manual' as const }));
   const c = { ...chr('c0', 'i_a', { x: 0, y: 0 }), note: 'what it does', context: links };
   render(<HoverCard c={c} x={0} y={0} flip compact />);
   const card = screen.getByTestId('hover-card');
