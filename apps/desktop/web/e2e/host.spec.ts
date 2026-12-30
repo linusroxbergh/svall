@@ -188,8 +188,8 @@ test('a fix the machine leaves to the user opens a terminal there with its comma
   const before = await focused();
   await receive(page, { type: 'term.focused', id: 'machine:studio' });
   expect(await focused()).toBe(before);
-  // a stray press beside the panel or Escape would hang up what runs there, so only Done or × closes it
-  await panel.click({ position: { x: 4, y: 4 } });
+  // a stray press beside the sheet or Escape would hang up what runs there, so only Done or Back closes it
+  await page.getByTestId('settings-sheet').click({ position: { x: 4, y: 4 } });
   await page.keyboard.press('Escape');
   await expect(panel.getByTestId('host-terminal')).toBeVisible();
   // its shell exiting is the end of it: the machine's own checks look again

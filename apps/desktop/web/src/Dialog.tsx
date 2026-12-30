@@ -70,7 +70,7 @@ function tabIn(e: globalThis.KeyboardEvent): void {
 }
 
 // read while rendering, before an autofocus inside the dialog takes the focus
-function useFocusBack(): void {
+export function useFocusBack(): void {
   const [opener] = useState(() => document.activeElement);
   useLayoutEffect(() => () => {
     if (!(opener instanceof HTMLElement) || opener === document.body) return;

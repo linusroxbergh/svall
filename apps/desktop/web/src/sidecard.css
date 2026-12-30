@@ -138,8 +138,15 @@
   padding: var(--sp-lg) calc(var(--sp-3xl) - (var(--ctl-sm) - var(--icon-xs)) / 2) var(--sp-lg) var(--sp-2xl); }
 /* the × glyph's right edge on the pane's right edge */
 .set-win > .modal-head > .side-x { margin-right: 0; }
+/* it rises in through transitions, not the dialogs' keyframes, so its hole in the surfaces around it settles with it */
+.modal-back > .modal.set-win { animation: none; transition: opacity var(--dur-slow) var(--ease-out), translate var(--dur-slow) var(--ease-out), scale var(--dur-slow) var(--ease-out); }
+@starting-style { .modal-back > .modal.set-win { opacity: 0; translate: 0 6px; scale: .98; } }
+@media (prefers-reduced-motion: reduce) { .modal-back > .modal.set-win { animation: none !important; } }
 /* a machine's flow in the pane's place: Back, its title and its menu over its checks and its buttons */
-.host-page { display: flex; flex-direction: column; gap: var(--sp-xl); }
+.set-win .side:has(.host-page) { overflow: hidden; mask-image: none; -webkit-mask-image: none; }
+.set-win .side:has(.host-page) > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* its title and its buttons stay in sight while its checks scroll between them */
+.host-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-xl); }
 .host-page > .modal-head > .ib:first-child { margin-left: calc(-1 * var(--sp-xs)); }
 .set-nav { display: flex; flex-direction: column; gap: var(--sp-2xs); padding: var(--sp-lg) var(--sp-md); overflow: hidden auto; }
 .set-nav button { color: var(--ink-2); font-weight: var(--w-medium); }

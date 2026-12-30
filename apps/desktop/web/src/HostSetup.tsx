@@ -2,7 +2,7 @@ import { AGENT_LABEL, AGENT_UPDATE, notNeeded, updatesHere, updatesIn, type Agen
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { app, deps } from './boot.js';
 import type { HostArgs, HostOp, HostStep } from './bridge.js';
-import { Dialog } from './Dialog.js';
+import { Dialog, useFocusBack } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
 import {
   addedBy, asideStep, busyLine, cdDir, copiesKey, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, PHONE, plainStep, plural, rowControl, rowToStep,
@@ -86,14 +86,17 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
     window.addEventListener('keydown', key, true);
     return () => { document.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key, true); };
   }, [open]);
-  // fixed to the window under ⋯, or over it where the window has more room there, so the panel scrolling it does not clip it;
-  // from ⋯'s left edge, or from its right edge where the sheet or settings window it is in would end before the menu
+  // fixed under ⋯, or over it where there is more room, so the panel scrolling it does not clip it; inside the dialog it is in and
+  // above that dialog's buttons, which it would hide. From ⋯'s left edge, or from its right edge where the dialog would end first
   useMeasure(open, () => {
     const at = more.current?.getBoundingClientRect();
     const el = menu.current;
     if (!at || !el) return;
-    const { above, maxHeight } = placeTip(at, el.scrollHeight, { top: 0, bottom: window.innerHeight });
-    const edge = Math.min(window.innerWidth, more.current!.closest('.modal, .set-win')?.getBoundingClientRect().right ?? Infinity);
+    const dialog = more.current!.closest('.modal');
+    const box = dialog?.getBoundingClientRect();
+    const foot = dialog?.querySelector('.host-foot')?.getBoundingClientRect();
+    const { above, maxHeight } = placeTip(at, el.scrollHeight, { top: box?.top ?? 0, bottom: foot?.top ?? box?.bottom ?? window.innerHeight });
+    const edge = Math.min(window.innerWidth, box?.right ?? Infinity);
     const left = at.left + el.offsetWidth <= edge ? at.left : at.right - el.offsetWidth;
     setPlace({ left: Math.max(0, left), maxHeight: maxHeight || undefined,
       ...(above ? { bottom: window.innerHeight - at.top + 4 } : { top: at.bottom + 4 }) });
@@ -611,6 +614,10 @@ function AddForm({ from }: { from?: HostArgs }) {
  * own, or `embedded` as a page of the settings sheet, which shows it while it is open.
  */
 export function HostSetup({ embedded = false }: { embedded?: boolean }) {
+  return useApp((s) => s.hostOpen && s.settingsOpen === embedded) ? <HostPanel embedded={embedded} /> : null;
+}
+
+function HostPanel({ embedded }: { embedded: boolean }) {
   const open = useApp((s) => s.hostOpen && s.settingsOpen === embedded);
   const host = useApp((s) => s.host);
   // the home banner's upgrade names its machine by id, which the panel shows by name
@@ -745,6 +752,7 @@ export function HostSetup({ embedded = false }: { embedded?: boolean }) {
   // in the settings sheet the flow is a page of its own in place of the pane it was opened from, and Back returns to it
   if (embedded) return (
     <section className="host host-page" data-testid="host-setup" aria-labelledby="host-page-title">
+      <FocusBack />
       <div className="modal-head">
         <button ref={shut} className="ib" data-testid="host-close" data-tip="Back" aria-label="Back to the settings" onClick={close}><Caret dir="left" /></button>
         <h2 id="host-page-title" className="modal-title" data-testid="host-machine">{title}</h2>
@@ -759,6 +767,12 @@ export function HostSetup({ embedded = false }: { embedded?: boolean }) {
       {body}
     </Dialog>
   );
+}
+
+// the page gives the focus back to what opened it, as a dialog does
+function FocusBack() {
+  useFocusBack();
+  return null;
 }
 
 /** Where an add that did not go through stopped, as a row of the checklist: the step, how it stands, what to do under it, a tool's words behind details. */
