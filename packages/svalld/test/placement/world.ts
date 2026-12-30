@@ -250,7 +250,13 @@ export function world(o: {
       links.start();
       await until(() => { if (!links.for(W)?.synced) throw new Error('w1 is not synced yet'); });
     },
-    async stop(): Promise<void> { for (const s of stops.splice(0).reverse()) await s(); },
+    async stop(): Promise<void> {
+      for (const s of stops.splice(0).reverse()) await s();
+      // the link set work going that still writes into the homes as it ends or fails: a docs tar on its way to w1, the one w1
+      // unpacks, and the agent setup's push
+      await until(() => { if (links.for(W)?.['sendingDocs']) throw new Error('docs are still going to w1'); });
+      await Promise.all([workerDocs?.['queue'], homeMirror?.settled(W)]);
+    },
   };
   opened.push(w);
   return w;
