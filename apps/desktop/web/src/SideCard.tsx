@@ -16,7 +16,7 @@ import { handOver, handoverHeld, robotActions } from './menus.js';
 import { MoreButton } from './MoreButton.js';
 import { SetupLink, useCheck, useRoute } from './OnMachine.js';
 import { buttonTry, fieldTry, heldBack, useRefusal } from './frozen.js';
-import { awayLine, frozenWhy, machineOf } from './placement.js';
+import { awayLine, frozenWhy, machineOf, readOnlyLine } from './placement.js';
 import { figureOf, figureUrl, stepFigure } from './portraits.js';
 import { usePromptHistory } from './promptHistory.js';
 import { DocsList } from './resources/DocsList.js';
@@ -93,6 +93,7 @@ export function SideCard({ id }: { id: string }) {
   const home = useApp((s) => s.home);
   const homeState = home?.state;
   const readOnly = useApp((s) => { const why = frozenWhy(s, id); return why && `Read-only until ${why.once}.`; });
+  const readLine = useApp((s) => readOnlyLine(s, id));
   const machines = useApp((s) => s.fleet.machines);
   const via = useApp((s) => s.via);
   const islands = useApp((s) => s.fleet.islands);
@@ -145,6 +146,7 @@ export function SideCard({ id }: { id: string }) {
           </div>
         )}
         {placed && away && <AwayLine line={away} readOnly={readOnly} />}
+        {readLine && !(placed && away && readOnly) && <div className="side-read-only" data-testid="side-read-only">{readLine}</div>}
         {c.handover && <HandoverLine c={{ ...c, handover: c.handover }} refuse={refuse} />}
         {c.repo && (
           <div className="side-branch" data-testid="side-branch">

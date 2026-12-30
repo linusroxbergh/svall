@@ -2,7 +2,7 @@ import { AGENT_LABEL, AGENT_UPDATE, notNeeded, updatesHere, updatesIn, type Agen
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { app, deps } from './boot.js';
 import type { HostArgs, HostOp, HostStep } from './bridge.js';
-import { Dialog } from './Dialog.js';
+import { Dialog, useFocusBack } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
 import {
   addedBy, asideStep, busyLine, copiesKey, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, PHONE, plainStep, plural, rowControl, rowToStep,
@@ -15,7 +15,7 @@ import { LimitsAskRow, limitsValue } from './Limits.js';
 import { MachineTerminal } from './MachineTerminal.js';
 import { answers, homeName } from './placement.js';
 import { Said } from './Said.js';
-import { placeTip } from './settings.js';
+import { clamp, placeTip } from './settings.js';
 import { Caret, Mark, More } from './icons.js';
 import type { App } from './store/index.js';
 import { VarField } from './VarField.js';
@@ -86,17 +86,28 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
     window.addEventListener('keydown', key, true);
     return () => { document.removeEventListener('pointerdown', away); window.removeEventListener('keydown', key, true); };
   }, [open]);
-  // fixed to the window under ⋯, or over it where the window has more room there, so the panel scrolling it does not clip it;
-  // from ⋯'s left edge, or from its right edge where the sheet or settings window it is in would end before the menu
+  // fixed under ⋯, or over it where there is more room, so the panel scrolling it does not clip it; inside the dialog it is in and
+  // above that dialog's buttons, which it would hide. From ⋯'s left edge, or from its right edge where the dialog would end first.
+  // Measured in the page's CSS pixels, which a page zoom set on the root scales away from the window's
   useMeasure(open, () => {
-    const at = more.current?.getBoundingClientRect();
     const el = menu.current;
-    if (!at || !el) return;
-    const { above, maxHeight } = placeTip(at, el.scrollHeight, { top: 0, bottom: window.innerHeight });
-    const edge = Math.min(window.innerWidth, more.current!.closest('.modal, .set-win')?.getBoundingClientRect().right ?? Infinity);
-    const left = at.left + el.offsetWidth <= edge ? at.left : at.right - el.offsetWidth;
-    setPlace({ left: Math.max(0, left), maxHeight: maxHeight || undefined,
-      ...(above ? { bottom: window.innerHeight - at.top + 4 } : { top: at.bottom + 4 }) });
+    if (!more.current || !el) return;
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const css = (r: DOMRect) => ({ left: r.left / z, right: r.right / z, top: r.top / z, bottom: r.bottom / z });
+    const at = css(more.current.getBoundingClientRect());
+    const dialog = more.current.closest('.modal');
+    const box = dialog && css(dialog.getBoundingClientRect());
+    const footEl = dialog?.querySelector('.host-foot');
+    const foot = footEl && css(footEl.getBoundingClientRect());
+    const [w, h] = [window.innerWidth / z, window.innerHeight / z];
+    const { above, maxHeight } = placeTip(at, el.scrollHeight, { top: box?.top ?? 0, bottom: foot?.top ?? box?.bottom ?? h });
+    // across, within the machine's page where Settings holds it, so it never lies over the panes' list
+    const page = more.current.closest('.host-page');
+    const across = page ? css(page.getBoundingClientRect()) : box;
+    const [start, end] = [Math.max(0, across?.left ?? 0), Math.min(w, across?.right ?? w)];
+    const left = at.left + el.offsetWidth <= end ? at.left : at.right - el.offsetWidth;
+    setPlace({ left: clamp(left, start, Math.max(start, end - el.offsetWidth)), maxHeight: maxHeight || undefined,
+      ...(above ? { bottom: h - at.top + 4 } : { top: at.bottom + 4 }) });
   });
   const store = () => app.store.getState();
   const far = row?.far ? { id: row.id } : {};
@@ -606,9 +617,16 @@ function AddForm({ from }: { from?: HostArgs }) {
   );
 }
 
-/** One machine and what is done to it, or a new one being added: the steps `svall host …` reports, as they arrive. */
-export function HostSetup() {
-  const open = useApp((s) => s.hostOpen);
+/**
+ * One machine and what is done to it, or a new one being added: the steps `svall host …` reports, as they arrive. A dialog of its
+ * own, or `embedded` as a page of the settings sheet, which shows it while it is open.
+ */
+export function HostSetup({ embedded = false }: { embedded?: boolean }) {
+  return useApp((s) => s.hostOpen && s.settingsOpen === embedded) ? <HostPanel embedded={embedded} /> : null;
+}
+
+function HostPanel({ embedded }: { embedded: boolean }) {
+  const open = useApp((s) => s.hostOpen && s.settingsOpen === embedded);
   const host = useApp((s) => s.host);
   // the home banner's upgrade names its machine by id, which the panel shows by name
   const named = useApp((s) => s.machines?.find((m) => m.id === s.host?.args.name)?.name);
@@ -692,10 +710,8 @@ export function HostSetup() {
   const failed = adding && !running ? shown.steps.find((s) => s.status === 'fail') : undefined;
   const answer = limitsSet?.name === shown?.args.name ? limitsSet?.report : undefined;
 
-  return (
-    <Dialog testid="host-setup" className="host" title={title} titleTestid="host-machine" closeTestid="host-close" closeRef={shut} onClose={close} onBack={term ? undefined : close}
-      head={menu && <MachineActions id={shown?.args.id} name={machine} home={isHome} worker={isWorker} menuOnly />}
-      onKeyDown={(e) => { if (e.key === 'Tab') dialogKeys(close)(e); }}>
+  const body = (
+    <>
       {term ? (
         <div className="host-body">
           <MachineTerminal name={machine} on={at} ssh={homeSsh ?? ssh} run={typed} asked={terminal.run} why={terminal.why} forward={forward} back={!terminal.fromPanel ? undefined : shown?.setup ? 'read the agent setup again' : known ? 'check the machine again' : undefined} onEnd={ended} />
@@ -738,8 +754,33 @@ export function HostSetup() {
           <Outcome run={shown} edit={() => edit(shown)} asking={!!limitsOffer(shown) && !answer} />
         </>
       )}
+    </>
+  );
+  const actions = menu && <MachineActions id={shown?.args.id} name={machine} home={isHome} worker={isWorker} menuOnly />;
+  // in the settings sheet the flow is a page of its own in place of the pane it was opened from, and Back returns to it
+  if (embedded) return (
+    <section className="host host-page" data-testid="host-setup" aria-labelledby="host-page-title">
+      <FocusBack />
+      <div className="modal-head">
+        <button ref={shut} className="ib" data-testid="host-close" data-tip="Back" aria-label="Back to the settings" onClick={close}><Caret dir="left" /></button>
+        <h2 id="host-page-title" className="modal-title" data-testid="host-machine">{title}</h2>
+        {actions}
+      </div>
+      {body}
+    </section>
+  );
+  return (
+    <Dialog testid="host-setup" className="host" title={title} titleTestid="host-machine" closeTestid="host-close" closeRef={shut} onClose={close} onBack={term ? undefined : close}
+      head={actions} onKeyDown={(e) => { if (e.key === 'Tab') dialogKeys(close)(e); }}>
+      {body}
     </Dialog>
   );
+}
+
+// the page gives the focus back to what opened it, as a dialog does
+function FocusBack() {
+  useFocusBack();
+  return null;
 }
 
 /** Where an add that did not go through stopped, as a row of the checklist: the step, how it stands, what to do under it, a tool's words behind details. */

@@ -189,6 +189,8 @@ test('the dock stays available when the sidebar is hidden and opens one utility 
     await page.getByTestId('settings-open').click();
     await expect(page.getByTestId('mobile-panel')).toHaveCount(0);
     await expect(page.getByTestId('settings')).toBeVisible();
+    // the settings sheet is modal, so the dock waits until it closes
+    await page.getByTestId('settings-close').click();
 
     await page.setViewportSize({ width: 520, height: 620 });
     await page.getByTestId('usage-tab').click();
@@ -243,6 +245,7 @@ test('the settings carry the same answer, and the panel calls out a checkout wit
     await expect(page.getByTestId('set-mobile-here')).toHaveText('nobody');
 
     fake.status = { ...SERVING, pageMissing: true };
+    await page.getByTestId('settings-close').click();
     await page.getByTestId('mobile-tab').click();
     await expect(page.getByTestId('mobile-nopage')).toBeVisible();
   } finally {

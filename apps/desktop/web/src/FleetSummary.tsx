@@ -1,11 +1,18 @@
+import type { Robot } from '@svall/protocol';
 import { newIsland } from './actions.js';
 import { app, deps } from './boot.js';
 import { useApp, usePanelWidth } from './hooks.js';
 import { Plus } from './icons.js';
-import { fleetActions } from './menus.js';
+import { asksText } from './indicators.js';
+import { fleetActions, showRobot } from './menus.js';
 import { MoreButton } from './MoreButton.js';
-import { robotsOf, countsByStatus, DISPLAY_STATUSES, islandsSorted, isUnread, needYou, statusName, statusOf, type DisplayStatus } from './selectors.js';
+import { countsByStatus, DISPLAY_STATUSES, islandsSorted, isUnread, robotsByPriority, statusName, statusOf, wantsUser, type DisplayStatus } from './selectors.js';
 
+// why a robot wants the user, in the words of what is waiting
+const reasonOf = (c: Robot, status: DisplayStatus): string =>
+  [status === 'blocked' && 'needs you', isUnread(c) && 'finished a turn', !!c.asks?.open.length && asksText(c.asks.open.length)].filter(Boolean).join(' · ');
+
+/** The card while nothing is selected: the robots that want you, most pressing first, then the fleet in one line of states. */
 export function FleetSummary() {
   const fleet = useApp((s) => s.fleet);
   const via = useApp((s) => s.via);
@@ -13,28 +20,33 @@ export function FleetSummary() {
   const robots = Object.values(fleet.robots);
   const islands = islandsSorted(fleet);
   const counts = countsByStatus(fleet, via);
-  const need = robots.filter((c) => statusOf(c, fleet, via) === 'blocked').length;
-  const unread = robots.filter(isUnread).length;
-  // a status row selects the first robot in that state, an island row the island
-  const first = (s: DisplayStatus) => { const c = robots.find((k) => statusOf(k, fleet, via) === s); if (c) app.store.getState().select(c.id); };
+  const needs = robotsByPriority(fleet, via).filter((c) => wantsUser(c, fleet, via));
+  const states = [...DISPLAY_STATUSES, 'moving', 'unknown'].filter((s) => counts[s as DisplayStatus] > 0) as DisplayStatus[];
+  // a state selects the first robot in it
+  const first = (s: DisplayStatus) => { const c = robots.find((k) => statusOf(k, fleet, via) === s); if (c) showRobot(c.id); };
   return (
     <aside className="side" style={width} data-testid="fleet-summary">
       <div className="kicker">The fleet</div>
-      <h2 className="h2">{robots.length} {robots.length === 1 ? 'robot' : 'robots'}<br />on {islands.length} {islands.length === 1 ? 'island' : 'islands'}</h2>
-      <div className="desc">{needYou(need)}, {unread} unread.</div>
+      <h2 className="h2" data-testid="fleet-needs-title">{needs.length ? `${needs.length} ${needs.length === 1 ? 'robot needs' : 'robots need'} you` : 'Nothing needs you'}</h2>
+      <div className="desc">{robots.length} {robots.length === 1 ? 'robot' : 'robots'} on {islands.length} {islands.length === 1 ? 'island' : 'islands'}</div>
       <div className="side-secs">
-        <div className="rows">
-          {[...DISPLAY_STATUSES, ...(['moving', 'unknown'] as const).filter((s) => counts[s] > 0)].map((s) => (
-            <button key={s} type="button" className="row fleet-row" data-testid={`fleet-status-${s}`} disabled={!counts[s]} onClick={() => first(s)}>
-              <span className="sname"><i className="sdot" data-status={s} />{statusName(s)}</span>
-              <b className="tnum">{counts[s]}</b>
-            </button>
-          ))}
-        </div>
-        <div className="rows">
-          {islands.map((i) => (
-            <button key={i.id} type="button" className="row fleet-row" data-testid={`fleet-island-${i.id}`} onClick={() => app.store.getState().selectIsland(i.id)}>
-              {i.name}<b className="tnum">{robotsOf(fleet, i.id).length}</b>
+        {needs.length > 0 && (
+          <div className="rows">
+            {needs.map((c) => {
+              const status = statusOf(c, fleet, via);
+              return (
+                <button key={c.id} type="button" className="row fleet-row fleet-need" data-testid={`fleet-need-${c.id}`} onClick={() => showRobot(c.id)}>
+                  <span className="sname"><i className="sdot" data-status={status} />{c.name}</span>
+                  <span className="fleet-why">{reasonOf(c, status)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="fleet-states">
+          {states.map((s) => (
+            <button key={s} type="button" className="fleet-state" data-testid={`fleet-status-${s}`} onClick={() => first(s)}>
+              <i className="sdot" data-status={s} /><b className="tnum">{counts[s]}</b> {statusName(s)}
             </button>
           ))}
         </div>

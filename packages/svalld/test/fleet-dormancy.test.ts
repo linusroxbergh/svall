@@ -508,7 +508,7 @@ runIf('Fleet dormancy', () => {
       const { c, transcriptPath } = await withAgent(b);
       fs.rmSync(transcriptPath);
       const before = structuredClone(b.store.state.robots[c.id]);
-      await expect(b.fleet.sleepRobot(c.id)).rejects.toMatchObject({ code: 'invalid', message: `${c.name} can't be put to sleep` });
+      await expect(b.fleet.sleepRobot(c.id)).rejects.toMatchObject({ code: 'invalid', message: `${c.name} can't be put to sleep: its agent is not running or its conversation can't resume` });
       expect(b.store.state.robots[c.id]).toEqual(before);
       expect(await b.tmux.hasWindow(c.tmux!.windowId)).toBe(true);
       fs.writeFileSync(transcriptPath, '');

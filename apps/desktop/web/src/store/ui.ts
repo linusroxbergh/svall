@@ -1,4 +1,4 @@
-import type { Cell, FeedbackKind, MachineId, MobileStatus, Params, PhoneSession } from '@svall/protocol';
+import type { Cell, FeedbackKind, MachineId, MobileStatus, Params, PhoneSession, Result } from '@svall/protocol';
 import type { StateCreator } from 'zustand/vanilla';
 import type { NotifyPermission, Rect, ShellInfo } from '../bridge.js';
 import type { DropTarget } from '../drop.js';
@@ -101,11 +101,15 @@ export type UiState = {
   // the pane a control elsewhere opened the settings on, a new object each ask so a repeated one turns back to it; limits:
   // the machine whose limits it opens to change
   settingsAsk?: { pane: string; limits?: string };
+  // the pane the settings sheet shows while it is open
+  settingsPane?: string;
   // the action whose chord the settings' Keyboard pane is waiting for; while it is set, keys are read, not obeyed
   capturingKey?: ActionId;
   usageOpen: boolean;
   mobileOpen: boolean;
   loadOpen: boolean;
+  // the Load panel's last reading, while it reads; what can sleep is read off it
+  loadSample?: Result<'load.get'>;
   feedbackOpen: boolean;
   // what the form holds, kept across the panel closing; a send clears it
   feedbackDraft: FeedbackDraft;
@@ -152,6 +156,7 @@ export type UiActions = {
   setArchivingRobot(id?: string): void;
   setClosingRobot(id?: string, byKey?: boolean): void;
   setSleepingRobot(id?: string): void;
+  setLoadSample(sample?: Result<'load.get'>): void;
   setMoveSheet(ask?: MoveAsk): void;
   setDeletingIsland(id?: string): void;
   setDeletingColumn(id?: string): void;
@@ -188,6 +193,7 @@ export type UiActions = {
   foldSidebar(narrow: boolean): void;
   toggleSides(): void;
   toggleSettings(open?: boolean, pane?: string, limits?: string): void;
+  setSettingsPane(pane: string): void;
   toggleUsage(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
   toggleMobile(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
   toggleLoad(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
@@ -218,6 +224,8 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
   // the dock has one open utility at a time; leaving first-run settings still records the answer
   const toggleUtility = (which: 'usageOpen' | 'mobileOpen' | 'loadOpen' | 'feedbackOpen', open?: boolean, opts?: { keepPageFocus?: boolean }) => set((s) => {
     const next = open ?? !s[which];
+    // the settings sheet holding a machine's terminal in use stays, and so whatever would take its place waits
+    if (next && s.settingsOpen && s.hostTerminal) return {};
     if (next && s.settingsOpen && s.loaded) storage?.setSettings(s.settings);
     return { usageOpen: false, mobileOpen: false, loadOpen: false, feedbackOpen: false, [which]: next, settingsOpen: next ? false : s.settingsOpen,
       capturingKey: next ? undefined : s.capturingKey,
@@ -262,6 +270,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     sidebarFolded: false,
     settingsOpen: false,
     settingsAsk: undefined,
+    settingsPane: undefined,
     capturingKey: undefined,
     usageOpen: false,
     mobileOpen: false,
@@ -312,6 +321,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     setArchivingRobot: (id) => set({ archivingRobot: id }),
     setClosingRobot: (id, byKey) => set({ closingRobot: id, closingByKey: !!id && !!byKey }),
     setSleepingRobot: (id) => set({ sleepingRobot: id }),
+    setLoadSample: (sample) => set({ loadSample: sample }),
     setMoveSheet: (ask) => set({ moveSheet: ask }),
     setDeletingIsland: (id) => set({ deletingIsland: id }),
     setDeletingColumn: (id) => set({ deletingColumn: id }),
@@ -380,14 +390,18 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     },
     toggleSettings: (open, pane, limits) => set((s) => {
       const next = open ?? !s.settingsOpen;
+      // a machine's terminal in use is drawn in the sheet or in its own dialog, and moving between them would hang it up
+      if (s.hostTerminal && next !== s.settingsOpen) return {};
       // a window that closes has been answered, and what it leaves behind is this machine's settings;
       // before the fleet arrives the connect screen stands in its place, and closes nobody saw answer nothing
       if (!next && s.loaded) storage?.setSettings(s.settings);
       // a window that goes must not leave the keyboard listening
-      return { settingsOpen: next, settingsAsk: next ? (pane ? { pane, ...(limits && { limits }) } : s.settingsAsk) : undefined, usageOpen: next ? false : s.usageOpen, mobileOpen: next ? false : s.mobileOpen, loadOpen: next ? false : s.loadOpen, feedbackOpen: next ? false : s.feedbackOpen,
+      return { settingsOpen: next, settingsAsk: next ? (pane ? { pane, ...(limits && { limits }) } : s.settingsAsk) : undefined,
+        settingsPane: next ? pane ?? (s.settingsOpen ? s.settingsPane : undefined) ?? 'machine' : undefined, usageOpen: next ? false : s.usageOpen, mobileOpen: next ? false : s.mobileOpen, loadOpen: next ? false : s.loadOpen, feedbackOpen: next ? false : s.feedbackOpen,
         keepPageFocus: next && (s.usageOpen || s.mobileOpen || s.loadOpen || s.feedbackOpen) ? true : s.keepPageFocus,
         capturingKey: next ? s.capturingKey : undefined };
     }),
+    setSettingsPane: (pane) => set({ settingsPane: pane }),
     toggleUsage: (open, opts) => toggleUtility('usageOpen', open, opts),
     toggleMobile: (open, opts) => toggleUtility('mobileOpen', open, opts),
     toggleLoad: (open, opts) => toggleUtility('loadOpen', open, opts),

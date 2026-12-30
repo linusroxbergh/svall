@@ -10,6 +10,7 @@ import { ResourcesLayer } from '../resources/Shelf.js';
 import { robotsOf, homeIsland, mapIslandsSorted, resumeErrorOf, statusOf } from '../selectors.js';
 import { theme } from '../theme.js';
 import { Toast, toastCorner } from '../Toast.js';
+import { Arrange } from '../icons.js';
 import { ViewSwitch } from '../ViewSwitch.js';
 import { useAutoArrange } from './arrange.js';
 import { useCamera } from './camera.js';
@@ -143,7 +144,11 @@ export function Map() {
         )}
       </div>
       <div className="map-overlay">
-        <div className="map-view"><ViewSwitch /></div>
+        <div className="map-view">
+          <ViewSwitch />
+          <button type="button" className="ib map-arrange" data-testid="map-arrange" aria-label="Arrange islands"
+            data-tip={"Arrange islands\nFits islands to their robots and packs them together"} onClick={() => arrange()}><Arrange size="sm" /></button>
+        </div>
         {hi && (
           <Home island={hi} crew={crew} config={fleet.home} collapsed={Boolean(hi.collapsed)}
             selected={selectedIslandId === HOME_ISLAND} selectedId={selectedId} drag={drag} status={(c) => statusOf(c, fleet, via)} links={links}
@@ -151,7 +156,6 @@ export function Map() {
             shift={place.homeShift} rowShift={placeIslet(hostSize.w, hi.size.w * theme.cell, Boolean(hi.collapsed), theme.home.max).homeShift} mapW={hostSize.w}
             scale={place.homeScale} cards={k} extra={place.mode === 'pill' ? <ResourcesPill /> : undefined}
             onToggle={() => toggleIsland(deps(), HOME_ISLAND)}
-            onArrange={() => arrange()}
             onSelect={() => app.store.getState().selectIsland(HOME_ISLAND)}
             onNewIsland={() => newIsland(deps())}
             onAction={(a) => startHomeAction(deps(), a)}

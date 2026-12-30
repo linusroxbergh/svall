@@ -1,14 +1,14 @@
-import { archiveProblem, columnOf, type MachineId, type Robot } from '@svall/protocol';
-import { deleteEmptyColumn, moveRobotTo, newIsland, placeNow, placeRobot, releaseRobot, reorderColumn, reorderIsland, saveRobot, setPlacing, setStar, toggleIsland } from './actions.js';
+import { archiveProblem, columnOf, resumable, type MachineId, type Robot } from '@svall/protocol';
+import { deleteEmptyColumn, moveRobotTo, newIsland, placeNow, placeRobot, releaseRobot, reorderColumn, reorderIsland, reviveRobot, saveRobot, setPlacing, setStar, sleepRobot, toggleIsland } from './actions.js';
 import { app, deps } from './boot.js';
 import { openFolder } from './bridge.js';
 import { cdLine, hasRoute } from './host.js';
 import { terminalOn } from './hostRun.js';
 import { revealPath } from './ide/files.js';
 import { openFleetPicker } from './keyboard.js';
-import { answers, awayLine, frozenLine, homeName, machineOf, readsOn, robotMachine } from './placement.js';
+import { answers, awayLine, frozenLine, homeName, machineOf, readOnlyLine, readsOn, robotMachine } from './placement.js';
 import { sourceOfRoot } from './resources/model.js';
-import { islandsSorted, robotsOf, scribePlaces } from './selectors.js';
+import { islandsSorted, robotsOf, scribePlaces, slotStatus } from './selectors.js';
 import type { AppState } from './store/index.js';
 import type { MenuEntry } from './store/ui.js';
 
@@ -109,6 +109,35 @@ function folderEntry(id: string): MenuEntry | undefined {
   return { title: `Terminal on ${placed}`, key: 'folder', tip: away ?? `A terminal on ${placed} in ${c.cwd}`, run: away ? undefined : () => terminalOn(placed, cdLine(c.cwd)) };
 }
 
+// read at the press, not when the menu opened: a robot mid-turn in either terminal, working or waiting on the user, would lose
+// that turn, so its sleep asks first; one the fleet cannot change or reach says why
+export function askSleep(id: string): void {
+  const s = app.store.getState();
+  const c = s.fleet.robots[id];
+  if (!c?.tmux) return;
+  const why = frozenLine(s, id) ?? awayLine(s.fleet, c, s.via, s.home) ?? unsleepable(s, id);
+  if (why) s.showToast(why, 'info');
+  else if (([1, 2] as const).some((t) => ['working', 'blocked'].includes(slotStatus(c, t)))) s.setSleepingRobot(id);
+  else void sleepRobot(deps(), id);
+}
+
+// the Load panel's reading, while it is open, says which agents its machine could put to sleep and resume: none that has
+// stopped or whose transcript is gone, and no shell; without a reading the machine is asked at the press and says why it can't
+const NOT_SLEEPABLE = 'Its agent is not running or its session cannot resume, so it cannot sleep';
+// only the robot's own machine's reading counts: one taken before it moved speaks for a process it no longer has
+const unsleepable = (s: Pick<AppState, 'loadSample' | 'fleet' | 'via' | 'shell'>, id: string): string | undefined => {
+  const c = s.fleet.robots[id];
+  const on = c && robotMachine(c, s);
+  const row = on === undefined ? undefined : s.loadSample?.machines.find((m) => m.machine === on)?.load?.robots[id];
+  return row && (!row.sleepable || row.shellOnly) ? NOT_SLEEPABLE : undefined;
+};
+
+const sleepEntry = (id: string, why?: string): MenuEntry =>
+  ({ title: 'Sleep', key: 'sleep', tip: why ?? 'Ends its terminal to free memory; opening it resumes the session', run: why ? undefined : () => askSleep(id) });
+
+// a robot picked from a list: an open card moves to it, as a pick on the map or the board does
+export const showRobot = (id: string): void => { const s = app.store.getState(); if (s.card) s.focus(id); else s.select(id); };
+
 // a step up or down a list, as a drag in it does; the first has no step back and the last none on
 function steps(list: string[], id: string, names: [string, string], go: (to: string, after: boolean) => void): MenuEntry[] {
   const at = list.indexOf(id);
@@ -147,6 +176,8 @@ export function robotActions(id: string, o: { rename?: () => void; card?: boolea
     c.columnSource === 'manual' && guarded(id, { title: 'Let the scribe place it', key: 'place', run: () => releaseRobot(deps(), id) }),
     ...steps(robotsOf(f, c.islandId).map((r) => r.id), id, ['Move up', 'Move down'], (to, after) => moveRobotTo(deps(), id, { kind: 'robot', id: to }, after)).map((m) => guarded(id, m)),
     handover,
+    c.tmux ? resumable(c.agent) && guarded(id, sleepEntry(id, away ?? unsleepable(s, id)))
+      : guarded(id, { title: 'Wake', key: 'wake', tip: away, run: away ? undefined : () => void reviveRobot(deps(), id) }),
     folder && { ...folder, sep: true },
     !o.card && { title: 'Resources…', key: 'resources', ...(!folder && { sep: true }), run: () => openResources(c.repo?.mainRoot ?? c.cwd, c.machine) },
     guarded(id, { title: 'Rename', key: 'rename', sep: true, run: o.rename ?? renameInCard(() => app.store.getState().select(id), 'side-name') }),
@@ -160,20 +191,23 @@ export function robotActions(id: string, o: { rename?: () => void; card?: boolea
 
 // the daemon deletes only an empty island, so one with a crew shows Delete greyed out with what to do first
 export function islandActions(id: string, o: { rename?: () => void; card?: boolean } = {}): MenuEntry[] {
-  const f = app.store.getState().fleet;
+  const s = app.store.getState(), f = s.fleet;
   const i = f.islands[id];
   if (!i) return [];
+  // while the fleet takes no change, what would change the island stands greyed with why
+  const frozen = readOnlyLine(s);
+  const held = (e: MenuEntry): MenuEntry => (frozen ? { title: e.title, key: e.key, tip: frozen, ...(e.danger && { danger: true }), ...(e.sep && { sep: true }) } : e);
   const crew = robotsOf(f, id);
   const n = crew.length;
   const own = i.kind !== 'home';
   const items: (MenuEntry | false)[] = [
-    own && { title: 'Rename', key: 'rename', run: o.rename ?? renameInCard(() => app.store.getState().selectIsland(id), 'side-island-name') },
-    { title: i.collapsed ? 'Expand' : 'Collapse', key: 'collapse', run: () => toggleIsland(deps(), id) },
+    own && held({ title: 'Rename', key: 'rename', run: o.rename ?? renameInCard(() => app.store.getState().selectIsland(id), 'side-island-name') }),
+    held({ title: i.collapsed ? 'Expand' : 'Collapse', key: 'collapse', run: () => toggleIsland(deps(), id) }),
     // mission control stays last
-    ...(own ? steps(islandsSorted(f).filter((x) => x.kind !== 'home').map((x) => x.id), id, ['Move up', 'Move down'], (to, after) => reorderIsland(deps(), id, to, after)) : []),
+    ...(own ? steps(islandsSorted(f).filter((x) => x.kind !== 'home').map((x) => x.id), id, ['Move up', 'Move down'], (to, after) => reorderIsland(deps(), id, to, after)).map(held) : []),
     !o.card && { title: 'Resources…', key: 'resources', run: () => { const r = islandRepo(crew); openResources(r.root, r.machine); } },
-    own && { title: 'Delete…', key: 'delete', danger: true, sep: true,
-      ...(n ? { tip: `Move or delete its ${n} ${n === 1 ? 'robot' : 'robots'} first` } : { run: () => app.store.getState().setDeletingIsland(id) }) },
+    own && held({ title: 'Delete…', key: 'delete', danger: true, sep: true,
+      ...(n ? { tip: `Move or delete its ${n} ${n === 1 ? 'robot' : 'robots'} first` } : { run: () => app.store.getState().setDeletingIsland(id) }) }),
   ];
   return items.filter((x): x is MenuEntry => !!x);
 }
@@ -225,11 +259,13 @@ export const placingMenu = (x: number, y: number): void => {
   const f = app.store.getState().fleet;
   const on = scribePlaces(f);
   const scribe = !f.scribeOff && !f.scribeAsk;
-  const off = scribe ? {} : { tip: 'Turn the scribe on in Settings → The fleet' };
+  const settings = () => app.store.getState().toggleSettings(true, 'fleet');
   app.store.getState().openMenu({ x, y, items: [
-    { title: 'Place now', ...(scribe ? { run: () => void placeNow(deps()) } : off) },
-    { title: 'Off', note: 'by hand only', checked: !on, sep: true, run: () => setPlacing(deps(), false) },
-    { title: 'Scribe', checked: on, ...(scribe ? { run: () => setPlacing(deps(), true) } : off) },
-    { title: 'Scribe settings…', sep: true, run: () => app.store.getState().toggleSettings(true, 'fleet') },
+    { title: 'Place now', ...(scribe ? { run: () => void placeNow(deps()) } : { tip: 'Turn the scribe on in Settings → The fleet' }) },
+    { title: 'Off', note: 'you place robots', checked: !on, sep: true, run: () => setPlacing(deps(), false) },
+    // with the scribe off, its row says so and leads to where it turns on
+    scribe ? { title: 'Scribe', note: 'places them for you', checked: on, run: () => setPlacing(deps(), true) }
+      : { title: 'Scribe', note: 'off: turn on in Settings…', checked: false, run: settings },
+    { title: 'Scribe settings…', sep: true, run: settings },
   ] });
 };

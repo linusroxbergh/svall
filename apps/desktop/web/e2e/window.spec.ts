@@ -188,7 +188,7 @@ test('the keys walk a long island menu to its last island, which stays in view, 
   await page.getByTestId('board-island').focus();
   await page.keyboard.press('Enter');
   await expect(menu).toBeVisible();
-  const items = await menu.getByRole('menuitem').count();
+  const items = await menu.getByRole('menuitemradio').count();
   for (let i = 0; i < items; i++) await page.keyboard.press('ArrowDown');
   const active = menu.locator('[data-active="true"]');
   await expect(active).toHaveCount(1);

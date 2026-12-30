@@ -441,7 +441,7 @@ test('the arrange button packs the fleet together and the map zooms into it', as
   await settleMap(page);
   const spread = await dump(page);
 
-  await page.getByTestId('home-arrange').click();
+  await page.getByTestId('map-arrange').click();
   await expect.poll(async () => (await dump(page)).islands.find((i) => i.id === b.id)?.x).toBeLessThan(20);
   await settleMap(page);
   const packed = await dump(page);
@@ -461,7 +461,7 @@ test('an arranged fleet leaves as much water over it as under it, at every windo
   await svall.open('map');
   for (const size of [{ width: 1280, height: 800 }, { width: 1512, height: 900 }, { width: 1180, height: 760 }]) {
     await page.setViewportSize(size);
-    await page.getByTestId('home-arrange').click();
+    await page.getByTestId('map-arrange').click();
     // the arrange lands a round trip later and the map eases into it, so the gaps are read until they hold
     const gaps = () => page.evaluate(() => {
       const map = document.querySelector('[data-testid="map"]')!.getBoundingClientRect();
@@ -543,7 +543,7 @@ test('an arranged fleet keeps every label pill clear of the cards around it', as
   await svall.open('map');
   await settleMap(page);
 
-  await page.getByTestId('home-arrange').click();
+  await page.getByTestId('map-arrange').click();
   await expect.poll(async () => new Set((await dump(page)).islands.map((i) => i.y)).size).toBe(2);
   await settleMap(page);
 
@@ -706,4 +706,18 @@ test('a zoom rescales cards and label pills, and restyles nothing inside them', 
   const down = await read();
   expect(down.card).toBeCloseTo(cardScale(far), 2);
   expect(down.pill).toBeCloseTo(labelScale(far), 2);
+});
+
+test('a map narrower than 480px folds mission control\'s prompts and creates into one menu beside its name', async ({ page, svall }) => {
+  await svall.open('map');
+  await expect(page.getByTestId('home-new')).toBeVisible();
+  await expect(page.getByTestId('home-more')).toHaveCount(0);
+  await setMapWidth(page, 460);
+  await expect(page.getByTestId('home-new')).toHaveCount(0);
+  await page.getByTestId('home-more').click();
+  const menu = page.getByTestId('context-menu');
+  await expect(menu.getByTestId('menu-new')).toBeVisible();
+  await expect(menu.getByTestId('menu-new island')).toBeVisible();
+  await menu.getByTestId('menu-new island').click();
+  await expect(page.getByTestId('new-island-name')).toBeFocused();
 });

@@ -44,7 +44,7 @@ const STEPS: Step[] = [
   },
   {
     // an open terminal card covers mission control's row on the map
-    at: ({ cardOpen }) => (cardOpen ? { sel: `[data-testid="sb-folder-${HOME_ISLAND}"]`, side: 'right' } : { sel: '[data-testid="island-label-home"], [data-testid="home-arrange"], [data-testid^="home-action-"], [data-testid="home-new-island"], [data-testid="home-new"]', side: 'top' }),
+    at: ({ cardOpen }) => (cardOpen ? { sel: `[data-testid="sb-folder-${HOME_ISLAND}"]`, side: 'right' } : { sel: '[data-testid="island-label-home"], [data-testid^="home-action-"], [data-testid="home-new-island"], [data-testid="home-new"]', side: 'top' }),
     title: 'Mission control',
     body: (k) => <>Its robots look after the fleet, not your code. The buttons are quick actions.{k('missionControl', 'asks it anything.')}</>,
   },

@@ -129,7 +129,7 @@ test('Enter opens the selection after a button was pressed with the mouse', asyn
   await page.getByTestId(`token-${c.id}`).click();
   await expect(page.getByTestId(`token-${c.id}`)).toHaveAttribute('data-selected', 'true');
   // arrange survives its own press and moves no focus, so the button keeps it
-  await page.getByTestId('home-arrange').click();
+  await page.getByTestId('map-arrange').click();
 
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-robot', c.id);

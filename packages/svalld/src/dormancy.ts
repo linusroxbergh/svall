@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { DORMANT_AFTER_HOURS, isSessionId, lastActive, type Agent, type AgentKind, type Robot, type TerminalSlot } from '@svall/protocol';
+import { DORMANT_AFTER_HOURS, isSessionId, lastActive, resumable, type Agent, type AgentKind, type Robot, type TerminalSlot } from '@svall/protocol';
 import { running, settle } from './agent/reducer.js';
 import { claudeTranscript, hooksFor } from './hooks/receiver.js';
 import type { Logger } from './log.js';
@@ -197,7 +197,7 @@ export function agentProc<P extends Pick<Proc, 'pid' | 'args'>>(a: Agent | undef
 export function sleepFlags(c: Robot, procs: Pick<Proc, 'pid' | 'args'>[]): string[] | undefined {
   const a = c.agent;
   const proc = agentProc(a, procs);
-  if (!a || !proc || !isSessionId(a.sessionId) || !a.transcriptPath || !fs.existsSync(a.transcriptPath)) return undefined;
+  if (!a || !proc || !resumable(a) || !fs.existsSync(a.transcriptPath!)) return undefined;
   return startFlags(proc.args, a.kind);
 }
 

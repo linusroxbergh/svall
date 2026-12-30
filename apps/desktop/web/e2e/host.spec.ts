@@ -156,6 +156,39 @@ test('a check says ready, or how many things are left, and Check runs it once mo
   await expect(page.getByTestId('host-outcome')).toHaveText('Check againDone');
 });
 
+for (const zoom of [1.5, 0.7]) {
+  test(`a machine's ⋯ menu opens over its page in the settings sheet and above its buttons in a small window at page zoom ${zoom}`, async ({ page, svall }) => {
+    await page.setViewportSize({ width: 900, height: 560 });
+    await fakeShell(page, svall.port, svall.token);
+    await svall.open();
+    await page.evaluate((z) => document.documentElement.style.setProperty('zoom', String(z)), zoom);
+    await page.getByTestId('settings-open').click();
+    await page.getByTestId('settings-tab-machines').click();
+    await receive(page, { type: 'host.machines', machines: [{ name: 'studio', id: 'm1', ssh: 'linus@studio', platform: 'linux-x64' }] });
+    await page.getByTestId('machine-studio').getByTestId('machine-doctor').click();
+    await receive(page, { type: 'host.step', op: 'doctor', event: { step: 'tmux', status: 'ok', detail: '3.5a' } });
+    await receive(page, { type: 'host.done', op: 'doctor', code: 0 });
+    const panel = page.getByTestId('host-setup');
+    await expect(panel.locator('.host-foot')).toBeVisible();
+    await panel.getByTestId('machine-more').click();
+    const sheet = (await page.getByTestId('settings').boundingBox())!;
+    const pane = (await panel.boundingBox())!;
+    const foot = (await panel.locator('.host-foot').boundingBox())!;
+    for (const item of await page.locator('.machine-menu [role="menuitem"]').all()) {
+      const b = (await item.boundingBox())!;
+      // over the machine's page, not the panes' list beside it
+      expect(b.x).toBeGreaterThanOrEqual(pane.x - 1);
+      expect(b.x + b.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
+      expect(b.y).toBeGreaterThanOrEqual(sheet.y - 1);
+      // a menu that scrolls may hide an item under its own edge, never under the buttons
+      if (b.y < foot.y) expect(Math.min(b.y + b.height, foot.y)).toBeLessThanOrEqual(foot.y);
+    }
+    const menu = (await page.locator('.machine-menu').boundingBox())!;
+    expect(menu.y + menu.height).toBeLessThanOrEqual(foot.y + 1);
+    await expect(page.getByTestId('machine-terminal')).toBeInViewport();
+  });
+}
+
 test('a fix the machine leaves to the user opens a terminal there with its command typed, and the machine is checked again once it closes', async ({ page, svall }) => {
   await fakeShell(page, svall.port, svall.token);
   await svall.open();
@@ -188,10 +221,18 @@ test('a fix the machine leaves to the user opens a terminal there with its comma
   const before = await focused();
   await receive(page, { type: 'term.focused', id: 'machine:studio' });
   expect(await focused()).toBe(before);
-  // a stray press beside the panel or Escape would hang up what runs there, so only Done or × closes it
-  await panel.click({ position: { x: 4, y: 4 } });
+  // a stray press beside the sheet or Escape would hang up what runs there, so only Done or Back closes it
+  await page.getByTestId('settings-sheet').click({ position: { x: 4, y: 4 } });
   await page.keyboard.press('Escape');
   await expect(panel.getByTestId('host-terminal')).toBeVisible();
+  // nor does the settings shortcut or a press on a surface the shell draws: the terminal is neither closed nor shown again
+  const terms = async () => (await sent(page)).filter((m) => (m.type === 'term.close' || m.type === 'term.show') && m.id === 'machine:studio').length;
+  const termsBefore = await terms();
+  await receive(page, { type: 'key', chord: 'cmd+,' });
+  await receive(page, { type: 'shell.pressedAway' });
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await expect(panel.getByTestId('host-terminal')).toBeVisible();
+  expect(await terms()).toBe(termsBefore);
   // its shell exiting is the end of it: the machine's own checks look again
   await receive(page, { type: 'term.exited', id: 'machine:studio' });
   await expect(panel.getByTestId('host-terminal')).toHaveCount(0);
