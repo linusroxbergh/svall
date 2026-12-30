@@ -146,7 +146,7 @@ export function RobotMenu({ id, onClose, onClosed }: { id: string; onClose(): vo
         <div className="sheet-form m-acts">
           {confirm
             ? <CloseConfirm c={c} onClosed={onClosed} />
-            : <button type="button" className="dan" onClick={() => setConfirm(true)}>Close robot</button>}
+            : <button type="button" className="dan" onClick={() => setConfirm(true)}>Delete robot</button>}
         </div>
       )}
     </Sheet>

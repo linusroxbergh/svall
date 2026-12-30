@@ -210,6 +210,10 @@ export function Board() {
     s.closeCard();
   };
   const add = async () => { const id = await addColumn(deps()); if (id) setRenaming(id); };
+  // a column being named is in view whole, a new one at the far end included
+  useLayoutEffect(() => {
+    if (renaming) ground.current?.querySelector(`[data-col="${renaming}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [renaming, cols.length]);
   const shut = (id: string) => Boolean(sections[shutKey(id)]?.shut);
   const fold = (id: string, to: boolean) => app.store.getState().setSection(shutKey(id), { shut: to });
   // a new robot lands in the first column, so one asked for elsewhere is placed there by hand
@@ -256,11 +260,11 @@ export function Board() {
             : <span className="kb-col-n" data-testid={`col-name-${id}`} onDoubleClick={() => setRenaming(id)}>{column.name}</span>}
           <span className="kb-col-ct tnum" data-testid={`col-count-${id}`}>{robots.length}</span>
           {attention > 0 && <span className="count tnum" data-tip={`${attention} want you`}>{attention}</span>}
-          <span className="kb-col-act">
+          {renaming !== id && <span className="kb-col-act">
             <span className="ib kb-grip" data-testid={`col-grip-${id}`} data-tip="Drag to reorder" onPointerDown={(e) => liftColumn(e, id)}><Grip /></span>
             <button type="button" className="ib" data-testid={`col-new-${id}`} aria-label={`New robot in ${column.name}`} data-tip="New robot here" onClick={() => void newIn(id)}><Plus size="md" /></button>
             <button type="button" className="ib" data-testid={`col-menu-${id}`} aria-label={`${column.name} column menu`} onClick={(e) => menu(e, id)}><More size="md" /></button>
-          </span>
+          </span>}
         </header>
         <Body onScroll={hov.end}>
           {target && <div className="kb-slot" data-testid="kb-slot" style={{ height: target.h }} />}
@@ -269,7 +273,7 @@ export function Board() {
               dragging={lift?.id === c.id} fileHover={dropHover?.kind === 'robot' && dropHover.id === c.id}
               renaming={renamingRobot === c.id} onRename={(name) => saveRobot(deps(), c.id, { name })} onRenamed={() => setRenamingRobot(undefined)}
               on={{
-                onPointerDown: (e) => liftCard(e, c, id),
+                onPointerDown: (e) => { hov.end(); liftCard(e, c, id); },
                 onClick: () => pick(c.id),
                 onDoubleClick: () => app.store.getState().focus(c.id),
                 // the rename field keeps the text menu

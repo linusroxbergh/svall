@@ -138,12 +138,12 @@ test("keeps the command being read as a newer one comes in among other robots' m
   expect(screen.getByText('3/4')).toBeTruthy();
 });
 
-test('closing the robot asks once, says what goes with it, then closes it', async () => {
+test('deleting the robot asks once, says what goes with it, then deletes it', async () => {
   const onClosed = vi.fn();
   open({}, onClosed);
-  fireEvent.click(screen.getByRole('button', { name: 'Close robot' }));
-  expect(screen.getByText('Closing kills its terminal and deletes its docs.')).toBeTruthy();
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close c0' })); });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete robot' }));
+  expect(screen.getByText("This ends its terminal and deletes its note and docs. It can't be undone.")).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete c0' })); });
   expect(calls.filter(([m]) => m === 'robot.close')).toEqual([['robot.close', { id: 'c0' }]]);
   expect(onClosed).toHaveBeenCalled();
 });
@@ -152,7 +152,7 @@ test('through a worker, a robot running elsewhere offers neither its docs nor a 
   const vault = '4b7a3c1e-2d5f-4e6a-9b8c-0f1e2d3c4b5a' as MachineId;
   store.getState().setVia({ machine: vault, home: '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f' as MachineId });
   await act(async () => { open(); });
-  expect(screen.queryByRole('button', { name: 'Close robot' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Delete robot' })).toBeNull();
   expect(calls.some(([m]) => m === 'resources.get')).toBe(false);
 });
 

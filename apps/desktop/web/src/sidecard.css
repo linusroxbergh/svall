@@ -30,8 +30,8 @@
 @starting-style { .sec-body[data-opened] { opacity: 0; translate: 0 -4px; } }
 /* its rows tall, or its text when longer, and gives up the empty rows before its section scrolls */
 .sec-body > textarea.desc { flex: 1 1 calc(var(--rows) * 1lh + 2 * var(--sp-md) + 2px); min-height: min-content; resize: none; field-sizing: content; }
+.sec-body > textarea.desc[rows="2"] { --rows: 2; }
 .sec-body > textarea.desc[rows="3"] { --rows: 3; }
-.sec-body > textarea.desc[rows="6"] { --rows: 6; }
 .sec-fold { display: flex; align-items: center; gap: var(--sp-xs); padding: 0; border: 0; border-radius: 0; background: none;
   font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
 .sec-fold:hover { background: none; color: var(--ink); }

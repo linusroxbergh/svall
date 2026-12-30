@@ -47,7 +47,7 @@ export function ConfirmClose() {
   const unsaved = useApp((s) => (s.closingRobot ? s.ide[s.closingRobot]?.dirty.length ?? 0 : 0));
   return (
     <Confirm id={id} testid="confirm-close" title="Delete robot" name={name} act="Delete" focusAct
-      note={<>Closing kills its terminal and deletes its docs.{unsaved > 0 && ` ${unsaved} unsaved ${unsaved === 1 ? 'file goes' : 'files go'} with it.`}</>}
+      note={<>This ends its terminal and deletes its note and docs. It can't be undone.{unsaved > 0 && ` ${unsaved} unsaved ${unsaved === 1 ? 'file goes' : 'files go'} with it.`}</>}
       onCancel={() => app.store.getState().setClosingRobot(undefined)}
       onConfirm={(id) => { closeRobot(deps(), id).catch((e: Error) => app.store.getState().showToast(e)); }} />
   );

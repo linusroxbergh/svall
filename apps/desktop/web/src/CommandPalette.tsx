@@ -22,6 +22,7 @@ const commandsOf = (b: Bindings): Command[] => [
   { label: 'Leader settings', run: () => app.store.getState().toggleSettings(true, 'leaders') },
   { label: 'Keyboard shortcuts', run: () => app.store.getState().toggleSettings(true, 'keyboard') },
   { label: 'Send feedback', run: () => app.store.getState().toggleFeedback(true) },
+  { label: 'Reload window', run: () => window.location.reload() },
 ];
 
 // each word typed has to be in the label, in any order

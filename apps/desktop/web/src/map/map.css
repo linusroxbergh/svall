@@ -136,7 +136,7 @@
 .tok[data-status=done]    { --foot: var(--done); --on-foot: var(--ink-on-done); }
 .tok[data-status=moving]  { --foot: var(--moving); --on-foot: var(--ink-on-moving); }
 .tok[data-status=unknown] { --foot: var(--unknown); --on-foot: var(--ink-on-unknown); }
-.tok .foot .sw { font-size: var(--label); font-weight: var(--w-bold); letter-spacing: var(--track-loose);
+.tok .foot .sw { font-size: var(--label); font-weight: var(--w-bold); letter-spacing: var(--track-loose); white-space: nowrap;
   text-transform: uppercase; padding: calc(var(--tok) * .02) calc(var(--tok) * .13);
   border-radius: var(--r-xs); transition: background-color var(--dur-status) var(--ease), color var(--dur-status) var(--ease); }
 .tok .foot .sw[data-status] { padding-left: 0; color: var(--on-foot); }

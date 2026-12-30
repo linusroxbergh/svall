@@ -119,8 +119,8 @@ test('mission control is never offered for deleting', async () => {
 test('closing a robot from the list says what goes with it, and closes it', async () => {
   const onClose = vi.fn();
   render(<CloseRobot id="c0" onClose={onClose} />);
-  expect(screen.getByText('Closing kills its terminal and deletes its docs.')).toBeTruthy();
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close c0' })); });
+  expect(screen.getByText("This ends its terminal and deletes its note and docs. It can't be undone.")).toBeTruthy();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete c0' })); });
   expect(calls).toEqual([['robot.close', { id: 'c0' }]]);
   expect(onClose).toHaveBeenCalled();
 });
@@ -129,10 +129,10 @@ test('a close the fleet refuses is told beside the button, which works again', a
   refuse = 'svalld offline';
   const onClose = vi.fn();
   render(<CloseRobot id="c0" onClose={onClose} />);
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close c0' })); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete c0' })); });
   expect(screen.getByText('svalld offline')).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
-  expect((screen.getByRole('button', { name: 'Close c0' }) as HTMLButtonElement).disabled).toBe(false);
+  expect((screen.getByRole('button', { name: 'Delete c0' }) as HTMLButtonElement).disabled).toBe(false);
 });
 
 test('a new island takes the name typed, trimmed', async () => {
