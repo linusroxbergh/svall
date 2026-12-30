@@ -31,6 +31,7 @@ export const theme = {
   docSaveMs: 800,                 // a doc is written this long after the last edit
   resourcesFreshMs: 3000,         // a listing read this recently serves the next ask
   card: { margin: 26, easeMs: 160 }, // tokens.css --map-inset and --dur
+  barH: 52,                       // tokens.css --bar-h
   // a press on the board that travels dragPx is a drag; a robot that arrived in a column within arriveMs glows as it is drawn
   board: { dragPx: 4, arriveMs: 1400 }, // arriveMs: tokens.css --dur-arrive
   // the little box that asks what to do with a link, kept clear of the window's own edges

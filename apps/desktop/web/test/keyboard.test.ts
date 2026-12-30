@@ -497,6 +497,19 @@ describe('installKeyHandlers', () => {
     listeners.keydown({ key: 'Escape', target: { tagName: 'DIV' }, preventDefault() {} } as unknown as KeyboardEvent);
     expect(c.store.getState()).toMatchObject({ view: 'board', selectedId: undefined, sideCardOpen: false });
   });
+  it('in a narrow window Escape puts the side card lying over the work away first, and the terminal card stays', () => {
+    const c = ctx(true);
+    const listeners: Record<string, (e: KeyboardEvent) => void> = {};
+    const win = { addEventListener: (t: string, h: (e: KeyboardEvent) => void) => { listeners[t] = h; }, removeEventListener() {},
+      matchMedia: () => ({ matches: true }) } as unknown as Window;
+    installKeyHandlers(c, win);
+    c.store.getState().select('c1');
+    c.store.getState().focus('c1');
+    listeners.keydown({ key: 'Escape', target: { tagName: 'DIV' }, preventDefault() {} } as unknown as KeyboardEvent);
+    expect(c.store.getState()).toMatchObject({ card: 'c1', sideCardOpen: false, sideCardCollapsed: false });
+    listeners.keydown({ key: 'Escape', target: { tagName: 'DIV' }, preventDefault() {} } as unknown as KeyboardEvent);
+    expect(c.store.getState().card).toBeUndefined();
+  });
   it('Escape in a side-card field blurs it before closing the card, so the edit is saved', () => {
     const c = ctx(true);
     const listeners: Record<string, (e: KeyboardEvent) => void> = {};

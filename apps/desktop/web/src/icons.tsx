@@ -206,3 +206,14 @@ export const Unsplit = ({ side, size }: Props & { side: 'left' | 'right' }) => {
     </Svg>
   );
 };
+
+// the panes a robot's card shows, as their tabs draw them where the words do not fit
+export const Globe = ({ size }: Props) => (
+  <Svg grid={12} size={size}><circle cx="6" cy="6" r="4.5" /><path d="M1.5 6h9M6 1.5c-2.4 2.6-2.4 6.4 0 9M6 1.5c2.4 2.6 2.4 6.4 0 9" /></Svg>
+);
+
+export const Folder = ({ size }: Props) => <Svg grid={12} size={size}><path d="M1.5 3.25c0-.4.3-.75.75-.75h2.5l1 1.25h4c.4 0 .75.35.75.75v4.75c0 .4-.35.75-.75.75h-7.5a.75.75 0 0 1-.75-.75z" /></Svg>;
+
+export const Diff = ({ size }: Props) => <Svg grid={12} size={size}><path d="M6 1.75v4.5M3.75 4h4.5M3.75 9.75h4.5" /></Svg>;
+
+export const Bubble = ({ size }: Props) => <Svg grid={12} size={size}><path d="M2 2.5h8v5.5H5.25L3 10V8H2z" /></Svg>;

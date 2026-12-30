@@ -33,6 +33,38 @@ const HOME = '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f' as MachineId;
 const shellInfo = (ghosttyKeys?: Record<string, string>) => ({ home: '/h', log: [], op: false, ghosttyKeys });
 
 describe('store', () => {
+  it('folds the islands for a narrow window without saving it, and a toggle by hand is the one kept', () => {
+    const mem = memStorage();
+    mem.sidebar = true;
+    const s = createAppStore(mem);
+    s.getState().foldSidebar(true);
+    expect(s.getState().sidebarOpen).toBe(false);
+    expect(mem.sidebar).toBe(true);
+    s.getState().foldSidebar(false);
+    expect(s.getState().sidebarOpen).toBe(true);
+    // opened and closed by hand while narrow, it stays closed as the window widens, and after a reload
+    s.getState().foldSidebar(true);
+    s.getState().toggleSidebar(true);
+    s.getState().toggleSidebar(false);
+    s.getState().foldSidebar(false);
+    expect(s.getState().sidebarOpen).toBe(false);
+    expect(createAppStore(mem).getState().sidebarOpen).toBe(false);
+  });
+  it('a side card stowed for a narrow window comes back, unless the user put it away or opened it since', () => {
+    const s = createAppStore();
+    s.getState().select('c0');
+    s.getState().stowSideCard(true);
+    expect(s.getState()).toMatchObject({ sideCardOpen: false, sideCardStowed: true });
+    s.getState().stowSideCard(false);
+    expect(s.getState()).toMatchObject({ sideCardOpen: true, sideCardStowed: false });
+    s.getState().stowSideCard(true);
+    s.getState().toggleSideCard(false, false);
+    s.getState().stowSideCard(false);
+    expect(s.getState().sideCardOpen).toBe(false);
+    // a closed card has nothing to stow
+    s.getState().stowSideCard(true);
+    expect(s.getState().sideCardStowed).toBe(false);
+  });
   it("keeps each robot's Asks draft across a restart, and forgets an emptied one", () => {
     const mem = memStorage();
     createAppStore(mem).getState().setAskDraft('c0', '1 yes');

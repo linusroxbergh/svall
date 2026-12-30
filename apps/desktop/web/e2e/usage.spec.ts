@@ -114,20 +114,19 @@ test('the panel takes a hole in the terminal rather than the whole of it', async
 
   await page.keyboard.press('Escape');
   await page.getByTestId('sidebar-hide').click();
-  // With the sidebar folded away, the compact rail itself needs a hole in a native surface.
+  // With the sidebar folded away, the compact rail itself needs a hole in a native surface, as does the tab that brings the sidebar back
+  const holeOf = async (box: { x: number; y: number; width: number; height: number }) => (await cutout())?.rects.find((r) =>
+    [r.x - box.x, r.y - box.y, r.width - box.width, r.height - box.height].every((d) => Math.abs(d) < 1));
   const rail = (await page.getByTestId('utility-dock').boundingBox())!;
-  await expect.poll(async () => (await cutout())?.rects.length).toBe(1);
-  const [railCutout] = (await cutout())!.rects;
-  expect(railCutout.x).toBeCloseTo(rail.x, 0);
-  expect(railCutout.y).toBeCloseTo(rail.y, 0);
-  expect(railCutout.width).toBeCloseTo(rail.width, 0);
-  expect(railCutout.height).toBeCloseTo(rail.height, 0);
+  const lip = (await page.getByTestId('sidebar-show').boundingBox())!;
+  await expect.poll(async () => (await cutout())?.rects.length).toBe(2);
+  expect(await holeOf(rail)).toBeTruthy();
+  expect(await holeOf(lip)).toBeTruthy();
 
   // the panel beside the rail takes a hole of its own, and the terminal above the rail stays
   await tab.click();
   await expect(panel).toBeVisible();
-  await expect.poll(async () => (await cutout())?.rects.length).toBe(2);
-  await expect.poll(() => holeFits(1)).toBe(true);
-  const [railHole] = (await cutout())!.rects;
-  expect(railHole.height).toBeCloseTo(rail.height, 0);
+  await expect.poll(async () => (await cutout())?.rects.length).toBe(3);
+  await expect.poll(async () => !!(await holeOf((await panel.boundingBox())!))).toBe(true);
+  expect(await holeOf(rail)).toBeTruthy();
 });
