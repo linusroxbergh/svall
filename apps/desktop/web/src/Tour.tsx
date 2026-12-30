@@ -64,7 +64,7 @@ const STEPS: Step[] = [
         [[next, previous].filter(Boolean).join(' '), next && previous ? 'Next and previous robot' : next ? 'Next robot' : 'Previous robot'],
         [keyLabel('missionControl', bindings), 'Ask mission control'], [keyLabel('toggleView', bindings), 'Map or board'], [keyLabel('palette', bindings), 'Every command'],
       ];
-      return <><dl className="tour-keys">{rows.filter(([key]) => key).map(([key, label]) => <div key={label}><dt><kbd>{key}</kbd></dt><dd>{label}</dd></div>)}</dl><p>Change them in Settings → Keyboard.</p></>;
+      return <><dl className="tour-keys">{rows.filter(([key]) => key).map(([key, label]) => <div key={label}><dt><kbd>{key}</kbd></dt><dd>{label}</dd></div>)}</dl><p>Change them in Settings → Keyboard shortcuts.</p></>;
     },
   },
 ];
