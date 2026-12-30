@@ -498,7 +498,9 @@ test('a narrow map behind an open terminal does not save a tall fleet arrangemen
   await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-size', 'half');
   await expect(page.getByTestId('side-card')).toBeVisible();
 
-  await setMapWidth(page, 190);
+  // the islands fold and the side card steps aside in a window this narrow, so the map is the window
+  await page.setViewportSize({ width: 190, height: 800 });
+  await expect.poll(() => page.getByTestId('map').evaluate((el) => el.clientWidth)).toBeLessThan(200);
   await page.waitForTimeout(theme.autoArrangeMs + 200);
   expect((await svall.api.call('state.get', {})).islands[far.id].position.x).toBe(40);
 

@@ -126,9 +126,8 @@ test('a robot elsewhere offers a terminal there from each pane\'s line, and one 
 });
 
 test('a split in a card too narrow for two shows the pane last filled, with a way to close the one there is no room for', () => {
-  const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(500);
   act(() => store.getState().setPanes('c0', { left: 'terminal' }));
-  const { container, unmount } = render(<RobotPanes id="c0" room={500} />);
+  const { container, unmount } = render(<RobotPanes id="c0" width={500} room={500} />);
   const q = within(container);
   // a card that could never hold two offers no split
   expect(q.queryByTestId('pane-split')).toBeNull();
@@ -138,5 +137,4 @@ test('a split in a card too narrow for two shows the pane last filled, with a wa
   fireEvent.click(q.getByTestId('pane-hidden-close'));
   expect(store.getState().ide.c0?.panes ?? { left: 'terminal' }).toMatchObject({ left: 'files' });
   unmount();
-  width.mockRestore();
 });

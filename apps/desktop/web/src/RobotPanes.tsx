@@ -24,26 +24,12 @@ const KINDS: { kind: Kind; label: string; icon: React.ReactNode; action: ActionI
   { kind: 'asks', label: 'Asks', icon: <Bubble />, action: 'paneAsks' },
 ];
 
-// `room` is the widest the card can grow, which says whether it can ever hold two panes
-type Props = { id: string; opacity?: number; lead?: React.ReactNode; trail?: React.ReactNode; room?: number };
-
-function useWidth(ref: React.RefObject<HTMLElement | null>): number {
-  const [w, setW] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const read = () => setW(el.offsetWidth);
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return w;
-}
+// `width` is the panes' width as the card is drawn, and `room` the widest the card can grow, which says whether it can ever hold two
+type Props = { id: string; opacity?: number; lead?: React.ReactNode; trail?: React.ReactNode; width?: number; room?: number };
 
 // one or two panes of a robot, each with the control that says what it holds;
 // the card's own name and marks ride the same row, at the far left and the far right
-export function RobotPanes({ id, opacity, lead, trail, room }: Props) {
+export function RobotPanes({ id, opacity, lead, trail, width = Infinity, room = Infinity }: Props) {
   const c = useApp((s) => s.fleet.robots[id]);
   const panes = useApp((s) => panesOf(s, id));
   const ratio = useApp((s) => s.ide[id]?.ratio ?? 0.5);
@@ -53,19 +39,17 @@ export function RobotPanes({ id, opacity, lead, trail, room }: Props) {
   const home = useApp((s) => s.home);
   const cardSize = useApp((s) => s.cardSize);
   const host = useRef<HTMLDivElement>(null);
-  const width = useWidth(host);
   // a split in a card too narrow for two shows one pane, the side the last change filled
   const [lone, setLone] = useState<Side>('left');
   const was = useRef(panes);
   useEffect(() => { const next = loneSide(was.current, panes, lone); was.current = panes; setLone(next); }, [panes.left, panes.right]);
-  // a split begun in a half card too narrow for it, by the button or a key, fills the window
+  // a split in a half card too narrow for two, begun by the button or a key or left by a change of size, fills the window
+  // where that holds two; it is drawn as two meanwhile, so nothing remounts on the way
   const split2 = panes.right !== undefined;
-  useEffect(() => {
-    if (split2 && cardSize === 'half' && width > 0 && !fitsTwo(width)) app.store.getState().toggleCardSize();
-  }, [split2]);
+  const growing = split2 && cardSize === 'half' && !fitsTwo(width) && fitsTwo(room);
+  useLayoutEffect(() => { if (growing) app.store.getState().toggleCardSize(); }, [growing]);
   if (!c) return null;
-  const fits = width === 0 || fitsTwo(width);
-  const two = split2 && fits;
+  const two = split2 && (fitsTwo(width) || growing);
   // the files of a robot on a worker are read there, so they wait while it is out of reach
   const away = awayLine({ machines }, c, via, home);
   const on = machineOf({ machines }, c, via);
@@ -126,7 +110,7 @@ export function RobotPanes({ id, opacity, lead, trail, room }: Props) {
           <button className="ib bar px" data-testid="pane-hidden-close" data-tip="Close the pane there is no room for" aria-label="Close the pane there is no room for"
             onClick={() => set(closeSide(panes, side === 'left' ? 'right' : 'left'))}><Unsplit side={side === 'left' ? 'right' : 'left'} /></button>
         )}
-        {!split2 && (room === undefined || fitsTwo(room)) && (
+        {!split2 && fitsTwo(room) && (
           <button className="btn sm psplit" data-testid="pane-split" data-tip="Split in two" aria-label="Split in two" onClick={() => set(split(panes))}><Split /><span className="psplit-l">Split</span></button>
         )}
         {(side === 'right' || !two) && trail}

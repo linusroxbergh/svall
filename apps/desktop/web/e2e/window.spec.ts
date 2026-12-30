@@ -130,7 +130,7 @@ test('a split keeps both panes readable as the window narrows, shows one when tw
   await page.mouse.down();
   await page.mouse.move(0, divider.y + 200, { steps: 8 });
   await page.mouse.up();
-  const width = async (side: string) => (await card.getByTestId(`pane-${side}`).boundingBox())!.width;
+  const width = (side: string) => card.evaluate((el, s) => el.querySelector(`[data-testid="pane-${s}"]`)?.getBoundingClientRect().width ?? 0, side);
   // every control of a pane's head lies inside the pane
   const inside = async (side: string, ids: string[]) => {
     const pane = (await card.getByTestId(`pane-${side}`).boundingBox())!;
@@ -142,9 +142,7 @@ test('a split keeps both panes readable as the window narrows, shows one when tw
   };
 
   await page.setViewportSize({ width: 1024, height: 900 });
-  await expect(card).toHaveAttribute('data-settled', 'true', { timeout: 15_000 });
-  await expect.poll(() => width('left')).toBeGreaterThanOrEqual(319);
-  expect(await width('right')).toBeGreaterThanOrEqual(319);
+  await expect.poll(async () => Math.min(await width('left'), await width('right')), { timeout: 15_000 }).toBeGreaterThanOrEqual(319);
   await inside('left', ['pane-left-terminal', 'pane-left-asks', 'pane-left-close']);
   await inside('right', ['pane-right-files', 'pane-right-close', 'card-close']);
 
@@ -154,16 +152,19 @@ test('a split keeps both panes readable as the window narrows, shows one when tw
   await expect(card.getByTestId('pane-left')).toHaveCount(0);
   await expect(card.getByTestId('pane-right-files')).toHaveAttribute('data-active', 'true');
   await inside('right', ['pane-right-files', 'pane-right-asks', 'pane-hidden-close', 'card-close']);
-  // a half card there folds its tabs into a menu, and keeps its corner marks
+  // a small half card there shows the same pane with its tabs in a menu, and offers no split it could never hold
   await page.getByTestId('card-size').click();
-  await expect(card).toHaveAttribute('data-settled', 'true', { timeout: 15_000 });
+  await expect(card).toHaveAttribute('data-size', 'half');
+  await expect(card.getByTestId('pane-right-kinds')).toBeVisible();
   await inside('right', ['pane-right-kinds', 'pane-hidden-close', 'card-close']);
-  await page.getByTestId('card-size').click();
 
+  // with room again the split half card fills the window and both panes come back, each readable
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(card).toHaveAttribute('data-size', 'full', { timeout: 15_000 });
   await expect(card.getByTestId('pane-left')).toBeVisible();
   await expect(card.getByTestId('pane-right-files')).toHaveAttribute('data-active', 'true');
-  await expect.poll(() => width('left')).toBeGreaterThanOrEqual(319);
+  await expect.poll(async () => Math.min(await width('left'), await width('right')), { timeout: 15_000 }).toBeGreaterThanOrEqual(319);
+  await inside('left', ['pane-left-terminal', 'pane-left-asks', 'pane-left-close']);
 });
 
 test('the keys walk a long island menu to its last island, which stays in view, and pick it', async ({ page, svall }) => {
