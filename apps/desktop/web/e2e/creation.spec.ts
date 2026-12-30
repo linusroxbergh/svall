@@ -36,9 +36,12 @@ test('creation actions stay findable and create on the intended island', async (
 
   // the map refits once the card has gone
   await settleMap(page);
-  const coastAction = (await page.getByTestId(`island-new-${a.id}`).boundingBox())!;
-  const coast = (await page.getByTestId(`island-${a.id}`).locator('path.grass').boundingBox())!;
-  expect(coastAction.x + coastAction.width).toBeLessThanOrEqual(coast.x + coast.width + 10);
+  // the action and its coast are read together, as the refit may still be moving both
+  await expect.poll(async () => {
+    const action = (await page.getByTestId(`island-new-${a.id}`).boundingBox())!;
+    const coast = (await page.getByTestId(`island-${a.id}`).locator('path.grass').boundingBox())!;
+    return action.x + action.width - (coast.x + coast.width);
+  }).toBeLessThanOrEqual(10);
   const mapAction = page.getByTestId(`island-new-${b.id}`);
   await expect(mapAction).toHaveAttribute('data-empty', 'true');
   await mapAction.click();

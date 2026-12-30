@@ -185,7 +185,7 @@ function NamingDialog({ generation }: { generation: number }) {
   useEffect(() => { if (lost) runOn(); }, [lost]);
   // the arrow keys walk the machines from the name too, so the name and Return are all a robot elsewhere takes
   const step = (e: React.KeyboardEvent, focus = false) => {
-    const by = ({ ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[e.key];
+    const by = ({ ArrowDown: 1, ArrowUp: -1, ...(focus && { ArrowRight: 1, ArrowLeft: -1 }) } as Record<string, number>)[e.key];
     if (by === undefined || choices.length < 2) return;
     e.preventDefault();
     if (busy) return;
@@ -212,7 +212,7 @@ function NamingDialog({ generation }: { generation: number }) {
       {choices.length > 1 && (
         <div className="new-machine">
           <span className="modal-label" id={`${prefix}-on`}>Runs on</span>
-          <div className="new-machine-list" ref={machineList} role="listbox" aria-labelledby={`${prefix}-on`} data-testid={`${prefix}-machines`}
+          <div className="new-machine-list" ref={machineList} role="listbox" aria-orientation="horizontal" aria-labelledby={`${prefix}-on`} data-testid={`${prefix}-machines`}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void create(); } else step(e, true); }}>
             {choices.map((c, n) => (
               <button key={c.machine ?? 'home'} className="list-row sm" role="option" aria-selected={c.machine === worker} tabIndex={c.machine === worker ? 0 : -1}
