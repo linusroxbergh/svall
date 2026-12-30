@@ -153,10 +153,10 @@ test('arrange gives mission control a spare slot past its crew where the map has
   await svall.open('map');
   const width = async () => (await svall.api.call('state.get', {})).islands.home.size.w;
   expect(await width()).toBe(8);
-  await page.getByTestId('home-arrange').click();
+  await page.getByTestId('map-arrange').click();
   await expect.poll(width).toBe(11);
   await setMapWidth(page, 600);
-  await page.getByTestId('home-arrange').click();
+  await page.getByTestId('map-arrange').click();
   await expect.poll(width).toBe(8);
 });
 

@@ -30,6 +30,8 @@
 .side-branch { display: flex; align-items: center; min-width: 0; color: var(--ink-3); font-size: var(--text-sm); }
 .side-branch .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
 .side-branch .badge { flex: none; }
+/* a card that takes no change says so, and until when, under its name */
+.side-read-only { color: var(--ink-3); font-size: var(--text-sm); }
 .side-hint { color: var(--danger); font-size: var(--text-sm); }
 .side-hint[data-unread] { color: var(--ink-2); }
 /* the robot's state under its name, in its colour, then how long since it did anything and what waits on it */
@@ -126,6 +128,15 @@
   border-radius: var(--r-sm); background: none; font: inherit; font-size: var(--text-sm); text-align: left; color: var(--ink-3); }
 .side .fleet-row:hover:not(:disabled) { background: var(--fill-1); color: var(--ink-2); }
 .side .fleet-row:disabled { opacity: 1; }
+.side .fleet-need { color: var(--ink); font-weight: var(--w-medium); }
+.side .fleet-need .sname { min-width: 0; }
+.fleet-why { flex: none; color: var(--ink-3); font-weight: var(--w-regular); }
+/* the fleet's states in one line, each selecting the first robot in it */
+.fleet-states { display: flex; flex-wrap: wrap; gap: var(--sp-xs) var(--sp-lg); }
+.fleet-state { display: inline-flex; align-items: center; gap: var(--sp-xs); padding: var(--sp-2xs) var(--sp-xs); margin-inline: calc(-1 * var(--sp-xs)); border-radius: var(--r-xs);
+  background: none; font: inherit; font-size: var(--text-sm); font-weight: var(--w-regular); color: var(--ink-3); }
+.fleet-state:hover { background: var(--fill-1); color: var(--ink-2); }
+.fleet-state b { font-weight: var(--w-medium); color: var(--ink-2); }
 .side .sname { display: flex; align-items: center; gap: var(--sp-md); }
 /* the settings sheet: one fixed size, centred over the app under the scrim; its panes listed down the left, the one picked beside
    them in a side card's dress, under a bar with its title and × */

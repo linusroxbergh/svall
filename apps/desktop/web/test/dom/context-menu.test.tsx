@@ -202,3 +202,14 @@ test('Tab closes the menu and hands the focus back where it was, as a dismissal 
   expect(rename).not.toHaveBeenCalled();
   before.remove();
 });
+
+test('a choice among choices is a radio that says whether it is the one picked, its check in the gutter; a command stays an item', () => {
+  act(() => store.getState().openMenu({ x: 10, y: 10, items: [
+    { title: 'Place now', run: () => {} },
+    { title: 'Off', checked: true, sep: true, run: () => {} },
+    { title: 'Scribe', checked: false, run: () => {} },
+  ] }));
+  expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Place now']);
+  expect(screen.getAllByRole('menuitemradio').map((el) => [el.textContent, el.getAttribute('aria-checked')])).toEqual([['Off', 'true'], ['Scribe', 'false']]);
+  expect(screen.getByTestId('menu-checked').closest('.ctx-gutter')).toBeTruthy();
+});

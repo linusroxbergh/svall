@@ -1,4 +1,4 @@
-import type { Cell, FeedbackKind, MachineId, MobileStatus, Params, PhoneSession } from '@svall/protocol';
+import type { Cell, FeedbackKind, MachineId, MobileStatus, Params, PhoneSession, Result } from '@svall/protocol';
 import type { StateCreator } from 'zustand/vanilla';
 import type { NotifyPermission, Rect, ShellInfo } from '../bridge.js';
 import type { DropTarget } from '../drop.js';
@@ -108,6 +108,8 @@ export type UiState = {
   usageOpen: boolean;
   mobileOpen: boolean;
   loadOpen: boolean;
+  // the Load panel's last reading, while it reads; what can sleep is read off it
+  loadSample?: Result<'load.get'>;
   feedbackOpen: boolean;
   // what the form holds, kept across the panel closing; a send clears it
   feedbackDraft: FeedbackDraft;
@@ -154,6 +156,7 @@ export type UiActions = {
   setArchivingRobot(id?: string): void;
   setClosingRobot(id?: string, byKey?: boolean): void;
   setSleepingRobot(id?: string): void;
+  setLoadSample(sample?: Result<'load.get'>): void;
   setMoveSheet(ask?: MoveAsk): void;
   setDeletingIsland(id?: string): void;
   setDeletingColumn(id?: string): void;
@@ -318,6 +321,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     setArchivingRobot: (id) => set({ archivingRobot: id }),
     setClosingRobot: (id, byKey) => set({ closingRobot: id, closingByKey: !!id && !!byKey }),
     setSleepingRobot: (id) => set({ sleepingRobot: id }),
+    setLoadSample: (sample) => set({ loadSample: sample }),
     setMoveSheet: (ask) => set({ moveSheet: ask }),
     setDeletingIsland: (id) => set({ deletingIsland: id }),
     setDeletingColumn: (id) => set({ deletingColumn: id }),

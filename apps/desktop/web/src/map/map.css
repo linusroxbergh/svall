@@ -273,6 +273,7 @@
 .hact:disabled { opacity: var(--disabled); cursor: default; }
 .hact.dim { background: var(--glass); color: var(--ink-2); border: 1px solid var(--line); box-shadow: none; backdrop-filter: blur(var(--blur)); }
 .hact.dim:hover { background: var(--glass-hi); color: var(--ink); }
+.hact.home-more { display: grid; place-items: center; padding: var(--sp-xs) var(--sp-md); }
 
 /* the resources islet: a rock beside mission control, a lighthouse standing on it, and the compact fallback pill */
 .res-islet { position: absolute; bottom: 0; height: 0; z-index: var(--z-scenery); pointer-events: none;
