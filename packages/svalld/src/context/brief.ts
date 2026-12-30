@@ -136,7 +136,10 @@ const crewLines = (island: Island, c: Robot, asks: string[], delegates = false):
 ];
 
 // the path sentence keeps an agent, OpenCode's most of all, from reading a main-checkout path in its task as leave to edit there
-const WORKTREE = '- In a git repo, start every task and review in a new worktree inside the main checkout, before you edit or check out anything; reuse one only when its branch is the work and no other agent is in it. A path in the task names a file; change it in your worktree. Change the main checkout only when the user says so.';
+const WORKTREE_RULES = [
+  '- In a git repo, start every task and review in a new worktree inside the main checkout, before you edit or check out anything; reuse one only when its branch is the work and no other agent is in it. A path in the task names a file; change it in your worktree. Change the main checkout only when the user says so.',
+  '- Once you verify the work was merged and deployed successfully, check the worktree you created, including untracked and ignored files. If it is still in use, holds work you would lose or must stay for another strong reason, keep it and say why. Otherwise leave it and run `git worktree remove <path>` without force. Keep the branch.',
+];
 
 // markdown the session reads at start; only an island's can be empty, with no text, links or doc folders
 export function renderBrief(
@@ -158,7 +161,7 @@ export function renderBrief(
     robot && `Robot: ${headline(robot.name, robot.note)}`,
     ...(crew?.startedBy && (crew.delegated || parentLeads) && !leads && term !== 2 && leadership?.builtin !== false ? WORKER_GUIDANCE : []),
     ...(crew ? crewLines(island, crew, asks, !!leads) : robot ? asks : []),
-    crew && worktrees && WORKTREE,
+    ...(crew && worktrees ? WORKTREE_RULES : []),
   ].filter((l): l is string => Boolean(l));
   const active = robot?.browser?.active;
   // a view that has not reached a page has no address to give

@@ -750,7 +750,7 @@ test('an Info says what a control is for in two sentences at most', async () => 
   expect(tipOf('scribe')).toBe('Updates names, notes and links after an agent stops. Each pass is one headless Claude Code call.');
   expect(tipOf('placing')).toBe("Each scribe pass also picks the robot's board column. A robot moved by hand is left alone.");
   expect(tipOf('main-agent')).toBe('The default for mission control, new robots and the scribe. You can choose a separate agent for the scribe below.');
-  expect(tipOf('worktrees')).toBe('Agents in a git repo make a worktree for their task and leave the main checkout alone.');
+  expect(tipOf('worktrees')).toBe('Agents create a worktree for each task and leave the main checkout alone. After verifying the merge and deployment, they remove their worktree unless they have a strong reason to keep it.');
   call.mockImplementation(() => Promise.resolve({ serving: false, url: '', port: 0, logins: [], phones: [] }));
   show('phone');
   await screen.findByTestId('set-mobile');

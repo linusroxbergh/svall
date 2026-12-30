@@ -464,7 +464,7 @@ function Scribe() {
       <Group name="New robots">
         <RobotPreferences />
         <div className="row">
-          <span>work in worktrees<Info id="worktrees">Agents in a git repo make a worktree for their task and leave the main checkout alone.</Info></span>
+          <span>work in worktrees<Info id="worktrees">Agents create a worktree for each task and leave the main checkout alone. After verifying the merge and deployment, they remove their worktree unless they have a strong reason to keep it.</Info></span>
           <b><button className="set-switch" role="switch" aria-checked={worktrees} data-testid="set-worktrees" onClick={() => setWorktrees(deps(), !worktrees)}>{worktrees ? 'on' : 'off'}</button></b>
         </div>
       </Group>

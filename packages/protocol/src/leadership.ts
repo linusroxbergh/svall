@@ -52,6 +52,7 @@ const BUILTIN = [
   'Worker lifecycle',
   '- Reuse workers across phases. Keep them available while follow-up, review, verification or a user decision is pending.',
   '- Only clean up inactive workers you started once all their work and reports are complete. Leave unrelated robots alone.',
+  '- When the worktree cleanup rule applies, note each worker’s ID and worktree paths before closing it. After verifying merge and deployment, apply that rule to worktrees it created, unlocking only its own `closed robot <id>` lock.',
   '- Delete finished workers with `svall robot close <id>` by default. This deletes their terminals and docs. Use `svall robot archive <id>` only if you can name a specific future task that will need their context.',
   '- At the worker limit, reuse workers first. Never interrupt ongoing work to free a slot.',
   '',

@@ -163,14 +163,24 @@ describe('renderBrief', () => {
     }
   });
 
-  it('tells a robot to work in a worktree after the hand-on lines, even with nothing else to say', () => {
-    const rule = '- In a git repo, start every task and review in a new worktree inside the main checkout, before you edit or check out anything; reuse one only when its branch is the work and no other agent is in it. A path in the task names a file; change it in your worktree. Change the main checkout only when the user says so.';
-    const lines = renderBrief(island(), robot(), [], { worktrees: true }).split('\n');
+  it('pairs worktree creation and cleanup only in robot briefs with worktrees enabled', () => {
+    const rules = [
+      '- In a git repo, start every task and review in a new worktree inside the main checkout, before you edit or check out anything; reuse one only when its branch is the work and no other agent is in it. A path in the task names a file; change it in your worktree. Change the main checkout only when the user says so.',
+      '- Once you verify the work was merged and deployed successfully, check the worktree you created, including untracked and ignored files. If it is still in use, holds work you would lose or must stay for another strong reason, keep it and say why. Otherwise leave it and run `git worktree remove <path>` without force. Keep the branch.',
+    ];
+    const brief = renderBrief(island(), robot(), [], { worktrees: true });
+    const lines = brief.split('\n');
     const start = lines.indexOf(CREW[0]);
-    expect(lines.slice(start, start + CREW.length + 1)).toEqual([...CREW, rule]);
-    expect(renderBrief(island(), robot({ note: 'x' }))).not.toContain(rule);
-    expect(renderBrief(island({ kind: 'home', instructions: 'x' }), robot(), [], { worktrees: true })).not.toContain(rule);
-    expect(renderBrief(island({ instructions: 'x' }), undefined, [], { worktrees: true })).not.toContain(rule);
+    expect(lines.slice(start, start + CREW.length + rules.length)).toEqual([...CREW, ...rules]);
+    for (const rule of rules) {
+      expect(renderBrief(island(), robot())).not.toContain(rule);
+      expect(renderBrief(island(), robot(), [], { worktrees: false })).not.toContain(rule);
+      expect(renderBrief(island({ kind: 'home', instructions: 'x' }), robot(), [], { worktrees: true })).not.toContain(rule);
+      expect(renderBrief(island({ instructions: 'x' }), undefined, [], { worktrees: true })).not.toContain(rule);
+    }
+
+    const previous = brief.replace(rules[1] + '\n', '');
+    expect(briefReply('UserPromptSubmit', brief, previous).reply).toBe(`# Svall context changed\n+ ${rules[1]}`);
   });
 
   it('keeps a tab line short however long the path', () => {
@@ -585,6 +595,8 @@ describe('the leader role in the brief', () => {
     expect(brief).toContain('svall robot handover --note');
     expect(brief).toContain('second-highest available model tier');
     expect(brief).toContain('inactive workers you started');
+    expect(brief).toContain('note each worker’s ID and worktree paths before closing it');
+    expect(brief).toContain('After verifying merge and deployment, apply that rule to worktrees it created, unlocking only its own `closed robot <id>` lock');
     expect(brief).toContain('svall robot close <id>` by default');
     expect(brief).toContain('svall robot archive <id>` only if you can name a specific future task');
     expect(brief).toContain('svall robot ask');
