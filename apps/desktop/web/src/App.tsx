@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { app } from './boot.js';
 import { Banner } from './Banner.js';
 import { Board } from './Board.js';
 import { openConfig, revealFile, shim } from './bridge.js';
 import { CommandPalette } from './CommandPalette.js';
+import { holdCutout } from './cutout.js';
 import { Archive } from './Archive.js';
 import { ConfirmArchive, ConfirmClose, ConfirmDeleteColumn, ConfirmDeleteIsland, ConfirmSleep } from './Confirm.js';
 import { ContextMenu } from './ContextMenu.js';
@@ -18,6 +19,7 @@ import { IslandCard } from './IslandCard.js';
 import { keyTip } from './keys.js';
 import { LinkAsk } from './LinkAsk.js';
 import { Map } from './map/Map.js';
+import { OVERLAY_BELOW, RAIL_BELOW, sideCardStep, useNarrower } from './narrow.js';
 import { MissionPrompt } from './MissionPrompt.js';
 import { HomeSheet } from './HomeSheet.js';
 import { SeedSheet } from './SeedSheet.js';
@@ -41,6 +43,38 @@ const OUTDATED = (): [string, string] => (window.__svallVariant === 'release'
   ? ['Svall and its background service run different versions.', 'Quit and reopen Svall.']
   : ['The app and Svall\'s background service run different versions.', 'Run pnpm desktop:install, then reopen the app.']);
 
+// the islands fold to the rail in a narrow window, and the side card lying over the work steps aside for a terminal card
+function useNarrowWindow(): void {
+  const rail = useNarrower(RAIL_BELOW);
+  useEffect(() => app.store.getState().foldSidebar(rail), [rail]);
+  const over = useNarrower(OVERLAY_BELOW);
+  const card = useApp((s) => s.card);
+  const was = useRef({ over, card });
+  useEffect(() => {
+    const step = sideCardStep(was.current, { over, card });
+    if (step) app.store.getState().stowSideCard(step === 'stow');
+    was.current = { over, card };
+  }, [over, card]);
+}
+
+type EdgeTabProps = { className: string; testid: string; tip: string; label: string; dir: 'left' | 'right'; onClick(): void };
+
+/** The tab that brings a folded panel back. It stands over a terminal card, and takes its rect from the native surface drawn there. */
+function EdgeTab({ className, testid, tip, label, dir, onClick }: EdgeTabProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => (ref.current ? holdCutout(app.bridge, ref.current) : undefined), []);
+  return <button ref={ref} className={`${className} edge-tab`} data-testid={testid} data-tip={tip} aria-label={label} onClick={onClick}><Caret dir={dir} /></button>;
+}
+
+/** The side card beside the work, or over its right edge in a narrow window. */
+function SideDock({ children }: { children: React.ReactNode }) {
+  const over = useNarrower(OVERLAY_BELOW);
+  const box = useRef<HTMLDivElement>(null);
+  // terminals are drawn over the page, so a card lying over one needs its rect given up
+  useEffect(() => (over && box.current ? holdCutout(app.bridge, box.current) : undefined), [over]);
+  return <div ref={box} className="side-dock" data-over={over} data-testid="side-dock">{children}</div>;
+}
+
 /** The Machines panel stands beside every screen, so a terminal in it lives through the fleet loading. */
 export function App() {
   return <><Screen /><HostSetup /></>;
@@ -62,6 +96,7 @@ function Screen() {
   const bindings = useApp((s) => s.settings.bindings);
   // a launch finds svalld in moments, even one still starting; the setup hint and the log wait out that grace
   const [waiting, setWaiting] = useState(true);
+  useNarrowWindow();
   useEffect(() => { const t = setTimeout(() => setWaiting(false), theme.connectGraceMs); return () => clearTimeout(t); }, []);
 
   if (!loaded && waiting && !feedbackOpen && status !== 'outdated') return <div className="connect" data-testid="connect-screen"><Starting /></div>;
@@ -111,18 +146,20 @@ function Screen() {
           {sidebarOpen && <Sidebar />}
           {sidebarOpen && <SideGrip side="sidebar" />}
           {!sidebarOpen && (
-            <button className="sb-show" data-testid="sidebar-show" data-tip="Show the islands" aria-label="Show the islands"
-              onClick={() => app.store.getState().toggleSidebar(true)}><Caret dir="right" /></button>
+            <EdgeTab className="sb-show" testid="sidebar-show" tip="Show the islands" label="Show the islands" dir="right"
+              onClick={() => app.store.getState().toggleSidebar(true)} />
           )}
           {view === 'map' ? <Map /> : <Board />}
-          {sideCardOpen && <SideGrip side="card" />}
-          {sideCardOpen && <Collapse />}
-          {sideCardOpen && selectedId && <SideCard id={selectedId} />}
-          {sideCardOpen && !selectedId && selectedIslandId && <IslandCard id={selectedIslandId} />}
-          {sideCardOpen && !selectedId && !selectedIslandId && <FleetSummary />}
+          {sideCardOpen && (
+            <SideDock>
+              <SideGrip side="card" />
+              <Collapse />
+              {selectedId ? <SideCard id={selectedId} /> : selectedIslandId ? <IslandCard id={selectedIslandId} /> : <FleetSummary />}
+            </SideDock>
+          )}
           {!sideCardOpen && (
-            <button className="side-show" data-testid="side-show" data-tip={keyTip('Show the side card', 'toggleSideCard', bindings)}
-              aria-label="Show the side card" onClick={() => app.store.getState().toggleSideCard(true)}><Caret dir="left" /></button>
+            <EdgeTab className="side-show" testid="side-show" tip={keyTip('Show the side card', 'toggleSideCard', bindings)} label="Show the side card" dir="left"
+              onClick={() => app.store.getState().toggleSideCard(true)} />
           )}
         </>}
         <UtilityDock />

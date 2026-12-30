@@ -3,6 +3,7 @@ import { openBeside, opensInside, type BrowserManager } from './browser.js';
 import { commitFocused } from './Field.js';
 import { frozenLine } from './placement.js';
 import { chordOf, resolve, type KeyAction } from './keys.js';
+import { narrower, OVERLAY_BELOW } from './narrow.js';
 import { isTerminal, mainLeft, showBrowser, shows, toggleBrowserRight } from './panes.js';
 import { arrowFrom, robotsOf, firstOfNextIsland, isVeiled, neighbor, panesOf, selectedOf, STARRED, type Arrow } from './selectors.js';
 import { zoomBy } from './settings.js';
@@ -245,6 +246,8 @@ export function installKeyHandlers(ctx: KeyDeps, win: Window = window): () => vo
     if (st.moveSheet) { st.setMoveSheet(undefined); return; }
     if (st.deletingArchive) { st.setDeletingArchive(undefined); return; }
     if (st.archiveOpen) { st.toggleArchive(false); return; }
+    // the side card a narrow window lays over the work stands over the terminal card
+    if (st.sideCardOpen && narrower(OVERLAY_BELOW, win)) { st.toggleSideCard(false, false); refocusSurface(ctx); return; }
     if (st.card) { st.closeCard(); return; }
     st.select(undefined);
     st.selectIsland(undefined);

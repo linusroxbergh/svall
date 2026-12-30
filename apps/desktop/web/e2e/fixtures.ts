@@ -144,8 +144,13 @@ export const settleMap = (page: Page) => expect.poll(() => page.evaluate(() => {
 
 // the viewport that leaves the map `w` px wide beside whatever panels are open
 export async function setMapWidth(page: Page, w: number): Promise<void> {
-  const map = (await page.getByTestId('map').boundingBox())!, vp = page.viewportSize()!;
-  await page.setViewportSize({ width: Math.round(vp.width + w - map.width), height: vp.height });
+  // a narrower window can fold the islands or lay the side card over the map, so the window is measured again until the map fits
+  for (let i = 0; i < 3; i++) {
+    const map = (await page.getByTestId('map').boundingBox())!, vp = page.viewportSize()!;
+    if (Math.round(map.width) === w) break;
+    await page.setViewportSize({ width: Math.round(vp.width + w - map.width), height: vp.height });
+    await page.waitForTimeout(100);
+  }
   await expect.poll(async () => Math.round((await page.getByTestId('map').boundingBox())!.width)).toBe(w);
 }
 

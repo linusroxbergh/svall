@@ -87,12 +87,14 @@ test('a greyed entry says why in its row, for the eye and a screen reader alike,
   expect([screen.getByTestId('menu-delete').textContent, screen.getByTestId('menu-delete').dataset.tip]).toEqual(['Delete…', 'Ends its terminal']);
 });
 
-test('a menu taller than the window is held inside it and scrolls the row the keys are on into sight', () => {
+test('a ⋯ button\'s menu too tall for the room below rises from the button\'s top, held to the room above, and scrolls the keys\' row into sight', () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(2000);
   const into = vi.fn();
   Element.prototype.scrollIntoView = into;
   const items = Array.from({ length: 30 }, (_, i) => ({ title: `Move to worker ${i}…`, key: `move-${i}`, run: vi.fn() }));
   act(() => store.getState().openMenu({ x: 40, y: 500, up: 480, items: [...items, { title: 'Delete…', key: 'delete', run: remove }] }));
-  expect(screen.getByTestId('context-menu').style.maxHeight).toBe(`${window.innerHeight - 2 * theme.menu.margin}px`);
+  const m = theme.menu.margin;
+  expect([screen.getByTestId('context-menu').style.maxHeight, screen.getByTestId('context-menu').style.top]).toEqual([`${480 - m}px`, `${m}px`]);
   key('ArrowUp');
   expect(screen.getByTestId('menu-delete').dataset.active).toBe('true');
   expect(into.mock.contexts.at(-1)).toBe(screen.getByTestId('menu-delete'));
@@ -164,4 +166,26 @@ test('the menu holds the focus while it stands, names the keys\' row, a greyed o
   act(() => store.getState().closeMenu());
   expect(document.activeElement).toBe(before);
   before.remove();
+});
+
+test('a menu taller than the window takes the larger side of the pointer and scrolls, keeping the keys\' row in view', () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(2000);
+  const into = vi.fn();
+  HTMLElement.prototype.scrollIntoView = into;
+  const items = Array.from({ length: 40 }, (_, i) => ({ title: `island ${i}`, run: rename }));
+  act(() => store.getState().openMenu({ x: 40, y: 44, items }));
+  const box = shown()!;
+  expect(parseFloat(box.style.maxHeight)).toBeLessThan(window.innerHeight - 44);
+  expect(parseFloat(box.style.top)).toBe(44);
+  key('ArrowDown');
+  key('ArrowDown');
+  expect(into).toHaveBeenLastCalledWith({ block: 'nearest' });
+  expect(into.mock.contexts.at(-1)).toBe(screen.getByTestId('menu-island 1'));
+});
+
+test('a window that changes size closes the menu, whose place and height were measured for the old one', () => {
+  open();
+  expect(shown()).not.toBeNull();
+  act(() => { window.dispatchEvent(new Event('resize')); });
+  expect(shown()).toBeNull();
 });
