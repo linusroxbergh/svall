@@ -143,7 +143,7 @@ export async function dispatchKey(action: KeyAction, ctx: KeyDeps): Promise<void
       if (refusal) { store.getState().showToast(refusal); return; }
       // the close key sits among the ones that walk the fleet, so a robot closed by key is confirmed first
       closeModals();
-      store.getState().setClosingRobot(current);
+      store.getState().setClosingRobot(current, true);
       return;
     }
     case 'prevRobot': walk(-1); return;

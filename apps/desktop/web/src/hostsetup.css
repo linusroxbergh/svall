@@ -1,16 +1,27 @@
 /* setting a machine up: one long checklist, so the dialog is the tallest of them */
-.modal.host { --host-name: 172px; width: 560px; max-height: min(82vh, 760px); overflow: hidden auto; }
+.modal.host { --host-name: 172px; max-height: min(82vh, 760px); overflow: hidden auto; }
 /* the checklist, scrolling between the pinned title and footer; bled to the dialog's edges for its scrollbar and focus rings */
 .host-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: var(--sp-xl);
   margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-3xl)); padding: var(--sp-xs) var(--sp-3xl); }
-.host-foot { flex: none; margin-inline: calc(-1 * var(--sp-3xl)); padding: var(--sp-xl) var(--sp-3xl) 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-lg); }
-.host-verdict { font-size: var(--text-md); font-weight: var(--w-semibold); line-height: var(--lh); color: var(--ink); overflow-wrap: anywhere; }
+.host-foot { flex: none; margin-inline: calc(-1 * var(--sp-3xl)); padding: var(--sp-xl) var(--sp-3xl) 0; border-top: 1px solid var(--line); }
+/* how a run stands, under the title on a band tinted by its state, its mark in the state's full colour */
+.host-verdict { flex: none; display: flex; align-items: flex-start; gap: var(--sp-md); padding: var(--sp-md) var(--sp-lg); border-radius: var(--r-md); background: var(--fill-1);
+  font-size: var(--text-md); font-weight: var(--w-semibold); line-height: var(--lh); color: var(--ink); overflow-wrap: anywhere; }
+.host-verdict > div { min-width: 0; }
 .host-verdict .modal-more { margin-top: var(--sp-xs); font-weight: var(--w-regular); }
+.host-verdict-mark { flex: none; display: grid; place-items: center; width: 1em; height: 1lh; }
+.host-verdict[data-tone="ok"] { background: color-mix(in srgb, var(--done) 14%, transparent); }
+.host-verdict[data-tone="warn"] { background: color-mix(in srgb, var(--working) 14%, transparent); }
+.host-verdict[data-tone="fail"] { background: color-mix(in srgb, var(--blocked) 16%, transparent); }
+.host-verdict[data-tone="ok"] > .host-verdict-mark { color: var(--done); }
+.host-verdict[data-tone="warn"] > .host-verdict-mark { color: var(--working); }
+.host-verdict[data-tone="fail"] > .host-verdict-mark { color: var(--blocked); }
+/* why Add machine waits, at the foot's left */
+.host-wants { margin-right: auto; align-self: center; }
 .host-form { display: flex; flex-direction: column; gap: var(--sp-md); }
-.host-form label { display: flex; flex-direction: column; gap: var(--sp-xs); }
-/* the kicker's ⋯, left of its × */
-.host .kicker > .machine-acts { margin: calc(-1 * var(--sp-xs)) 0 calc(-1 * var(--sp-xs)) auto; }
-.host .kicker > .machine-acts + .side-x { margin-left: 0; }
+/* the title's ⋯, left of its × */
+.host .modal-head > .machine-acts { margin: calc(-1 * var(--sp-xs)) 0 calc(-1 * var(--sp-xs)) auto; }
+.host .modal-head > .machine-acts + .side-x { margin-left: 0; }
 .host :is(.host-note, .host-fold):has(.set-info) { position: relative; }
 /* a machine in Settings: status dot, name and role, its actions; then how it is reached, and the one thing to know about it */
 .machine { display: grid; grid-template-columns: var(--dot) minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-md); row-gap: var(--sp-2xs);
@@ -85,7 +96,7 @@
 /* the agent setup never holds a robot back, so its rows wait rather than warn; a note is worth knowing, not a thing to fix */
 :is(.host-setup-rows, .host-notes-rows) .host-step[data-status="warn"] .host-mark { color: var(--ink-3); }
 /* what a fold holds sits under its line's words, a section's heading further from the rows above it than below */
-.host-folded { display: flex; flex-direction: column; gap: var(--sp-xs); padding-inline-start: calc(var(--icon-xs) + var(--sp-xs)); }
+.host-folded { display: flex; flex-direction: column; gap: var(--sp-xs); }
 .host-folded > .host-phase + .host-phase { margin-top: var(--sp-md); }
 /* an add that stopped: the row's sentence at the row's size, what to do under it */
 .host-said > .said > div { font-size: var(--text-sm); color: var(--ink-2); }

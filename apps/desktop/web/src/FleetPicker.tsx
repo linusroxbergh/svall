@@ -3,9 +3,9 @@ import { fleetNameProblem, type FleetEntry } from '@svall/protocol';
 import { listFleets } from './actions.js';
 import { app, deps } from './boot.js';
 import { shim } from './bridge.js';
-import { CloseX } from './CloseX.js';
+import { Dialog } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
-import { dialogKeys, useApp } from './hooks.js';
+import { useApp } from './hooks.js';
 import { directoryName } from './selectors.js';
 
 // the fleets on this Mac: one opens beside this window, or on a bare launch in its place; File's New Fleet… asks only for a name
@@ -67,36 +67,33 @@ function Picker({ mode }: { mode: 'bare' | 'menu' | 'new' }) {
   };
 
   return (
-    <div className="modal-back" data-testid="fleet-picker" onPointerDown={close}>
-      <div className="modal dialog" ref={panel} tabIndex={-1} onPointerDown={(e) => e.stopPropagation()} onKeyDown={dialogKeys(close)}>
-        <div className="kicker">{mode === 'new' ? 'New fleet' : 'Fleets'}<CloseX onClose={close} testid="fleet-picker-close" /></div>
-        {!online && <div className="modal-note" data-testid="fleet-picker-offline">Svall's background service is not connected, so fleets can't be listed or made.</div>}
-        {listError && <div className="fleet-error">{listError}</div>}
-        {(mode !== 'new' || errors.new) && <div className="fleet-rows">
-          {fleets?.map((f) => (
-            <div key={f.home}>
-              {/* a reflex Enter keeps this window's fleet */}
-              <button className="fleet-row menu-item wide" data-testid={`fleet-row-${f.name}`} autoFocus={f.current} disabled={!online || busy !== undefined} onClick={() => open(f)}>
-                <span className="fleet-name">{f.name}</span>
-                {f.current && <span className="fleet-tag">this window</span>}
-                {!f.current && busy === f.home && <span className="fleet-tag">starting…</span>}
-                {!f.current && busy !== f.home && f.windowOpen && <span className="fleet-tag">open</span>}
-              </button>
-              {errors[f.home] && <div className="fleet-error" data-testid={`fleet-error-${f.name}`}>{errors[f.home]}</div>}
-            </div>
-          ))}
-        </div>}
-        <div className="fleet-new">
-          <input className="fld" placeholder="New fleet" aria-label="New fleet name" value={name} disabled={!online} data-testid="fleet-new-name" autoFocus={mode === 'new'} {...AS_TYPED}
-            onChange={(e) => setName(e.target.value.trim())} onKeyDown={(e) => { if (e.key === 'Enter') create(); }} />
-          <button className="btn" data-testid="fleet-new-create" disabled={!online || !name || !!problem || busy !== undefined} onClick={create}>
-            {busy === 'new' ? 'Creating…' : 'Create'}
-          </button>
-        </div>
-        {problem && <div className="fleet-error" data-testid="fleet-new-problem">{problem}</div>}
-        {errors.new && <div className="fleet-error">{errors.new}</div>}
-        <div className="modal-note">From a terminal: <code>{shim()} &lt;name&gt;</code></div>
+    <Dialog testid="fleet-picker" title={mode === 'new' ? 'New fleet' : 'Fleets'} panelRef={panel} onClose={close} onBack={close}>
+      {!online && <div className="modal-note" data-testid="fleet-picker-offline">Svall's background service is not connected, so fleets can't be listed or made.</div>}
+      {listError && <div className="fleet-error">{listError}</div>}
+      {(mode !== 'new' || errors.new) && <div className="fleet-rows">
+        {fleets?.map((f) => (
+          <div key={f.home}>
+            {/* a reflex Enter keeps this window's fleet */}
+            <button className="fleet-row menu-item wide" data-testid={`fleet-row-${f.name}`} autoFocus={f.current} disabled={!online || busy !== undefined} onClick={() => open(f)}>
+              <span className="fleet-name">{f.name}</span>
+              {f.current && <span className="fleet-tag">this window</span>}
+              {!f.current && busy === f.home && <span className="fleet-tag">starting…</span>}
+              {!f.current && busy !== f.home && f.windowOpen && <span className="fleet-tag">open</span>}
+            </button>
+            {errors[f.home] && <div className="fleet-error" data-testid={`fleet-error-${f.name}`}>{errors[f.home]}</div>}
+          </div>
+        ))}
+      </div>}
+      <div className="fleet-new">
+        <input className="fld" placeholder="New fleet" aria-label="New fleet name" value={name} disabled={!online} data-testid="fleet-new-name" autoFocus={mode === 'new'} {...AS_TYPED}
+          onChange={(e) => setName(e.target.value.trim())} onKeyDown={(e) => { if (e.key === 'Enter') create(); }} />
+        <button className="btn pri" data-testid="fleet-new-create" disabled={!online || !name || !!problem || busy !== undefined} onClick={create}>
+          {busy === 'new' ? 'Creating…' : 'Create'}
+        </button>
       </div>
-    </div>
+      {problem && <div className="fleet-error" data-testid="fleet-new-problem">{problem}</div>}
+      {errors.new && <div className="fleet-error">{errors.new}</div>}
+      <div className="modal-note">From a terminal: <code>{shim()} &lt;name&gt;</code></div>
+    </Dialog>
   );
 }
