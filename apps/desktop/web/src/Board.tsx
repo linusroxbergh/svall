@@ -122,18 +122,6 @@ export function Board() {
   lifting.current = Boolean(lift);
   const [shift, setShift] = useState<Shift>();
   const size = useSize(ground);
-  const chips = useRef<HTMLDivElement>(null);
-  const [moreChips, readChips, backChips] = useMore(chips, 'x');
-  // an arrow brings the chip cut at the right edge to the left one, or pages back by a width
-  const pageChips = (dir: 1 | -1) => {
-    const el = chips.current;
-    if (!el) return;
-    const kids = [...el.children] as HTMLElement[], l = el.scrollLeft, w = el.clientWidth;
-    const left = dir > 0
-      ? kids.find((c) => c.offsetLeft > l && c.offsetLeft + c.offsetWidth > l + w)?.offsetLeft ?? el.scrollWidth
-      : kids.find((c) => c.offsetLeft >= l - w && c.offsetLeft < l)?.offsetLeft ?? l - w;
-    el.scrollTo({ left, behavior: 'smooth' });
-  };
   const hov = useHover();
   const hoverRect = useRef<DOMRect>(undefined);
 
@@ -294,39 +282,43 @@ export function Board() {
     );
   };
 
-  const chip = (key: string, on: boolean, label: string, n: number, toggle: () => void) => (
-    <button key={key} type="button" className="pill kb-chip" data-testid={`chip-${key}`} aria-pressed={on} onClick={toggle}>
-      {label} <span className="n">{n}</span>
-    </button>
-  );
+  // one island, the open ones or all of them, picked from a menu whose length the bar never has to hold
+  const islandLabel = island ? fleet.islands[island]!.name : openOn ? 'Open islands' : 'All islands';
+  const islandCount = all.filter(inIsland).length;
+  const islandMenu = (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const pickIsland = (to: Filter['island'], openOnly: boolean) => () => setFilter((f) => ({ ...f, island: to, open: openOnly }));
+    app.store.getState().openMenu({ x: r.left, y: r.bottom + 4, items: [
+      { title: 'All islands', note: String(all.length), checked: !island && !openOn, run: pickIsland(undefined, false) },
+      { title: 'Open islands', note: String(all.filter(open).length), checked: openOn, run: pickIsland(undefined, true) },
+      ...islandsSorted(fleet).map((i, n) => ({ title: i.name, note: String(robotsOf(fleet, i.id).length), checked: island === i.id, sep: n === 0, run: pickIsland(i.id, false) })),
+    ] });
+  };
   const lifted = lift && fleet.robots[lift.id];
+  const full = cardSize === 'full' && card !== undefined && fleet.robots[card] !== undefined;
 
   return (
     <div className="board" data-testid="board">
       <div className="kb-bar">
         <ViewSwitch />
-        <span className="kb-sep" />
-        {chip('open', openOn, 'Open islands', all.filter(open).length, () => setFilter((f) => ({ ...f, island: undefined, open: !openOn })))}
-        {(backChips || moreChips) && (
-          <button type="button" className="ib kb-page" data-testid="chips-back" aria-label="Earlier islands" disabled={!backChips} onClick={() => pageChips(-1)}><Caret dir="left" /></button>
-        )}
-        <div ref={chips} className="kb-chips" role="group" aria-label="Islands" data-testid="island-chips" data-more={moreChips} onScroll={readChips}>
-          {islandsSorted(fleet).map((i) => chip(i.id, island === i.id, i.name, robotsOf(fleet, i.id).length,
-            () => setFilter((f) => ({ ...f, island: f.island === i.id ? undefined : i.id, open: false }))))}
-        </div>
-        {(backChips || moreChips) && (
-          <button type="button" className="ib kb-page" data-testid="chips-next" aria-label="More islands" disabled={!moreChips} onClick={() => pageChips(1)}><Caret dir="right" /></button>
-        )}
-        <span className="kb-gap" />
-        {/* its name whole, as a narrowed bar shows only the state */}
-        <button type="button" className="pill kb-chip" data-testid="chip-placing" data-on={placing} data-busy={placingNow} aria-busy={placingNow} aria-haspopup="menu"
-          aria-label={`Auto-place: ${placeState}`} data-tip={`Auto-place: ${placeState}`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); placingMenu(r.left, r.bottom + 4); }}>
-          <Place /><span className="kb-wide">Auto-place: </span>{placeState}<Caret dir="down" />
-        </button>
-        <button type="button" className="pill kb-chip" data-testid="chip-needs" aria-pressed={filter.needsYou} onClick={() => setFilter((f) => ({ ...f, needsYou: !f.needsYou }))}>
-          Needs you <span className={needs > 0 ? 'count tnum' : 'n'}>{needs}</span>
-        </button>
-        <button type="button" className="btn sm" data-testid="board-add-column" aria-label="New column" data-tip="New column" onClick={() => void add()}><Plus size="xs" /><span className="kb-wide">Column</span></button>
+        {/* a card filling the board leaves nothing for the filters and actions to act on */}
+        {!full && <>
+          <span className="kb-sep" />
+          <button type="button" className="pill kb-chip" data-testid="chip-needs" aria-pressed={filter.needsYou} onClick={() => setFilter((f) => ({ ...f, needsYou: !f.needsYou }))}>
+            Needs you <span className={needs > 0 ? 'count tnum' : 'n'}>{needs}</span>
+          </button>
+          <button type="button" className="pill kb-chip kb-island" data-testid="board-island" data-on={Boolean(island)} aria-haspopup="menu"
+            aria-label={`Islands: ${islandLabel}`} data-tip="Which islands the board shows" onClick={islandMenu}>
+            <span className="kb-island-n">{islandLabel}</span> <span className="n">{islandCount}</span><Caret dir="down" />
+          </button>
+          <span className="kb-gap" />
+          {/* its name whole, as a narrowed bar shows only the state */}
+          <button type="button" className="btn sm kb-chip" data-testid="chip-placing" data-on={placing} data-busy={placingNow} aria-busy={placingNow} aria-haspopup="menu"
+            aria-label={`Auto-place: ${placeState}`} data-tip={`Auto-place: ${placeState}`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); placingMenu(r.left, r.bottom + 4); }}>
+            <Place /><span className="kb-wide">Auto-place: </span>{placeState}<Caret dir="down" />
+          </button>
+          <button type="button" className="btn sm" data-testid="board-add-column" aria-label="New column" data-tip="New column" onClick={() => void add()}><Plus size="xs" /><span className="kb-wide">Column</span></button>
+        </>}
       </div>
       <div ref={ground} className="kb-ground">
         <div className="kb-cols" data-testid="board-cols" data-dragging={Boolean(lift || shift)} onClick={blank}>

@@ -1,19 +1,36 @@
 .panes { position: absolute; inset: 0; display: flex; min-width: 0; }
-.pane { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.pane { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
 .phead { flex: none; display: flex; align-items: center; gap: var(--sp-lg); padding: var(--sp-md) var(--sp-lg); border-bottom: 1px solid var(--line-soft); background: var(--surface-2); }
-/* a pane can be narrow enough that the four names do not fit, so the strip scrolls and the corner control stays put */
-.phead .seg { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.phead .seg::-webkit-scrollbar { display: none; }
-/* as tall as the tab strip beside it, and framed like it, so the two read as one row of controls */
-.phead .psplit { display: inline-flex; align-items: center; gap: var(--sp-md); padding: 0 var(--sp-2xl); border: 1px solid var(--line-soft); color: var(--ink-2); white-space: nowrap; }
+/* the panes are tabs, flat and underlined, so they never read as the Map | Board switch that holds the same place */
+/* as tall as the row a control of --ctl-md makes, reaching over its padding so the underline lies on the head's hairline */
+.ptabs { position: relative; flex: none; display: flex; height: calc(var(--ctl-md) + 2 * var(--sp-md)); margin-block: calc(-1 * var(--sp-md)); }
+.ptab { display: inline-flex; align-items: center; gap: var(--sp-sm); padding: 0 var(--sp-lg); border: 0; background: none;
+  font-size: var(--text-md); font-weight: var(--w-semibold); color: var(--ink-3); white-space: nowrap; }
+.ptab:hover, .ptab[data-active="true"] { color: var(--ink); }
+.ptabs > .glide { z-index: 1; top: auto; bottom: -1px; height: 2px; border-radius: var(--r-pill); background: var(--ink); }
+/* a word or its glyph, never part of a word: a single pane too narrow for five words, and every split, shows the glyphs */
+.ptab-i { display: none; }
+@container (width < 700px) { .ptab-l { display: none; } .ptab-i { display: contents; } .ptab { padding: 0 var(--sp-md); } }
+.panes[data-two="true"] .ptab-l { display: none; }
+.panes[data-two="true"] .ptab-i { display: contents; }
+.panes[data-two="true"] .ptab { padding: 0 var(--sp-md); }
+/* a card dragged small keeps its corner marks: the row's gaps close up first, then the tabs fold into a menu under the pane's glyph */
+@container (width < 440px) { .phead { gap: var(--sp-sm); } .ptab { padding: 0 var(--sp-sm); } }
+.phead .ptabs-menu { display: none; align-items: center; gap: var(--sp-xs); }
+@container (width < 340px) { .panes:not([data-two="true"]) .ptabs { display: none; } .panes:not([data-two="true"]) .ptabs-menu { display: inline-flex; } }
+@container (width < 300px) { .ptabs { display: none; } .phead .ptabs-menu { display: inline-flex; } }
+.phead .psplit { flex: none; display: inline-flex; align-items: center; gap: var(--sp-md); padding: 0 var(--sp-xl); border: 1px solid var(--line-soft); color: var(--ink-2); white-space: nowrap; }
+@container (width < 520px) { .psplit-l { display: none; } }
 .phead .psplit:hover { color: var(--ink); }
 .phead .spacer { flex: 1; }
-/* in a row too narrow for everything the name gives way first, down to its first few letters */
-.phead .tname-row { display: inline-flex; align-items: center; gap: var(--sp-md); flex: 0 4 auto; min-width: 5em; }
+/* the name is what says which robot this is, so in a narrow row it gives way last and never below a dozen letters */
+.phead .tname-row { display: inline-flex; align-items: center; gap: var(--sp-md); flex: 0 1 auto; min-width: min(12ch, 22%); }
 .phead .tname { font-size: var(--text-lg); font-weight: var(--w-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the marks stretch to the row and bleed over its padding, so the corner is theirs to the edge */
 .phead .px, .phead .tctl { margin-block: calc(-1 * var(--sp-md)); }
 .phead .tctl { display: flex; align-self: stretch; margin-right: calc(-1 * var(--sp-lg)); }
+/* in a split the card's size and close stand apart from the pane's own close */
+.panes[data-two="true"] .phead .tctl { margin-left: var(--sp-xs); border-left: 1px solid var(--line-soft); }
 /* the card's two marks are the largest thing in the row: big glyphs on little padding */
 .phead .ticon, .phead .tx { padding: 0 var(--sp-lg); }
 .pbody { position: relative; flex: 1; min-height: 0; }

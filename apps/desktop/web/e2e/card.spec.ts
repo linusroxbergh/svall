@@ -2,6 +2,9 @@ import { spacedCells } from '@svall/protocol';
 import { expect, settleMap, test, type Svall } from './fixtures.js';
 import type { Page } from '@playwright/test';
 
+// tokens.css --bar-h: the row a card keeps clear for the view switch
+const BAR = 52;
+
 // a patch can still move the camera after one settle, so the point is only trusted once two settled reads agree
 async function figurePoint(page: Page, cell: { x: number; y: number }) {
   for (let last = ''; ;) {
@@ -31,8 +34,9 @@ test('the first half card fills most of the map, a margin all round', async ({ p
   await expect(card).toHaveAttribute('data-settled', 'true');
   await expect.poll(async () => {
     const map = (await page.getByTestId('map').boundingBox())!, half = (await card.boundingBox())!;
-    return [Math.round((half.width / map.width) * 100), Math.round((half.height / map.height) * 100)];
-  }).toEqual([94, 92]);
+    // its top edge keeps clear of the view switch's row, and the margin below it is the one centring gives
+    return [Math.round((half.width / map.width) * 100), Math.round(half.y - map.y) >= BAR + 8, Math.round(((map.y + map.height - half.y - half.height) / map.height) * 100)];
+  }).toEqual([94, true, 4]);
 });
 
 test('opens, switches, resizes and closes the terminal card; Cmd+M round-trips to the board', async ({ page, svall }) => {
@@ -52,10 +56,10 @@ test('opens, switches, resizes and closes the terminal card; Cmd+M round-trips t
   await expect(header.locator('.tname')).toHaveText('a');
   await expect(header).not.toContainText(island.name);
   await expect(header.locator('.tisl, .tbr')).toHaveCount(0);
-  // the half card is centred on the map once its ease has ended
+  // the half card is centred across the map, and its top edge stays clear of the view switch's row, once its ease has ended
   const offCentre = async () => {
     const map = (await page.getByTestId('map').boundingBox())!, half = (await card.boundingBox())!;
-    return Math.max(Math.abs(half.x + half.width / 2 - (map.x + map.width / 2)), Math.abs(half.y + half.height / 2 - (map.y + map.height / 2)));
+    return Math.max(Math.abs(half.x + half.width / 2 - (map.x + map.width / 2)), Math.max(0, map.y + BAR + 8 - half.y));
   };
   await expect.poll(offCentre).toBeLessThanOrEqual(2);
   await expect(page.getByTestId('surface')).toHaveAttribute('data-robot', a.id);
@@ -66,11 +70,12 @@ test('opens, switches, resizes and closes the terminal card; Cmd+M round-trips t
   await expect(card).toHaveAttribute('data-settled', 'true');
   await page.keyboard.press('Meta+Enter');
   await expect(card).toHaveAttribute('data-size', 'full');
-  // the full card takes the map edge to edge
+  // the full card takes the map edge to edge under the row the view switch keeps
   await expect.poll(async () => {
     const map = (await page.getByTestId('map').boundingBox())!, full = (await card.boundingBox())!;
-    return Math.max(Math.abs(full.x - map.x), Math.abs(full.y - map.y), Math.abs(full.width - map.width), Math.abs(full.height - map.height));
+    return Math.max(Math.abs(full.x - map.x), Math.abs(full.y - map.y - BAR), Math.abs(full.width - map.width), Math.abs(full.height - map.height + BAR));
   }).toBeLessThanOrEqual(1);
+  await page.getByTestId('view-board').click({ trial: true });
   await page.getByTestId('card-size').click();
   await expect(card).toHaveAttribute('data-size', 'half');
   await page.keyboard.press('Meta+w');

@@ -46,6 +46,22 @@ export function toggleBrowserRight(p: Panes): Panes {
 
 export const showBrowser = (p: Panes): Panes => (shows(p, 'browser') ? p : { left: p.left, right: 'browser' });
 
+// the narrowest a pane is drawn, and the divider's strip between two (panes.css .pdivider, --sp-md)
+export const MIN_PANE = 320;
+export const DIVIDER = 8;
+export const fitsTwo = (width: number): boolean => width >= 2 * MIN_PANE + DIVIDER;
+
+/** The left pane's share of `width` as drawn: the one asked for, moved only as far as keeps both panes at MIN_PANE. */
+export const fitRatio = (ratio: number, width: number): number =>
+  (fitsTwo(width) ? Math.min(1 - (MIN_PANE + DIVIDER) / width, Math.max(MIN_PANE / width, ratio)) : ratio);
+
+/** The one pane a split too narrow for two shows: the side the last change put something new in. */
+export function loneSide(was: Panes, now: Panes, lone: Side): Side {
+  if (now.right !== was.right && now.left === was.left && now.right) return 'right';
+  if (now.left !== was.left && now.right === was.right) return 'left';
+  return lone;
+}
+
 export const snapRatio = (r: number): number => {
   const clamped = Math.min(0.75, Math.max(0.25, r));
   return Math.abs(clamped - 0.5) < 0.025 ? 0.5 : clamped;
