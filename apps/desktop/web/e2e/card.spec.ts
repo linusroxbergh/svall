@@ -34,8 +34,9 @@ test('the first half card fills most of the map, a margin all round', async ({ p
   await expect(card).toHaveAttribute('data-settled', 'true');
   await expect.poll(async () => {
     const map = (await page.getByTestId('map').boundingBox())!, half = (await card.boundingBox())!;
-    return [Math.round((half.width / map.width) * 100), Math.round((half.height / (map.height - BAR)) * 100)];
-  }).toEqual([94, 92]);
+    // its top edge keeps clear of the view switch's row, and the margin below it is the one centring gives
+    return [Math.round((half.width / map.width) * 100), Math.round(half.y - map.y) >= BAR + 8, Math.round(((map.y + map.height - half.y - half.height) / map.height) * 100)];
+  }).toEqual([94, true, 4]);
 });
 
 test('opens, switches, resizes and closes the terminal card; Cmd+M round-trips to the board', async ({ page, svall }) => {
@@ -55,10 +56,10 @@ test('opens, switches, resizes and closes the terminal card; Cmd+M round-trips t
   await expect(header.locator('.tname')).toHaveText('a');
   await expect(header).not.toContainText(island.name);
   await expect(header.locator('.tisl, .tbr')).toHaveCount(0);
-  // the half card is centred on the map under the view switch's row once its ease has ended
+  // the half card is centred across the map, and its top edge stays clear of the view switch's row, once its ease has ended
   const offCentre = async () => {
     const map = (await page.getByTestId('map').boundingBox())!, half = (await card.boundingBox())!;
-    return Math.max(Math.abs(half.x + half.width / 2 - (map.x + map.width / 2)), Math.abs(half.y + half.height / 2 - (map.y + BAR + (map.height - BAR) / 2)));
+    return Math.max(Math.abs(half.x + half.width / 2 - (map.x + map.width / 2)), Math.max(0, map.y + BAR + 8 - half.y));
   };
   await expect.poll(offCentre).toBeLessThanOrEqual(2);
   await expect(page.getByTestId('surface')).toHaveAttribute('data-robot', a.id);

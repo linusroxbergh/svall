@@ -21,7 +21,7 @@ export function TerminalCard({ id, host, top = 0 }: Props) {
   const rect = cardRect({ size, win: host, half, top });
   const ref = useRef<HTMLDivElement>(null);
   const [settled, setSettled] = useState(true);
-  const { resizing, grip } = useHalfGrip(() => app.store.getState().halfCard, (v, persist) => app.store.getState().setHalfCard(v, persist), () => ({ w: host.w, h: host.h - top }));
+  const { resizing, grip } = useHalfGrip(() => app.store.getState().halfCard, (v, persist) => app.store.getState().setHalfCard(v, persist), () => host);
 
   // the card eases to a new size in CSS; the surface follows the body per frame until the transition ends
   useEffect(() => {

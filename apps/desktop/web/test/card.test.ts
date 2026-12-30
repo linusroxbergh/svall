@@ -14,9 +14,10 @@ describe('cardRect', () => {
     expect(cardRect({ size: 'half', win, half: { w: 0.75, h: 0.25 } })).toEqual({ x: 150, y: 300, width: 900, height: 200 });
     expect(cardRect({ size: 'half', win, half: { w: 4, h: 0 } })).toMatchObject({ width: 1176, height: 176 });
   });
-  it('a row kept above the card: full stops under it, half centres below it', () => {
+  it('a row kept above the card: full stops under it, half keeps clear of it with its bottom edge where it was', () => {
     expect(cardRect({ size: 'full', win, top: 52 })).toEqual({ x: 0, y: 52, width: 1200, height: 748 });
-    expect(cardRect({ size: 'half', win, top: 52, half: { w: 0.5, h: 0.98 } })).toEqual({ x: 300, y: 60, width: 600, height: 733 });
+    expect(cardRect({ size: 'half', win, top: 52 })).toEqual({ x: 36, y: 60, width: 1128, height: 708 });
+    expect(cardRect({ size: 'half', win, top: 52, half: { w: 0.5, h: 0.5 } })).toEqual({ x: 300, y: 200, width: 600, height: 400 });
   });
 });
 
