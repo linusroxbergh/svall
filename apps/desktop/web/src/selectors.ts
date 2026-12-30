@@ -145,7 +145,7 @@ export const DISPLAY_STATUSES: DisplayStatus[] = ['working', 'idle', 'blocked', 
 
 // what needs the user first: blocked, then finished and unread, then the rest by how alive they are
 const PRIORITY: DisplayStatus[] = ['blocked', 'done', 'working', 'moving', 'idle', 'unknown', 'shell'];
-const priorityOf = (c: Robot, f: FleetState, via?: Via): number => {
+export const priorityOf = (c: Robot, f: Pick<FleetState, 'machines'>, via?: Via): number => {
   const s = statusOf(c, f, via);
   return s === 'done' && !isUnread(c) ? PRIORITY.indexOf('idle') + 0.5 : PRIORITY.indexOf(s);
 };
