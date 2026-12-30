@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { app, deps } from '../boot.js';
 import { AS_TYPED } from '../Field.js';
 import { useApp } from '../hooks.js';
-import { Close, Edit, Plus } from '../icons.js';
+import { Edit, Plus, Trash } from '../icons.js';
 import { openFile } from '../ide/files.js';
 import { Tree } from '../ide/Tree.js';
 import { followLink } from '../LinkAsk.js';
@@ -13,7 +13,7 @@ import { machineName, rootAway } from '../placement.js';
 import { createDoc, deleteDoc, deleteResource, renameDoc } from './docs.js';
 import { chooseResource } from './choose.js';
 import { openedItself } from './keys.js';
-import { badgeOf, countsBySource, isCard, isField, kindLabel, kindOf, kindRows, qualifierOf, shelfSource, tierOf, visible, whereGroups, whereTier, type CardItem, type Item, type Kind, type Source, type Tier, type What } from './model.js';
+import { badgeOf, countsBySource, isCard, isField, kindLabel, kindRows, qualifierOf, shelfSource, tierOf, visible, whereGroups, whereTier, type CardItem, type Item, type Kind, type Source, type Tier, type What } from './model.js';
 
 const NONE: string[] = [];
 
@@ -27,21 +27,21 @@ function NameField({ testid, initial, onCommit, onDone }: { testid: string; init
   );
 }
 
-// stays until Enter makes the doc or Escape gives up, and a refused name keeps its text; it focuses in an
-// effect so it takes the keys after the shelf has taken them on opening
-function NewDocField({ label, onCommit, onDone }: { label: string; onCommit(v: string): Promise<boolean>; onDone(): void }) {
+// stays, where the doc will be listed, until Enter makes the doc or Escape gives up, and a refused name keeps its text; it
+// focuses in an effect so it takes the keys after the shelf has taken them on opening
+function NewDocField({ onCommit, onDone }: { onCommit(v: string): Promise<boolean>; onDone(): void }) {
   const [v, setV] = useState('');
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { input.current?.focus(); input.current?.scrollIntoView({ block: 'nearest' }); }, []);
   return (
     <label className="res-newdoc">
-      <span>{label}</span>
-      <input ref={input} className="fld" data-testid="resources-new-doc-name" placeholder="name, then Enter" value={v} {...AS_TYPED}
+      <input ref={input} className="fld" data-testid="resources-new-doc-name" placeholder="New doc name" aria-label="New doc name" value={v} {...AS_TYPED}
         onChange={(e) => setV(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') void onCommit(v).then((made) => { if (made) onDone(); });
           if (e.key === 'Escape') { e.stopPropagation(); onDone(); }
         }} />
+      <span>Enter creates · Esc cancels</span>
     </label>
   );
 }
@@ -97,13 +97,13 @@ function FileRow({ kind, item, rootId, far, away }: { kind: Kind; item: Resource
         {isDoc && renaming && <NameField testid="resources-doc-rename-name" initial={item.name} onDone={() => setRenaming(false)} onCommit={(v) => { void renameDoc(deps(), o.rootId, o.path, v); }} />}
         {isDoc && !renaming && (
           <span className="res-doc-acts">
-            <button className="ib xs filled" data-testid={`resources-doc-rename-${item.name}`} data-tip={`Rename ${o.path}`} aria-label={`Rename ${item.name}`} onClick={() => setRenaming(true)}><Edit size="xs" /></button>
-            <button className="ib xs filled" data-testid={`resources-doc-delete-${item.name}`} data-tip={`Delete ${o.path}`} aria-label={`Delete ${item.name}`} onClick={() => { void deleteDoc(deps(), o.rootId, o.path); }}><Close size="xs" /></button>
+            <button className="ib filled" data-testid={`resources-doc-rename-${item.name}`} data-tip={`Rename ${o.path}`} aria-label={`Rename ${item.name}`} onClick={() => setRenaming(true)}><Edit size="xs" /></button>
+            <button className="ib filled" data-testid={`resources-doc-delete-${item.name}`} data-tip={`Delete ${o.path}`} aria-label={`Delete ${item.name}`} onClick={() => { void deleteDoc(deps(), o.rootId, o.path); }}><Trash size="xs" /></button>
           </span>
         )}
         {o && !far && deletable(kind, item) && (
           <span className="res-doc-acts">
-            <button className="ib xs filled" data-testid={`resources-delete-${kind}-${item.name}`} data-tip={`Delete ${shortPath(item.reveal)}`} aria-label={`Delete ${item.name}`} onClick={() => { void deleteResource(deps(), item.name, o); }}><Close size="xs" /></button>
+            <button className="ib filled" data-testid={`resources-delete-${kind}-${item.name}`} data-tip={`Delete ${shortPath(item.reveal)}`} aria-label={`Delete ${item.name}`} onClick={() => { void deleteResource(deps(), item.name, o); }}><Trash size="xs" /></button>
           </span>
         )}
       </div>
@@ -127,7 +127,7 @@ function Kinds({ source, what }: { source: Source; what: What }) {
       {kindRows(source).filter(offered).map((w) => (
         <button key={w.what} className="pill xs res-chip" data-testid={`resources-what-${w.what}`} aria-pressed={w.what === what} data-none={w.zero}
           onClick={() => app.store.getState().setResourcesFilter({ what: w.what })}>
-          {w.colour && <i className="res-dot" style={{ background: `var(${w.colour})` }} />}{w.label}<span className="n">{w.n}</span>
+          {w.label}<span className="n">{w.n}</span>
         </button>
       ))}
     </div>
@@ -149,7 +149,7 @@ function TierRows({ tier, query }: { tier: Tier; query: string }) {
       {sec.sources.map((s) => (
         <button key={s.rootId} className="res-item list-row" data-testid={`resources-list-source-${s.rootId}`} data-opens="false" data-tip={s.root}
           onClick={() => app.store.getState().setResourcesFilter({ where: s.rootId })}>
-          <b><i className="res-glyph" style={{ color: `var(${t.colour})` }}>{t.glyph}</i>{s.name}<em className="res-tag">{counts.get(s.rootId) ?? 0}</em></b>
+          <b><i className="res-glyph">{t.glyph}</i>{s.name}<em className="res-tag">{counts.get(s.rootId) ?? 0}</em></b>
           <span>{qualifierOf(s, fleet, me)}</span>
         </button>
       ))}
@@ -157,12 +157,11 @@ function TierRows({ tier, query }: { tier: Tier; query: string }) {
   ));
 }
 
-export function List() {
+export function List({ query, setQuery }: { query: string; setQuery(q: string): void }) {
   const sources = useApp((s) => s.resources);
   const fleet = useApp((s) => s.fleet);
   const resourcesWhere = useApp((s) => s.resourcesWhere);
   const what = useApp((s) => s.resourcesWhat);
-  const [query, setQuery] = useState('');
   const [naming, setNaming] = useState(false);
   const asked = useApp((s) => s.resourcesNaming);
   useEffect(() => { if (asked) { setNaming(true); app.store.getState().setResourcesNaming(false); } }, [asked]);
@@ -173,6 +172,8 @@ export function List() {
   const far = farAt ? machineName(fleet, farAt.machine) : undefined;
   const away = useApp((s) => source && rootAway(s.fleet, source.rootId, s));
   const addTo = what === 'all' || what === 'docs' ? source?.docs : undefined;
+  const newDoc = addTo && (naming ? <NewDocField onDone={() => setNaming(false)} onCommit={(v) => createDoc(deps(), addTo, v)} />
+    : <button className="res-new" data-testid="resources-new-doc" onClick={() => setNaming(true)}><Plus size="xs" />New doc</button>);
   // a filter that leaves one file needs no choosing — CLAUDE.md is the usual one — so the pane shows it
   const only = groups.length === 1 && groups[0].items.length === 1 ? groups[0].items[0] : undefined;
   useEffect(() => {
@@ -182,27 +183,27 @@ export function List() {
   }, [source?.rootId, what, only?.id]);
   return (
     <div className="res-list" data-testid="resources-list">
-      <input className="fld res-find" data-testid="resources-filter" placeholder="filter" aria-label="Filter resources" value={query} {...AS_TYPED} onChange={(e) => setQuery(e.target.value)} />
+      <input className="fld res-find" data-testid="resources-filter" placeholder="Search resources" aria-label="Search resources" value={query} {...AS_TYPED} onChange={(e) => setQuery(e.target.value)} />
       {source && <Kinds source={source} what={what} />}
       <div className="res-rows">
         {tier ? <TierRows tier={tier} query={query} /> : (
           <>
-            {addTo && naming && <NewDocField label="New doc" onDone={() => setNaming(false)} onCommit={(v) => createDoc(deps(), addTo, v)} />}
             {groups.length === 0 && <div className="res-none">Nothing here.</div>}
             {groups.map((g) => {
               const badge = g.kind === 'autoMemory' ? undefined : badgeOf(g.kind, { name: '' }, source?.tier);
               return (
                 <section key={g.kind}>
                   <h4>
-                    <i className="res-dot" style={{ background: `var(${kindOf(g.kind).colour})` }} />{kindLabel(g.kind, source?.tier)}
+                    {kindLabel(g.kind, source?.tier)}
                     {badge && <em className="res-bdg" data-kind={badge} data-testid={`resources-kind-badge-${g.kind}`}>{badge}</em>}
                     <span className="n">{g.items.length}</span>
                   </h4>
                   {g.items.map((i) => (isCard(i) ? <CardRow key={i.id} kind={g.kind} item={i} /> : <FileRow key={i.id} kind={g.kind} item={i} rootId={source?.rootId} far={far} away={away} />))}
+                  {g.kind === 'docs' && newDoc}
                 </section>
               );
             })}
-            {addTo && !naming && <button className="res-new" data-testid="resources-new-doc" onClick={() => setNaming(true)}><Plus size="xs" />new doc</button>}
+            {!groups.some((g) => g.kind === 'docs') && newDoc}
           </>
         )}
       </div>

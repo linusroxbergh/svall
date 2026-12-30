@@ -8,6 +8,7 @@ import { splitRaw } from './host.js';
 import { Away } from './OnMachine.js';
 import { awayLine, destinationName } from './placement.js';
 import { Said } from './Said.js';
+import { State } from './State.js';
 import { isVeiled, resumeErrorOf } from './selectors.js';
 import { secondKey } from './terminals.js';
 
@@ -104,9 +105,10 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
     const stopped = retrying ? undefined : c.moving?.error;
     return (
       <div className="revive" data-testid="terminal-moving">
-        <span>{stopped ? `The move to ${movingTo} stopped` : `moving to ${movingTo}…`}</span>
-        {stopped && <div data-testid="move-error"><Said {...splitRaw(stopped)} /></div>}
-        {stopped && <button data-testid="move-retry" onClick={() => { setRetrying(true); void retryMove(deps(), c.moving!.id).finally(() => setRetrying(false)); }}>Try again</button>}
+        <State title={stopped ? `The move to ${movingTo} stopped` : `Moving to ${movingTo}…`}
+          actions={stopped && <button className="btn sm pri" data-testid="move-retry" onClick={() => { setRetrying(true); void retryMove(deps(), c.moving!.id).finally(() => setRetrying(false)); }}>Try again</button>}>
+          {stopped && <div data-testid="move-error"><Said {...splitRaw(stopped)} /></div>}
+        </State>
       </div>
     );
   }
@@ -121,8 +123,7 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   if (error) {
     return (
       <div className="revive" data-testid="terminal-error">
-        <span>{error}</span>
-        <button data-testid="retry" onClick={() => app.store.getState().termRetry(key)}>Retry</button>
+        <State title={error} actions={<button className="btn sm pri" data-testid="retry" onClick={() => app.store.getState().termRetry(key)}>Retry</button>} />
       </div>
     );
   }
@@ -133,19 +134,20 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
       const old = failed ? (second ? c.second : c)?.agent : undefined;
       return (
         <div className="revive">
-          {failed && <div data-testid="resume-error"><Said {...splitRaw(failed)} /></div>}
-          {old && asked ? (
+          <State actions={old && asked ? (
             <>
-              <span data-testid="fresh-ask">Start a new {AGENT_LABEL[old.kind]} session here from a summary of {old.sessionId}? The old session stays where it is.</span>
-              <button data-testid="fresh-go" onClick={() => { setAsked(false); void startFresh(deps(), id, second); }}>Start fresh</button>
-              <button data-testid="fresh-cancel" onClick={() => setAsked(false)}>Cancel</button>
+              <button className="btn sm pri" data-testid="fresh-go" onClick={() => { setAsked(false); void startFresh(deps(), id, second); }}>Start fresh</button>
+              <button className="btn sm" data-testid="fresh-cancel" onClick={() => setAsked(false)}>Cancel</button>
             </>
           ) : (
             <>
-              <button data-testid="revive" onClick={() => (second ? openSecondTerminal(deps(), id) : void reviveRobot(deps(), id))}>Revive {c.name}</button>
-              {old && <button data-testid="fresh" onClick={() => setAsked(true)}>Start fresh from summary</button>}
+              <button className="btn sm pri" data-testid="revive" onClick={() => (second ? openSecondTerminal(deps(), id) : void reviveRobot(deps(), id))}>Revive {c.name}</button>
+              {old && <button className="btn sm" data-testid="fresh" onClick={() => setAsked(true)}>Start fresh from summary</button>}
             </>
-          )}
+          )}>
+            {failed && <div data-testid="resume-error"><Said {...splitRaw(failed)} /></div>}
+            {old && asked && <p data-testid="fresh-ask">Start a new {AGENT_LABEL[old.kind]} session here from a summary of {old.sessionId}? The old session stays where it is.</p>}
+          </State>
         </div>
       );
     }
