@@ -233,6 +233,7 @@ describe('protocol version', () => {
     expect(methods['robot.create'].params.parse({ islandId: 'i_1', cwd: '/home/a/x', remote: 'git@github.com:a/x.git' }).remote).toBe('git@github.com:a/x.git');
     expect(() => methods['robot.create'].params.parse({ islandId: 'i_1', cwd: '/x', remote: '--upload-pack=x' })).toThrow();
     expect(serverWait('robot.create', { remote: 'r' })).toBe(CLONE_TIMEOUT_MS);
+    expect(serverWait('robot.create', { machine: 'm' })).toBe(50_000);
   });
 
   it('was 46 without a machine\'s limits and the event that says its fleet hit one', () => {

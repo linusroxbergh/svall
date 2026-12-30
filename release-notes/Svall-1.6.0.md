@@ -1,0 +1,6 @@
+- Any robot can start a leader with `svall robot new --leader`, or become a leader itself when its task needs more than two robots or several rounds of delegation. Only you can remove the Leader role.
+- Robots and leaders start several robots or a new island without asking. Leaders still ask before using the highest model tier, and before merges, releases and deployments you have not authorized.
+- Settings → Leaders drops the switch that let leaders start other leaders, since any robot can now start one.
+- Workers report through their final answer by default, so leaders get fewer duplicate completion messages.
+- With Work in worktrees on, robots remove their worktree once they verify the merge and a successful deployment, unless it is still in use or holds local work. Leaders do the same for workers they closed.
+- If you run robots on another machine, update both machines.

@@ -29,9 +29,11 @@ export function robotCommands(connect: () => Promise<Client>, json: () => boolea
     .option('--run <text>', 'type text and Enter once the agent has started; starts the main agent unless --agent or --command says otherwise; exits 2 when it could not be sent')
     .option('--leader', 'make it a leader, which coordinates workers of its own: for a goal that needs several robots')
     .option('--report', `with --run, ${REPORT_HELP}`)
+    .option('--machine <name>', 'start it on that machine of the fleet, or local for this one; --cwd is then an absolute path there')
     .addHelpText('after', `
 Handing work to a new robot:
   svall robot new --island <id> --cwd <path> --name "<name>" --run "<prompt>" --report
+  - It starts on this machine. Pass --machine only when the user names one or the task clearly needs it, as a macOS-only step does. svall status --json lists the others under machines.
   - The Work in worktrees setting tells robots in git repos to create a worktree for each task. After verifying the merge and deployment, they remove it or explain why it needs to stay.
   - --cwd can name an existing worktree if its branch is the work and no other agent is using it.
   - The prompt is all it knows: goal, paths, links, what done looks like.
