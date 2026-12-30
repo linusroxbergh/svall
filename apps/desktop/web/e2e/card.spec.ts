@@ -166,6 +166,15 @@ test('the half card keeps the size it was dragged to, for the next robot too', a
   await expect(card).toHaveAttribute('data-robot', b.id);
   await expect.poll(async () => Math.round((await card.boundingBox())!.width)).toBe(Math.round(grown.width));
   await expect.poll(async () => Math.round((await card.boundingBox())!.height)).toBe(Math.round(grown.height));
+
+  // the grip takes the arrows too: Left narrows the card and Up shortens it, as the pointer would
+  const keyGrip = page.getByTestId('card-grip');
+  await keyGrip.focus();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('Shift+ArrowUp');
+  await expect.poll(async () => (await card.boundingBox())!.width).toBeLessThan(grown.width - 20);
+  await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThan(grown.height - 10);
+  await expect(keyGrip).toHaveAttribute('aria-valuetext', /% of the map wide, \d+% tall$/);
 });
 
 test('a click selects and a double click opens, in the sidebar, on the map and on the board', async ({ page, svall }) => {
@@ -216,8 +225,17 @@ test('a double click on a control inside a row or a card is the control\'s, and 
   await page.getByTestId('robot-name-input').dblclick();
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
+  // the row's ⋯ opens its menu, and a double click on it opens no terminal
+  await row.hover();
+  await page.getByTestId(`sb-robot-more-${c.id}`).dblclick();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
 
   await svall.open('board');
+  await page.getByTestId(`kc-${c.id}`).hover();
+  await page.getByTestId(`kc-more-${c.id}`).dblclick();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
   await page.getByTestId(`kc-${c.id}`).click({ button: 'right' });
   await page.getByTestId('menu-rename').click();
   await page.getByTestId(`kc-name-input-${c.id}`).dblclick();

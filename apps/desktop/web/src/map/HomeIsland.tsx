@@ -33,7 +33,7 @@ const actionTip = (a: HomeAction): string => (SKILLS[a.prompt]
 // the land shrinks by `scale` towards the bottom centre, its cards stand at `cards`, and the row stays full size above them
 export function Home({
   island, crew, config, collapsed, selected, selectedId, drag, status, failed, links, shift, rowShift, mapW, scale, cards = scale, extra,
-  onToggle, onAction, onNewIsland, onNew, label, tokenPointer, onHoverStart, onHoverEnd, onOpen, onLink, onMenu, dropHover,
+  onToggle, onAction, onNewIsland, onNew, onSelect, label, tokenPointer, onHoverStart, onHoverEnd, onOpen, onLink, onMenu, dropHover,
 }: {
   island: Island;
   crew: Robot[];
@@ -55,6 +55,7 @@ export function Home({
   extra?: React.ReactNode;
   onToggle(): void;
   onAction(a: HomeAction): Promise<void>;
+  onSelect?: () => void;
   onNewIsland(): void;
   onNew(): void;
   label: PointerHandlers;
@@ -131,7 +132,8 @@ export function Home({
           <Caret dir={collapsed ? 'up' : 'down'} />
         </button>
         <div className="ilabel" data-testid="island-label-home" {...label} onContextMenu={(e) => islandMenu(e, island.id)}>
-          <b>{island.name}</b>
+          <b {...(onSelect && { tabIndex: 0, role: 'button', 'aria-label': `Select ${island.name}`, 'data-testid': 'island-pick-home',
+            onKeyDown: (e: React.KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); onSelect(); } } })}>{island.name}</b>
           <span className="ct">{count}</span>
         </div>
         {compact && <button className="hact dim home-more" data-testid="home-more" aria-label="Mission control actions" aria-haspopup="menu"

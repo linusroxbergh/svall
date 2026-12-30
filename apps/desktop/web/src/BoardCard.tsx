@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Robot } from '@svall/protocol';
 import { memoByValue, stop } from './hooks.js';
-import { Ask, Crown, Eye, Hand, Pr, Shell } from './icons.js';
+import { Ask, Crown, Eye, Hand, More, Pr, Shell } from './icons.js';
 import { asksText, MachineLine, MONITORING, reviewText, SHELL_RUNNING } from './indicators.js';
 import { figureOf, figureUrl } from './portraits.js';
 import { contextPctOf, inReview, isMonitoring, isShellRunning, isUnread, mainPr, statusName, type DisplayStatus } from './selectors.js';
@@ -24,7 +24,7 @@ export function NameInput({ name, className, testid, onSave, onDone }: { name: s
 }
 
 /** A robot on the board: two lines kept for the name and two for the note, so every card is one size, but one on a worker is a band taller. */
-export const BoardCard = memoByValue(function BoardCard({ c, status, machine, island, placing, selected, arrived, dragging, lifted, fileHover, renaming, onRename, onRenamed, on }: {
+export const BoardCard = memoByValue(function BoardCard({ c, status, machine, island, placing, selected, arrived, dragging, lifted, fileHover, renaming, onRename, onRenamed, onMore, on }: {
   c: Robot;
   status: DisplayStatus;
   // the worker a placed robot runs on
@@ -44,6 +44,8 @@ export const BoardCard = memoByValue(function BoardCard({ c, status, machine, is
   renaming?: boolean;
   onRename?(name: string): void;
   onRenamed?(): void;
+  // the card's ⋯, which opens its menu at the button
+  onMore?(button: Element): void;
   on?: Pick<React.HTMLAttributes<HTMLElement>, 'onPointerDown' | 'onClick' | 'onDoubleClick' | 'onContextMenu' | 'onPointerEnter' | 'onPointerLeave' | 'onPointerOver'>;
 }) {
   const pct = contextPctOf(c);
@@ -86,6 +88,8 @@ export const BoardCard = memoByValue(function BoardCard({ c, status, machine, is
           </span>
         )}
       </span>
+      {onMore && <button type="button" className="ib xs kc-more" data-testid={`kc-more-${c.id}`} aria-label={`More actions for ${c.name}`} aria-haspopup="menu" data-tip="More actions"
+        onPointerDown={stop} onDoubleClick={stop} onClick={(e) => { e.stopPropagation(); onMore(e.currentTarget); }}><More size="sm" /></button>}
     </article>
   );
 });

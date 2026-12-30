@@ -156,6 +156,7 @@ export function Map() {
             shift={place.homeShift} rowShift={placeIslet(hostSize.w, hi.size.w * theme.cell, Boolean(hi.collapsed), theme.home.max).homeShift} mapW={hostSize.w}
             scale={place.homeScale} cards={k} extra={place.mode === 'pill' ? <ResourcesPill /> : undefined}
             onToggle={() => toggleIsland(deps(), HOME_ISLAND)}
+            onSelect={() => app.store.getState().selectIsland(HOME_ISLAND)}
             onNewIsland={() => newIsland(deps())}
             onAction={(a) => startHomeAction(deps(), a)}
             onNew={() => newRobotOn(deps(), HOME_ISLAND)}

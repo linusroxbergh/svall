@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { theme } from '../../src/theme.js';
-import { freshStore, store } from './harness.js';
+import { bridge, call, freshStore, store } from './harness.js';
 
 window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
 document.elementFromPoint ??= () => null;
@@ -47,4 +47,33 @@ test('a press on a card sends its hover card away', () => {
   expect(screen.getByTestId('hover-card')).toBeTruthy();
   fireEvent.pointerDown(screen.getByTestId('kc-c1'), { button: 0, pointerId: 1 });
   expect(screen.queryByTestId('hover-card')).toBeNull();
+});
+
+test('a card\'s ⋯ opens its menu at the button without picking the card, and the card takes the focus while picked', () => {
+  render(<><Board /><ContextMenu /></>);
+  fireEvent.click(screen.getByTestId('kc-more-c1'));
+  expect(screen.getAllByRole('menuitem').map((el) => el.getAttribute('data-testid'))).toContain('menu-delete');
+  expect(store.getState().selectedId).toBeUndefined();
+  act(() => store.getState().closeMenu());
+  expect(screen.getByTestId('kc-c1').tabIndex).toBe(-1);
+  act(() => store.getState().select('c1'));
+  expect(screen.getByTestId('kc-c1').tabIndex).toBe(0);
+});
+
+test('a column rename keeps its draft and its focus through Shift+F10, the menu key and a right-click', async () => {
+  const { installKeyHandlers } = await import('../../src/keyboard.js');
+  const off = installKeyHandlers({ store, api: { call } as never, bridge });
+  try {
+    render(<><Board /><ContextMenu /></>);
+    const id = store.getState().fleet.columns[0]!.id;
+    fireEvent.doubleClick(screen.getByTestId(`col-name-${id}`));
+    const field = screen.getByTestId('col-name-input') as HTMLInputElement;
+    field.focus();
+    fireEvent.change(field, { target: { value: 'Draft' } });
+    fireEvent.keyDown(field, { key: 'F10', shiftKey: true });
+    fireEvent.keyDown(field, { key: 'ContextMenu' });
+    fireEvent.contextMenu(field);
+    expect([document.activeElement, field.value, store.getState().menu]).toEqual([field, 'Draft', undefined]);
+    expect(call).not.toHaveBeenCalledWith('column.rename', expect.anything());
+  } finally { off(); }
 });

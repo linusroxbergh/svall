@@ -161,3 +161,19 @@ test('Cmd+Shift+P finds a command by name and runs it, and Esc puts the palette 
   await expect(page.getByTestId('palette')).toHaveCount(0);
   await expect(page.getByTestId(`kc-${c.id}`)).toHaveAttribute('data-selected', 'true');
 });
+
+test('Shift+F10 opens the menu of the card the keys are on, and its Move down steps the robot without a drag', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('menukeys') });
+  const a = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'ma' });
+  const b = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'mb' });
+  await svall.open('board');
+  await page.getByTestId(`kc-${a.id}`).click();
+  await page.getByTestId(`kc-${a.id}`).focus();
+  await page.keyboard.press('Shift+F10');
+  const menu = page.getByTestId('context-menu');
+  await expect(menu).toBeVisible();
+  await expect(menu).toBeFocused();
+  await page.getByTestId('menu-step-on').click();
+  await expect.poll(async () => Object.values((await svall.api.call('state.get', {})).robots).filter((r) => r.islandId === island.id)
+    .sort((x, y) => x.cell.y - y.cell.y || x.cell.x - y.cell.x).map((r) => r.id)).toEqual([b.id, a.id]);
+});

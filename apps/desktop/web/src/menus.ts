@@ -1,5 +1,5 @@
 import { archiveProblem, columnOf, resumable, type MachineId, type Robot } from '@svall/protocol';
-import { deleteEmptyColumn, newIsland, placeNow, placeRobot, releaseRobot, reviveRobot, saveRobot, setPlacing, setStar, sleepRobot, toggleIsland } from './actions.js';
+import { deleteEmptyColumn, moveRobotTo, newIsland, placeNow, placeRobot, releaseRobot, reorderColumn, reorderIsland, reviveRobot, saveRobot, setPlacing, setStar, sleepRobot, toggleIsland } from './actions.js';
 import { app, deps } from './boot.js';
 import { openFolder } from './bridge.js';
 import { cdLine, hasRoute } from './host.js';
@@ -124,6 +124,18 @@ export function askSleep(id: string): void {
 // a robot picked from a list: an open card moves to it, as a pick on the map or the board does
 export const showRobot = (id: string): void => { const s = app.store.getState(); if (s.card) s.focus(id); else s.select(id); };
 
+// a step up or down a list, as a drag in it does; the first has no step back and the last none on
+function steps(list: string[], id: string, names: [string, string], go: (to: string, after: boolean) => void): MenuEntry[] {
+  const at = list.indexOf(id);
+  if (at < 0) return [];
+  const [back, on] = [list[at - 1], list[at + 1]];
+  const items: MenuEntry[] = [
+    ...(back ? [{ title: names[0], key: 'step-back', run: () => go(back, false) }] : []),
+    ...(on ? [{ title: names[1], key: 'step-on', run: () => go(on, true) }] : []),
+  ];
+  return items.map((m, i) => (i === 0 ? { ...m, sep: true } : m));
+}
+
 /**
  * What can be done to a robot, in one order wherever it is offered: its card's ⋯, a right-click on it in the sidebar, map or
  * board, and the palette. `card` leaves out what the card's own row already shows.
@@ -148,6 +160,7 @@ export function robotActions(id: string, o: { rename?: () => void; card?: boolea
       title: k.name, checked: k.id === here, run: () => { if (k.id !== here) void placeRobot(deps(), id, k.id); },
     })) }),
     c.columnSource === 'manual' && guarded(id, { title: 'Let the scribe place it', key: 'place', run: () => releaseRobot(deps(), id) }),
+    ...steps(robotsOf(f, c.islandId).map((r) => r.id), id, ['Move up', 'Move down'], (to, after) => moveRobotTo(deps(), id, { kind: 'robot', id: to }, after)).map((m) => guarded(id, m)),
     handover,
     c.tmux ? resumable(c.agent) && guarded(id, { title: 'Sleep', key: 'sleep', tip: away ?? 'Ends its terminal to free memory; opening it resumes the session', run: away ? undefined : () => askSleep(id) })
       : guarded(id, { title: 'Wake', key: 'wake', tip: away, run: away ? undefined : () => void reviveRobot(deps(), id) }),
@@ -176,6 +189,8 @@ export function islandActions(id: string, o: { rename?: () => void; card?: boole
   const items: (MenuEntry | false)[] = [
     own && held({ title: 'Rename', key: 'rename', run: o.rename ?? renameInCard(() => app.store.getState().selectIsland(id), 'side-island-name') }),
     held({ title: i.collapsed ? 'Expand' : 'Collapse', key: 'collapse', run: () => toggleIsland(deps(), id) }),
+    // mission control stays last
+    ...(own ? steps(islandsSorted(f).filter((x) => x.kind !== 'home').map((x) => x.id), id, ['Move up', 'Move down'], (to, after) => reorderIsland(deps(), id, to, after)).map(held) : []),
     !o.card && { title: 'Resources…', key: 'resources', run: () => { const r = islandRepo(crew); openResources(r.root, r.machine); } },
     own && held({ title: 'Delete…', key: 'delete', danger: true, sep: true,
       ...(n ? { tip: `Move or delete its ${n} ${n === 1 ? 'robot' : 'robots'} first` } : { run: () => app.store.getState().setDeletingIsland(id) }) }),
@@ -213,6 +228,7 @@ export const columnMenu = (e: Press, id: string, o: { rename(): void; collapse()
   showMenu(e, [
     { title: 'Rename', run: o.rename },
     { title: 'Collapse', run: o.collapse },
+    ...steps(f.columns.map((k) => k.id), id, ['Move left', 'Move right'], (to, after) => reorderColumn(deps(), id, to, after)),
     { title: 'Delete…', key: 'delete', danger: true, sep: true, ...(f.columns.length > 1 ? { run: remove } : { tip: 'A board keeps at least one column' }) },
   ]);
 };

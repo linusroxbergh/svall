@@ -104,7 +104,7 @@ export function ContextMenu() {
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     el.style.setProperty('--origin', `${menu.x - left}px ${menu.y - top}px`);
-    setActive(-1);
+    setActive(menu.keys ? step(items, -1, 1, live) : -1);
     setSub(-1);
   }, [menu]);
 
