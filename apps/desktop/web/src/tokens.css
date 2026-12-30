@@ -91,7 +91,7 @@
   --text-lg: 13.5px;    /* body */
   --text-xl: 15px;      /* icon glyphs */
   --text-2xl: 17px;     /* the card's own marks */
-  --text-3xl: 25px;     /* names in a modal or the side card */
+  --text-3xl: 25px;     /* names in a modal */
   --text-input: 16px;   /* a phone's fields: iOS zooms the page onto any smaller one */
   --lh-tight: 1.2;      /* names, headings and one-line labels */
   --lh: 1.45;           /* body, notes and code */
