@@ -17,7 +17,7 @@ export function HoverCard({ c, x, y, flip, compact = false }: Props) {
   const at = c.agent ? lastActive(c.agent) : c.shell.lastOutputAt;
   return (
     <div className="hover-card panel" data-testid="hover-card" data-status={status} data-flip={flip} data-compact={compact || undefined}
-      style={{ left: x, top: y, width: theme.hoverCardWidth, maxHeight: theme.hoverCardMaxH }}>
+      style={{ left: x, top: y, width: theme.hoverCardWidth, ...(compact && { maxHeight: theme.hoverCardMaxH }) }}>
       <div className="top">
         <span className="hname">{c.name}</span>
         {!compact && <span className="hst" style={{ color: accent(status) }}>{statusName(status)}{isUnread(c) ? ' · unread' : ''}</span>}

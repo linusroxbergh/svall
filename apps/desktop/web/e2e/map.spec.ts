@@ -85,6 +85,21 @@ test('a card stands its robot under the name and its foot alone says the status'
   await expect(tok.locator('.foot .sw')).toHaveText('blocked', { timeout: 15_000 });
 });
 
+test('a map hover card with a long note and every link shows its hint whole', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('tall') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'tall' });
+  const context = ['a', 'b', 'c'].map((n) => ({ kind: 'other' as const, ref: `https://example.com/${n}`, label: n, source: 'manual' as const }));
+  await svall.api.call('robot.update', { id: c.id, note: 'A note long enough to wrap over six lines of the hover card. '.repeat(5), context });
+  await page.setViewportSize({ width: 1396, height: 900 });
+  await svall.open('map');
+  await page.getByTestId(`token-${c.id}`).locator('.card').hover();
+  const hover = page.getByTestId('hover-card');
+  await expect(hover).toBeVisible();
+  await expect(hover.locator('.lp')).toHaveCount(3);
+  const [h, hint] = [(await hover.boundingBox())!, (await hover.locator('.hint').boundingBox())!];
+  expect(hint.y + hint.height).toBeLessThanOrEqual(h.y + h.height);
+});
+
 test('a double click on a link on a card follows the link and opens nothing', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('linked') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'linked' });

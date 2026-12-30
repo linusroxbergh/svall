@@ -56,3 +56,13 @@ test('the board\'s compact hover card leaves out what the card shows, caps its h
   expect(card.querySelectorAll('.lp')).toHaveLength(3);
   expect(screen.getByTestId('hover-card-more').textContent).toBe('+2');
 });
+
+test('the map\'s hover card keeps every link and its hint, with no fixed height cap', async () => {
+  const { HoverCard } = await import('../../src/map/HoverCard.js');
+  const links = ['a', 'b', 'c', 'd', 'e'].map((n) => ({ kind: 'linear' as const, ref: `https://example.com/${n}`, label: '', source: 'manual' as const }));
+  render(<HoverCard c={{ ...chr('c0', 'i_a', { x: 0, y: 0 }), context: links }} x={0} y={0} flip />);
+  const card = screen.getByTestId('hover-card');
+  expect(card.style.maxHeight).toBe('');
+  expect(card.querySelectorAll('.lp')).toHaveLength(5);
+  expect(card.querySelector('.hint')).not.toBeNull();
+});

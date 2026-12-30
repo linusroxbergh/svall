@@ -53,7 +53,7 @@ export function Editor({ id, path, takes }: { id: string; path: string; takes?: 
       {!markdown && cue && <div className="editor-mode">{cue}</div>}
       {conflict && (
         <Banner tone="warn" testid="conflict-banner">
-          <span>{path} changed on disk.</span>
+          <span><b>{path} changed on disk.</b> <span className="banner-sub">Reload discards your edits; Overwrite replaces the version on disk.</span></span>
           {/* taking what is on disk loses nothing written there, so it is the one primary; Overwrite discards it */}
           <button className="btn sm pri" data-testid="conflict-reload" onClick={() => { void reloadFile(deps(), id, path); }}>Reload</button>
           <button className="btn sm" data-testid="conflict-overwrite" onClick={() => { void overwriteFile(deps(), id, path); }}>Overwrite</button>

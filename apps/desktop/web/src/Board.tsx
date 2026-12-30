@@ -236,10 +236,11 @@ export function Board() {
   const hoverAt = (() => {
     const r = hoverRect.current, g = ground.current?.getBoundingClientRect();
     if (!hovered || !r || !g) return undefined;
-    // beside the card, in the gutter and over the next column rather than the cards under it; to its left at the board's right edge
-    const w = theme.hoverCardWidth, gap = 8, right = r.right - g.left + gap;
-    const x = right + w <= g.width - 14 ? right : Math.max(14, r.left - g.left - gap - w);
-    return { x, y: Math.max(12, Math.min(r.top - g.top, g.height - 12 - theme.hoverCardMaxH)), flip: true };
+    // beside the card, in the gutter and over the next column rather than the cards under it; to its left at the board's right
+    // edge, and not at all where neither side has room, since over the card it would hide what it describes
+    const w = theme.hoverCardWidth, gap = 8, edge = 14, right = r.right - g.left + gap, left = r.left - g.left - gap - w;
+    const x = right + w <= g.width - edge ? right : left >= edge ? left : undefined;
+    return x === undefined ? undefined : { x, y: Math.max(12, Math.min(r.top - g.top, g.height - 12 - theme.hoverCardMaxH)), flip: true };
   })();
   const cardBox = card ? cardRect({ size: cardSize, win: size, half: halfCard }) : undefined;
 
