@@ -57,9 +57,9 @@ test('a phone not notified is offered it, with the key read when the sheet opene
 test('a phone notified chooses which turns it hears about', async () => {
   push.setPushStatuses.mockResolvedValue({ kind: 'on', endpoint: 'e', statuses: ['blocked', 'done'] });
   await settings({ kind: 'on', endpoint: 'e', statuses: ['blocked'] });
-  expect((screen.getByLabelText('when an agent needs you') as HTMLInputElement).checked).toBe(true);
-  expect((screen.getByLabelText('when an agent finishes') as HTMLInputElement).checked).toBe(false);
-  await act(async () => { fireEvent.click(screen.getByLabelText('when an agent finishes')); });
+  expect((screen.getByLabelText('when a robot needs you') as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByLabelText('when a robot finishes') as HTMLInputElement).checked).toBe(false);
+  await act(async () => { fireEvent.click(screen.getByLabelText('when a robot finishes')); });
   expect(push.setPushStatuses).toHaveBeenCalledWith(api, ['blocked', 'done']);
 });
 
@@ -98,7 +98,7 @@ test('a refusal to notify is told in the sheet', async () => {
 
 test('an island with crew on it is not deleted until they move', async () => {
   await act(async () => { render(<IslandSheet islandId="i_b" onClose={() => {}} onNewRobot={() => {}} onOpen={() => {}} />); });
-  expect(screen.getByText('Move its crew away before deleting it.')).toBeTruthy();
+  expect(screen.getByText(/^Move or delete its \d+ robots? first\.$/)).toBeTruthy();
   expect((screen.getByRole('button', { name: 'Delete island' }) as HTMLButtonElement).disabled).toBe(true);
 });
 

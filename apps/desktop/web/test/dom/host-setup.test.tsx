@@ -360,7 +360,7 @@ test('a running check shows what needs the person as found and the step under wa
   expect(screen.getByTestId('host-step-linger').querySelector('.host-said > span')!.textContent).toBe('off: the fleet stops when you log out');
   // the terminal opens the ssh, so details hold only what to run there
   expect(screen.getByTestId('host-details-linger').textContent).toBe('detailssudo loginctl enable-linger ada');
-  expect(screen.getByTestId('host-terminal-linger').textContent).toBe('Open terminal');
+  expect(screen.getByTestId('host-terminal-linger').textContent).toBe('Terminal on trift');
   // an agent the fleet does not run, and a warning nobody can act on, are notes
   expect(screen.getByTestId('host-notes').textContent).toBe('2 notes');
   fireEvent.click(screen.getByTestId('host-notes'));
@@ -790,7 +790,7 @@ test('a check row whose fix is an agent update runs it there from the row and ch
     store.getState().hostDone('doctor', 1);
   });
   // a login is the user's own, in a terminal there
-  expect(screen.getByTestId('host-terminal-claude').textContent).toBe('Open terminal');
+  expect(screen.getByTestId('host-terminal-claude').textContent).toBe('Terminal on trift');
   await act(async () => { fireEvent.click(screen.getByTestId('host-update-versions')); });
   expect(call).toHaveBeenCalledWith('machines.updateAgents', { machine: MACHINE, kinds: ['claude', 'codex'] });
   expect(screen.getByTestId('host-updating-versions').textContent).toBe('updating Claude Code and Codex on trift…');
@@ -898,7 +898,7 @@ test("a check row that setup there fixes offers Repair, which installs this Mac'
   // another Mac's worker keeps its setup to run there
   check('ok', [{ step: 'worker', status: 'fail', detail: 'trift already serves bea-mbp as a worker; remove it from that Mac first', action: 'on bea-mbp, run svall host remove trift' }]);
   expect(screen.queryByTestId('host-repair-hooks')).toBeNull();
-  expect(screen.getByTestId('host-terminal-hooks').textContent).toBe('Open terminal');
+  expect(screen.getByTestId('host-terminal-hooks').textContent).toBe('Terminal on trift');
 
   // an add's agent row whose fix is setup there keeps its terminal
   act(() => {
@@ -911,7 +911,7 @@ test("a check row that setup there fixes offers Repair, which installs this Mac'
     store.getState().hostDone('add', 0);
   });
   expect(screen.queryByTestId('host-repair-claude')).toBeNull();
-  expect(screen.getByTestId('host-terminal-claude').textContent).toBe('Open terminal');
+  expect(screen.getByTestId('host-terminal-claude').textContent).toBe('Terminal on trift');
 });
 
 test("a check this Mac cannot log in for offers no terminal on the machine, since the key's fix runs on this Mac", () => {
@@ -1491,10 +1491,10 @@ describe('a terminal for a far worker, wherever it is opened from', () => {
 
   test.each([
     ['a login, by its port', 'codex login', 1455, "ssh -t -L 1455:localhost:1455 ada@box 'codex login'", 1455, 'Terminal on box',
-      'Press Return to run codex login on box. Its sign-in comes back through port 1455 on this Mac.'],
+      'Press Return to run codex login on box. Its login comes back through port 1455 on this Mac.'],
     ['a login with no port of its own, as Codex waits on its own', 'codex login', undefined, "ssh -t -L 1455:localhost:1455 ada@box 'codex login'", 1455, 'Terminal on box',
-      'Press Return to run codex login on box. Its sign-in comes back through port 1455 on this Mac.'],
-    ['a cd, which leaves a shell open there', "cd '/home/ada/o'\\''brien'", undefined, `ssh -t ada@box 'cd '\\''/home/ada/o'\\''\\'\\'''\\''brien'\\''; exec "$SHELL" -l'`, undefined, 'Shell on box',
+      'Press Return to run codex login on box. Its login comes back through port 1455 on this Mac.'],
+    ['a cd, which leaves a shell open there', "cd '/home/ada/o'\\''brien'", undefined, `ssh -t ada@box 'cd '\\''/home/ada/o'\\''\\'\\'''\\''brien'\\''; exec "$SHELL" -l'`, undefined, 'Terminal on box',
       "Press Return to open a shell on box in /home/ada/o'brien."],
     ['any other command', 'svall worker env FOO', undefined, "ssh -t ada@box 'svall worker env FOO'", undefined, 'Terminal on box', 'Press Return to run svall worker env FOO on box.'],
     ['a command too long to read in a line', `echo ${'x'.repeat(50)}`, undefined, `ssh -t ada@box 'echo ${'x'.repeat(50)}'`, undefined, 'Terminal on box', 'Press Return to run the command on box.'],

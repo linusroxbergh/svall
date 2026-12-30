@@ -284,7 +284,7 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
       <header className="top robot-top">
         <button type="button" className="ib touch" aria-label={`Back to ${backTo}`} onClick={onBack}><Caret dir="left" size="lg" /></button>
         <span className="title">{robot?.name ?? 'gone'}</span>
-        <button type="button" className="ib touch" aria-label="Context" aria-haspopup="dialog" onClick={() => setMenu(true)}><More size="lg" /></button>
+        <button type="button" className="ib touch" aria-label="Details" aria-haspopup="dialog" onClick={() => setMenu(true)}><More size="lg" /></button>
         <span className="meta">
           {/* without svalld the robot's status is stale, so the header says so instead */}
           <span className="state" data-status={!online ? status : robotStatus ?? 'gone'}>
@@ -315,7 +315,7 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
             <p>{failed}</p>
             <span>
               {robot && !robot.tmux && (
-                <button type="button" className="pri" onClick={() => { phone.api().call('robot.revive', { id }).then(() => setAttempt((n) => n + 1), (e: Error) => setFailed(e.message)); }}>Revive</button>
+                <button type="button" className="pri" onClick={() => { phone.api().call('robot.revive', { id }).then(() => setAttempt((n) => n + 1), (e: Error) => setFailed(e.message)); }}>Wake</button>
               )}
               <button type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
             </span>

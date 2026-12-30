@@ -35,7 +35,7 @@ function RobotRow({ c, use, of }: { c: Robot; use: LoadRobot; of: number }) {
   return (
     <Row testid={`load-row-${c.id}`} use={use} of={of}
       name={<button className="load-nm" onClick={open}>{c.name}{!c.tmux && <small>asleep</small>}</button>}>
-      {c.tmux && use.sleepable && <button className="ib xs load-ib" data-testid={`load-sleep-${c.id}`} data-tip={"Sleep\nEnds its terminal to free memory; opening it resumes the session"} aria-label="Sleep" onClick={sleep}><Moon /></button>}
+      {c.tmux && use.sleepable && <button className="ib xs load-ib" data-testid={`load-sleep-${c.id}`} data-tip={"Sleep\nEnds its terminal to free memory; opening it resumes the conversation"} aria-label="Sleep" onClick={sleep}><Moon /></button>}
       <button className="ib xs load-ib dan" data-testid={`load-delete-${c.id}`} data-tip="Delete" aria-label="Delete" onClick={() => app.store.getState().setClosingRobot(c.id)}><Trash /></button>
     </Row>
   );
@@ -79,13 +79,13 @@ export function LoadPanel() {
   const name = (id: MachineId) => { const n = id === me ? 'This Mac' : destinationName({ machines }, id, via); return n === 'this Mac' ? 'This Mac' : n; };
   const unread = (id: MachineId) => {
     const m = machines?.[id];
-    return m?.mismatch ? 'runs a different build; upgrade it under Machines' : m?.reachable === false ? 'out of reach' : 'no reading';
+    return m?.mismatch ? 'runs a different build; upgrade it under Machines' : m?.reachable === false ? 'not reachable' : 'no load data yet';
   };
   return (
     <>
       {note}
       <div className="load-table">
-        <div className="load-row load-head"><span>Robot</span><span className="load-n">Cores</span><span className="load-n">Memory</span><span className="load-n">Procs</span></div>
+        <div className="load-row load-head"><span>Robot</span><span className="load-n">Cores</span><span className="load-n">Memory</span><span className="load-n">Processes</span></div>
         {load.machines.map((m) => (
           <section key={m.machine} className="load-mach" data-testid={`load-machine-${m.machine}`}>
             {m.load ? <MachineLoad load={m.load} name={named ? name(m.machine) : undefined} />

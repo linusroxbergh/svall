@@ -5,6 +5,8 @@ import { app, deps } from './boot.js';
 import { Dialog } from './Dialog.js';
 import { useApp } from './hooks.js';
 import { closeRobot } from './keyboard.js';
+import { mainLeft } from './panes.js';
+import { panesOf } from './selectors.js';
 
 /** `act` names the button's test id; `label`, its words; `danger`, for an act that cannot be taken back. */
 export function Confirm({ id, testid, title, name, note, act, label = act, danger, focusAct, onCancel, onConfirm }: {
@@ -63,7 +65,7 @@ export function ConfirmSleep() {
   const id = useApp((s) => s.sleepingRobot);
   const name = useApp((s) => (s.sleepingRobot ? s.fleet.robots[s.sleepingRobot]?.name : undefined));
   return (
-    <Confirm id={id} testid="confirm-sleep" title="Sleep" name={name} act="Sleep" note={<>{name} is working. Sleep anyway?</>}
+    <Confirm id={id} testid="confirm-sleep" title="Sleep robot" name={name} act="Sleep" label="Sleep robot" note={<>{name} is working and will lose its current turn.</>}
       onCancel={() => app.store.getState().setSleepingRobot(undefined)}
       onConfirm={(id) => void sleepRobot(deps(), id)} />
   );
@@ -123,10 +125,13 @@ export function ConfirmArchive() {
   const cancel = () => app.store.getState().setArchivingRobot(undefined);
   return <Confirm id={id} testid="confirm-archive" title="Archive robot" name={name} act="Archive" label="Archive robot"
     note={<>This stops both terminals and takes the robot off its island and board. Its conversation and file paths stay in Archive. Files stay in the project.
-      {enabled && ' Scribe can draft a summary without changing your note.'}</>}
+      {enabled && ' The scribe can draft a summary without changing your note.'}</>}
     onCancel={cancel} onConfirm={(id) => {
-      if (app.store.getState().ide[id]?.dirty.length) {
-        app.store.getState().showToast('Save or discard your unsaved changes before archiving.');
+      const s = app.store.getState();
+      const n = s.ide[id]?.dirty.length ?? 0;
+      if (n) {
+        s.showToast(`${n} unsaved ${n === 1 ? 'file' : 'files'}. Save or discard ${n === 1 ? 'it' : 'them'}, then archive.`, 'error',
+          { label: 'Show files', run: () => { s.focus(id); s.setPanes(id, mainLeft(panesOf(app.store.getState(), id), 'files')); } });
         return;
       }
       void app.api().call('robot.archive', { id }).then(() => {

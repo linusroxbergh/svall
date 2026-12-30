@@ -75,7 +75,7 @@ export function EditorPane({ chain, onClose }: { chain?: ReactNode; onClose(): v
           {doc && <DocHeader key={`desc:${shown.rootId}:${shown.path}`} id={shown.rootId} path={shown.path} focus={fresh} />}
           <Editor key={`${shown.rootId}:${shown.path}`} id={shown.rootId} path={shown.path} takes={() => takesKeys() && !document.activeElement?.closest('.res-desc')} />
         </>
-      ) : <div className="ide-empty">Pick a resource</div>}
+      ) : <div className="ide-empty">Choose a resource on the left.</div>}
     </div>
   );
 }

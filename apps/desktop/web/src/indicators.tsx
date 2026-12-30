@@ -13,7 +13,7 @@ export const MONITORING = 'Monitoring\nThe agent watches something in the backgr
 export const SHELL_RUNNING = 'Shell running\nA shell the agent started runs on after its turn';
 
 /** The machine a robot on a worker runs on, after its glyph: "Runs on NAME", or "on NAME" with the full words in its tip. */
-export const asksText = (n: number) => `${n} open ${n === 1 ? 'ask' : 'asks'}`;
+export const asksText = (n: number) => `${n} open ${n === 1 ? 'question' : 'questions'}`;
 
 export function MachineLine({ name, short, className, testid }: { name: string; short?: boolean; className: string; testid: string }) {
   return (

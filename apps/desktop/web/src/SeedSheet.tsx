@@ -50,7 +50,7 @@ export function SeedSheet() {
   const shutUnlessCopying = () => { if (!busy) close(); };
   const tick = (r: SetupRow, fields: string[], on: boolean) => {
     setPending((n) => n + 1);
-    (app.api().local ?? app.api()).call('home.setupConsent', { item: r.tick!.item, fields, on }).then(show, fail('Your tick was not saved')).finally(() => setPending((n) => n - 1));
+    (app.api().local ?? app.api()).call('home.setupConsent', { item: r.tick!.item, fields, on }).then(show, fail('Your choice was not saved')).finally(() => setPending((n) => n - 1));
   };
   const copy = () => {
     const { setSeedCopying } = app.store.getState();
@@ -81,7 +81,7 @@ export function SeedSheet() {
       <div className="host-note" data-testid="seed-says">{home} has no agent setup yet. Agents there start from this Mac's, or from nothing.</div>
       <div className="rows">
         <div className="row">
-          <span>copies<Info id="seed-copies">The fleet's home holds the agent setup, and every worker takes it from there, this Mac included. Files go as they are, anything written in them included.</Info></span>
+          <span>Copies<Info id="seed-copies">The fleet's home holds the agent setup, and every worker takes it from there, this Mac included. Files go as they are, anything written in them included.</Info></span>
           <b>CLAUDE.md, settings, skills, rules, plugins</b>
         </div>
       </div>
@@ -97,7 +97,7 @@ export function SeedSheet() {
       <div className="acts">
         <button className="btn" data-testid="seed-no" disabled={busy} onClick={close}>{failed ? 'Close' : 'Cancel'}</button>
         <button ref={copyRef} className="btn pri" data-testid="seed-copy" disabled={busy || rows === undefined || pending > 0}
-          data-tip={busy ? undefined : rows === undefined ? (failed ? "This Mac's keys could not be read" : "Waits for this Mac's keys") : pending > 0 ? 'Waits for your ticks to save' : undefined} onClick={copy}>
+          data-tip={busy ? undefined : rows === undefined ? (failed ? "This Mac's keys could not be read" : "Waits for this Mac's keys") : pending > 0 ? 'Waits for your choices to save' : undefined} onClick={copy}>
           {busy ? 'Copying…' : failed?.copy ? 'Try again' : `Copy to ${home}`}
         </button>
       </div>

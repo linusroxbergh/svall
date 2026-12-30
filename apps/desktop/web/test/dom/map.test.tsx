@@ -157,7 +157,7 @@ test('a folded island is off the map, label, crew and all, and the map can only 
   render(<Map />);
   await act(async () => {});
   for (const id of ['island-i_b', 'island-label-i_b', 'token-c0', 'token-c1']) expect(screen.queryByTestId(id)).toBeNull();
-  expect(screen.getByTestId('island-toggle-i_a').getAttribute('aria-label')).toBe('Hide alpha');
+  expect(screen.getByTestId('island-toggle-i_a').getAttribute('aria-label')).toBe('Collapse alpha');
   fireEvent.click(screen.getByTestId('island-toggle-i_a'));
   expect(call).toHaveBeenCalledWith('island.update', { id: 'i_a', collapsed: true });
 });

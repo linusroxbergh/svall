@@ -68,7 +68,7 @@ function Picker({ mode }: { mode: 'bare' | 'menu' | 'new' }) {
 
   return (
     <Dialog testid="fleet-picker" title={mode === 'new' ? 'New fleet' : 'Fleets'} panelRef={panel} onClose={close} onBack={close}>
-      {!online && <div className="modal-note" data-testid="fleet-picker-offline">Svall's background service is not connected, so fleets can't be listed or made.</div>}
+      {!online && <div className="modal-note" data-testid="fleet-picker-offline">Svall's background service is not connected, so fleets can't be listed or made. Quit and reopen Svall, or run svall doctor.</div>}
       {listError && <div className="fleet-error">{listError}</div>}
       {(mode !== 'new' || errors.new) && <div className="fleet-rows">
         {fleets?.map((f) => (

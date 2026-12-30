@@ -29,7 +29,7 @@ beforeEach(() => document.body.replaceChildren());
 test('opening the menu focuses its first item; arrows step; Escape and an outside press close it, Escape returning focus to the button', () => {
   setup(undefined, 0);
   fireEvent.click(more());
-  expect(screen.getByTestId('machine-terminal').textContent).toBe('Open terminal');
+  expect(screen.getByTestId('machine-terminal').textContent).toBe('Terminal on vault');
   // what takes the machine away stands apart
   expect(screen.getByTestId('machine-remove').previousElementSibling!.getAttribute('role')).toBe('separator');
   expect(document.activeElement).toBe(screen.getByTestId('machine-upgrade'));
@@ -78,14 +78,14 @@ test('Remove names how many robots hold it back; Forget is offered only for a ma
   setup(undefined, 1);
   fireEvent.click(more());
   expect((screen.getByTestId('machine-remove') as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByTestId('machine-remove').getAttribute('data-tip')).toBe('1 robot is placed there; move it back first');
+  expect(screen.getByTestId('machine-remove').getAttribute('data-tip')).toBe('1 robot runs there; move it back first');
   expect(screen.getByTestId('machine-forget')).toBeTruthy();
 });
 
 test('several robots, and a reachable machine', () => {
   setup(true, 2);
   fireEvent.click(more());
-  expect(screen.getByTestId('machine-remove').getAttribute('data-tip')).toBe('2 robots are placed there; move them back first');
+  expect(screen.getByTestId('machine-remove').getAttribute('data-tip')).toBe('2 robots run there; move them back first');
   expect(screen.queryByTestId('machine-forget')).toBeNull();
 });
 

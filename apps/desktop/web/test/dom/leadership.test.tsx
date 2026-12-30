@@ -101,7 +101,7 @@ test('a failed personal instruction save offers a retry with the edited text', a
   expect(field.value).toBe('Keep this edit');
   expect(document.querySelector('pre')?.textContent).toContain('Keep this edit');
   const toast = store.getState().toast;
-  expect(toast).toMatchObject({ text: 'offline', action: { label: 'Retry' } });
+  expect(toast).toMatchObject({ text: 'offline', action: { label: 'Try again' } });
   await act(async () => { toast!.action!.run(); });
   expect(call.mock.calls).toEqual([
     ['robot.leadership.set', { personal: 'Keep this edit' }],
@@ -109,7 +109,7 @@ test('a failed personal instruction save offers a retry with the edited text', a
   ]);
 });
 
-test('an offline edit survives dismissing Retry and saves on the next blur', async () => {
+test('an offline edit survives dismissing Try again and saves on the next blur', async () => {
   call.mockRejectedValueOnce(new Error('offline'));
   store.getState().toggleSettings(true, 'leaders');
   render(<SettingsCard />);

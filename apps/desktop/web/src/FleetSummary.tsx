@@ -13,7 +13,7 @@ export function FleetSummary() {
   const robots = Object.values(fleet.robots);
   const islands = islandsSorted(fleet);
   const counts = countsByStatus(fleet, via);
-  const blocked = robots.filter((c) => statusOf(c, fleet, via) === 'blocked').length;
+  const need = robots.filter((c) => statusOf(c, fleet, via) === 'blocked').length;
   const unread = robots.filter(isUnread).length;
   // a status row selects the first robot in that state, an island row the island
   const first = (s: DisplayStatus) => { const c = robots.find((k) => statusOf(k, fleet, via) === s); if (c) app.store.getState().select(c.id); };
@@ -21,7 +21,7 @@ export function FleetSummary() {
     <aside className="side" style={width} data-testid="fleet-summary">
       <div className="kicker">The fleet</div>
       <h2 className="h2">{robots.length} {robots.length === 1 ? 'robot' : 'robots'}<br />on {islands.length} {islands.length === 1 ? 'island' : 'islands'}</h2>
-      <div className="desc">{blocked} blocked, {unread} unread.</div>
+      <div className="desc">{need} {need === 1 ? 'needs' : 'need'} you, {unread} unread.</div>
       <div className="side-secs">
         <div className="rows">
           {[...DISPLAY_STATUSES, ...(['moving', 'unknown'] as const).filter((s) => counts[s] > 0)].map((s) => (

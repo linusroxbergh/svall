@@ -41,8 +41,8 @@ it('keeps the sidebar heading and offers just the other view alongside New islan
   freshStore();
   render(<Sidebar />);
   expect(screen.getByRole('heading', { name: 'Islands' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
-  expect(screen.getByRole('heading', { name: 'Archive' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Archived' }));
+  expect(screen.getByRole('heading', { name: 'Archived' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'New island' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Islands' }));
   expect(store.getState().archiveOpen).toBe(false);
@@ -115,7 +115,7 @@ it('keeps unsaved files by refusing to archive over them', () => {
   render(<ConfirmArchive />);
   fireEvent.click(screen.getByTestId('confirm-archive-archive'));
   expect(call).not.toHaveBeenCalled();
-  expect(JSON.stringify(store.getState().toast)).toContain('unsaved changes');
+  expect(JSON.stringify(store.getState().toast)).toContain('1 unsaved file. Save or discard it, then archive.');
 });
 
 it('keeps a summary being edited while the list changes around it', async () => {

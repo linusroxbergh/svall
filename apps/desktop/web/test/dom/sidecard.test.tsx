@@ -109,7 +109,7 @@ test('a robot names the robot that started it and lists those it started, each s
   const f = store.getState().fleet;
   store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, startedBy: 'c1' }, c2: { ...f.robots.c2!, startedBy: 'c0', report: { to: 'c0' }, agent: { kind: 'claude', sessionId: 's', status: 'working', lastActivityAt: 0 } } } });
   render(<Side />);
-  expect(screen.getByTestId('side-started-by').textContent).toBe('started by c1');
+  expect(screen.getByTestId('side-started-by').textContent).toBe('Started by c1');
   expect(screen.getByTestId('side-started').textContent).toBe('c2working · reports back');
   fireEvent.click(screen.getByRole('button', { name: 'c2' }));
   expect(store.getState().selectedId).toBe('c2');
@@ -121,8 +121,8 @@ test('robot messages held for the user show as blocked, let in or dropped from t
   const f = store.getState().fleet;
   store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: { kind: 'claude', sessionId: 's', status: 'idle', lastActivityAt: 0 }, relayed: { n: 200, held: 'h1' } } } });
   render(<Side />);
-  expect(screen.getByTestId('side-card').querySelector('.side-state')!.textContent).toBe('Blocked');
-  expect(screen.getByTestId('side-held').textContent).toContain('200 robot messages since your last prompt; the next waits on you');
+  expect(screen.getByTestId('side-card').querySelector('.side-state')!.textContent).toBe('Needs you');
+  expect(screen.getByTestId('side-held').textContent).toContain('200 messages from other robots since your last prompt. The next one waits for you.');
   await act(async () => { fireEvent.click(screen.getByTestId('side-held-let')); });
   await act(async () => { fireEvent.click(screen.getByTestId('side-held-drop')); });
   expect(calls().filter(([m]) => m === 'robot.answer').map(([, p]) => p)).toEqual([{ id: 'c0', answer: 'approve', promptId: 'h1' }, { id: 'c0', answer: 'deny', promptId: 'h1' }]);
@@ -986,11 +986,11 @@ test('the state reads under the name with how long ago, a PR in review and open 
     asks: { open: [{ id: 'a1', text: 'which?', at: 0 }, { id: 'a2', text: 'and?', at: 0 }] } as never } } }));
   render(<Side />);
   const line = screen.getByTestId('side-status');
-  expect(line.querySelector('.side-state')!.textContent).toBe('Blocked');
+  expect(line.querySelector('.side-state')!.textContent).toBe('Needs you');
   expect(line.querySelector('.side-ago')!.textContent).toBe('5m ago');
   expect(screen.getByTestId('side-pr').textContent).toBe('PR #41 in review');
-  expect(screen.getByTestId('side-asks').textContent).toBe('2 asks');
-  expect(screen.getByTestId('side-hint').textContent).toBe('Waiting on you in its terminal');
+  expect(screen.getByTestId('side-asks').textContent).toBe('2 questions');
+  expect(screen.getByTestId('side-hint').textContent).toBe('Needs you in its terminal');
   // the name, then the state, as the card is read
   expect(screen.getByTestId('side-name').compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -1077,7 +1077,7 @@ test('the time on the state line is the terminal\'s that gives the state, said w
   act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: agent('idle', 1), tmux: { windowId: '@1', paneId: '%1' },
     second: { cwd: '/tmp', unread: false, agent: agent('blocked', 7), tmux: { windowId: '@2', paneId: '%2' } } } } }));
   render(<Side />);
-  expect(screen.getByTestId('side-status').querySelector('.side-state')!.textContent).toBe('Blocked');
+  expect(screen.getByTestId('side-status').querySelector('.side-state')!.textContent).toBe('Needs you');
   expect(screen.getByTestId('side-status').querySelector('.side-ago')!.textContent).toBe('7m ago · second terminal');
 });
 

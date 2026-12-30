@@ -5,7 +5,7 @@ import { phone } from './boot.js';
 import { disablePush, enablePush, readPush, setPushStatuses, type PushState } from './push.js';
 import { Sheet } from './Sheet.js';
 
-const ABOUT: Record<PushStatus, string> = { blocked: 'an agent needs you', done: 'an agent finishes' };
+const ABOUT: Record<PushStatus, string> = { blocked: 'a robot needs you', done: 'a robot finishes' };
 
 export function Settings({ onClose }: { onClose(): void }): JSX.Element {
   const [push, setPush] = useState<PushState>();

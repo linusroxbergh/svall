@@ -84,10 +84,10 @@ export function UtilityDock() {
         )}
         {usageTab && (
           <button className="use-tab" data-testid="usage-tab" aria-expanded={usageOpen} aria-controls="corner-panel"
-            data-tip="Usage" aria-label="Usage" onClick={() => app.store.getState().toggleUsage()}><Meter size="lg" /><span className="use-tab-label">Usage</span></button>
+            data-tip="Plan limits and token spend" aria-label="Usage" onClick={() => app.store.getState().toggleUsage()}><Meter size="lg" /><span className="use-tab-label">Usage</span></button>
         )}
         <button className="use-tab" data-testid="load-tab" aria-expanded={loadOpen} aria-controls="corner-panel"
-          data-tip="Load" aria-label="Load" onClick={() => app.store.getState().toggleLoad()}><Pulse size="lg" /><span className="use-tab-label">Load</span></button>
+          data-tip="CPU and memory per robot" aria-label="Load" onClick={() => app.store.getState().toggleLoad()}><Pulse size="lg" /><span className="use-tab-label">Load</span></button>
         <button className="use-tab" data-testid="settings-open" aria-expanded={settingsOpen} data-tip={keyTip(settingsLabel, 'toggleSettings', bindings)} aria-label={settingsLabel}
           onClick={() => app.store.getState().toggleSettings()}><Gear size="lg" /><span className="use-tab-label">Settings</span>
           {update && <i className="use-status" data-update data-testid="settings-update" aria-hidden="true" />}</button>

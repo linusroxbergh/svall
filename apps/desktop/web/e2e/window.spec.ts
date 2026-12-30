@@ -54,7 +54,7 @@ test('a split never leaves a pane narrower than it can be read: a half card too 
   await expect(card.locator('.ptab-l').first()).toBeHidden();
   const narrowHead = await card.getByTestId('pane-left-kinds').isVisible();
   if (narrowHead) await expect(card.getByTestId('pane-left-kinds')).toHaveAccessibleName('Pane: Terminal');
-  else await expect(card.getByTestId('pane-left-asks')).toHaveAccessibleName('Asks');
+  else await expect(card.getByTestId('pane-left-asks')).toHaveAccessibleName('Questions');
   await expect(card.locator('.tname')).toHaveText('pair');
   await card.getByTestId('pane-split').click();
   await expect(card).toHaveAttribute('data-size', 'full');

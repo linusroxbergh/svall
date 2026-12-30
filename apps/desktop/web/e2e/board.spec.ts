@@ -49,7 +49,7 @@ test('draws the fleet in its columns, follows agent status, and a click selects 
   await expect(page.getByTestId(`col-${k['To do']}`).getByTestId(`kc-${shell.id}`)).toBeVisible();
   await expect(page.getByTestId(`col-${k['In review']}`).getByTestId(`kc-${agent.id}`)).toBeVisible();
   await expect(page.getByTestId(`col-count-${k['In review']}`)).toHaveText('1');
-  await expect(page.getByTestId(`col-empty-${k.Done}`)).toHaveText('Nothing here yet. Drop a robot, or + for a new one');
+  await expect(page.getByTestId(`col-empty-${k.Done}`)).toHaveText('Nothing here yet. Drop a robot, or + for a new one.');
   // with Auto-place off every card is placed by hand, so none wears the hand
   await expect(page.getByTestId(`kc-hand-${agent.id}`)).toHaveCount(0);
   await expect(page.getByTestId(`kc-${shell.id}`)).toHaveAttribute('data-status', 'shell');
@@ -430,7 +430,7 @@ test('the filters show the open islands, one island, or the robots that want the
   await expect(page.getByTestId(`kc-${asking.id}`)).toHaveAttribute('data-need', 'true', { timeout: 15_000 });
   const islandsOn = page.getByTestId('board-island');
   const show = async (title: string) => { await islandsOn.click(); await page.getByTestId(`menu-${title.toLowerCase()}`).click(); };
-  await expect(islandsOn).toHaveText('Open islands 3');
+  await expect(islandsOn).toHaveText('Expanded islands 3');
   await expect(page.getByTestId(`kc-${folded.id}`)).toHaveCount(0);
   await islandsOn.click();
   await expect(page.getByTestId('menu-open islands').getByTestId('menu-checked')).toHaveCount(1);
@@ -454,7 +454,7 @@ test('the filters show the open islands, one island, or the robots that want the
   await show('All islands');
   await expect(page.locator('.kc')).toHaveCount(4);
   await expect(page.getByTestId(`kc-${folded.id}`)).toBeVisible();
-  await show('Open islands');
+  await show('Expanded islands');
   await expect(page.locator('.kc')).toHaveCount(3);
   await expect(page.getByTestId(`kc-${quiet.id}`)).toBeVisible();
 });

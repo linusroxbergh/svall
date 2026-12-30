@@ -72,15 +72,15 @@ test('the sheet says it is ready and what travels, a line each, re-asks with a t
   expect(screen.getByTestId('move-sheet').querySelector('.modal')!.classList.contains('sheet')).toBe(true);
   expect(screen.getByTestId('move-ready').textContent).toBe('Ready to move');
   expect(rows(screen.getByTestId('move-summary')))
-    .toEqual(['session: 4 MB', 'branch: kanban-board · 2 commits not on origin, 3 changed files', 'clone: svall on linus-vault · made on this first move']);
+    .toEqual(['Conversation: 4 MB', 'Branch: kanban-board · 2 commits not on origin, 3 changed files', 'Clone: svall on linus-vault · made on this first move']);
   expect(checks()).toEqual([{ id: 'c0', machine: VAULT }]);
 
   answers = [{ ok: true, sheet: sheet({ stays: [] }) }];
-  const carry = screen.getByLabelText('copy .env to linus-vault') as HTMLInputElement;
+  const carry = screen.getByLabelText('Copy .env to linus-vault') as HTMLInputElement;
   await act(async () => fireEvent.click(carry));
   expect(checks().at(-1)).toEqual({ id: 'c0', machine: VAULT, carry: ['.env'] });
   expect(screen.getByTestId('move-sheet').textContent).not.toContain('.env stays here');
-  expect((screen.getByLabelText('copy .env to linus-vault') as HTMLInputElement).checked).toBe(true);
+  expect((screen.getByLabelText('Copy .env to linus-vault') as HTMLInputElement).checked).toBe(true);
 
   expect(screen.getAllByRole('button').filter((b) => b.closest('.acts')).map((b) => b.textContent)).toEqual(['Cancel', 'Move']);
   await act(async () => fireEvent.click(screen.getByTestId('move-go')));
@@ -94,11 +94,11 @@ test('while it checks, the sheet lists what it checks as steps under way, holds 
   await open(VAULT);
   expect(screen.getByTestId('move-checking').textContent).toBe('Checking that ada can move…');
   expect([...screen.getByTestId('move-sheet').querySelectorAll('.move-steps > li')].map((li) => [li.textContent, li.getAttribute('data-state')]))
-    .toEqual([['Session', 'doing'], ['Branch', 'doing'], ['Clone', 'doing']]);
+    .toEqual([['Conversation', 'doing'], ['Branch', 'doing'], ['Clone', 'doing']]);
   const go = screen.getByTestId('move-go-checking') as HTMLButtonElement;
-  expect([go.textContent, go.disabled, go.dataset.tip]).toEqual(['Move', true, 'Waits for the check']);
+  expect([go.textContent, go.disabled, go.dataset.tip]).toEqual(['Move', true, 'Checking…']);
   expect(screen.getByTestId('move-checking').dataset.tip)
-    .toBe("linus-vault reachable, on this Mac's release; Claude Code installed, current and logged in on linus-vault; its branch, changes and session can travel");
+    .toBe("linus-vault reachable, on this Mac's release; Claude Code installed, current and logged in on linus-vault; its branch, changes and conversation can travel");
 });
 
 test.each([
@@ -120,27 +120,27 @@ test("on the way back, the sheet checks that the machine it is on answers and th
   ]));
   call.mockImplementation((method: string) => (method === 'robot.moveCheck' ? new Promise(() => {}) : method === 'system.info' ? Promise.resolve({ machineId: HOME }) : Promise.resolve({})));
   await open();
-  expect(screen.getByTestId('move-checking').dataset.tip).toBe('linus-vault reachable; Claude Code installed, current and logged in on this Mac; its branch, changes and session can travel');
+  expect(screen.getByTestId('move-checking').dataset.tip).toBe('linus-vault reachable; Claude Code installed, current and logged in on this Mac; its branch, changes and conversation can travel');
 });
 
 test('a running move shows one line per step as it gets there under a bar of six, and once through Done closes the sheet', async () => {
   const move = heldMove();
   await open(VAULT);
   await act(async () => fireEvent.click(screen.getByTestId('move-go')));
-  expect(lines()).toEqual(['doing Checking…', 'todo Rest ada', 'todo Pack branch and session', 'todo Carry to linus-vault', 'todo Land on linus-vault', 'todo Start ada there']);
+  expect(lines()).toEqual(['doing Checking…', 'todo Sleep ada', 'todo Bundle branch and conversation', 'todo Copy to linus-vault', 'todo Unpack on linus-vault', 'todo Start ada there']);
   expect(bar()).toEqual(['doing', 'todo', 'todo', 'todo', 'todo', 'todo']);
   expect(screen.queryByTestId('move-action')).toBeNull();
 
   await mark({ id: MOVE, to: VAULT, phase: 'rest' });
-  expect(lines().slice(0, 2)).toEqual(['done Checked', 'doing Resting ada…']);
+  expect(lines().slice(0, 2)).toEqual(['done Checked', 'doing Putting ada to sleep…']);
   await mark({ id: MOVE, to: VAULT, phase: 'bundle' });
-  expect(lines()[2]).toBe('doing Packing branch and session…');
+  expect(lines()[2]).toBe('doing Bundling branch and conversation…');
   await mark({ id: MOVE, to: VAULT, phase: 'prepare' });
-  expect(lines()[3]).toBe('doing Carrying to linus-vault…');
+  expect(lines()[3]).toBe('doing Copying to linus-vault…');
   await mark({ id: MOVE, to: VAULT, phase: 'commit' });
-  expect(lines()[4]).toBe('doing Landing on linus-vault…');
+  expect(lines()[4]).toBe('doing Unpacking on linus-vault…');
   await mark({ id: MOVE, to: VAULT, phase: 'activate' });
-  expect(lines()).toEqual(['done Checked', 'done Rested ada', 'done Packed branch and session', 'done Carried to linus-vault', 'done Landed on linus-vault', 'doing Starting ada there…']);
+  expect(lines()).toEqual(['done Checked', 'done Put ada to sleep', 'done Bundled branch and conversation', 'done Copied to linus-vault', 'done Unpacked on linus-vault', 'doing Starting ada there…']);
   expect(screen.getByTestId('move-bar').getAttribute('aria-valuenow')).toBe('5');
   // the mark goes before the move answers, and the last step stands meanwhile
   await mark();
@@ -157,7 +157,7 @@ test('a running move shows one line per step as it gets there under a bar of six
   expect(screen.queryByTestId('move-through-show')).toBeNull();
   expect(screen.getByTestId('move-steps-fold').textContent).toBe('6 steps done');
   fireEvent.click(screen.getByTestId('move-steps-fold'));
-  expect(lines()).toEqual(['done Checked', 'done Rested ada', 'done Packed branch and session', 'done Carried to linus-vault', 'done Landed on linus-vault', 'done Started ada there']);
+  expect(lines()).toEqual(['done Checked', 'done Put ada to sleep', 'done Bundled branch and conversation', 'done Copied to linus-vault', 'done Unpacked on linus-vault', 'done Started ada there']);
   await act(async () => fireEvent.click(screen.getByTestId('move-done')));
   expect(store.getState().moveSheet).toBeUndefined();
 });
@@ -200,7 +200,7 @@ test('a move undone before its commit says in one sentence which step failed, wi
   await mark({ id: MOVE, to: VAULT, phase: 'prepare' });
   await mark();
   await move.settle(new ApiError('not_reachable', 'linus-vault is not reachable', { phase: 'prepare', moveId: MOVE }));
-  expect(lines()).toEqual(['done Checked', 'done Rested ada', 'done Packed branch and session', 'failed Carry to linus-vault: linus-vault is not reachable; ada is back on this Mac']);
+  expect(lines()).toEqual(['done Checked', 'done Put ada to sleep', 'done Bundled branch and conversation', 'failed Copy to linus-vault: linus-vault is not reachable; ada is back on this Mac']);
   expect(bar()).toEqual(['done', 'done', 'done', 'failed', 'todo', 'todo']);
   expect(raw(screen.getByTestId('move-step-carry'))).toBeUndefined();
   expect(screen.getByTestId('move-action').textContent).toBe('Try again');
@@ -298,7 +298,7 @@ test('a move whose answer is lost with the link to svalld goes on by the robot\'
   await act(async () => fireEvent.click(screen.getByTestId('move-go')));
   await mark({ id: MOVE, to: VAULT, phase: 'prepare' });
   await move.settle(new Error('svalld connection closed'));
-  expect(lines()[3]).toBe('doing Carrying to linus-vault…');
+  expect(lines()[3]).toBe('doing Copying to linus-vault…');
   expect(screen.queryByTestId('move-action')).toBeNull();
 
   await mark({ id: MOVE, to: VAULT, phase: 'activate' });
@@ -315,7 +315,7 @@ test('a move whose answer is lost with the link to svalld, and whose mark goes w
   await mark({ id: MOVE, to: VAULT, phase: 'prepare' });
   await move.settle(new Error('svalld connection closed'));
   await mark();
-  expect(lines().at(-1)).toBe('failed Carry to linus-vault: svalld connection closed; ada is back on this Mac');
+  expect(lines().at(-1)).toBe('failed Copy to linus-vault: svalld connection closed; ada is back on this Mac');
   expect(screen.getByTestId('move-action').textContent).toBe('Try again');
 });
 
@@ -325,13 +325,13 @@ test('a move back names its steps where they happen: the worker packs and carrie
   const move = heldMove();
   await act(async () => fireEvent.click(screen.getByTestId('move-go')));
   await mark({ id: MOVE, to: HOME, phase: 'bundle' });
-  expect(lines()[2]).toBe('doing Packing branch and session…');
+  expect(lines()[2]).toBe('doing Bundling branch and conversation…');
   await mark({ id: MOVE, to: HOME, phase: 'prepare' });
-  expect(lines().slice(2, 5)).toEqual(['done Packed branch and session', 'done Carried to this Mac', 'doing Landing on this Mac…']);
+  expect(lines().slice(2, 5)).toEqual(['done Bundled branch and conversation', 'done Copied to this Mac', 'doing Unpacking on this Mac…']);
 
   await mark();
   await move.settle(new ApiError('refused', 'changes on this Mac in /Users/ada/svall since the move; stash or commit them', { phase: 'prepare', moveId: MOVE }));
-  expect(lines().at(-1)).toBe('failed Land on this Mac: changes on this Mac in /Users/ada/svall since the move; stash or commit them; ada is back on linus-vault');
+  expect(lines().at(-1)).toBe('failed Unpack on this Mac: changes on this Mac in /Users/ada/svall since the move; stash or commit them; ada is back on linus-vault');
 });
 
 describe('on a window whose home is elsewhere', () => {
@@ -355,7 +355,7 @@ describe('on a window whose home is elsewhere', () => {
     const move = heldMove();
     await act(async () => fireEvent.click(screen.getByTestId('move-go')));
     await mark({ id: MOVE, to: STUDIO, phase: 'prepare' });
-    expect(lines().slice(2, 5)).toEqual(['done Packed branch and session', 'done Carried to studio', 'doing Landing on studio…']);
+    expect(lines().slice(2, 5)).toEqual(['done Bundled branch and conversation', 'done Copied to studio', 'doing Unpacking on studio…']);
     await mark();
     act(() => store.getState().applyPatch([{ op: 'remove', path: '/robots/c0/machine' }]));
     await move.settle(new Error('svalld connection closed'));
@@ -371,7 +371,7 @@ describe('on a window whose home is elsewhere', () => {
     heldMove();
     await act(async () => fireEvent.click(screen.getByTestId('move-go')));
     await mark({ id: MOVE, to: ME, phase: 'prepare' });
-    expect(lines().slice(2, 4)).toEqual(['done Packed branch and session', 'doing Carrying to this Mac…']);
+    expect(lines().slice(2, 4)).toEqual(['done Bundled branch and conversation', 'doing Copying to this Mac…']);
   });
 
   test.each([['to this Mac', () => { standing(); return ME; }], ['from this Mac', () => { standing(ME); return STUDIO; }]] as const)('a refusal of a move %s names what to do here, and no machine called this Mac is upgraded or opened', async (_way, set) => {
@@ -445,9 +445,9 @@ test('a move the daemon refuses at its own check fails at Check, and Check again
 test('a robot on main says its changes move to a new branch, and one asking a question that it asks again', async () => {
   answers = [{ ok: true, sheet: sheet({ credentialFiles: [], stays: ['node_modules is not carried'], question: true, converts: { main: '/Users/ada/svall', branch: 'kanban', changed: 3 } }) }];
   await open(VAULT);
-  expect(rows(screen.getByTestId('move-summary')).at(-1)).toBe('not carried: node_modules');
+  expect(rows(screen.getByTestId('move-summary')).at(-1)).toBe('Not carried: node_modules');
   expect(screen.getByTestId('move-converts').textContent).toBe("your 3 changed files in svall's main checkout move to a new branch kanban");
-  expect(screen.getByTestId('move-question').textContent).toBe('its open question is dropped; it asks again');
+  expect(screen.getByTestId('move-question').textContent).toBe('Its open question is dropped; it asks again.');
 });
 
 test('a refusal is one sentence, what to do and one button, with its details behind it', async () => {
@@ -494,7 +494,7 @@ test('a failed step\'s sentence keeps what a tool said behind its details, with 
   await mark({ id: MOVE, to: VAULT, phase: 'prepare' });
   await mark();
   await move.settle(new ApiError('failed', 'linus-vault could not take the bundle: Command failed: tar -x\ntar: short read', { phase: 'prepare', moveId: MOVE }));
-  expect(lines().at(-1)).toBe('failed Carry to linus-vault: linus-vault could not take the bundle; ada is back on this Mac');
+  expect(lines().at(-1)).toBe('failed Copy to linus-vault: linus-vault could not take the bundle; ada is back on this Mac');
   expect(raw(screen.getByTestId('move-step-carry'))).toBe('Command failed: tar -x\ntar: short read');
 });
 
@@ -626,7 +626,7 @@ test('a box stays where it is while the check it changed is asked, and Move wait
 
   hold();
   await act(async () => fireEvent.click(box(/^Give it its own worktree/)));
-  expect([box(/^Give it its own worktree/).checked, go().disabled, go().getAttribute('data-tip')]).toEqual([false, true, 'Waits for the check']);
+  expect([box(/^Give it its own worktree/).checked, go().disabled, go().getAttribute('data-tip')]).toEqual([false, true, 'Checking…']);
   await act(async () => answer({ ok: false, refusal: shared }));
   hold();
   await act(async () => fireEvent.click(box(/^Interrupt it now/)));
@@ -662,7 +662,7 @@ test('a refusal with a command to run opens a terminal there with it typed, over
   await open(VAULT);
   expect(screen.getByTestId('move-blocked').textContent).toBe('Not ready to move yet');
   expect(screen.getByTestId('move-refusal').querySelector('details')).toBeNull();
-  expect(screen.getByTestId('move-action').textContent).toBe('Open terminal');
+  expect(screen.getByTestId('move-action').textContent).toBe('Terminal on linus-vault');
   await act(async () => fireEvent.click(screen.getByTestId('move-action')));
   expect(screen.getByTestId('move-sheet')).toBeTruthy();
   expect(sent).toContainEqual({ type: 'host.list' });

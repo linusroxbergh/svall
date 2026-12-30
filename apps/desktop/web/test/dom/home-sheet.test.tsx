@@ -88,7 +88,7 @@ describe('the sheet of a home move', () => {
     expect(screen.getByTestId('home-checking').textContent).toBe('Checking that the fleet can move…');
     expect([...document.querySelectorAll('.modal .rows .row')].map((r) => r.querySelector('b')!.textContent)).toEqual(['islands, notes, settings, phone link', '…']);
     const go = screen.getByTestId('home-go-checking') as HTMLButtonElement;
-    expect([go.textContent, go.className, go.disabled, go.dataset.tip]).toEqual(['Make it the home', 'btn pri', true, 'Waits for the check']);
+    expect([go.textContent, go.className, go.disabled, go.dataset.tip]).toEqual(['Make it the home', 'btn pri', true, 'Checking…']);
   });
 
   it('once through, says it reaches the new home in a quiet line under the done one', async () => {
@@ -103,7 +103,7 @@ describe('the sheet of a home move', () => {
   it('names a worker that does not answer, which joins the new home when it does', async () => {
     answer({ 'fleet.homeCheck': { ok: true, sheet: { ...SHEET, waits: [{ id: 'cccccccc-0000-4000-8000-000000000000', name: 'box' }] } } });
     await open();
-    expect(said(screen.getByTestId('home-waits'))).toEqual(['box is not answering', 'It joins studio when it does']);
+    expect(said(screen.getByTestId('home-waits'))).toEqual(['box is not reachable', 'It joins studio when it does']);
     expect(screen.getByTestId('home-waits').querySelector('.said')!.getAttribute('data-mark')).toBe('warn');
     expect(screen.getByTestId('home-ready')).toBeTruthy();
   });
@@ -160,7 +160,7 @@ describe('the sheet of a home move', () => {
     expect(screen.getByTestId('home-step-pause').dataset.state).toBe('doing');
     expect(screen.getByTestId('home-step-check').textContent).toBe('Checked');
     expect(screen.getByTestId('home-step-pause').textContent).toBe('Pausing this Mac…');
-    expect(screen.getByTestId('home-step-adopt').textContent).toBe('Hand the fleet to studio');
+    expect(screen.getByTestId('home-step-adopt').textContent).toBe("Move the fleet's home to studio");
     expect(screen.queryByTestId('home-close')).toBeNull();
     fireEvent.pointerDown(screen.getByTestId('home-sheet'));
     expect(store.getState().homeSheet).toBeDefined();
@@ -274,7 +274,7 @@ describe('the sheet of a home move', () => {
     fireEvent.click(screen.getByTestId('home-go'));
     step('check', 'ok');
     act(() => { store.getState().hostDone('home', 143); });
-    expect(said(screen.getByTestId('home-ended'))).toEqual(['The move stopped without saying why']);
+    expect(said(screen.getByTestId('home-ended'))).toEqual(['The move stopped. Try again, or copy the details for a report.']);
     expect(raw(screen.getByTestId('home-ended'))).toBe('exit 143');
     // the steps it got to, none it never reached
     expect([...screen.getByTestId('home-steps').querySelectorAll('li')].map((li) => li.dataset.state)).toEqual(['done']);
@@ -451,7 +451,7 @@ describe('the sheet of a home move', () => {
     expect(screen.getByTestId('home-steps-fold').textContent).toBe('6 steps done');
     expect(screen.queryByTestId('home-steps-done')).toBeNull();
     fireEvent.click(screen.getByTestId('home-steps-fold'));
-    expect([...screen.getByTestId('home-steps-done').querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Checked', 'Paused this Mac', 'Copied the fleet', 'Handed the fleet to studio', 'Made this Mac a worker', 'Reconnected']);
+    expect([...screen.getByTestId('home-steps-done').querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Checked', 'Paused this Mac', 'Copied the fleet', "Moved the fleet's home to studio", 'Made this Mac a worker', 'Reconnected']);
   });
 
   it('a failed step says why, what to do under it, and what a tool said behind details', async () => {
@@ -511,7 +511,7 @@ describe('the sheet of a home move', () => {
     await screen.findByTestId('home-retry');
     // the foot says what a standing move needs, so its failed row says only why
     expect(said(screen.getByTestId('home-failed'))).toEqual(['studio did not take the fleet: rolledback']);
-    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Call it off', 'btn'], ['Finish the move', 'btn pri']]);
+    expect([...document.querySelectorAll('.modal .acts button')].map((b) => [b.textContent, b.className])).toEqual([['Cancel the move', 'btn'], ['Finish the move', 'btn pri']]);
     expect(screen.getByTestId('home-close')).toBeTruthy();
     fireEvent.click(screen.getByTestId(testid));
     expect(store.getState().homeSheet).toBeUndefined();
@@ -546,7 +546,7 @@ describe('the sheet of a home move', () => {
     expect(summary()[1]).toBe('robots: stay where they run · 3 here, 7 on studio');
     fireEvent.click(screen.getByTestId('home-go'));
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home', args: { name: 'local' } });
-    expect(screen.getByTestId('home-step-adopt').textContent).toBe('Hand the fleet to this Mac');
+    expect(screen.getByTestId('home-step-adopt').textContent).toBe("Move the fleet's home to this Mac");
     expect(screen.getByTestId('home-step-pause').textContent).toBe('Pause studio');
   });
 });
@@ -632,14 +632,14 @@ describe('a move nothing is driving', () => {
     answer({ 'fleet.homeMove': { moving: { id: 'hm_abcdefghij', to: STUDIO, name: 'studio', asks: true, answer: 'staged', phase: 'staged' } } });
     render(<HomeMoveBanner />);
     const said = (await screen.findByTestId('home-move-banner')).textContent;
-    expect(said).toBe("The fleet is moving to studio. studio holds the fleet's files and has not taken over. This Mac takes no changes until the move ends; robots keep running.Finish the moveCall it off");
+    expect(said).toBe("The fleet is moving to studio. studio holds the fleet's files and has not taken over. This Mac takes no changes until the move ends; robots keep running.Finish the moveCancel the move");
     expect(screen.getByTestId('home-move-banner').querySelector('b')!.textContent).toBe('The fleet is moving to studio.');
     expect(screen.getByTestId('home-move-answer').textContent).toBe("studio holds the fleet's files and has not taken over.");
     expect(screen.getByTestId('home-move-answer').parentElement!.className).toBe('banner-sub');
     fireEvent.click(screen.getByTestId('home-move-retry'));
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home-retry', args: { name: '' } });
     act(() => { store.getState().hostDone('home-retry', 1); });
-    expect(screen.getByTestId('home-move-abort').dataset.tip).toBe('Can be called off only while studio answers and has not taken the fleet');
+    expect(screen.getByTestId('home-move-abort').dataset.tip).toBe('Can be cancelled only while studio is reachable and has not taken the fleet');
     fireEvent.click(screen.getByTestId('home-move-abort'));
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home-abort', args: { name: '' } });
   });
@@ -663,7 +663,7 @@ describe('a move nothing is driving', () => {
     const said = (await screen.findByTestId('home-move-banner')).textContent;
     expect(said).toContain('moving to this Mac');
     expect(said).not.toContain('linus-mbp');
-    expect(screen.getByTestId('home-move-abort').dataset.tip).toBe('Can be called off only while this Mac has not taken the fleet');
+    expect(screen.getByTestId('home-move-abort').dataset.tip).toBe('Can be cancelled only while this Mac has not taken the fleet');
   });
 
   it('a poll that fails keeps the move it last heard of, its buttons and its words, until one answers', async () => {
@@ -695,7 +695,7 @@ describe('a move nothing is driving', () => {
     answer({ 'fleet.homeMove': { moving: { id: 'hm_abcdefghij', to: ME, name: 'this mac', asks: false, from: 'studio', unmarked: true } } });
     render(<HomeMoveBanner />);
     const said = (await screen.findByTestId('home-move-banner')).textContent;
-    expect(said).toBe('A move to this Mac did not take hold. studio is still the home.Clear it');
+    expect(said).toBe('The move to this Mac did not finish. studio is still the home.Dismiss');
     expect(screen.queryByTestId('home-move-retry')).toBeNull();
     expect(screen.getByTestId('home-move-abort').dataset.tip).toBeUndefined();
     fireEvent.click(screen.getByTestId('home-move-abort'));
@@ -716,7 +716,7 @@ describe('a move nothing is driving', () => {
     answer({ 'fleet.homeMove': { moving: { id: 'hm_abcdefghij', to: STUDIO, name: 'studio', asks: true, answer: 'ssh: connect to host studio port 22: Connection refused', phase: 'unreachable' } } });
     render(<HomeMoveBanner />);
     const said = await screen.findByTestId('home-move-answer');
-    expect(screen.getByTestId('home-move-banner').querySelector('b')!.textContent).toBe('studio is not answering.');
+    expect(screen.getByTestId('home-move-banner').querySelector('b')!.textContent).toBe('studio is not reachable.');
     expect(said.textContent).toBe('The move to studio waits for it; this Mac takes no changes until then.');
     expect(said.getAttribute('data-tip')).toBe('ssh: connect to host studio port 22: Connection refused');
   });
@@ -728,18 +728,18 @@ describe('a move nothing is driving', () => {
     expect((await screen.findByTestId('home-move-answer')).textContent).toBe('studio cannot say how the move went; the move waits until it can.');
   });
 
-  it('a press that fails says why and what to do in the window, and Call it off says it is at work', async () => {
+  it('a press that fails says why and what to do in the window, and Cancel the move says it is at work', async () => {
     online();
     answer({ 'fleet.homeMove': { moving: { id: 'hm_abcdefghij', to: STUDIO, name: 'studio', asks: true } } });
     render(<HomeMoveBanner />);
     fireEvent.click(await screen.findByTestId('home-move-abort'));
-    expect(screen.getByTestId('home-move-abort').textContent).toBe('Calling it off…');
-    step('abort', 'fail', { detail: 'studio has not let go of it: staged', action: 'svall fleet home abort again once it answers, or svall fleet home retry', say: 'Call it off again once it answers, or finish the move' }, 'home-abort');
+    expect(screen.getByTestId('home-move-abort').textContent).toBe('Cancelling the move…');
+    step('abort', 'fail', { detail: 'studio has not let go of it: staged', action: 'svall fleet home abort again once it answers, or svall fleet home retry', say: 'Cancel the move again once it answers, or finish the move' }, 'home-abort');
     act(() => { store.getState().hostDone('home-abort', 1); });
-    expect(screen.getByTestId('home-move-failed').textContent).toBe('studio has not let go of it: staged. Call it off again once it answers, or finish the move.');
+    expect(screen.getByTestId('home-move-failed').textContent).toBe('studio has not let go of it: staged. Cancel the move again once it answers, or finish the move.');
     expect(screen.getByTestId('home-move-failed').className).toBe('banner-sub');
     // the failure stands in place of how the move stands, so the banner ends on it
-    expect(screen.getByTestId('home-move-banner').querySelector('span')!.textContent).toBe('The fleet is moving to studio. studio has not let go of it: staged. Call it off again once it answers, or finish the move.');
+    expect(screen.getByTestId('home-move-banner').querySelector('span')!.textContent).toBe('The fleet is moving to studio. studio has not let go of it: staged. Cancel the move again once it answers, or finish the move.');
   });
 
   it('while the window has lost Svall\'s background service, neither button takes a press, and says why', async () => {
@@ -752,7 +752,7 @@ describe('a move nothing is driving', () => {
       .toEqual([[true, "Lost the connection to Svall's background service"], [true, "Lost the connection to Svall's background service"]]);
   });
 
-  it('while Call it off runs, neither button takes a press', async () => {
+  it('while Cancel the move runs, neither button takes a press', async () => {
     online();
     answer({ 'fleet.homeMove': { moving: { id: 'hm_abcdefghij', to: STUDIO, name: 'studio', asks: true } } });
     render(<HomeMoveBanner />);

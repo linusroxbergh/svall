@@ -337,7 +337,7 @@ for (const width of [320, 390]) {
     await expect(page.getByRole('dialog', { name: 'Keys' })).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).click();
 
-    await page.getByRole('button', { name: 'Context' }).click();
+    await page.getByRole('button', { name: 'Details' }).click();
     const [remove] = await targets('.m-link button');
     expect(remove.w).toBeGreaterThanOrEqual(44);
     expect(remove.h).toBeGreaterThanOrEqual(44);

@@ -21,7 +21,7 @@ export function ResourcesPill() {
   const open = useApp((s) => s.resourcesOpen);
   return (
     <button className="ilabel res-pill" data-testid="resources-pill" data-selected={open} aria-expanded={open}
-      onPointerDown={stop} onDoubleClick={stop} onClick={press}><b>resources</b></button>
+      onPointerDown={stop} onDoubleClick={stop} onClick={press}><b>Resources</b></button>
   );
 }
 
@@ -82,7 +82,7 @@ export function ResourcesIsland({ place }: { place: Placement }) {
       </div>
       <button className="res-tower" data-testid="resources-lighthouse" data-selected={open} aria-expanded={open}
         onPointerDown={stop} onDoubleClick={stop} onClick={press}>
-        <span className="res-tower-pill" data-testid="resources-pill">resources<i>{countOf(user, 'all')}</i></span>
+        <span className="res-tower-pill" data-testid="resources-pill">Resources<i>{countOf(user, 'all')}</i></span>
         <span className="res-tower-glow" />
         <span className="res-tower-shadow" />
         <img src={TOWER} alt="" draggable={false} />

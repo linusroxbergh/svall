@@ -95,7 +95,7 @@ const closedForIdleness = () => {
 
 test('a robot closed for idleness while open resumes rather than asking', () => {
   closedForIdleness();
-  expect(screen.getByTestId('resuming').textContent).toBe('Resuming the session…');
+  expect(screen.getByTestId('resuming').textContent).toBe('Resuming the conversation…');
   act(() => { vi.advanceTimersByTime(1000); });
   expect(call).toHaveBeenCalledWith('robot.revive', { id: 'c0' });
 });
@@ -146,7 +146,7 @@ test('starting afresh from a failed resume asks first, and says where the old se
   render(<TerminalArea id="c1" />);
   act(() => { screen.getByTestId('fresh').click(); });
   expect(call).not.toHaveBeenCalled();
-  expect(screen.getByTestId('fresh-ask').textContent).toBe('Start a new Claude Code session here from a summary of old-1? The old session stays where it is.');
+  expect(screen.getByTestId('fresh-ask').textContent).toBe('Start a new Claude Code conversation here from a summary of session old-1? The old conversation stays where it is.');
   act(() => { screen.getByTestId('fresh-cancel').click(); });
   expect(screen.queryByTestId('fresh-ask')).toBeNull();
 

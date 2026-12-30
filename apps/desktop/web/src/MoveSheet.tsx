@@ -37,10 +37,10 @@ const BACK: Steps = { ...OUT, prepare: 'land' };
 type Words = { todo: string; doing: string; done: string };
 const said = (robot: string, where: string, what: string): Record<Step, Words> => ({
   check: { todo: 'Check', doing: 'Checking…', done: 'Checked' },
-  rest: { todo: `Rest ${robot}`, doing: `Resting ${robot}…`, done: `Rested ${robot}` },
-  pack: { todo: `Pack ${what}`, doing: `Packing ${what}…`, done: `Packed ${what}` },
-  carry: { todo: `Carry to ${where}`, doing: `Carrying to ${where}…`, done: `Carried to ${where}` },
-  land: { todo: `Land on ${where}`, doing: `Landing on ${where}…`, done: `Landed on ${where}` },
+  rest: { todo: `Sleep ${robot}`, doing: `Putting ${robot} to sleep…`, done: `Put ${robot} to sleep` },
+  pack: { todo: `Bundle ${what}`, doing: `Bundling ${what}…`, done: `Bundled ${what}` },
+  carry: { todo: `Copy to ${where}`, doing: `Copying to ${where}…`, done: `Copied to ${where}` },
+  land: { todo: `Unpack on ${where}`, doing: `Unpacking on ${where}…`, done: `Unpacked on ${where}` },
   start: { todo: `Start ${robot} there`, doing: `Starting ${robot} there…`, done: `Started ${robot} there` },
 });
 
@@ -233,7 +233,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
   const checks = [
     `${far} reachable${back ? '' : `, on ${release}'s release`}`,
     ...(kinds.length ? [`${kinds.map((k) => AGENT_LABEL[k]).join(' and ')} installed, current and logged in on ${where}`] : []),
-    `${c.repo ? 'its branch, changes and session' : 'its session'} can travel`,
+    `${c.repo ? 'its branch, changes and conversation' : 'its conversation'} can travel`,
   ].join('; ');
   const pick = (f: string) => setCarry((was) => (was.includes(f) ? was.filter((x) => x !== f) : [...was, f]));
   const cancel = <button className="btn" data-testid="move-cancel" onClick={close}>Cancel</button>;
@@ -242,7 +242,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
     <Dialog testid="move-sheet" className="sheet" title={`Move ${c.name} to ${where}`} titleTestid="move-title" closeTestid="move-close" closeRef={shut} panelRef={panel}
       onClose={close} onBack={close}>
       {run && (
-        <Progress stand={stand(run, c.moving, retried, reached.current, steps, landed)} words={said(c.name, where, c.repo ? 'branch and session' : 'session')}
+        <Progress stand={stand(run, c.moving, retried, reached.current, steps, landed)} words={said(c.name, where, c.repo ? 'branch and conversation' : 'conversation')}
           robot={c.name} where={where} here={here} setup={setup} close={close} show={to && !atMe ? () => { close(); app.store.getState().select(id); showGaps(app, to, id); } : undefined}
           again={(s) => {
             if (s.failed?.landed && s.failed.moveId) return retry(s.failed.moveId);
@@ -256,11 +256,11 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
           <span className="move-state" data-testid="move-checking" data-tip={checks}><span className="move-mark"><span className="move-spin" /></span>Checking that {c.name} can move…</span>
           {/* what the check answers, each a step under way until it does */}
           <ol className="move-steps">
-            {(c.repo ? ['Session', 'Branch', 'Clone'] : ['Session', 'Repository']).map((label) => (
+            {(c.repo ? ['Conversation', 'Branch', 'Clone'] : ['Conversation', 'Repository']).map((label) => (
               <li key={label} data-state="doing"><span className="move-mark" aria-hidden><span className="move-spin" /></span><span>{label}</span></li>
             ))}
           </ol>
-          <div className="acts">{cancel}<button className="btn pri" data-testid="move-go-checking" disabled data-tip="Waits for the check">Move</button></div>
+          <div className="acts">{cancel}<button className="btn pri" data-testid="move-go-checking" disabled data-tip="Checking…">Move</button></div>
         </>
       )}
       {!run && laid && (
@@ -273,15 +273,15 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
           {(laid.converts || laid.question) && (
             <div className="host-note" data-testid="move-notes">
               {laid.converts && <span className="modal-sub" data-testid="move-converts">{convertLine(laid.converts)}</span>}
-              {laid.question && <span className="modal-sub" data-testid="move-question">its open question is dropped; it asks again</span>}
+              {laid.question && <span className="modal-sub" data-testid="move-question">Its open question is dropped; it asks again.</span>}
             </div>
           )}
           {laid.credentialFiles.map((f) => (
-            <label key={f} className="move-pick"><input type="checkbox" checked={carry.includes(f)} onChange={() => pick(f)} />copy {f} to {where}</label>
+            <label key={f} className="move-pick"><input type="checkbox" checked={carry.includes(f)} onChange={() => pick(f)} />Copy {f} to {where}</label>
           ))}
           {owned && <label className="move-pick"><input type="checkbox" checked={!!own} onChange={() => { setPending(true); setOwn(!own); }} /><span>{WORKTREE_ACTION}{shared && <span className="modal-sub">{shared}</span>}</span></label>}
           {kept && <label className="move-pick"><input type="checkbox" checked={!!interrupt} onChange={() => { setPending(true); setInterrupt(interrupt ? false : kept); }} /><span>{KEPT[kept]}{working && <span className="modal-sub">{working}</span>}</span></label>}
-          <div className="acts">{cancel}<button className="btn pri" data-testid="move-go" disabled={!sheet || pending} data-tip={pending ? 'Waits for the check' : sheet ? undefined : blockers.map((b) => b.reason).join('; ')} onClick={go}>Move</button></div>
+          <div className="acts">{cancel}<button className="btn pri" data-testid="move-go" disabled={!sheet || pending} data-tip={pending ? 'Checking…' : sheet ? undefined : blockers.map((b) => b.reason).join('; ')} onClick={go}>Move</button></div>
         </>
       )}
       {!run && doing && <div className="modal-note" data-testid="move-fixing"><span className="move-spin" />{doing.doing}{step && `: ${stepLabel(step)}`}…</div>}
@@ -300,7 +300,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
                 onClick={() => update(updates, farId)}>Update {updates.map((k) => AGENT_LABEL[k]).join(' and ')}</button>
             ) : b.run ? (
               <button className="btn sm" data-testid={at('move-action')} data-tip={`Opens a terminal on ${where} with ${b.run} typed, for you to run`}
-                onClick={() => { setAway(true); terminalOn(where, b.run); }}>Open terminal</button>
+                onClick={() => { setAway(true); terminalOn(where, b.run); }}>Terminal on {where}</button>
             ) : b.action === WORKTREE_ACTION ? (
               <button className="btn sm" data-testid={at('move-action')} onClick={() => setOwn(true)}>{WORKTREE_ACTION}</button>
             ) : answerable ? (

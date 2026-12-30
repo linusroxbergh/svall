@@ -22,7 +22,7 @@ const KINDS: { kind: Kind; label: string; icon: React.ReactNode; action: ActionI
   { kind: 'browser', label: 'Browser', icon: <Globe />, action: 'paneBrowser' },
   { kind: 'files', label: 'Files', icon: <Folder />, action: 'paneFiles' },
   { kind: 'changes', label: 'Changes', icon: <Diff />, action: 'paneChanges' },
-  { kind: 'asks', label: 'Asks', icon: <Bubble />, action: 'paneAsks' },
+  { kind: 'asks', label: 'Questions', icon: <Bubble />, action: 'paneAsks' },
 ];
 
 // `width` is the panes' width as the card is drawn, and `room` the widest the card can grow, which says whether it can ever hold two

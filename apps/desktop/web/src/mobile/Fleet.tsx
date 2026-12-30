@@ -75,8 +75,8 @@ export const Row = memoByValue(function Row({ c, revealed, onOpen, onReveal, onC
           : <span className="row-status state" data-status={status}><i />{statusLabel(status)}</span>}
       </div>
       {here && (
-        <button type="button" className="row-close" style={{ width: REVEAL }} aria-label={`Close ${c.name}`} tabIndex={revealed ? 0 : -1} aria-hidden={!revealed}
-          onClick={() => onClose(c.id)}>Close</button>
+        <button type="button" className="row-close" style={{ width: REVEAL }} aria-label={`Delete ${c.name}`} tabIndex={revealed ? 0 : -1} aria-hidden={!revealed}
+          onClick={() => onClose(c.id)}>Delete</button>
       )}
     </div>
   );

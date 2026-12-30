@@ -179,8 +179,8 @@ test('a move runs in its sheet, one line per step as it gets there, and a failur
 
   mark('rest');
   mark('bundle');
-  await expect(sheet.getByTestId('move-step-pack')).toHaveText('Packing session…');
-  await expect(sheet.getByTestId('move-step-rest')).toHaveText('Rested ada');
+  await expect(sheet.getByTestId('move-step-pack')).toHaveText('Bundling conversation…');
+  await expect(sheet.getByTestId('move-step-rest')).toHaveText('Put ada to sleep');
   await expect(sheet.getByTestId('move-step-rest')).toHaveAttribute('data-state', 'done');
   await expect(sheet.getByTestId('move-bar').locator('i')).toHaveCount(6);
 

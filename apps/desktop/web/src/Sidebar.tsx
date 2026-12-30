@@ -184,7 +184,7 @@ const RobotRow = memo(function RobotRow({ c, machine, editing, setEditing }: { c
       ) : (
         <>
           <RobotName c={c} machine={machine} pick={`robot:${c.id}`} open={() => openCard(c.id)} rename={() => setEditing(c.id)} />
-          {failed && <span className="sb-sub mono" data-testid={`sb-resume-error-${c.id}`} data-tip={failed}>resume failed</span>}
+          {failed && <span className="sb-sub mono" data-testid={`sb-resume-error-${c.id}`} data-tip={failed}>Resume failed</span>}
         </>
       )}
       {!editing && <Marks c={c} />}
@@ -365,16 +365,16 @@ export function Sidebar({ children }: { children?: React.ReactNode }) {
   return (
     <aside className="sb" style={width} data-testid="sidebar" data-paused={!active}>
       <div className="sb-head">
-        <span role="heading" aria-level={2}>{archive ? 'Archive' : 'Islands'}</span>
+        <span role="heading" aria-level={2}>{archive ? 'Archived' : 'Islands'}</span>
         <button className="ib sb-switch" data-testid={archive ? 'sidebar-islands' : 'sidebar-archive'}
           onClick={() => app.store.getState().toggleArchive(!archive)}>
-          {archive ? <><Caret dir="left" size="sm" />Islands</> : <><ArchiveBox />Archive</>}
+          {archive ? <><Caret dir="left" size="sm" />Islands</> : <><ArchiveBox />Archived</>}
         </button>
         <span className="sb-divider" aria-hidden="true" />
         <button className="ib sb-add" data-testid="sidebar-new-island" data-tip="New island" aria-label="New island" onClick={() => newIsland(deps())}><Plus /></button>
       </div>
       {archive ? children : <>
-        <button className="sb-collapse" data-testid="sidebar-hide" data-tip="Hide the islands" aria-label="Hide the islands"
+        <button className="sb-collapse" data-testid="sidebar-hide" data-tip="Hide sidebar" aria-label="Hide sidebar"
           onClick={() => app.store.getState().toggleSidebar(false)}><Caret dir="left" /></button>
         <div className="sb-list" ref={list} onKeyDown={walkRows}>
           <Starred />

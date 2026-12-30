@@ -246,8 +246,8 @@ test('through a worker, the list offers a new island and every island\'s sheet b
   const status = (name: string) => screen.getByText(name).closest('.row')!.getAttribute('data-status');
   expect([status('c0'), status('c1'), status('c2')]).toEqual(['shell', 'unknown', 'unknown']);
   // only a robot running on the worker can be closed from it
-  expect(container.querySelector('[aria-label="Close c1"]')).toBeNull();
-  expect(container.querySelector('[aria-label="Close c0"]')).toBeTruthy();
+  expect(container.querySelector('[aria-label="Delete c1"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Delete c0"]')).toBeTruthy();
 });
 
 test('through a worker, a new robot is started in a folder of the robots running there', async () => {

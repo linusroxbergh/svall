@@ -242,9 +242,9 @@ export function Board() {
     if (shut(id)) {
       return (
         <button key={id} className="kb-strip" data-col={id} data-testid={`col-strip-${id}`} data-target={Boolean(target)} data-reorder={reorder}
-          aria-label={`${column.name}, collapsed`} data-tip={`Open ${column.name}`} onClick={() => fold(id, false)}>
+          aria-label={`${column.name}, collapsed`} data-tip={`Expand ${column.name}`} onClick={() => fold(id, false)}>
           <span className="kb-col-ct tnum">{robots.length}</span>
-          {attention > 0 && <span className="count tnum" data-testid={`col-strip-attention-${id}`} data-tip={`${attention} want you`}>{attention}</span>}
+          {attention > 0 && <span className="count tnum" data-testid={`col-strip-attention-${id}`} data-tip={`${attention} need you`}>{attention}</span>}
           <span className="kb-strip-n">{column.name}</span>
         </button>
       );
@@ -257,7 +257,7 @@ export function Board() {
             ? <NameInput name={column.name} className="kb-ren" testid="col-name-input" onSave={(name) => renameColumn(deps(), id, name)} onDone={() => setRenaming(undefined)} />
             : <span className="kb-col-n" data-testid={`col-name-${id}`} onDoubleClick={() => setRenaming(id)}>{column.name}</span>}
           <span className="kb-col-ct tnum" data-testid={`col-count-${id}`}>{robots.length}</span>
-          {attention > 0 && <span className="count tnum" data-tip={`${attention} want you`}>{attention}</span>}
+          {attention > 0 && <span className="count tnum" data-tip={`${attention} need you`}>{attention}</span>}
           {renaming !== id && <span className="kb-col-act">
             <span className="ib kb-grip" data-testid={`col-grip-${id}`} data-tip="Drag to reorder" onPointerDown={(e) => liftColumn(e, id)}><Grip /></span>
             <button type="button" className="ib" data-testid={`col-new-${id}`} aria-label={`New robot in ${column.name}`} data-tip="New robot here" onClick={() => void newIn(id)}><Plus size="md" /></button>
@@ -284,21 +284,21 @@ export function Board() {
           ))}
           {robots.length === 0 && !target && (held.has(id)
             ? <div className="kb-empty" data-testid={`col-empty-${id}`}>No match</div>
-            : <div className="kb-empty" data-testid={`col-empty-${id}`}>Nothing here yet. Drop a robot, or + for a new one</div>)}
+            : <div className="kb-empty" data-testid={`col-empty-${id}`}>Nothing here yet. Drop a robot, or + for a new one.</div>)}
         </Body>
       </section>
     );
   };
 
   // one island, the open ones or all of them, picked from a menu whose length the bar never has to hold
-  const islandLabel = island ? fleet.islands[island]!.name : openOn ? 'Open islands' : 'All islands';
+  const islandLabel = island ? fleet.islands[island]!.name : openOn ? 'Expanded islands' : 'All islands';
   const islandCount = all.filter(inIsland).length;
   const islandMenu = (e: React.MouseEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const pickIsland = (to: Filter['island'], openOnly: boolean) => () => setFilter((f) => ({ ...f, island: to, open: openOnly }));
     app.store.getState().openMenu({ x: r.left, y: r.bottom + 4, items: [
       { title: 'All islands', note: String(all.length), checked: !island && !openOn, run: pickIsland(undefined, false) },
-      { title: 'Open islands', note: String(all.filter(open).length), checked: openOn, run: pickIsland(undefined, true) },
+      { title: 'Expanded islands', note: String(all.filter(open).length), checked: openOn, run: pickIsland(undefined, true) },
       ...islandsSorted(fleet).map((i, n) => ({ title: i.name, note: String(robotsOf(fleet, i.id).length), checked: island === i.id, sep: n === 0, run: pickIsland(i.id, false) })),
     ] });
   };

@@ -353,7 +353,7 @@ function unsaid(d: ActionDeps, e: Error): string {
 }
 
 const unsent = (d: ActionDeps, retry: () => void) => (e: Error) =>
-  d.store.getState().showToast(unsaid(d, e), 'error', refused(e) ? undefined : { label: 'Retry', run: retry });
+  d.store.getState().showToast(unsaid(d, e), 'error', refused(e) ? undefined : { label: 'Try again', run: retry });
 
 // false once the fleet refused it, for a field to put back what the fleet holds; one that never reached the fleet stays to send again
 const saved = (d: ActionDeps, call: Promise<unknown>, retry: () => void): Promise<boolean> =>

@@ -114,19 +114,19 @@ export function Home({
       )}
       <div className="hrow" data-testid="home-row"
         style={{ bottom: collapsed ? theme.home.bar : theme.home.visible * scale + theme.home.rowGap, '--map-w': `${mapW}px`, '--home-shift': `${rowShift}px` } as React.CSSProperties}>
-        <button className="htog" data-testid="home-toggle" data-tip={collapsed ? 'Show island' : 'Hide island'}
-          aria-label={collapsed ? 'Show island' : 'Hide island'} aria-expanded={!collapsed} onPointerDown={stop} onClick={onToggle}>
+        <button className="htog" data-testid="home-toggle" data-tip={collapsed ? 'Expand island' : 'Collapse island'}
+          aria-label={collapsed ? 'Expand island' : 'Collapse island'} aria-expanded={!collapsed} onPointerDown={stop} onClick={onToggle}>
           <Caret dir={collapsed ? 'up' : 'down'} />
         </button>
         <div className="ilabel" data-testid="island-label-home" {...label} onContextMenu={(e) => islandMenu(e, island.id)}>
           <b>{island.name}</b>
           <span className="ct">{count}</span>
         </div>
-        <button className="hact dim" data-testid="home-arrange" data-tip="Fit islands to their crews and pack them together"
-          onPointerDown={stop} onClick={onArrange}>arrange</button>
+        <button className="hact dim" data-testid="home-arrange" data-tip="Fits islands to their robots and packs them together"
+          onPointerDown={stop} onClick={onArrange}>Arrange</button>
         {config.actions.map((a, i) => (
           <button key={`${a.label}-${i}`} className="hact dim" data-testid={`home-action-${a.label}`} disabled={busy !== undefined}
-            data-tip={actionTip(a)} onPointerDown={stop} onClick={() => press(a)}>{a.label}</button>
+            data-tip={actionTip(a)} onPointerDown={stop} onClick={() => press(a)}>{a.label.charAt(0).toUpperCase() + a.label.slice(1)}</button>
         ))}
         <div className="home-create">
           <button className="hact dim" data-testid="home-new-island" data-tip="Adds an empty island to the map" onPointerDown={stop} onClick={onNewIsland}><Plus size="xs" />New island</button>

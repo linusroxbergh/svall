@@ -294,7 +294,7 @@ test('an island put down on mission control goes back where it stood', async ({ 
   await page.mouse.move(home.x + home.width / 2, home.y + 30, { steps: 8 });
   await page.mouse.up();
 
-  await expect(page.getByTestId('toast')).toContainText('would stand on mission control');
+  await expect(page.getByTestId('toast')).toContainText("Islands can't overlap mission control.");
   expect((await svall.api.call('state.get', {})).islands[mid.id].position).toEqual({ x: 8, y: 0 });
 });
 

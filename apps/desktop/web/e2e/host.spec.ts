@@ -173,7 +173,7 @@ test('a fix the machine leaves to the user opens a terminal there with its comma
   await expect(panel.getByTestId('host-terminal-tmux')).toHaveCount(0);
 
   await panel.getByTestId('host-terminal-claude').click();
-  await expect(panel.getByTestId('host-machine')).toHaveText('Terminal on studio');
+  await expect(panel.getByTestId('host-machine')).toHaveText('Terminal on linus-vault');
   await expect(panel.getByTestId('host-terminal-note')).toContainText('Press Return to log in to Claude Code on studio.');
   await expect(panel.getByTestId('host-steps')).toHaveCount(0);
   const shown = (await sent(page)).filter((m) => m.type === 'term.show');
@@ -469,7 +469,7 @@ test('an empty Machines tab says what a machine can do; a machine has Check and 
   await expect(row.getByTestId('machine-upgrade')).toHaveCount(0);
   await row.getByTestId('machine-more').click();
   await expect(row.getByTestId('machine-upgrade')).toHaveText("Upgrade to this Mac's release");
-  await expect(row.getByTestId('machine-terminal')).toHaveText('Open terminal');
+  await expect(row.getByTestId('machine-terminal')).toHaveText('Terminal on linus-vault');
   await expect(row.getByTestId('machine-remove')).toBeEnabled();
   await expect(row.getByTestId('machine-forget')).toBeVisible();
   await expect(row.getByTestId('machine-upgrade')).toBeFocused();
@@ -487,7 +487,7 @@ test('an empty Machines tab says what a machine can do; a machine has Check and 
   await row.getByTestId('machine-more').click();
   await expect(row.getByTestId('machine-forget')).toHaveCount(0);
   await expect(row.getByTestId('machine-remove')).toBeDisabled();
-  await expect(row.getByTestId('machine-remove')).toHaveAttribute('data-tip', '1 robot is placed there; move it back first');
+  await expect(row.getByTestId('machine-remove')).toHaveAttribute('data-tip', '1 robot runs there; move it back first');
 
   await rewrite(svall, (s) => { delete s.robots[id].machine; s.robots[id].moving = { id: 'mv_0123456789', to: VAULT, phase: 'prepare' }; });
   await page.reload();
@@ -495,5 +495,5 @@ test('an empty Machines tab says what a machine can do; a machine has Check and 
   await page.getByTestId('settings-tab-machines').click();
   await receive(page, { type: 'host.machines', machines: [{ name: 'linus-vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }] });
   await row.getByTestId('machine-more').click();
-  await expect(row.getByTestId('machine-remove')).toHaveAttribute('data-tip', '1 robot is placed there; move it back first');
+  await expect(row.getByTestId('machine-remove')).toHaveAttribute('data-tip', '1 robot runs there; move it back first');
 });
