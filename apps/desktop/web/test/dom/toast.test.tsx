@@ -130,6 +130,26 @@ test('a press holds an error toast as the pointer over it does, until the pointe
   expect(store.getState().toast).toBeUndefined();
 });
 
+test('the keys on an error toast hold it as the pointer does, until they leave it', () => {
+  vi.useFakeTimers();
+  const { getByTestId } = render(<Toast />);
+  act(() => store.getState().showToast('no such file'));
+  fireEvent.focus(getByTestId('toast-dismiss'));
+  after(theme.toastErrorMs * 3);
+  expect(store.getState().toast).toBeDefined();
+  fireEvent.blur(getByTestId('toast-dismiss'));
+  after(theme.toastErrorMs);
+  expect(store.getState().toast).toBeUndefined();
+});
+
+test('an error is read out at once, and any other toast when the reader is free', () => {
+  const { getByTestId } = render(<Toast />);
+  act(() => store.getState().showToast('no such file'));
+  expect(getByTestId('toast').getAttribute('role')).toBe('alert');
+  act(() => store.getState().showToast('Copied', 'ok'));
+  expect(getByTestId('toast').getAttribute('role')).toBe('status');
+});
+
 test('an ok toast does not wait for the pointer', () => {
   vi.useFakeTimers();
   const { getByTestId } = render(<Toast />);
@@ -151,14 +171,14 @@ test('a toast dismissed under the pointer, which never saw it leave, does not ho
   expect(store.getState().toast).toBeUndefined();
 });
 
-test('an error shows its sentence, and Copy details copies what a tool said after it, then says it did for a moment', () => {
+test('an error shows its sentence, and Copy details copies what a tool said after it, then says it did for a moment', async () => {
   vi.useFakeTimers();
   const { getByTestId } = render(<Toast />);
   act(() => store.getState().showToast('the phone link could not start: Command failed: tailscale serve --bg 8443\nAccess denied'));
   expect(getByTestId('toast-text').textContent).toBe('the phone link could not start');
   expect(getByTestId('toast-dismiss')).toBeTruthy();
   sent.length = 0;
-  act(() => getByTestId('toast-copy').click());
+  await act(async () => getByTestId('toast-copy').click());
   expect(sent).toContainEqual({ type: 'copy', text: 'Command failed: tailscale serve --bg 8443\nAccess denied' });
   expect(store.getState().toast).toBeDefined();
   expect(getByTestId('toast-copy').textContent).toBe('Copied');

@@ -11,7 +11,7 @@ vi.mock('../../src/TerminalArea.js', () => ({ TerminalArea: () => null }));
 const mounts = vi.hoisted(() => [] as string[]);
 vi.mock('../../src/ide/FilesArea.js', async () => {
   const { useEffect } = await import('react');
-  return { FilesArea: ({ id }: { id: string }) => { useEffect(() => { mounts.push(id); }, [id]); return null; } };
+  return { FilesArea: ({ id }: { id: string }) => { useEffect(() => { mounts.push(id); }, [id]); return null; }, TreeGrip: () => null };
 });
 
 const { RobotPanes } = await import('../../src/RobotPanes.js');
@@ -69,7 +69,7 @@ test('a shell on a robot\'s machine waits while that machine is not reachable, s
   act(() => store.getState().applyPatch([{ op: 'add', path: '/robots/c0/machine', value: VAULT }]));
   act(() => store.getState().setPanes('c0', { left: 'terminal', right: 'files' }));
   const { rerender } = render(<RobotPanes id="c0" />);
-  const shell = () => screen.getAllByTestId(/^pane-(left|right)-terminal-there$/).map((b) => [(b as HTMLButtonElement).disabled, b.dataset.tip]);
+  const shell = () => screen.getAllByTestId(/^pane-(left|right)-terminal-there$/).map((b) => [b.getAttribute('aria-disabled') === 'true', b.dataset.tip]);
   expect(shell()).toEqual([[false, "A shell on linus-vault in /tmp"], [false, "A shell on linus-vault in /tmp"]]);
   act(() => store.getState().applyPatch([{ op: 'replace', path: `/machines/${VAULT}/reachable`, value: false }]));
   rerender(<RobotPanes id="c0" />);
@@ -123,6 +123,39 @@ test('a robot elsewhere offers a terminal there from each pane\'s line, and one 
   rerender(<RobotPanes id="c0" />);
   expect(screen.queryByTestId('pane-left-machine')).toBeNull();
   expect(screen.queryByTestId('pane-left-terminal-there')).toBeNull();
+});
+
+test('a pane\'s tabs say which is open, Tab stops on that one, and the arrows open the next without walking the robots', () => {
+  // on a machine that cannot be reached, so the panes say so rather than read it
+  act(() => store.getState().applyPatch([{ op: 'add', path: '/robots/c0/machine', value: VAULT }]));
+  act(() => store.getState().applyPatch([{ op: 'replace', path: `/machines/${VAULT}/reachable`, value: false }]));
+  act(() => store.getState().setPanes('c0', { left: 'files' }));
+  act(() => store.getState().select('c0'));
+  render(<RobotPanes id="c0" />);
+  const tab = (kind: string) => screen.getByTestId(`pane-left-${kind}`);
+  expect([tab('files').getAttribute('aria-selected'), tab('files').tabIndex, tab('changes').tabIndex]).toEqual(['true', 0, -1]);
+  tab('files').focus();
+  const reached = vi.fn();
+  window.addEventListener('keydown', reached);
+  fireEvent.keyDown(tab('files'), { key: 'ArrowRight' });
+  window.removeEventListener('keydown', reached);
+  expect(store.getState().ide.c0?.panes.left).toBe('changes');
+  expect(document.activeElement).toBe(tab('changes'));
+  expect(reached).not.toHaveBeenCalled();
+});
+
+test('with both panes open each strip has a name of its own, and each open tab and its pane name each other', () => {
+  act(() => store.getState().applyPatch([{ op: 'add', path: '/robots/c0/machine', value: VAULT }]));
+  act(() => store.getState().applyPatch([{ op: 'replace', path: `/machines/${VAULT}/reachable`, value: false }]));
+  act(() => store.getState().setPanes('c0', { left: 'files', right: 'changes' }));
+  render(<RobotPanes id="c0" />);
+  expect(screen.getAllByRole('tablist').map((l) => l.getAttribute('aria-label'))).toEqual(['Left pane', 'Right pane']);
+  for (const side of ['left', 'right']) {
+    const tab = screen.getAllByRole('tab', { selected: true }).find((t) => t.dataset.testid?.startsWith(`pane-${side}-`))!;
+    const panel = document.getElementById(tab.getAttribute('aria-controls')!)!;
+    expect([panel.getAttribute('role'), panel.getAttribute('aria-labelledby')]).toEqual(['tabpanel', tab.id]);
+    expect(screen.getByTestId(`pane-${side}`).contains(panel)).toBe(true);
+  }
 });
 
 test('a split in a card too narrow for two shows the pane last filled, with a way to close the one there is no room for', () => {

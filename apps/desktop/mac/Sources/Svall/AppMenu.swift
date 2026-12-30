@@ -78,6 +78,7 @@ final class AppMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         go.addItem(command("Previous Robot", "prevRobot"))
         go.addItem(command("Next Robot", "nextRobot"))
         go.addItem(command("Next Island", "nextIsland"))
+        go.addItem(command("Select Island", "selectIsland"))
         go.addItem(.separator())
         for (title, action) in [("Terminal", "paneTerminal"), ("Browser", "paneBrowser"), ("Files", "paneFiles"), ("Changes", "paneChanges"), ("Asks", "paneAsks")] {
             go.addItem(command(title, action))

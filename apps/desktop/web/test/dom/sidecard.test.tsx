@@ -143,6 +143,22 @@ test('the note takes no more than the fleet does', () => {
   expect(field('side-note').maxLength).toBe(ROBOT_NOTE_MAX);
 });
 
+test('the cwd says Copied only once the clipboard has it, and why not when it refuses', async () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.reject(new Error('Write permission denied.')));
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  try {
+    render(<Side />);
+    await act(async () => { fireEvent.click(screen.getByTestId('side-cwd')); });
+    expect(writeText).toHaveBeenCalledWith(store.getState().fleet.robots.c0.cwd);
+    expect(store.getState().toast).toMatchObject({ text: 'Not copied: Write permission denied.', tone: 'error' });
+    writeText.mockImplementation(() => Promise.resolve());
+    await act(async () => { fireEvent.click(screen.getByTestId('side-cwd')); });
+    expect(store.getState().toast).toMatchObject({ text: 'Copied', tone: 'ok' });
+  } finally {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  }
+});
+
 test('the Leader switch is the only robot role control', () => {
   render(<Side />);
   expect(screen.getByRole('switch', { name: 'Leader' }).getAttribute('aria-checked')).toBe('false');
@@ -747,6 +763,21 @@ test('a window standing in for its home offers its move disabled, saying why, as
   expect([disabled(row('move-home')), why(row('move-home'))]).toEqual([true, 'studio is not reachable']);
 });
 
+test('a robot on a home the window cannot reach keeps its moves, held back and saying why', () => {
+  const ME = 'aaaaaaaa-0000-4000-8000-000000000000' as MachineId;
+  const HOME = 'bbbbbbbb-0000-4000-8000-000000000000' as MachineId;
+  const f = store.getState().fleet;
+  act(() => {
+    store.getState().setFleet({ ...f, machines: { [ME]: { name: 'ada-mac', reachable: true, since: 0 } } });
+    store.getState().setVia({ machine: ME, home: HOME, name: 'studio' });
+  });
+  render(<Side />);
+  expect(moves()).toEqual(['Move to this Mac…']);
+  expect([disabled(row(`move-${ME}`)), why(row(`move-${ME}`))]).toEqual([true, 'c0 runs on studio, which is not reachable; you can change it once it answers.']);
+  pick(`move-${ME}`);
+  expect(store.getState().moveSheet).toBeUndefined();
+});
+
 test('the summary counts far robots as not reachable in a window standing in for its home', () => {
   act(() => store.getState().setVia({ machine: 'aaaaaaaa-0000-4000-8000-000000000000' as MachineId, home: 'bbbbbbbb-0000-4000-8000-000000000000' as MachineId, name: 'studio' }));
   render(<FleetSummary />);
@@ -954,14 +985,16 @@ test('a stopped handover stays in sight while its machine is out of reach, and i
   withVault(false, stopped);
   render(<Side />);
   expect(screen.getByTestId('side-handover-state').textContent).toBe('Handover stoppedlinus-vault is not reachableFinish handover');
-  const finish = () => screen.getByTestId('side-handover') as HTMLButtonElement;
-  expect(finish().disabled).toBe(true);
+  const finish = () => screen.getByTestId('side-handover');
+  const held = () => finish().getAttribute('aria-disabled') === 'true';
+  expect(held()).toBe(true);
   fireEvent.click(finish());
   expect(calls().some(([m]) => m === 'robot.handover')).toBe(false);
+  expect(store.getState().toast).toEqual({ text: 'linus-vault is not reachable', tone: 'info' });
   withVault(true, { ...stopped, moving: { id: 'mv_0123456789', to: VAULT, phase: 'bundle' } });
-  expect([finish().disabled, screen.getByTestId('side-handover-held').textContent]).toEqual([true, 'Wait for the move to finish']);
+  expect([held(), screen.getByTestId('side-handover-held').textContent]).toEqual([true, 'Wait for the move to finish']);
   withVault(true, stopped);
-  expect(finish().disabled).toBe(false);
+  expect(held()).toBe(false);
   expect(screen.queryByTestId('side-handover-held')).toBeNull();
   await act(async () => { fireEvent.click(finish()); });
   expect(call).toHaveBeenCalledWith('robot.handover', { id: 'c0', recover: true });

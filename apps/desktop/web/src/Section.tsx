@@ -4,7 +4,7 @@ import { commitFocused } from './Field.js';
 import { useApp, useMore } from './hooks.js';
 import { Caret } from './icons.js';
 import type { Section as Fold } from './store/index.js';
-import { useWidthGrip } from './widthGrip.js';
+import { useGripValue, useWidthGrip } from './widthGrip.js';
 
 const OPEN: Fold = {};
 const SHUT: Fold = { shut: true };
@@ -15,7 +15,7 @@ const floor = (sec: HTMLElement) => { const m = getComputedStyle(sec).minHeight;
 function room(sec: HTMLElement): number {
   const secs = sec.parentElement!;
   const kids = [...secs.children] as HTMLElement[];
-  const used = kids.reduce((n, k) => n + k.offsetHeight, 0) + parseFloat(getComputedStyle(secs).rowGap) * (kids.length - 1);
+  const used = kids.reduce((n, k) => n + k.offsetHeight, 0) + (parseFloat(getComputedStyle(secs).rowGap) || 0) * (kids.length - 1);
   const give = kids.filter((k) => k !== sec && k.dataset.fit === 'true').reduce((n, k) => n + k.offsetHeight - floor(k), 0);
   return sec.offsetHeight + Math.max(0, secs.clientHeight - used) + give;
 }
@@ -76,6 +76,7 @@ export function Section({ name, title, head, testid, shut, children }: { name: s
     set({ ...now(), height: Math.round(Math.max(min, Math.min(max, from + dy))) }, false);
   }, () => set(now()), 'y');
   const open = !fold.shut;
+  const value = useGripValue((g) => { const sec = g.parentElement!; return { now: sec.offsetHeight, min: floor(sec), max: Math.max(room(sec), sec.offsetHeight) }; });
   // shut at some point while mounted, so an opening drops the body in where a card appearing on it does not
   const wasShut = useRef(!open);
   if (!open) wasShut.current = true;
@@ -89,7 +90,7 @@ export function Section({ name, title, head, testid, shut, children }: { name: s
       </div>
       {open && <Body opened={wasShut.current || undefined}>{children}</Body>}
       {open && (
-        <i className="sec-grip" data-testid={`sec-grip-${name}`} role="separator" aria-orientation="horizontal" aria-label={`Resize ${title}`}
+        <i className="sec-grip" data-testid={`sec-grip-${name}`} role="separator" tabIndex={0} {...value} aria-orientation="horizontal" aria-label={`Resize ${title}`}
           data-tip="Drag to resize, double-click to fit" {...grip} onDoubleClick={() => set({ ...fold, height: undefined })} />
       )}
     </section>

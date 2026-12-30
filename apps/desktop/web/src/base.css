@@ -126,7 +126,9 @@ button.setup-row > svg { color: var(--ink-3); }
 /* banners: a strip over what it is about on the app's own surface, its tone a rule and a mark at its edge, its words and then its buttons */
 .banner { --tone: var(--sel); box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-lg); min-height: 36px; padding: var(--sp-xs) var(--sp-xl);
   border-bottom: 1px solid var(--line-soft); box-shadow: inset 3px 0 var(--tone); background: var(--surface-2); color: var(--ink); font-size: var(--text-md); }
-.banner > span { flex: 1; min-width: 0; }
+/* a narrow banner sends its buttons under its words rather than squeezing the words to a word a line */
+.banner { flex-wrap: wrap; }
+.banner > span { flex: 1 1 16em; min-width: 0; }
 .banner.warn { --tone: var(--working); }
 .banner.dan { --tone: var(--blocked); }
 .banner-mark { flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; color: var(--tone); }
@@ -177,6 +179,7 @@ button.setup-row > svg { color: var(--ink-3); }
 .row > span { flex: none; }
 .row b { font-weight: var(--w-medium); color: var(--ink); text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .copy { all: unset; cursor: copy; }
+.copy:focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; border-radius: var(--r-sm); }
 .copy:hover { text-decoration: underline; }
 /* one line that loses its head, not its tail: the end of a path or label is what names the thing */
 .clip-head { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
@@ -225,6 +228,8 @@ textarea[rows="1"] { resize: none; }
 :where(a, button, summary, select, [tabindex], input:is([type="checkbox"], [type="radio"], [type="range"])):focus-visible {
   outline: 2px solid var(--sand); outline-offset: 2px; animation: ring-in var(--dur) var(--ease-out);
 }
+/* where an ancestor clips what reaches past the control, the ring is drawn inside it */
+:is(.tok .foot, .kb-chips > *, .phead .seg > *, .new-folder-list .list-row, .copy.clip-head, .kc):focus-visible { outline-offset: -2px; }
 /* a focus ring closes in on its control as it lands */
 @keyframes ring-in { from { outline-color: transparent; outline-offset: 6px; } }
 @keyframes ring-fade { from { outline-color: transparent; } }
@@ -293,11 +298,14 @@ button.pill:hover { background: var(--fill-2); color: var(--ink); }
 .dtabs { flex: none; display: flex; align-items: center; gap: var(--sp-2xs); padding: var(--sp-sm) var(--sp-md) 0; border-bottom: 1px solid var(--line-soft);
   overflow-x: auto; scrollbar-width: none; }
 .dtabs::-webkit-scrollbar { display: none; }
-.dtab { display: inline-flex; align-items: center; gap: var(--sp-sm); max-width: 200px; overflow: hidden; margin-bottom: -1px; padding: var(--sp-xs) var(--sp-md) var(--sp-sm);
+.dtabs-list { flex: 0 1 auto; display: flex; align-items: center; gap: var(--sp-2xs); }
+.dtab { display: inline-flex; align-items: center; gap: var(--sp-sm); min-width: 8ch; max-width: 200px; overflow: hidden; margin-bottom: -1px; padding: var(--sp-xs) var(--sp-md) var(--sp-sm);
   border-bottom: 2px solid transparent; font-size: var(--text-md); color: var(--ink-2); white-space: nowrap; cursor: default; }
 .dtab:hover { color: var(--ink); }
 .dtab[data-active="true"] { color: var(--ink); border-bottom-color: var(--sand); }
-.dtab-name { overflow: hidden; text-overflow: ellipsis; }
+.dtab-name { all: unset; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the tab clips what reaches past it, so the ring is drawn inside */
+.dtab-name:focus-visible { outline: 2px solid var(--sand); outline-offset: -2px; border-radius: var(--r-sm); }
 .dtab-dot { flex: none; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--working); }
 .dtab > .ib { margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-md)) calc(-1 * var(--sp-sm)) 0; }
 /* a small button; in a settings or detail row it takes the row's control height, as the switches and steppers there do */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { MachineId } from '@svall/protocol';
 import { app } from './boot.js';
+import { heldBack } from './frozen.js';
 import { useApp } from './hooks.js';
 import { cdLine, hasRoute } from './host.js';
 import { startHost, terminalOn } from './hostRun.js';
@@ -28,7 +29,7 @@ export function TerminalThere({ name, dir, className = 'btn sm', testid, label =
 }) {
   if (!useRoute(name)) return null;
   return (
-    <button className={className} data-testid={testid} disabled={!!away} data-tip={away ?? `A shell on ${name} in ${dir}`}
+    <button className={className} data-testid={testid} data-tip={`A shell on ${name} in ${dir}`} {...heldBack(away)}
       onClick={() => terminalOn(name, cdLine(dir))}>{label}</button>
   );
 }

@@ -13,7 +13,7 @@ import type { HoldHandlers, PointerHandlers } from './types.js';
 const LABEL_OFFSET = theme.bounds.top * theme.cell;
 
 export const Island = memoByValue(function Island({
-  island, count, hot, selected, dragging, settling, hover, offset, gripOffset, onNew, onToggle, onMenu, land, label, handle, hold,
+  island, count, hot, selected, dragging, settling, hover, offset, gripOffset, onNew, onToggle, onMenu, onSelect, land, label, handle, hold,
 }: {
   island: IslandModel;
   count: number;
@@ -27,6 +27,7 @@ export const Island = memoByValue(function Island({
   onNew(): void;
   onToggle(): void;
   onMenu(e: React.MouseEvent): void;
+  onSelect?: () => void;
   land: PointerHandlers;
   label: PointerHandlers;
   handle: PointerHandlers;
@@ -78,7 +79,9 @@ export const Island = memoByValue(function Island({
       <div className="ilabel" data-testid={`island-label-${island.id}`} style={{ top: pad - LABEL_OFFSET }} {...label} {...hold}>
         <button className="ib xs itog" data-testid={`island-toggle-${island.id}`} data-tip="Hide island" aria-label={`Hide ${island.name}`}
           onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onClick={onToggle}><Caret dir="up" /></button>
-        <b>{island.name}</b>
+        {/* the pointer picks the island through the label, the keys through its name */}
+        <b {...(onSelect && { tabIndex: 0, role: 'button', 'aria-label': `Select ${island.name}`, 'data-testid': `island-pick-${island.id}`,
+          onKeyDown: (e: React.KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); onSelect(); } } })}>{island.name}</b>
         <span className="ct">{count}</span>
       </div>
       <button

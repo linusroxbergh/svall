@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { starredOf, type FleetState, type Robot, type Island } from '@svall/protocol';
 import { moveRobotTo, newRobotOn, newIsland, reorderIsland, saveRobot, saveIsland, setStar, starRobotAt, toggleIsland } from './actions.js';
 import { app, deps } from './boot.js';
@@ -109,7 +109,8 @@ const IslandRow = memoByValue(function IslandRow({ i, robots, editing, setEditin
           if (name) saveIsland(deps(), i.id, { name });
         }} />
       ) : (
-        <span className="sb-name" data-testid="island-name">{i.name}</span>
+        <button type="button" className="sb-name sb-pick" data-testid="island-name" data-pick={`island:${i.id}`}
+          onKeyDown={(e) => { if (e.key === 'F2' && i.kind !== 'home') { e.preventDefault(); setEditing(i.id); } }}>{i.name}</button>
       )}
       {!open && attention > 0 && <span className="count" data-testid={`sb-island-attention-${i.id}`}>{attention}</span>}
       {robots.length > 0 && <span className="sb-ct tnum">{robots.length}</span>}
@@ -134,14 +135,21 @@ function Marks({ c }: { c: Robot }) {
   if (!pr && !monitor && !asks) return null;
   const title = [asks && asksText(asks), pr && reviewText(pr), monitor && 'Monitoring'].filter(Boolean).join(' · ');
   return (
-    <span className="sb-ind" data-tip={title}>
+    <span className="sb-ind" role="img" aria-label={title} data-tip={title}>
       {asks > 0 && <i data-kind="ask" data-testid={`sb-asks-${c.id}`}><Ask /></i>}{pr && <i data-kind="review"><Pr /></i>}{monitor && <i data-kind="monitor"><Eye /></i>}
     </span>
   );
 }
 
-function RobotName({ c, machine, title }: { c: Robot; machine?: string; title?: string }) {
-  const name = <span className="sb-name" data-tip={title}>{c.leader && <Crown />}{c.name}</span>;
+// Enter opens the robot, as a double click does; F2 renames it
+function RobotName({ c, machine, title, pick: key, open, rename }: { c: Robot; machine?: string; title?: string; pick: string; open(): void; rename?: () => void }) {
+  const name = (
+    <button type="button" className="sb-name sb-pick" data-tip={title} data-pick={key}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); open(); }
+        if (e.key === 'F2' && rename) { e.preventDefault(); rename(); }
+      }}>{c.leader && <Crown />}{c.name}</button>
+  );
   return machine ? <span className="sb-names">{name}<MachineLine name={machine} short className="sb-on" testid={`sb-machine-${c.id}`} /></span> : name;
 }
 
@@ -175,7 +183,7 @@ const RobotRow = memo(function RobotRow({ c, machine, editing, setEditing }: { c
         }} />
       ) : (
         <>
-          <RobotName c={c} machine={machine} />
+          <RobotName c={c} machine={machine} pick={`robot:${c.id}`} open={() => openCard(c.id)} rename={() => setEditing(c.id)} />
           {failed && <span className="sb-sub mono" data-testid={`sb-resume-error-${c.id}`} data-tip={failed}>resume failed</span>}
         </>
       )}
@@ -206,7 +214,7 @@ const StarredRow = memoByValue(function StarredRow({ c, machine, hover, zone }: 
       onDragEnd={() => setDragging(false)}
       onClick={() => pick(c.id, true)} onDoubleClick={() => openCard(c.id, true)} onContextMenu={(e) => robotMenu(e, c.id)}>
       <Dot status={status} />
-      <RobotName c={c} machine={machine} title={c.name} />
+      <RobotName c={c} machine={machine} title={c.name} pick={`star:${c.id}`} open={() => openCard(c.id, true)} />
       <span className="sb-where"><span>{island}</span></span>
       <Marks c={c} />
       <StarButton c={c} testid={`sb-star-toggle-${c.id}`} />
@@ -283,6 +291,34 @@ function FeedbackLink() {
   );
 }
 
+// Up and Down pick the row above or below, Home and End the first and last; Left and Right fold and unfold an island
+function walkRows(e: React.KeyboardEvent<HTMLDivElement>): void {
+  const at = e.target as HTMLElement;
+  if (!at.classList.contains('sb-pick')) return;
+  const picks = [...e.currentTarget.querySelectorAll<HTMLElement>('.sb-pick')];
+  const row = at.closest('.sb-row');
+  const caret = row?.querySelector<HTMLButtonElement>('.sb-caret');
+  const open = row?.getAttribute('data-open') === 'true';
+  const i = picks.indexOf(at);
+  const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: picks.length - 1 }[e.key];
+  if (to !== undefined) {
+    const next = picks[to];
+    if (next) { next.focus(); pickKey(next.dataset.pick!); }
+  } else if ((e.key === 'ArrowLeft' && open) || (e.key === 'ArrowRight' && caret && !open)) caret?.click();
+  else return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+// what the arrows pick: the selection alone, never the terminal a second press on a robot opens
+function pickKey(key: string): void {
+  const [kind, id] = key.split(':') as [string, string];
+  const s = app.store.getState();
+  if (kind === 'island') { s.selectIsland(id); return; }
+  s.select(id);
+  s.setStarredRow(kind === 'star' ? id : undefined);
+}
+
 export function Sidebar({ children }: { children?: React.ReactNode }) {
   const archive = useApp((s) => s.archiveOpen);
   const fleet = useApp((s) => s.fleet);
@@ -314,6 +350,17 @@ export function Sidebar({ children }: { children?: React.ReactNode }) {
     },
   });
   const setDragging = (id?: string) => { setDragIsland(id); if (!id) setIslandHover(undefined); };
+  const list = useRef<HTMLDivElement>(null);
+  const picked = useApp((s) => (s.selectedIslandId ? `island:${s.selectedIslandId}` : s.selectedId ? `${s.starredRow === s.selectedId ? 'star' : 'robot'}:${s.selectedId}` : undefined));
+  // Tab reaches the list once, at the row picked, else its first; a pick by the keys elsewhere takes the focus there along
+  useLayoutEffect(() => {
+    const picks = [...(list.current?.querySelectorAll<HTMLElement>('.sb-pick') ?? [])];
+    const found = picks.find((p) => p.dataset.pick === picked);
+    const stop = found ?? picks[0];
+    for (const p of picks) p.tabIndex = p === stop ? 0 : -1;
+    const at = document.activeElement;
+    if (found && at !== found && at instanceof HTMLElement && picks.includes(at)) found.focus({ preventScroll: true });
+  });
 
   return (
     <aside className="sb" style={width} data-testid="sidebar" data-paused={!active}>
@@ -329,7 +376,7 @@ export function Sidebar({ children }: { children?: React.ReactNode }) {
       {archive ? children : <>
         <button className="sb-collapse" data-testid="sidebar-hide" data-tip="Hide the islands" aria-label="Hide the islands"
           onClick={() => app.store.getState().toggleSidebar(false)}><Caret dir="left" /></button>
-        <div className="sb-list">
+        <div className="sb-list" ref={list} onKeyDown={walkRows}>
           <Starred />
           {islandsSorted(fleet).map((i) => {
             const robots = robotsOf(fleet, i.id);

@@ -14,6 +14,7 @@ import { frozenLine, machineOf } from './placement.js';
 import { boardColumns, islandsSorted, placesOf, robotsOf, scribePlaces, statusOf, wantsUser, type BoardColumn } from './selectors.js';
 import { COLUMN_SECTION } from './store/index.js';
 import { theme } from './theme.js';
+import { TIPPED } from './Tips.js';
 import { Toast, toastCorner } from './Toast.js';
 import { ViewSwitch } from './ViewSwitch.js';
 
@@ -122,7 +123,7 @@ export function Board() {
   lifting.current = Boolean(lift);
   const [shift, setShift] = useState<Shift>();
   const size = useSize(ground);
-  const hov = useHover();
+  const hov = useHover(theme.boardHoverDelayMs);
   const hoverRect = useRef<DOMRect>(undefined);
 
   const shown = useMemo(() => placed(fleet, pending), [fleet, pending]);
@@ -223,8 +224,13 @@ export function Board() {
   const hoverAt = (() => {
     const r = hoverRect.current, g = ground.current?.getBoundingClientRect();
     if (!hovered || !r || !g) return undefined;
-    const w = theme.hoverCardWidth, top = r.top - g.top, flip = top < 12 + theme.hoverCardMaxH;
-    return { x: Math.max(14, Math.min(g.width - w - 14, r.left - g.left + r.width / 2 - w / 2)), y: flip ? r.bottom - g.top + 8 : top - 8, flip };
+    // beside the card, in the gutter and over the next column rather than the cards under it; to its left at the board's right
+    // edge or a side card lying over it, and not at all where neither side has room, since over the card it would hide it
+    const dock = document.querySelector('.side-dock[data-over="true"]')?.getBoundingClientRect();
+    const end = dock?.width ? Math.min(g.width, dock.left - g.left) : g.width;
+    const w = theme.hoverCardWidth, gap = 8, edge = 14, right = r.right - g.left + gap, left = r.left - g.left - gap - w;
+    const x = right + w <= end - edge ? right : left >= edge ? left : undefined;
+    return x === undefined ? undefined : { x, y: Math.max(12, Math.min(r.top - g.top, g.height - 12 - theme.hoverCardMaxH)), flip: true };
   })();
   const cardBox = card ? cardRect({ size: cardSize, win: size, half: halfCard }) : undefined;
 
@@ -272,6 +278,8 @@ export function Board() {
                 onContextMenu: (e) => { if (!(e.target as Element).closest('input')) robotMenu(e, c.id, () => setRenamingRobot(c.id)); },
                 onPointerEnter: (e) => { if (lifting.current || app.store.getState().card) return; hoverRect.current = e.currentTarget.getBoundingClientRect(); hov.start(c.id); },
                 onPointerLeave: hov.end,
+                // a tip on the card stands alone: one transient overlay at a time
+                onPointerOver: (e) => { if ((e.target as Element).closest(TIPPED)) hov.end(); },
               }} />
           ))}
           {robots.length === 0 && !target && (held.has(id)
@@ -325,7 +333,7 @@ export function Board() {
           {cols.map(lane)}
         </div>
         <div className="kb-overlay">
-          {hovered && hoverAt && <HoverCard c={hovered} x={hoverAt.x} y={hoverAt.y} flip={hoverAt.flip} />}
+          {hovered && hoverAt && <HoverCard c={hovered} x={hoverAt.x} y={hoverAt.y} flip={hoverAt.flip} compact />}
           {card && fleet.robots[card] && <TerminalCard key={card} id={card} host={size} />}
           <Toast corner={toastCorner(cardBox, size)} />
         </div>

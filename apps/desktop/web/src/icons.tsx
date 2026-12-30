@@ -105,6 +105,9 @@ export const More = ({ size }: Props) => (
   <Svg grid={12} size={size} fill><circle cx="2.5" cy="6" r=".95" /><circle cx="6" cy="6" r=".95" /><circle cx="9.5" cy="6" r=".95" /></Svg>
 );
 
+/** A window's resize corner: three diagonal strokes, the longest at the corner. */
+export const Corner = ({ size }: Props) => <Svg grid={10} size={size}><path d="M9 3 3 9M9 5.5 5.5 9M9 8l-1 1" /></Svg>;
+
 export const Grip = ({ size }: Props) => (
   <Svg grid={12} size={size} fill>
     <circle cx="4" cy="2" r="1.2" /><circle cx="8" cy="2" r="1.2" /><circle cx="4" cy="6" r="1.2" />

@@ -51,6 +51,9 @@ beforeEach(() => {
   act(() => store.getState().selectIsland('i_b'));
 });
 
+// a Create that cannot act now, by a press that is held back or by a busy button
+const off = (id: string) => { const el = screen.getByTestId(id); return el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true'; };
+
 test('a new island asks for this Mac’s folders even with no workers and keeps the requested map position', async () => {
   call.mockImplementation((m) => Promise.resolve(m === 'workspace.clones'
     ? { machine: MAC, folders: FOLDERS, defaults: DEFAULTS } : { id: 'i_new' }));
@@ -62,7 +65,7 @@ test('a new island asks for this Mac’s folders even with no workers and keeps 
   fireEvent.click(screen.getByTestId('new-island-at'));
   fireEvent.click(screen.getByTestId('new-island-other'));
   const path = screen.getByLabelText('Folder');
-  expect(screen.getByTestId('new-island-create').hasAttribute('disabled')).toBe(true);
+  expect(off('new-island-create')).toBe(true);
   fireEvent.change(path, { target: { value: '  ~/code/docs  ' } });
   await act(async () => { fireEvent.keyDown(path, { key: 'Enter' }); });
   expect(call.mock.calls.slice(1)).toEqual([['island.create', { name: 'Island 4', position: { x: 17, y: 8 }, folder: '~/code/docs' }]]);
@@ -209,14 +212,14 @@ test('a typed path the home refuses is said in the dialog, with the home\'s name
   expect(creates().map((p) => p.cwd)).toEqual(['/home/linus/x']);
   expect(store.getState().namingRobot).toBe(true);
   // the same folder would be refused again, so Create waits for another, and Enter in either field asks nothing
-  expect([screen.getByTestId('new-robot-create').hasAttribute('disabled'), screen.getByTestId('new-robot-create').dataset.tip]).toEqual([true, 'Choose another folder on studio']);
+  expect([off('new-robot-create'), screen.getByTestId('new-robot-create').dataset.tip]).toEqual([true, 'Choose another folder on studio']);
   fireEvent.keyDown(folder(), { key: 'Enter' });
   fireEvent.keyDown(screen.getByTestId('new-robot-name'), { key: 'Enter' });
   await act(async () => {});
   expect(creates()).toHaveLength(1);
   fireEvent.change(folder(), { target: { value: '/home/linus/app' } });
   expect(screen.queryByTestId('new-robot-refused')).toBeNull();
-  expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(false);
+  expect(off('new-robot-create')).toBe(false);
   fireEvent.change(folder(), { target: { value: '~/fartest-file.txt' } });
   await create();
   expect(screen.getByTestId('new-robot-refused').textContent).toBe('That is a file, not a folder');
@@ -232,7 +235,7 @@ test('a refusal is of a folder on the machine the list came from, so a list read
   answers(MAC, [{ path: '/Users/ada/app', clone: true }]);
   await act(async () => { store.getState().setVia(apart); });
   expect(screen.queryByTestId('new-robot-refused')).toBeNull();
-  expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(false);
+  expect(off('new-robot-create')).toBe(false);
 });
 
 test('another refusal is the home\'s own words, on the toast', async () => {
@@ -249,7 +252,7 @@ test('with no folder there is nothing to create until one is typed, and the list
   expect(screen.getByTestId('new-robot-none').textContent).toBe('No clone or robot folder on studio yet.');
   expect(screen.queryByTestId('new-robot-folders')).toBeNull();
   expect(screen.queryByTestId('new-robot-other')).toBeNull();
-  expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(true);
+  expect(off('new-robot-create')).toBe(true);
   expect(screen.getByTestId('new-robot-create').dataset.tip).toBe('Choose a folder on studio');
   fireEvent.keyDown(folder(), { key: 'Enter' });
   await act(async () => {});
@@ -470,7 +473,7 @@ test('Other folder… brings the field, which takes the keys; a listed folder pu
   expect(folder().placeholder).toBe('~/code/project');
   expect(picked()).toBeUndefined();
   expect(screen.getByTestId('new-robot-other').getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(true);
+  expect(off('new-robot-create')).toBe(true);
   fireEvent.change(folder(), { target: { value: '/srv/app' } });
   await create();
   expect(creates().map((p) => p.cwd)).toEqual(['/srv/app']);
@@ -682,7 +685,7 @@ describe('a fleet with a worker that answers', () => {
     await open();
     await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
     expect(screen.getByTestId('new-robot-none').textContent).toBe('No clone or robot folder on linus-vault yet.');
-    expect([screen.getByTestId('new-robot-create').hasAttribute('disabled'), screen.getByTestId('new-robot-create').dataset.tip]).toEqual([true, 'Choose a folder on linus-vault']);
+    expect([off('new-robot-create'), screen.getByTestId('new-robot-create').dataset.tip]).toEqual([true, 'Choose a folder on linus-vault']);
   });
 
   test('a far home is listed first by its name, and this Mac as what it is', async () => {
@@ -740,7 +743,7 @@ describe('a fleet with a worker that answers', () => {
     await create();
     expect(screen.getByTestId('new-robot-refused').textContent).toBe('No such folder on linus-vault');
     await act(async () => { workers({}); });
-    expect(screen.getByTestId('new-robot-create').hasAttribute('disabled')).toBe(false);
+    expect(off('new-robot-create')).toBe(false);
   });
 
   test('the machine stays as it is while the robot is being made', async () => {

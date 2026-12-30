@@ -100,6 +100,7 @@ export function Map() {
               onNew={() => newRobotOn(deps(), i.id)}
               onToggle={() => toggleIsland(deps(), i.id)}
               onMenu={(e) => islandMenu(e, i.id)}
+              onSelect={() => app.store.getState().selectIsland(i.id)}
               land={domPointer({ kind: 'label', islandId: i.id })}
               label={domPointer({ kind: 'label', islandId: i.id })}
               handle={domPointer({ kind: 'handle', islandId: i.id })}

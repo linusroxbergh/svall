@@ -4,7 +4,7 @@ import { rectOf } from '../bridge.js';
 import { useApp } from '../hooks.js';
 import { RobotPanes } from '../RobotPanes.js';
 import { useHalfGrip } from '../halfGrip.js';
-import { Crown, Close, Expand, Shrink } from '../icons.js';
+import { Corner, Crown, Close, Expand, Shrink } from '../icons.js';
 import { statusOf } from '../selectors.js';
 import { theme } from '../theme.js';
 import { cardRect } from './card.js';
@@ -67,7 +67,7 @@ export function TerminalCard({ id, host, top = 0 }: Props) {
       {size === 'half' && (
         // the native terminal fills the body and is drawn over the web page, so the grip needs a rail of its own
         <div className="card-foot">
-          <i className="card-grip" data-testid="card-grip" data-tip="Drag to resize" {...grip} />
+          <i className="card-grip" data-testid="card-grip" data-tip="Drag to resize" {...grip}><Corner /></i>
         </div>
       )}
     </div>

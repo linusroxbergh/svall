@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { app, deps } from '../boot.js';
 import { commitFocused } from '../Field.js';
 import { useHalfGrip } from '../halfGrip.js';
+import { Corner } from '../icons.js';
 import { useApp } from '../hooks.js';
 import { checkDisk } from '../ide/files.js';
 import { flushDocs } from './autosave.js';
@@ -62,7 +63,7 @@ function Shelf({ tip, rowTop }: { tip: number; rowTop: number }) {
             <EditorPane chain={<Chain />} onClose={() => app.store.getState().toggleResources(false)} />
           </div>
           <Foot onRefresh={refresh}>
-            {!full && <i className="card-grip" data-testid="resources-grip" data-tip="Drag to resize" {...grip} />}
+            {!full && <i className="card-grip" data-testid="resources-grip" data-tip="Drag to resize" {...grip}><Corner /></i>}
           </Foot>
         </div>
       </div>

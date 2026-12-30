@@ -3,6 +3,7 @@ import { ROBOT_NOTE_MAX, type MachineId, type Result } from '@svall/protocol';
 import { newNamedRobot, newRobotAsk, newRobotFolder, placeRobot, showCreated } from './actions.js';
 import { app, deps } from './boot.js';
 import { Dialog } from './Dialog.js';
+import { heldBack } from './frozen.js';
 import { AS_TYPED } from './Field.js';
 import { dialogKeys, useApp } from './hooks.js';
 import { Caret, Crown } from './icons.js';
@@ -281,8 +282,8 @@ function NamingDialog({ generation }: { generation: number }) {
       )}
       <div className="acts">
         <button className="btn" onClick={close}>Cancel</button>
-        <button className="btn pri" data-testid={`${prefix}-create`} disabled={busy || !!refused || (needs && listed !== undefined && !folder)}
-          data-tip={needs && listed !== undefined && !folder ? `Choose a folder on ${where}` : refused ? `Choose another folder on ${where}` : undefined} onClick={() => void create()}>{busy && remote ? 'Cloning…' : 'Create'}</button>
+        <button className="btn pri" data-testid={`${prefix}-create`} disabled={busy}
+          {...heldBack(needs && listed !== undefined && !folder ? `Choose a folder on ${where}` : refused ? `Choose another folder on ${where}` : undefined)} onClick={() => void create()}>{busy && remote ? 'Cloning…' : 'Create'}</button>
       </div>
     </Dialog>
   );

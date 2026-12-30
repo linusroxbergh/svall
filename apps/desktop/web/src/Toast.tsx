@@ -62,12 +62,13 @@ export function Toast({ corner = 'bottom-left' }: { corner?: Corner }) {
   // an error shows its sentence and what to do; what a tool said, as the daemon sent it or after the sentence, is copied, not shown
   const { line, raw } = toast.tone !== 'error' ? { line: toast.text, raw: undefined } : toast.raw ? { line: withoutTokens(toast.text), raw: withoutTokens(toast.raw) } : splitRaw(toast.text);
   return (
-    <div ref={ref} className="toast" data-testid="toast" data-tone={toast.tone} data-corner={corner} data-leaving={!live || undefined}
-      onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)} onPointerDown={() => { setOver(true); pressed.current = toast.tone === 'error'; }}>
+    <div ref={ref} className="toast" data-testid="toast" data-tone={toast.tone} data-corner={corner} data-leaving={!live || undefined} role={toast.tone === 'error' ? 'alert' : 'status'}
+      onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)} onPointerDown={() => { setOver(true); pressed.current = toast.tone === 'error'; }}
+      onFocus={() => setOver(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}>
       {toast.tone !== 'info' && <i className="toast-mark" aria-hidden><Mark status={toast.tone === 'ok' ? 'ok' : 'warn'} /></i>}
       <span className="toast-text" data-testid="toast-text">{line}{toast.fix && <span className="toast-fix" data-testid="toast-fix"><Fix fix={toast.fix} run={toast.run} /></span>}</span>
       {toast.action && <button className="btn sm toast-act" data-testid="toast-action" onClick={() => { pressed.current = false; app.store.getState().runToastAction(); }}>{toast.action.label}</button>}
-      {raw && <button className="btn sm toast-act" data-testid="toast-copy" onClick={() => { copyText(app.bridge, raw); setCopied(true); }}>{copied ? 'Copied' : 'Copy details'}</button>}
+      {raw && <button className="btn sm toast-act" data-testid="toast-copy" onClick={() => void copyText(app.bridge, raw).then(() => setCopied(true), (e: Error) => app.store.getState().showToast(`Not copied: ${e.message}`))}>{copied ? 'Copied' : 'Copy details'}</button>}
       {(toast.dismiss || toast.tone === 'error') && <button className="ib toast-act toast-dismiss" data-testid="toast-dismiss" data-tip="Dismiss" aria-label="Dismiss" onClick={() => app.store.getState().clearToast()}><Close /></button>}
     </div>
   );
