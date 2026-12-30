@@ -9,7 +9,7 @@ import { Crown, ArchiveBox, Caret, Eye, Feedback, Plus, Pr, Star, Update } from 
 import { MachineLine, reviewText } from './indicators.js';
 import { buttonTry, useRefusal } from './frozen.js';
 import { machineOf, type Via } from './placement.js';
-import { robotsOf, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, mainPr, resumeErrorOf, STARRED, statusOf, waitsOnPhone, wantsUser } from './selectors.js';
+import { robotsOf, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, mainPr, resumeErrorOf, STARRED, statusName, statusOf, waitsOnPhone, wantsUser, type DisplayStatus } from './selectors.js';
 
 // what a folded island would hide: its unread and blocked robots
 const attentionIn = (robots: Robot[], f: Pick<FleetState, 'machines'>, via?: Via): number => robots.filter((c) => waitsOnPhone(c, f, via)).length;
@@ -110,13 +110,19 @@ const IslandRow = memoByValue(function IslandRow({ i, robots, editing, setEditin
       )}
       {!open && attention > 0 && <span className="count" data-testid={`sb-island-attention-${i.id}`}>{attention}</span>}
       <span className="sb-ct tnum">{robots.length || '—'}</span>
-      <i className="sdot" data-status={status} data-empty={robots.length === 0} />
+      <Dot status={status} empty={robots.length === 0} />
       {robots.length > 0 && <button className="ib xs sb-robot-add" data-testid={`sb-island-new-${i.id}`}
         data-tip={`New robot on ${i.name}`} aria-label={`New robot on ${i.name}`}
         onClick={(e) => { stop(e); void newRobotOn(deps(), i.id); }} onDoubleClick={stop}><Plus /></button>}
     </div>
   );
 });
+
+// the dot's colour, said in words for a screen reader and under the pointer
+function Dot({ status, empty }: { status?: DisplayStatus; empty?: boolean }) {
+  const label = empty || !status ? 'no robots' : statusName(status);
+  return <i className="sdot" role="img" aria-label={label} data-tip={label} data-status={status} data-empty={empty} />;
+}
 
 function Marks({ c }: { c: Robot }) {
   const pr = inReview(c) ? mainPr(c) : undefined;
@@ -132,7 +138,8 @@ function RobotName({ c, machine, title }: { c: Robot; machine?: string; title?: 
 }
 
 const RobotRow = memo(function RobotRow({ c, machine, editing, setEditing }: { c: Robot; machine?: string; editing: boolean; setEditing(id?: string): void }) {
-  const selected = useApp((s) => s.selectedId === c.id);
+  // a robot picked under Starred lights there alone while that section stands open
+  const selected = useApp((s) => s.selectedId === c.id && !(c.star !== undefined && s.starredRow === c.id && !s.sections[STARRED]?.shut));
   const hover = useApp((s) => s.dropHover?.kind === 'robot' && s.dropHover.id === c.id);
   const reorderHover = useApp((s) => s.dropHover?.kind === 'robot' && s.dropHover.id === c.id && s.dropHover.after !== undefined);
   const hoverAfter = useApp((s) => s.dropHover?.kind === 'robot' && s.dropHover.id === c.id && s.dropHover.after);
@@ -152,7 +159,7 @@ const RobotRow = memo(function RobotRow({ c, machine, editing, setEditing }: { c
       onClick={() => pick(c.id)}
       onContextMenu={editing ? undefined : (e) => robotMenu(e, c.id, () => setEditing(c.id))}
     >
-      <i className="sdot" data-status={status} />
+      <Dot status={status} />
       {editing ? (
         <NameField name={c.name} testid="robot-name-input" onDone={(name) => {
           setEditing(undefined);
@@ -174,7 +181,7 @@ const RobotRow = memo(function RobotRow({ c, machine, editing, setEditing }: { c
 type StarHover = { id?: string; after: boolean };
 
 const StarredRow = memoByValue(function StarredRow({ c, machine, hover, zone }: { c: Robot; machine?: string; hover?: StarHover; zone: ReturnType<typeof starZone> }) {
-  const selected = useApp((s) => s.selectedId === c.id);
+  const selected = useApp((s) => s.selectedId === c.id && s.starredRow === c.id);
   const island = useApp((s) => s.fleet.islands[c.islandId]?.name);
   // a Finder file over this robot; a reorder over its tree row carries `after` and leaves this row be
   const fileHover = useApp((s) => s.dropHover?.kind === 'robot' && s.dropHover.id === c.id && s.dropHover.after === undefined);
@@ -190,7 +197,7 @@ const StarredRow = memoByValue(function StarredRow({ c, machine, hover, zone }: 
       onDragStart={(e) => { if (refuse) { e.preventDefault(); refuse(); return; } e.dataTransfer.setData(STAR_DRAG, c.id); e.dataTransfer.effectAllowed = 'move'; setDragging(true); }}
       onDragEnd={() => setDragging(false)}
       onClick={() => pick(c.id, true)} onContextMenu={(e) => robotMenu(e, c.id)}>
-      <i className="sdot" data-status={status} />
+      <Dot status={status} />
       <RobotName c={c} machine={machine} title={c.name} />
       <span className="sb-where"><span>{island}</span></span>
       <Marks c={c} />

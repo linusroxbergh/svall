@@ -166,6 +166,7 @@ button.setup-row > svg { color: var(--ink-3); }
 .btn:hover, button:hover { background: var(--fill-3); }
 .btn.pri { background: var(--sand); color: var(--ink-sand); }
 .btn.pri:hover { background: var(--sand-hi); }
+.btn.pri:disabled, .btn.pri[aria-disabled="true"] { background: var(--fill-2); color: var(--ink-3); opacity: 1; }
 .btn.dan { color: var(--danger); }
 /* a button gives under the press; only these, so the buttons on the map's cards stay put */
 .btn, .hact { transition: background var(--dur) var(--ease), scale var(--dur-fast) var(--ease-out); }
@@ -175,6 +176,8 @@ button.setup-row > svg { color: var(--ink-3); }
 .fld { box-sizing: border-box; width: 100%; padding: var(--sp-sm) var(--sp-lg); border: 1px solid var(--line); border-radius: var(--r-sm);
   background: var(--fill-1); color: var(--ink); font: inherit; font-size: var(--text-md); transition: border-color var(--dur) var(--ease); }
 textarea.fld { padding-block: var(--sp-md); }
+/* a one-line field grows to its text, so it has no grip */
+textarea[rows="1"] { resize: none; }
 .fld::placeholder { color: var(--ink-3); }
 .fld:focus { outline: none; border-color: var(--sand); }
 /* a hover tip: its first line names the control, the lines after it say what a press does */

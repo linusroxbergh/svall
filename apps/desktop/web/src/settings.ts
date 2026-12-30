@@ -62,7 +62,7 @@ export function placeTip(row: Box, tipHeight: number, panel: Box): { above: bool
 }
 
 // the ladder the whole page climbs, as a browser's zoom does
-export const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
+export const ZOOMS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 // Ghostty's default font size: the point the terminal's text scales from
 const BASE_FONT_PT = 13;
 

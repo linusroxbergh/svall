@@ -121,7 +121,7 @@ test('right-click Move to places the robot, and Let the scribe place it hands th
   await svall.open();
   await page.getByTestId(`kc-${c.id}`).click({ button: 'right' });
   await expect(page.getByTestId('context-menu').getByRole('menuitem'))
-    .toHaveText(['Open terminal', 'Rename', 'Star', 'Move to', 'Let the scribe place it', 'Delete', 'Reload']);
+    .toHaveText(['Open terminal', 'Rename', 'Star', 'Move to', 'Let the scribe place it', 'Delete']);
   await expect(page.getByTestId('menu-let the scribe place it')).toHaveAttribute('aria-disabled', 'true');
   await page.getByTestId('menu-move to').hover();
   const sub = page.getByTestId('context-submenu');
@@ -293,7 +293,7 @@ test('a column renames in place, a new one comes last with its name ready to typ
   await expect(page.getByTestId(`col-empty-${blocked}`)).toBeVisible();
 
   await page.getByTestId(`col-menu-${blocked}`).click();
-  await expect(page.getByTestId('context-menu').getByRole('menuitem')).toHaveText(['Rename', 'Collapse', 'Delete', 'Reload']);
+  await expect(page.getByTestId('context-menu').getByRole('menuitem')).toHaveText(['Rename', 'Collapse', 'Delete']);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('context-menu')).toHaveCount(0);
   // the grip drags it to the side of the column it lands on

@@ -22,8 +22,7 @@ export type ToastSaid = Pick<Toast, 'text' | 'fix' | 'run' | 'raw'>;
 export type LinkAsk = { url: string; robotId: string; x: number; y: number; surface?: string; page?: string };
 // an entry with items opens them beside it, one with neither run nor items shows greyed out, and sep rules it off from those above
 export type MenuEntry = { title: string; run?: () => void; danger?: boolean; items?: MenuEntry[]; checked?: boolean; note?: string; sep?: boolean; tip?: string };
-// a button's own menu, bare, leaves out the page's Reload
-export type PageMenu = { x: number; y: number; items: MenuEntry[]; bare?: boolean };
+export type PageMenu = { x: number; y: number; items: MenuEntry[] };
 type ArchiveRef = Params<'robot.archiveDelete'>;
 export type MoveAsk = { id: string; to?: MachineId };
 

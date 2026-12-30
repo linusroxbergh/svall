@@ -461,8 +461,8 @@ test('a robot closed from its own menu goes back once, to the page it was opened
   try {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'context' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close robot' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close c0' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete robot' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete c0' }));
     // the robot leaves the fleet before the close replies
     const f = fleet();
     delete f.robots.c0;

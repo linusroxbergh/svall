@@ -47,12 +47,18 @@ test('a star click does not select the row', () => {
   expect(store.getState().selectedId).toBeUndefined();
 });
 
-test('a starred row selects its robot, and the tree row shows it selected too', () => {
+test('the row clicked is the one selected, the Starred one or the tree one, and folding Starred lights the tree row', () => {
   star('c2', 0);
   fireEvent.click(screen.getByTestId('sb-star-c2'));
   expect(store.getState().selectedId).toBe('c2');
   expect(screen.getByTestId('sb-star-c2').getAttribute('data-selected')).toBe('true');
+  expect(screen.getByTestId('sb-robot-c2').getAttribute('data-selected')).toBe('false');
+  fireEvent.click(screen.getByTestId('sb-starred-toggle'));
   expect(screen.getByTestId('sb-robot-c2').getAttribute('data-selected')).toBe('true');
+  fireEvent.click(screen.getByTestId('sb-starred-toggle'));
+  fireEvent.click(screen.getByTestId('sb-robot-c2'));
+  expect(screen.getByTestId('sb-robot-c2').getAttribute('data-selected')).toBe('true');
+  expect(screen.getByTestId('sb-star-c2').getAttribute('data-selected')).toBe('false');
 });
 
 test('the keys walk on from the row that was clicked, the Starred one or the tree one', () => {

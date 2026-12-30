@@ -465,18 +465,18 @@ function Scribe() {
         <RobotPreferences />
         <div className="row">
           <span>work in worktrees<Info id="worktrees">Agents create a worktree for each task and leave the main checkout alone. After verifying the merge and deployment, they remove their worktree unless they have a strong reason to keep it.</Info></span>
-          <b><button className="set-switch" role="switch" aria-checked={worktrees} data-testid="set-worktrees" onClick={() => setWorktrees(deps(), !worktrees)}>{worktrees ? 'on' : 'off'}</button></b>
+          <b><button className="set-switch" role="switch" aria-checked={worktrees} aria-label="Work in worktrees" data-testid="set-worktrees" onClick={() => setWorktrees(deps(), !worktrees)}>{worktrees ? 'on' : 'off'}</button></b>
         </div>
       </Group>
       <Group name="Scribe">
         <div className="row">
           <span>names and notes<Info id="scribe">Updates names, notes and links after an agent stops. Each pass is one headless {AGENT_LABEL[scribeAgent]} call.</Info></span>
-          <b><button className="set-switch" role="switch" aria-checked={on} data-testid="set-scribe" onClick={flip}>{on ? 'on' : 'off'}</button></b>
+          <b><button className="set-switch" role="switch" aria-checked={on} aria-label="Names and notes" data-testid="set-scribe" onClick={flip}>{on ? 'on' : 'off'}</button></b>
         </div>
         <div className="row" data-testid="set-placing-row" data-dim={!on}>
           <span>board placing<Info id="placing">Each scribe pass also picks the robot&apos;s board column. A robot moved by hand is left alone.</Info></span>
           <b>{on
-            ? <button className="set-switch" role="switch" aria-checked={placing} data-testid="set-placing" onClick={() => setPlacing(deps(), !placing)}>{placing ? 'on' : 'off'}</button>
+            ? <button className="set-switch" role="switch" aria-checked={placing} aria-label="Board placing" data-testid="set-placing" onClick={() => setPlacing(deps(), !placing)}>{placing ? 'on' : 'off'}</button>
             : 'needs the scribe'}</b>
         </div>
         <ScribeAgent />
@@ -509,15 +509,15 @@ function Notifications() {
     setN({ on: true });
     if (permission !== 'granted') app.bridge.send({ type: 'notify.enable' });
   };
-  const toggle = (id: string, on: boolean, change: () => void) => (
-    <b><button className="set-switch" role="switch" aria-checked={on} data-testid={id} onClick={change}>{on ? 'on' : 'off'}</button></b>
+  const toggle = (id: string, label: string, on: boolean, change: () => void) => (
+    <b><button className="set-switch" role="switch" aria-checked={on} aria-label={label} data-testid={id} onClick={change}>{on ? 'on' : 'off'}</button></b>
   );
   const event = (status: PushStatus, label: string) => {
     const on = n.statuses.includes(status);
     return (
       <div className="row">
         <span>{label}</span>
-        {toggle(`set-notify-${status}`, on, () => setN({ statuses: on ? n.statuses.filter((x) => x !== status) : [...n.statuses, status] }))}
+        {toggle(`set-notify-${status}`, label, on, () => setN({ statuses: on ? n.statuses.filter((x) => x !== status) : [...n.statuses, status] }))}
       </div>
     );
   };
@@ -538,7 +538,7 @@ function Notifications() {
         <>
           <div className="row">
             <span>sound</span>
-            {toggle('set-notify-sound', n.sound, () => setN({ sound: !n.sound }))}
+            {toggle('set-notify-sound', 'Sound', n.sound, () => setN({ sound: !n.sound }))}
           </div>
           {event('blocked', 'needs you')}
           {event('done', 'is done')}
@@ -591,22 +591,22 @@ function Machine() {
       <Group name="Map">
         <div className="row">
           <span>arrange on its own<Info id="auto-arrange">Arranges the fleet when you come back to the map, show a hidden island or resize the window.</Info></span>
-          <b><button className="set-switch" role="switch" aria-checked={autoArrange} data-testid="set-auto-arrange"
+          <b><button className="set-switch" role="switch" aria-checked={autoArrange} aria-label="Arrange on its own" data-testid="set-auto-arrange"
             onClick={() => set({ autoArrange: !autoArrange })}>{autoArrange ? 'on' : 'off'}</button></b>
         </div>
         <div className="row">
           <span>links on cards<Info id="card-links">Link chips beside each card on the map. Hovering a card lists its links either way.</Info></span>
-          <b><button className="set-switch" role="switch" aria-checked={cardLinks} data-testid="set-card-links"
+          <b><button className="set-switch" role="switch" aria-checked={cardLinks} aria-label="Links on cards" data-testid="set-card-links"
             onClick={() => set({ cardLinks: !cardLinks })}>{cardLinks ? 'on' : 'off'}</button></b>
         </div>
         <div className="row">
           <span>robot motion<Info id="robot-motion">Robots on the map act now and then, and stand still while a terminal is open.</Info></span>
-          <b><button className="set-switch" role="switch" aria-checked={robotMotion} data-testid="set-robot-motion"
+          <b><button className="set-switch" role="switch" aria-checked={robotMotion} aria-label="Robot motion" data-testid="set-robot-motion"
             onClick={() => set({ robotMotion: !robotMotion })}>{robotMotion ? 'on' : 'off'}</button></b>
         </div>
         <div className="row">
           <span>usage meter<Info id="usage">A sidebar button showing plan limits and when they reset, and Claude Code's tokens and their cost today and over 7 days.</Info></span>
-          <b><button className="set-switch" role="switch" aria-checked={usageTab} data-testid="set-usage-tab"
+          <b><button className="set-switch" role="switch" aria-checked={usageTab} aria-label="Usage meter" data-testid="set-usage-tab"
             onClick={() => { if (usageTab) app.store.getState().toggleUsage(false); set({ usageTab: !usageTab }); }}>{usageTab ? 'on' : 'off'}</button></b>
         </div>
       </Group>
@@ -649,7 +649,7 @@ function Browser() {
     <Group name="Sign-ins">
       <div className="row">
         <span>1Password<Info id="1password">The key button by the address bar fills the saved login or one-time code.</Info></span>
-        <b><button className="set-switch" role="switch" aria-checked={fills} data-testid="set-1password" disabled={!op}
+        <b><button className="set-switch" role="switch" aria-checked={fills} aria-label="1Password" data-testid="set-1password" disabled={!op}
           onClick={() => set({ onePassword: !onePassword })}>{fills ? 'on' : 'off'}</button></b>
       </div>
       {!op && <div className="set-note" data-testid="set-1password-needs">Needs the 1Password CLI: <code>brew install 1password-cli</code>, then switch on Integrate with 1Password CLI in 1Password&apos;s Developer settings.</div>}

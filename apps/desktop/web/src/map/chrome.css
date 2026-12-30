@@ -59,7 +59,8 @@
 .toast-dismiss { font-weight: var(--w-medium); text-decoration: none; color: color-mix(in srgb, currentColor 65%, transparent); }
 /* a cleared toast sinks away through its own transition before it leaves the page */
 .toast[data-leaving] { opacity: 0; transform: translateY(4px); pointer-events: none; }
-.terminal-card { position: absolute; z-index: var(--z-card); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; opacity: .94;
+.terminal-card { position: absolute; z-index: var(--z-card); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; pointer-events: auto;
+  background: var(--surface-2); backdrop-filter: none;
   transition: left var(--dur) var(--ease), top var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease); }
 /* the link prompt sits where the pointer left it, over everything the map and the board draw */
 .linkask { position: fixed; z-index: var(--z-ask); display: flex; flex-direction: column; gap: var(--sp-sm); padding: var(--sp-lg); }
