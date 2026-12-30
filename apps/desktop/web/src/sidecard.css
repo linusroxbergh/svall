@@ -146,7 +146,7 @@
 .set-win .side:has(.host-page) { overflow: hidden; mask-image: none; -webkit-mask-image: none; }
 .set-win .side:has(.host-page) > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* its title and its buttons stay in sight while its checks scroll between them */
-.host-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-xl); }
+.host-page { --host-name: 172px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-xl); }
 .host-page > .modal-head > .ib:first-child { margin-left: calc(-1 * var(--sp-xs)); }
 .set-nav { display: flex; flex-direction: column; gap: var(--sp-2xs); padding: var(--sp-lg) var(--sp-md); overflow: hidden auto; }
 .set-nav button { color: var(--ink-2); font-weight: var(--w-medium); }
