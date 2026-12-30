@@ -19,7 +19,8 @@ textarea { overflow-x: hidden; }
 .state-says { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-lg); width: 100%; font-size: var(--text-md); line-height: var(--lh); }
 .state-says p { margin: 0; }
 .state-says code { font: var(--text-sm)/var(--lh) var(--mono); color: var(--ink); }
-.state-says .setup-code { text-align: left; }
+.state-says p code { white-space: nowrap; }
+.state-says :is(.setup-code, .said) { text-align: left; }
 .state-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-md); margin-top: var(--sp-sm); }
 /* shown after a beat, so a quick start never flashes it; with motion reduced the contours rest in rings */
 .starting { display: grid; justify-items: center; gap: var(--sp-md); animation: fade-in var(--dur-slow) var(--dur-slow) both; }
