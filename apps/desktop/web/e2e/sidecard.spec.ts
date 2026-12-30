@@ -134,11 +134,12 @@ test('edits an island from the side card on the map', async ({ page, svall }) =>
   await card.getByTestId('side-island-new').click();
   await expect(page.getByTestId('terminal-card')).toBeVisible();
   // with a crew, Delete waits in the ⋯ menu, saying what to do first
+  const created = (await page.getByTestId('terminal-card').getAttribute('data-robot'))!;
+  await page.getByTestId(`island-label-${island.id}`).click();
   await card.getByTestId('side-island-more').click();
   await expect(page.getByTestId('menu-delete')).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByTestId('menu-delete')).toHaveAttribute('data-tip', 'Move or delete its 1 robot first');
   await page.keyboard.press('Escape');
-  const created = (await page.getByTestId('terminal-card').getAttribute('data-robot'))!;
   await svall.api.call('robot.close', { id: created });
   await page.getByTestId(`island-label-${island.id}`).click();
   await card.getByTestId('side-island-more').click();
