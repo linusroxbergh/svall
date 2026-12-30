@@ -28,7 +28,7 @@ test('opened to add a machine, the panel asks its name and ssh under their label
   expect(screen.getByTestId('host-machine').textContent).toBe('Add a machine');
   expect(screen.getByTestId('host-intro').firstElementChild!.firstChild!.textContent).toBe('Installs Svall on a Linux machine over ssh and lists what is left to do.');
   expect(screen.getByRole('tooltip').textContent).toBe('Ubuntu 22.04 LTS or newer with systemd, x86-64 or arm64, and an account you reach over ssh.');
-  for (const [id, label, placeholder] of [['host-name', 'name', 'atlas'], ['host-ssh', 'ssh destination', 'you@atlas']]) {
+  for (const [id, label, placeholder] of [['host-name', 'Name', 'e.g. atlas'], ['host-ssh', 'SSH destination', 'e.g. you@atlas']]) {
     const field = screen.getByTestId(id);
     expect(['autocapitalize', 'autocorrect', 'spellcheck', 'autocomplete'].map((a) => field.getAttribute(a)), id).toEqual(['off', 'off', 'false', 'off']);
     expect([field.closest('label')?.firstElementChild?.textContent, field.getAttribute('placeholder')]).toEqual([label, placeholder]);
@@ -44,7 +44,7 @@ test('opened to add a machine, the panel asks its name and ssh under their label
   expect(screen.queryByTestId('host-intro')).toBeNull();
   expect(screen.getByTestId('host-machine').textContent).toBe('Add studio');
   expect(document.querySelector('.host-body > .modal-sub')?.textContent).toBe('ada@studio');
-  expect(screen.getByTestId('host-running').textContent).toBe('Adding studio…Stop');
+  expect(screen.getByTestId('host-running').textContent).toBe('Adding studio…');
 });
 
 test('on a far home the add says that home installs Svall, over an account it reaches', () => {
@@ -55,7 +55,7 @@ test('on a far home the add says that home installs Svall, over an account it re
   expect(screen.getByRole('tooltip').textContent).toBe('Ubuntu 22.04 LTS or newer with systemd, x86-64 or arm64, and an account studio reaches over ssh.');
   // its example is never the home
   act(() => store.getState().setVia({ machine: 'aaaaaaaa-0000-4000-8000-000000000000' as never, home: 'bbbbbbbb-0000-4000-8000-000000000000' as never, name: 'atlas', online: true }));
-  expect([screen.getByTestId('host-name').getAttribute('placeholder'), screen.getByTestId('host-ssh').getAttribute('placeholder')]).toEqual(['studio', 'you@studio']);
+  expect([screen.getByTestId('host-name').getAttribute('placeholder'), screen.getByTestId('host-ssh').getAttribute('placeholder')]).toEqual(['e.g. studio', 'e.g. you@studio']);
 });
 
 test('an add that did not go through says where it stopped and asks again with its form filled; one that did is the machine\'s sheet', () => {
@@ -78,7 +78,8 @@ test('an add that did not go through says where it stopped and asks again with i
   expect(said.textContent).toBe('Loginthis Mac cannot log in to studiorun ssh ada@studio once in a terminal and answer what it asksdetailsPermission denied (publickey).');
   expect(screen.queryByTestId('host-terminal-ssh')).toBeNull();
   expect(screen.queryByTestId('machine-more')).toBeNull();
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Add machine did not finishTry againClose');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('Add machine did not finish');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseTry again');
 
   fireEvent.click(screen.getByTestId('host-edit'));
   expect(screen.getByTestId('host-machine').textContent).toBe('Add a machine');
@@ -93,7 +94,8 @@ test('an add that did not go through says where it stopped and asks again with i
   });
   expect(screen.getByTestId('host-machine').textContent).toBe('studio');
   expect(screen.getByTestId('machine-more').getAttribute('aria-label')).toBe('More for studio');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('studio has 1 thing to fixCheck againDone');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('studio has 1 thing to fix');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('DoneCheck again');
   sent.length = 0;
   fireEvent.click(screen.getByTestId('machine-doctor'));
   expect(sent).toEqual([{ type: 'host.start', op: 'doctor', args: { name: 'studio' } }]);
@@ -103,7 +105,8 @@ test('an add that did not go through says where it stopped and asks again with i
     store.getState().hostStep('add', { step: 'registry', status: 'ok', detail: 'listed' });
     store.getState().hostDone('add', 0);
   });
-  expect(screen.getByTestId('host-outcome').textContent).toBe('studio is readyDone');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('studio is ready');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('Done');
   expect(screen.getByTestId('host-done').className).toBe('btn pri');
 });
 
@@ -116,14 +119,14 @@ test('a name the registry would refuse says what a name takes, and Add machine w
     fireEvent.change(screen.getByTestId('host-name'), { target: { value: name } });
     expect(screen.getByTestId('host-name-problem').textContent, name).toBe('Name the machine with up to 32 lowercase letters, digits and dashes, starting with a letter');
     expect((screen.getByTestId('host-add') as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId('host-add').getAttribute('data-tip')).toBe('Needs a name: lowercase letters, digits and dashes');
+    expect(screen.getByTestId('host-wants').textContent).toBe('Needs a name: lowercase letters, digits and dashes');
   }
   fireEvent.change(screen.getByTestId('host-name'), { target: { value: 'vault-local' } });
   expect(screen.queryByTestId('host-name-problem')).toBeNull();
   expect((screen.getByTestId('host-add') as HTMLButtonElement).disabled).toBe(false);
   expect(screen.getByTestId('host-add').hasAttribute('data-tip')).toBe(false);
   fireEvent.change(screen.getByTestId('host-ssh'), { target: { value: '' } });
-  expect(screen.getByTestId('host-add').getAttribute('data-tip')).toBe('Needs the ssh destination, such as you@atlas');
+  expect(screen.getByTestId('host-wants').textContent).toBe('Needs the ssh destination, such as you@atlas');
 });
 
 test('opened on a machine, the panel names it once, its ⋯ beside the ×, and offers Check at its foot', () => {
@@ -141,7 +144,7 @@ test('opened on a machine, the panel names it once, its ⋯ beside the ×, and o
   expect(screen.getByTestId('host-machine').textContent).toBe('Upgrade trift');
   // one run at a time: Stop alone
   expect(screen.queryByTestId('machine-doctor')).toBeNull();
-  expect(screen.getByTestId('host-running').textContent).toBe('Upgrading trift…Stop');
+  expect(screen.getByTestId('host-running').textContent).toBe('Upgrading trift…');
 });
 test('the panel\'s menu is the row\'s: a worker of this Mac\'s home can take the fleet, and a far home brings it back and is not removed', () => {
   const STUDIO = 'bbbbbbbb-0000-4000-8000-000000000000';
@@ -273,12 +276,14 @@ test('a remove that failed offers Try again at its foot, not on its row, and one
   });
   expect(screen.getByTestId('host-machine').textContent).toBe('Forget trift');
   expect(screen.queryByTestId('host-again-uninstall')).toBeNull();
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Remove did not finishTry againClose');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('Remove did not finish');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseTry again');
   sent.length = 0;
   fireEvent.click(screen.getByTestId('host-again'));
   expect(sent).toEqual([{ type: 'host.start', op: 'remove', args: { name: 'trift', forget: true } }]);
   act(() => store.getState().hostDone('remove', 0));
-  expect(screen.getByTestId('host-outcome').textContent).toBe('trift is forgottenDone');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('trift is forgotten');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('Done');
   expect(screen.getByTestId('host-done').className).toBe('btn pri');
   expect(screen.queryByTestId('machine-more')).toBeNull();
 });
@@ -294,7 +299,8 @@ test('a remove that took the machine off the list but left copied keys there say
     store.getState().hostStep('remove', { step: 'keys', status: 'warn', detail: '2 copied keys could not be removed', action: 'on ada@trift, remove them by hand' });
     store.getState().hostDone('remove', 1);
   });
-  expect(screen.getByTestId('host-outcome').textContent).toBe('trift has 1 thing to fixDone');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('trift has 1 thing to fix');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('Done');
   expect(screen.queryByTestId('host-again')).toBeNull();
   expect(screen.queryByTestId('machine-more')).toBeNull();
 });
@@ -369,7 +375,8 @@ test('a running check shows what needs the person as found and the step under wa
   expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · 1 not on trift yet');
   fireEvent.click(screen.getByTestId('host-setup-fold'));
   expect(rows()).toContain('host-step-mirror:var:X');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('trift has 1 thing to fixCheck againDone');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('trift has 1 thing to fix');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('DoneCheck again');
 });
 
 test('a run ends in one line and its foot, Done last in every verdict: primary once it worked, and Close once it did not finish', () => {
@@ -382,7 +389,8 @@ test('a run ends in one line and its foot, Done last in every verdict: primary o
     store.getState().hostDone('upgrade', 0);
   });
   expect(screen.getByTestId('host-machine').textContent).toBe('Upgrade trift');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('trift is readyCheck againDone');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('trift is ready');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
   expect([screen.getByTestId('machine-doctor').className, screen.getByTestId('host-done').className]).toEqual(['btn', 'btn pri']);
   fireEvent.click(screen.getByTestId('host-done'));
   expect(store.getState().hostOpen).toBe(false);
@@ -394,7 +402,8 @@ test('a run ends in one line and its foot, Done last in every verdict: primary o
     store.getState().hostStep('doctor', { step: 'systemd', status: 'fail', detail: 'inactive' });
     store.getState().hostDone('doctor', 1);
   });
-  expect(screen.getByTestId('host-outcome').textContent).toBe('trift has 2 things to fixCheck againDone');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('trift has 2 things to fix');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('DoneCheck again');
   expect(screen.getByTestId('host-done').className).toBe('btn');
   expect(screen.queryByTestId('host-again-systemd')).toBeNull();
   sent.length = 0;
@@ -403,7 +412,7 @@ test('a run ends in one line and its foot, Done last in every verdict: primary o
 
   // stopped part way, it says so, with its exit behind details
   act(() => store.getState().hostDone('doctor', 143));
-  expect(screen.getByTestId('host-outcome').querySelector('.host-verdict')!.textContent).toBe('Check ended without saying whydetailsexit 143');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('Check ended without saying whydetailsexit 143');
 
   // an upgrade that did not finish closes; one of a name the list does not hold did not finish rather than leave things to fix
   act(() => {
@@ -411,7 +420,8 @@ test('a run ends in one line and its foot, Done last in every verdict: primary o
     store.getState().hostStep('upgrade', { step: 'machine', status: 'fail', detail: 'no machine trift in the registry' });
     store.getState().hostDone('upgrade', 1);
   });
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Upgrade did not finishCheck againClose');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('Upgrade did not finish');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseCheck again');
 });
 
 test('the rows to fix list what failed first, then what warned, as found', () => {
@@ -443,7 +453,7 @@ test('the confirm stands in for the list while it asks, its buttons at the foot'
   expect(screen.getByTestId('host-machine').textContent).toBe('Remove trift');
   expect(screen.queryByTestId('host-steps')).toBeNull();
   expect(screen.queryByTestId('host-outcome')).toBeNull();
-  expect([...document.querySelectorAll('.host-foot .btn')].map((b) => [b.textContent, b.className])).toEqual([['Remove trift', 'btn dan'], ['Cancel', 'btn']]);
+  expect([...document.querySelectorAll('.host-foot .btn')].map((b) => [b.textContent, b.className])).toEqual([['Cancel', 'btn'], ['Remove trift', 'btn dan']]);
   fireEvent.click(screen.getByTestId('host-confirm-no'));
   expect(screen.getByTestId('host-steps')).toBeTruthy();
   expect(screen.getByTestId('host-machine').textContent).toBe('Check trift');
@@ -651,7 +661,7 @@ test('a key row is named by its key, says how it stands, its box labelled copy; 
   const command = screen.getByTestId('host-command-mirror:claude:mcp:linear');
   expect([command.tagName, command.className, command.textContent]).toEqual(['CODE', 'host-cmd', 'svall worker env LINEAR_API_KEY']);
   // the agent setup holds no robot back: the verdict says ready, and the fold counts what is not there yet
-  expect(screen.getByTestId('host-outcome').querySelector('.host-verdict')!.textContent).toBe('trift is ready');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('trift is ready');
   expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · 1 not on trift yet');
   expect(screen.getByRole('tooltip').textContent).toBe('None of this stops a move there. Set it up when a robot there needs it.');
   const box = screen.getByTestId('host-tick-mirror:claude:mcp:linear') as HTMLInputElement;
@@ -672,7 +682,8 @@ test('a key row is named by its key, says how it stands, its box labelled copy; 
   expect((screen.getByTestId('host-tick-mirror:claude:mcp:linear') as HTMLInputElement).checked).toBe(true);
   expect(screen.queryByTestId('host-details-mirror:claude:mcp:linear')).toBeNull();
   expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · all there');
-  expect(screen.getByTestId('host-outcome').textContent).toBe('trift is readyCheck againDone');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('trift is ready');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
 });
 
 test('a file that travels whole says so in its name, and its box what the action would say, so it has no details to open', () => {
@@ -944,14 +955,14 @@ test('Stop reads Stopping… until the run ends, whose verdict says it was stopp
   const stop = screen.getByTestId('host-cancel') as HTMLButtonElement;
   expect([stop.textContent, stop.disabled]).toEqual(['Stopping…', true]);
   act(() => store.getState().hostDone('doctor', 143));
-  expect(screen.getByTestId('host-outcome').querySelector('.host-verdict')!.textContent).toBe('Check stopped');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('Check stopped');
 
   act(() => {
     store.getState().hostStarted('doctor', { name: 'trift' });
     store.getState().hostStopping();
     store.getState().hostDone('doctor', 0);
   });
-  expect(screen.getByTestId('host-outcome').querySelector('.host-verdict')!.textContent).toBe('trift is ready');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('trift is ready');
 });
 
 describe('a run that ends', () => {
@@ -968,7 +979,7 @@ describe('a run that ends', () => {
     run('upgrade', 1, shut);
     expect(store.getState().toast).toMatchObject({ text: 'Upgrade ended without saying why', raw: 'exit 1', tone: 'error', action: { label: 'Show' } });
     act(() => store.getState().runToastAction());
-    expect(screen.getByTestId('host-outcome').textContent).toContain('Upgrade ended without saying why');
+    expect(screen.getByTestId('host-verdict').textContent).toContain('Upgrade ended without saying why');
     run('doctor', 0, shut);
     expect(store.getState().toast).toMatchObject({ text: 'trift is ready', tone: 'ok' });
   });
@@ -986,7 +997,7 @@ describe('a run that ends', () => {
     expect(screen.getByTestId('host-machine').textContent).toBe('Upgrade trift');
     expect(screen.getByTestId('host-running').textContent).toContain('Upgrading trift…');
     act(() => store.getState().hostDone('upgrade', 0));
-    expect(screen.getByTestId('host-outcome').textContent).toContain('trift is ready');
+    expect(screen.getByTestId('host-verdict').textContent).toContain('trift is ready');
   });
 
   test('with the panel on it, or started by a sheet or banner, says nothing more', () => {
@@ -1029,7 +1040,8 @@ test('a remove that did not finish offers no button on its row; Forget waits in 
   });
   const row = screen.getByTestId('host-step-uninstall');
   expect(row.querySelector('.btn')).toBeNull();
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Remove did not finishTry againClose');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('Remove did not finish');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseTry again');
   fireEvent.click(screen.getByTestId('machine-more'));
   // half removed, it is only reached or forgotten: no upgrade, no home there, and Remove is the foot's Try again
   expect([...document.querySelectorAll('.machine-menu .menu-item')].map((b) => b.getAttribute('data-testid'))).toEqual(['machine-terminal', 'machine-forget']);
@@ -1078,7 +1090,8 @@ test("an upgrade that put the release before back did not finish; its rows keep 
     store.getState().hostDone('upgrade', 1);
   });
   // finding out why is the way on
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Upgrade did not finishCheck againClose');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('Upgrade did not finish');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseCheck again');
   expect(screen.getByTestId('machine-doctor').className).toBe('btn pri');
   // the rollback that worked stays in sight, as done, after the check it followed
   expect(screen.queryAllByTestId(/^host-step-/).map((e) => [e.getAttribute('data-testid'), e.getAttribute('data-status')]))
@@ -1098,7 +1111,8 @@ test('an upgrade whose rollback failed did not finish, and offers the rollback t
     store.getState().hostStep('upgrade', { step: 'rollback', status: 'fail', detail: 'on 0.9.4; 0.9.3 could not be put back', action: 'see why: svall host doctor trift' });
     store.getState().hostDone('upgrade', 1);
   });
-  expect(screen.getByTestId('host-outcome').textContent).toBe('Upgrade did not finishRoll back triftClose');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('Upgrade did not finish');
+  expect(screen.getByTestId('host-outcome').textContent).toBe('CloseRoll back trift');
   // in the order they ran, as every run's steps
   expect(screen.queryAllByTestId(/^host-step-/).map((e) => e.getAttribute('data-testid'))).toEqual(['host-step-probe', 'host-step-rollback']);
 });
@@ -1131,7 +1145,7 @@ test("while the background service has failed, its port's own check says nothing
     store.getState().hostDone('doctor', 1);
   });
   expect(screen.queryAllByTestId(/^host-step-/).map((e) => e.getAttribute('data-testid'))).toEqual(['host-step-svalld', 'host-step-systemd']);
-  expect(screen.getByTestId('host-outcome').querySelector('.host-verdict')!.textContent).toBe('trift has 2 things to fix');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('trift has 2 things to fix');
   // a unit that could not be read says nothing of the service, so the port's check stands
   act(() => {
     store.getState().hostStarted('doctor', { name: 'trift' });

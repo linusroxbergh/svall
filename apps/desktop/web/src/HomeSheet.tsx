@@ -4,7 +4,7 @@ import { loadMobileStatus } from './actions.js';
 import { blockersOf, INTERRUPT_AFTER_MS, interruptOf, KEPT, type Interrupt } from './blockers.js';
 import { app, deps } from './boot.js';
 import { openFolder, type HostStep } from './bridge.js';
-import { CloseX } from './CloseX.js';
+import { Dialog } from './Dialog.js';
 import { dialogKeys, useApp } from './hooks.js';
 import { busyLine, onThisMac, OP_TITLE, plural, splitRaw, stepLabel, withoutTokens } from './host.js';
 import { startHost } from './hostRun.js';
@@ -172,7 +172,7 @@ export function HomeSheet() {
         const tail = [raw, ...(i === 0 ? refused.details : [])].filter(Boolean).join('\n');
         return (
           <div key={b.reason} className="move-blocker" data-testid="home-refusal">
-            <Said line={line} fix={onThisMac(b.action)} raw={tail || undefined} run={b.run} on={name} mark="warn" />
+            <Said line={line} fix={onThisMac(b.action)} raw={tail || undefined} run={b.run} on={name} />
             {!back && fleetHome && TOO_BIG.test(b.reason) && (
               <button className="btn sm" data-testid="home-show-files" onClick={() => openFolder(app.bridge, fleetHome, undefined)}>Show in Finder</button>
             )}
@@ -185,7 +185,7 @@ export function HomeSheet() {
         return (
           <div key={b.reason} className="move-blocker" data-testid="home-crew-refusal">
             {/* a robot at work is answered by its button, whose words say what to do */}
-            <Said line={line} fix={answerable ? undefined : b.action} raw={raw} run={b.run} on={back ? undefined : name} mark="warn" />
+            <Said line={line} fix={answerable ? undefined : b.action} raw={raw} run={b.run} on={back ? undefined : name} />
             {answerable && <button className="btn sm" data-testid="home-crew-action" onClick={() => setInterrupt(answerable)}>{b.action}</button>}
           </div>
         );
@@ -196,90 +196,89 @@ export function HomeSheet() {
   // a folder the new home makes when it takes the fleet is no gap; the path waits in its tip
   const made = (key: string) => key === 'home.cwd';
   return (
-    <div className="modal-back" data-testid="home-sheet" onPointerDown={shutUnlessRunning}>
-      <div className={`modal sheet dialog${run ? '' : ' holds'}`} ref={panel} tabIndex={-1} role="dialog" aria-label={back ? 'Bring the fleet back' : `Make ${name} the home`} onPointerDown={(e) => e.stopPropagation()} onKeyDown={dialogKeys(shutUnlessRunning)}>
-        <div className="kicker"><span data-testid="home-title">{back ? 'Bring the fleet back to this Mac' : `Make ${name} this fleet's home`}</span>{!run?.running && <CloseX ref={shut} onClose={close} testid="home-close" />}</div>
-        {!run && checking && <span className="move-state" data-testid="home-checking"><span className="move-mark"><span className="move-spin" /></span>Checking that the fleet can move…</span>}
-        {!run && ready && <span className="move-state" data-state="ready" data-testid="home-ready"><span className="move-mark"><Mark status="ok" /></span>Ready to move</span>}
-        {blocked && <span className="move-state" data-state="blocked" data-testid="home-blocked"><span className="move-mark"><Mark status="blocked" /></span>Not ready to move yet</span>}
-        {!run && check && 'error' in check && <div data-testid="home-error"><Said {...splitRaw(check.error)} /></div>}
-        {blocked && blockers}
-        {!run && (sheet || checking) && (
-          <div className="rows" data-testid={sheet ? 'home-summary' : undefined}>
-            <div className="row"><span>moves<Info id="home-moves">Push keys and phone pairing move too, so paired phones stay paired. Open the phone once from the new QR code.</Info></span><b>islands, notes, settings, phone link</b></div>
-            {/* while the check runs, the row it counts holds its place */}
-            <div className="row"><span>robots</span><b>{!sheet ? '…' : `stay where they run · ${back ? `${sheet.there} here, ${sheet.here}` : `${sheet.here} here, ${sheet.there}`} on ${name}`}</b></div>
-            {sheet && sheet.mission.length > 0 && <div className="row"><span>mission control</span><b data-testid="home-mission">{sheet.mission.length === 1 ? '1 robot moves' : `${sheet.mission.length} robots move`} to {dest} first</b></div>}
-            {sheet?.rewrites.map((r) => (
-              <div key={r.key} className="row" data-testid="home-rewrite">
-                <span>{CONFIG_WORD[r.key] ?? r.key}</span>
-                {r.lacks && made(r.key) ? <b data-tip={r.to}>made on {dest} during the move</b> : <b>{r.to}{r.lacks && ` · not on ${dest} yet`}</b>}
-              </div>
-            ))}
-          </div>
-        )}
-        {!run && sheet?.waits?.map((w) => <div key={w.id} data-testid="home-waits"><Said line={`${w.name} is not answering`} fix={`It joins ${dest} when it does`} mark="warn" /></div>)}
-        {!run && interrupt && (
-          <label className="move-pick" data-testid="home-interrupt"><input type="checkbox" checked onChange={() => setInterrupt(false)} /><span>{KEPT[interrupt]}{working && <span className="modal-sub">{working}</span>}</span></label>
-        )}
-        {!run && (
-          <div className="acts">
-            {ready || checking ? (
-              <button className="btn pri" data-testid={checking ? 'home-go-checking' : 'home-go'} disabled={checking || !!busy} data-tip={checking ? 'Waits for the check' : busy} onClick={go}>
-                {back ? 'Bring it back' : 'Make it the home'}
-              </button>
-            ) : <button className="btn pri" data-testid="home-again" onClick={look}>Check again</button>}
-          </div>
-        )}
-        {run && !done && (
-          <>
-            <div className="move-bar" role="progressbar" aria-valuemin={0} aria-valuemax={bar.length} aria-valuenow={bar.filter((r) => r.now === 'done' || r.now === 'warned').length} data-testid="home-bar">
-              {bar.map((r) => <i key={r.step} data-state={r.now} />)}
+    <Dialog testid="home-sheet" className="sheet" title={back ? 'Bring the fleet back to this Mac' : `Make ${name} this fleet's home`} titleTestid="home-title" closeTestid="home-close"
+      closeX={!run?.running} closeRef={shut} panelRef={panel} onClose={close} onBack={shutUnlessRunning} onKeyDown={dialogKeys(shutUnlessRunning)}>
+      {!run && checking && <span className="move-state" data-testid="home-checking"><span className="move-mark"><span className="move-spin" /></span>Checking that the fleet can move…</span>}
+      {!run && ready && <span className="move-state" data-state="ready" data-testid="home-ready"><span className="move-mark"><Mark status="ok" /></span>Ready to move</span>}
+      {blocked && <span className="move-state" data-state="blocked" data-testid="home-blocked"><span className="move-mark"><Mark status="blocked" /></span>Not ready to move yet</span>}
+      {!run && check && 'error' in check && <div data-testid="home-error"><Said {...splitRaw(check.error)} /></div>}
+      {!run && (sheet || checking) && (
+        <div className="rows" data-testid={sheet ? 'home-summary' : undefined}>
+          <div className="row"><span>moves<Info id="home-moves">Push keys and phone pairing move too, so paired phones stay paired. Open the phone once from the new QR code.</Info></span><b>islands, notes, settings, phone link</b></div>
+          {/* while the check runs, the row it counts holds its place */}
+          <div className="row"><span>robots</span><b>{!sheet ? '…' : `stay where they run · ${back ? `${sheet.there} here, ${sheet.here}` : `${sheet.here} here, ${sheet.there}`} on ${name}`}</b></div>
+          {sheet && sheet.mission.length > 0 && <div className="row"><span>mission control</span><b data-testid="home-mission">{sheet.mission.length === 1 ? '1 robot moves' : `${sheet.mission.length} robots move`} to {dest} first</b></div>}
+          {sheet?.rewrites.map((r) => (
+            <div key={r.key} className="row" data-testid="home-rewrite">
+              <span>{CONFIG_WORD[r.key] ?? r.key}</span>
+              {r.lacks && made(r.key) ? <b data-tip={r.to}>made on {dest} during the move</b> : <b>{r.to}{r.lacks && ` · not on ${dest} yet`}</b>}
             </div>
-            <ol className="move-steps" data-testid="home-steps" aria-live="polite">{shown.map(item)}</ol>
-          </>
-        )}
-        {done && (
-          <div className="move-end" data-testid="home-done">
-            <span className="move-state" data-state="ready"><span className="move-mark"><Mark status="ok" /></span>The fleet runs on {dest}</span>
-            {rows.some((r) => r.now === 'warned') && <ol className="move-steps" data-testid="home-steps">{rows.filter((r) => r.now === 'warned').map(item)}</ol>}
-            {/* a link the move turns on holds its code's place while the window reaches the new home and the link starts */}
-            <div className="home-phone" data-wait={phone || undefined}>
-              {reached ? <PhoneDone name={dest} waits={phone} />
-                : <span className="modal-sub home-wait" data-testid="home-reaching"><span className="move-spin" aria-hidden />Reaching the fleet on {dest}…</span>}
-            </div>
-            <button type="button" className="sec-fold host-fine" data-testid="home-steps-fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
-              <Caret dir={unfolded ? 'down' : 'right'} />{plural(rows.filter((r) => r.now === 'done').length, 'step')} done
+          ))}
+        </div>
+      )}
+      {blocked && blockers}
+      {!run && sheet?.waits?.map((w) => <div key={w.id} data-testid="home-waits"><Said line={`${w.name} is not answering`} fix={`It joins ${dest} when it does`} mark="warn" /></div>)}
+      {!run && interrupt && (
+        <label className="move-pick" data-testid="home-interrupt"><input type="checkbox" checked onChange={() => setInterrupt(false)} /><span>{KEPT[interrupt]}{working && <span className="modal-sub">{working}</span>}</span></label>
+      )}
+      {!run && (
+        <div className="acts">
+          <button className="btn" data-testid="home-cancel" onClick={close}>Cancel</button>
+          {ready || checking ? (
+            <button className="btn pri" data-testid={checking ? 'home-go-checking' : 'home-go'} disabled={checking || !!busy} data-tip={checking ? 'Waits for the check' : busy} onClick={go}>
+              {back ? 'Bring it back' : 'Make it the home'}
             </button>
-            {unfolded && <ol className="move-steps" data-testid="home-steps-done">{rows.filter((r) => r.now === 'done').map(item)}</ol>}
-            <div className="acts"><button className="btn pri" data-testid="home-finish" autoFocus onClick={close}>Done</button></div>
+          ) : <button className="btn pri" data-testid="home-again" onClick={look}>Check again</button>}
+        </div>
+      )}
+      {run && !done && (
+        <>
+          <div className="move-bar" role="progressbar" aria-valuemin={0} aria-valuemax={bar.length} aria-valuenow={bar.filter((r) => r.now === 'done' || r.now === 'warned').length} data-testid="home-bar">
+            {bar.map((r) => <i key={r.step} data-state={r.now} />)}
           </div>
-        )}
-        {ended && !done && !failed && <div data-testid="home-ended"><Said line="The move stopped without saying why" raw={`exit ${run.code}`} /></div>}
-        {ended && !done && typeof told === 'string' && <div data-testid="home-move-unread"><Said line="This Mac could not tell whether the move still stands" raw={told} /></div>}
-        {ended && !done && told !== false && (
-          <div className="acts">
-            {told !== true ? (
-              <>
-                <button className="btn pri" data-testid="home-move-read" onClick={() => setAsked((n) => n + 1)}>Check again</button>
-                <button className="btn" data-testid="home-close-failed" onClick={close}>Close</button>
-              </>
-            ) : stands ? (
-              <>
-                <button className="btn pri" data-testid="home-retry" onClick={then('home-retry')}>Finish the move</button>
-                <button className="btn" data-testid="home-abort" onClick={then('home-abort')}>Call it off</button>
-              </>
-            ) : (
-              <>
-                {crewLeft ? <button className="btn pri" data-testid="home-crew-back" onClick={then('home-crew')}>{OP_TITLE['home-crew']}</button>
-                  : <button className="btn pri" data-testid="home-try-again" disabled={!!busy} data-tip={busy} onClick={go}>Try again</button>}
-                <button className="btn" data-testid="home-close-failed" onClick={close}>Close</button>
-              </>
-            )}
+          <ol className="move-steps" data-testid="home-steps" aria-live="polite">{shown.map(item)}</ol>
+        </>
+      )}
+      {done && (
+        <div className="move-end" data-testid="home-done">
+          <span className="move-state" data-state="ready"><span className="move-mark"><Mark status="ok" /></span>The fleet runs on {dest}</span>
+          {rows.some((r) => r.now === 'warned') && <ol className="move-steps" data-testid="home-steps">{rows.filter((r) => r.now === 'warned').map(item)}</ol>}
+          {/* a link the move turns on holds its code's place while the window reaches the new home and the link starts */}
+          <div className="home-phone" data-wait={phone || undefined}>
+            {reached ? <PhoneDone name={dest} waits={phone} />
+              : <span className="modal-sub home-wait" data-testid="home-reaching"><span className="move-spin" aria-hidden />Reaching the fleet on {dest}…</span>}
           </div>
-        )}
-      </div>
-    </div>
+          <button type="button" className="sec-fold host-fine" data-testid="home-steps-fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
+            <Caret dir={unfolded ? 'down' : 'right'} />{plural(rows.filter((r) => r.now === 'done').length, 'step')} done
+          </button>
+          {unfolded && <ol className="move-steps" data-testid="home-steps-done">{rows.filter((r) => r.now === 'done').map(item)}</ol>}
+          <div className="acts"><button className="btn pri" data-testid="home-finish" autoFocus onClick={close}>Done</button></div>
+        </div>
+      )}
+      {ended && !done && !failed && <div data-testid="home-ended"><Said line="The move stopped without saying why" raw={`exit ${run.code}`} /></div>}
+      {ended && !done && typeof told === 'string' && <div data-testid="home-move-unread"><Said line="This Mac could not tell whether the move still stands" raw={told} /></div>}
+      {ended && !done && told !== false && (
+        <div className="acts">
+          {told !== true ? (
+            <>
+              <button className="btn" data-testid="home-close-failed" onClick={close}>Close</button>
+              <button className="btn pri" data-testid="home-move-read" onClick={() => setAsked((n) => n + 1)}>Check again</button>
+            </>
+          ) : stands ? (
+            <>
+              <button className="btn" data-testid="home-abort" onClick={then('home-abort')}>Call it off</button>
+              <button className="btn pri" data-testid="home-retry" onClick={then('home-retry')}>Finish the move</button>
+            </>
+          ) : (
+            <>
+              <button className="btn" data-testid="home-close-failed" onClick={close}>Close</button>
+              {crewLeft ? <button className="btn pri" data-testid="home-crew-back" onClick={then('home-crew')}>{OP_TITLE['home-crew']}</button>
+                : <button className="btn pri" data-testid="home-try-again" disabled={!!busy} data-tip={busy} onClick={go}>Try again</button>}
+            </>
+          )}
+        </div>
+      )}
+    </Dialog>
   );
 }
 
