@@ -3,9 +3,9 @@ import { AGENT_LABEL, fleetNameProblem, type AgentKind } from '@svall/protocol';
 import { renameFleet, setMainAgent, setPlacing, setScribe } from './actions.js';
 import { deps } from './boot.js';
 import { shim } from './bridge.js';
-import { CloseX } from './CloseX.js';
+import { Dialog } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
-import { dialogKeys, useApp } from './hooks.js';
+import { useApp } from './hooks.js';
 import { directoryName, NO_AGENTS, placingAsking, scribeAsking } from './selectors.js';
 
 // the private fleet lives in ~/.svall
@@ -21,21 +21,17 @@ function NameAsk({ skip }: { skip(): void }) {
     renameFleet(deps(), name).catch((e: Error) => setError(e.message));
   };
   return (
-    <div className="modal-back" data-testid="fleet-name-ask">
-      <div className="modal dialog" onKeyDown={dialogKeys(skip)}>
-        <div className="kicker">Your fleet<CloseX onClose={skip} testid="fleet-name-close" /></div>
-        <div className="modal-name">Name this fleet</div>
-        <input className="fld" autoFocus placeholder="private" aria-label="Fleet name" value={name} data-testid="fleet-name-input" {...AS_TYPED}
-          onChange={(e) => { setName(e.target.value.trim()); setError(undefined); }} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
-        {problem || error
-          ? <div className="fleet-error">{problem ?? error}</div>
-          : <div className="modal-note">Open it from a terminal with <code>{shim()} {name || '<name>'}</code></div>}
-        <div className="acts">
-          <button className="btn pri" data-testid="fleet-name-save" disabled={!name || !!problem} onClick={save}>Name it</button>
-          <button className="btn" data-testid="fleet-name-skip" onClick={skip}>Skip</button>
-        </div>
+    <Dialog testid="fleet-name-ask" title="Name this fleet" closeTestid="fleet-name-close" onClose={skip}>
+      <input className="fld" autoFocus placeholder="private" aria-label="Fleet name" value={name} data-testid="fleet-name-input" {...AS_TYPED}
+        onChange={(e) => { setName(e.target.value.trim()); setError(undefined); }} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
+      {problem || error
+        ? <div className="fleet-error">{problem ?? error}</div>
+        : <div className="modal-note">Open it from a terminal with <code>{shim()} {name || '<name>'}</code></div>}
+      <div className="acts">
+        <button className="btn pri" data-testid="fleet-name-save" disabled={!name || !!problem} onClick={save}>Name it</button>
+        <button className="btn" data-testid="fleet-name-skip" onClick={skip}>Skip</button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -44,17 +40,13 @@ function Ask({ id, title, answer, children }: { id: string; title: string; answe
   const off = useRef<HTMLButtonElement>(null);
   useEffect(() => { off.current?.focus(); }, []);
   return (
-    <div className="modal-back" data-testid={id}>
-      <div className="modal dialog" onKeyDown={dialogKeys(() => answer(false))}>
-        <div className="kicker">Scribe<CloseX onClose={() => answer(false)} testid={`${id}-close`} /></div>
-        <div className="modal-name">{title}</div>
-        {children}
-        <div className="acts">
-          <button className="btn pri" data-testid={`${id}-on`} onClick={() => answer(true)}>Turn on</button>
-          <button ref={off} className="btn" data-testid={`${id}-off`} onClick={() => answer(false)}>Keep off</button>
-        </div>
+    <Dialog testid={id} title={title} onClose={() => answer(false)}>
+      {children}
+      <div className="acts">
+        <button className="btn pri" data-testid={`${id}-on`} onClick={() => answer(true)}>Turn on</button>
+        <button ref={off} className="btn" data-testid={`${id}-off`} onClick={() => answer(false)}>Keep off</button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

@@ -6,7 +6,7 @@ import { keyLabel, keyMask, withoutTokens } from './host.js';
 import { Info } from './Info.js';
 import { homeName } from './placement.js';
 import { reloadResources } from './resources/load.js';
-import { CloseX } from './CloseX.js';
+import { Dialog } from './Dialog.js';
 import { Said } from './Said.js';
 import { seedAnswered } from './store/host.js';
 
@@ -76,33 +76,31 @@ export function SeedSheet() {
     return !t.ticked || t.fields.length < 2 ? box(r, r.key, t.fields, t.on) : t.fields.map((f) => box(r, `${r.key}#${f}`, [f], t.ticked!.includes(f), f));
   };
   return (
-    <div className="modal-back" data-testid="seed-sheet">
-      <div className="modal sheet dialog" ref={panel} tabIndex={-1} role="dialog" aria-label={`Copy your agent setup to ${home}`} onPointerDown={(e) => e.stopPropagation()} onKeyDown={dialogKeys(shutUnlessCopying)}>
-        <div className="kicker"><span data-testid="seed-title">Copy your agent setup to {home}?</span>{!busy && <CloseX onClose={close} testid="seed-close" />}</div>
-        <div className="host-note" data-testid="seed-says">{home} has no agent setup yet. Agents there start from this Mac's, or from nothing.</div>
-        <div className="rows">
-          <div className="row">
-            <span>copies<Info id="seed-copies">The fleet's home holds the agent setup, and every worker takes it from there, this Mac included. Files go as they are, anything written in them included.</Info></span>
-            <b>CLAUDE.md, settings, skills, rules, plugins</b>
-          </div>
+    <Dialog testid="seed-sheet" className="sheet" title={`Copy your agent setup to ${home}?`} titleTestid="seed-title" closeTestid="seed-close" closeX={!busy}
+      panelRef={panel} focusable onClose={close} onKeyDown={dialogKeys(shutUnlessCopying)}>
+      <div className="host-note" data-testid="seed-says">{home} has no agent setup yet. Agents there start from this Mac's, or from nothing.</div>
+      <div className="rows">
+        <div className="row">
+          <span>copies<Info id="seed-copies">The fleet's home holds the agent setup, and every worker takes it from there, this Mac included. Files go as they are, anything written in them included.</Info></span>
+          <b>CLAUDE.md, settings, skills, rules, plugins</b>
         </div>
-        {rows === undefined && !failed && <span className="move-state"><span className="move-mark"><span className="move-spin" /></span>Reading this Mac's keys…</span>}
-        {!!rows?.length && (
-          <>
-            <div className="kicker"><span>Keys<Info id="seed-keys">A key stays on this Mac unless you tick it.</Info></span></div>
-            {rows.flatMap(keys)}
-          </>
-        )}
-        {failed && <div role="alert" data-testid="seed-failed"><Said line={failed.line} raw={failed.raw} /></div>}
-        <div className="acts">
-          <button ref={copyRef} className="btn pri" data-testid="seed-copy" disabled={busy || rows === undefined || pending > 0}
-            data-tip={busy ? undefined : rows === undefined ? (failed ? "This Mac's keys could not be read" : "Waits for this Mac's keys") : pending > 0 ? 'Waits for your ticks to save' : undefined} onClick={copy}>
-            {busy ? 'Copying…' : failed?.copy ? 'Try again' : `Copy to ${home}`}
-          </button>
-          <button className="btn" data-testid="seed-no" disabled={busy} onClick={close}>{failed ? 'Close' : 'Cancel'}</button>
-        </div>
-        <span className="modal-sub">Later, in Settings → Agent setup.</span>
       </div>
-    </div>
+      {rows === undefined && !failed && <span className="move-state"><span className="move-mark"><span className="move-spin" /></span>Reading this Mac's keys…</span>}
+      {!!rows?.length && (
+        <>
+          <div className="kicker"><span>Keys<Info id="seed-keys">A key stays on this Mac unless you tick it.</Info></span></div>
+          {rows.flatMap(keys)}
+        </>
+      )}
+      {failed && <div role="alert" data-testid="seed-failed"><Said line={failed.line} raw={failed.raw} /></div>}
+      <span className="modal-sub">Later, in Settings → Agent setup.</span>
+      <div className="acts">
+        <button ref={copyRef} className="btn pri" data-testid="seed-copy" disabled={busy || rows === undefined || pending > 0}
+          data-tip={busy ? undefined : rows === undefined ? (failed ? "This Mac's keys could not be read" : "Waits for this Mac's keys") : pending > 0 ? 'Waits for your ticks to save' : undefined} onClick={copy}>
+          {busy ? 'Copying…' : failed?.copy ? 'Try again' : `Copy to ${home}`}
+        </button>
+        <button className="btn" data-testid="seed-no" disabled={busy} onClick={close}>{failed ? 'Close' : 'Cancel'}</button>
+      </div>
+    </Dialog>
   );
 }

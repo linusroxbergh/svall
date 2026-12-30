@@ -2,13 +2,13 @@ import { AGENT_LABEL, AGENT_UPDATE, notNeeded, updatesHere, updatesIn, type Agen
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { app, deps } from './boot.js';
 import type { HostArgs, HostOp, HostStep } from './bridge.js';
-import { CloseX } from './CloseX.js';
+import { Dialog } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
 import {
   addedBy, asideStep, busyLine, cdDir, copiesKey, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, PHONE, plainStep, plural, rowControl, rowToStep,
-  removedBy, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, stepTier, type HostRun, type RowControl,
+  removedBy, runningLine, splitRaw, type RunOutcome, sshDestination, stepLabel, stepSaid, stepTier, type HostRun, type RowControl,
 } from './host.js';
-import { useApp, useMeasure } from './hooks.js';
+import { dialogKeys, useApp, useMeasure } from './hooks.js';
 import { startHost, stopHost } from './hostRun.js';
 import { Info } from './Info.js';
 import { LimitsAskRow, limitsValue } from './Limits.js';
@@ -136,13 +136,40 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
   );
 }
 
-/** The foot of a run: Stop while it runs; then its verdict, the way on first and the way out after it; an agent setup read with no check has no verdict. `edit`: an add not made, asked again. */
-function Outcome({ run, edit, asking }: { run: HostRun; edit(): void; asking?: boolean }) {
+/** How a run stands, told once at the top of the dialog in the colour of its state: under way, done, with things to fix, or stopped short. */
+function Verdict({ run, asking }: { run: HostRun; asking?: boolean }) {
   const fleet = useApp((s) => s.fleet);
   if (run.running) {
+    return <div className="host-verdict" data-testid="host-running"><span className="host-verdict-mark"><span className="move-spin" /></span><span>{runningLine(run)}</span></div>;
+  }
+  // an agent setup read with no check has no verdict
+  if (run.setup) return null;
+  const o = told(run, fleet, asking);
+  const tone = o.done ? 'ok' : o.failed ? 'fail' : o.waiting ? undefined : 'warn';
+  return (
+    <div className="host-verdict" data-testid="host-verdict" data-tone={tone}>
+      {tone && <span className="host-verdict-mark"><Mark status={tone} /></span>}
+      <div>
+        {o.text}
+        {o.raw && <details className="modal-more"><summary><Caret dir="right" />details</summary><div className="modal-more-body mono">{o.raw}</div></details>}
+      </div>
+    </div>
+  );
+}
+
+// an add that went through while its limits are asked above is added, not yet done
+const told = (run: HostRun, fleet: App['fleet'], asking?: boolean): RunOutcome & { waiting?: true } => {
+  const o = outcomeOf(run, fleet);
+  return asking && o.done ? { text: `${run.args.name} is added`, waiting: true } : o;
+};
+const useFleet = () => useApp((s) => s.fleet);
+
+/** The foot of a run: Stop while it runs; then the way on as its primary, the way out beside it. `edit`: an add not made, asked again. */
+function Outcome({ run, edit, asking }: { run: HostRun; edit(): void; asking?: boolean }) {
+  const fleet = useFleet();
+  if (run.running) {
     return (
-      <div className="host-foot" data-testid="host-running">
-        <span className="host-verdict">{runningLine(run)}</span>
+      <div className="host-foot" data-testid="host-outcome">
         <div className="acts">
           <button className="btn" data-testid="host-cancel" disabled={run.stopped} onClick={stopHost}>{run.stopped ? 'Stopping…' : 'Stop'}</button>
         </div>
@@ -154,22 +181,20 @@ function Outcome({ run, edit, asking }: { run: HostRun; edit(): void; asking?: b
     return (
       <div className="host-foot" data-testid="host-outcome">
         <div className="acts">
-          <button className="btn" data-testid="machine-doctor" onClick={() => startHost('doctor', { name, ...farId(run.args) })}>Check again</button>
           <button className="btn pri" data-testid="host-done" onClick={() => app.store.getState().toggleHost(false)}>Done</button>
+          <button className="btn" data-testid="machine-doctor" onClick={() => startHost('doctor', { name, ...farId(run.args) })}>Check again</button>
         </div>
       </div>
     );
   }
-  const told = outcomeOf(run, fleet);
-  // an add that went through while its limits are asked above is added, not yet done
-  const waiting = asking && told.done;
-  const o = waiting ? { text: `${name} is added` } : told;
+  const o = told(run, fleet, asking);
+  const waiting = !!o.waiting;
   const close = (pri: boolean, label = 'Done') => (
     <button className={pri ? 'btn pri' : 'btn'} data-testid="host-done" onClick={() => app.store.getState().toggleHost(false)}>{label}</button>
   );
-  // after a run that did not finish, finding out why is the way on
-  const again = <button className={o.failed ? 'btn pri' : 'btn'} data-testid="machine-doctor" onClick={() => startHost('doctor', { name, ...farId(run.args) })}>Check again</button>;
-  // Done after a run that went through, Close after one that did not, always last
+  // until a run has gone through, finding out where it stands is the way on
+  const again = <button className={o.done ? 'btn' : 'btn pri'} data-testid="machine-doctor" onClick={() => startHost('doctor', { name, ...farId(run.args) })}>Check again</button>;
+  // Done after a run that went through, Close after one that did not
   const end = close(!!o.done, o.failed ? 'Close' : 'Done');
   const acts = run.op === 'add' && !addedBy(run) ? <><button className="btn pri" data-testid="host-edit" data-tip="Shows the form again, filled in" onClick={edit}>Try again</button>{close(false, 'Close')}</>
     : run.op === 'remove' ? (removedBy(run) ? close(true) : <><button className="btn pri" data-testid="host-again" onClick={() => startHost('remove', run.args)}>Try again</button>{close(false, 'Close')}</>)
@@ -182,14 +207,10 @@ function Outcome({ run, edit, asking }: { run: HostRun; edit(): void; asking?: b
     )
     : run.op === 'add' && o.done ? close(true)
     : waiting ? close(false)
-    : run.op === 'add' || TITLED.has(run.op) ? <>{again}{end}</>
+    : run.op === 'add' || TITLED.has(run.op) ? (o.done ? <>{end}{again}</> : <>{again}{end}</>)
     : end;
   return (
     <div className="host-foot" data-testid="host-outcome">
-      <div className="host-verdict">
-        {o.text}
-        {o.raw && <details className="modal-more"><summary><Caret dir="right" />details</summary><div className="modal-more-body mono">{o.raw}</div></details>}
-      </div>
       <div className="acts">{acts}</div>
     </div>
   );
@@ -550,6 +571,8 @@ function AddForm({ from }: { from?: HostArgs }) {
   const [ssh, setSsh] = useState(from?.ssh ?? '');
   // an example that is never the home
   const example = home === 'atlas' ? 'studio' : 'atlas';
+  const bad = !!name && !machineName(name);
+  const problem = useId();
   const wanting = !machineName(name) ? 'Needs a name: lowercase letters, digits and dashes' : !sshDestination(ssh) ? `Needs the ssh destination, such as you@${example}` : undefined;
   return (
     <>
@@ -561,20 +584,22 @@ function AddForm({ from }: { from?: HostArgs }) {
           </span>
         </div>
         <div className="host-form">
-          <label>
-            <span className="modal-sub">name</span>
-            <input className="fld" data-testid="host-name" placeholder={example} {...AS_TYPED} value={name} onChange={(e) => setName(e.target.value.trim())} />
+          <label className="modal-field">
+            <span className="modal-label">Name</span>
+            <input className="fld" data-testid="host-name" placeholder={`e.g. ${example}`} aria-invalid={bad || undefined} aria-describedby={bad ? problem : undefined} {...AS_TYPED} value={name} onChange={(e) => setName(e.target.value.trim())} />
+            {bad && <span className="fleet-error" id={problem} data-testid="host-name-problem">Name the machine with up to 32 lowercase letters, digits and dashes, starting with a letter</span>}
           </label>
-          {name && !machineName(name) && <div className="fleet-error" data-testid="host-name-problem">Name the machine with up to 32 lowercase letters, digits and dashes, starting with a letter</div>}
-          <label>
-            <span className="modal-sub">ssh destination</span>
-            <input className="fld" data-testid="host-ssh" placeholder={`you@${example}`} {...AS_TYPED} value={ssh} onChange={(e) => setSsh(e.target.value.trim())} />
+          <label className="modal-field">
+            <span className="modal-label">SSH destination</span>
+            <input className="fld" data-testid="host-ssh" placeholder={`e.g. you@${example}`} {...AS_TYPED} value={ssh} onChange={(e) => setSsh(e.target.value.trim())} />
           </label>
         </div>
       </div>
       <div className="host-foot">
         <div className="acts">
-          <button className="btn pri" data-testid="host-add" disabled={!!wanting} data-tip={wanting} onClick={() => startHost('add', { name, ssh })}>Add machine</button>
+          <button className="btn pri" data-testid="host-add" disabled={!!wanting} onClick={() => startHost('add', { name, ssh })}>Add machine</button>
+          <button className="btn" data-testid="host-add-cancel" onClick={() => app.store.getState().toggleHost(false)}>Cancel</button>
+          {wanting && <span className="modal-sub host-wants" data-testid="host-wants">{wanting}</span>}
         </div>
       </div>
     </>
@@ -668,56 +693,52 @@ export function HostSetup() {
   const answer = limitsSet?.name === shown?.args.name ? limitsSet?.report : undefined;
 
   return (
-    <div className="modal-back" data-testid="host-setup" onPointerDown={term ? undefined : close}>
-      <div className="modal host dialog" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="kicker">
-          <span data-testid="host-machine">{title}</span>
-          {menu && <MachineActions id={shown?.args.id} name={machine} home={isHome} worker={isWorker} menuOnly />}
-          <CloseX ref={shut} onClose={close} testid="host-close" />
+    <Dialog testid="host-setup" className="host" title={title} titleTestid="host-machine" closeTestid="host-close" closeRef={shut} onClose={close} onBack={term ? undefined : close}
+      head={menu && <MachineActions id={shown?.args.id} name={machine} home={isHome} worker={isWorker} menuOnly />}
+      onKeyDown={(e) => { if (e.key === 'Tab') dialogKeys(close)(e); }}>
+      {term ? (
+        <div className="host-body">
+          <MachineTerminal name={machine} on={at} ssh={homeSsh ?? ssh} run={typed} asked={terminal.run} why={terminal.why} forward={forward} back={!terminal.fromPanel ? undefined : shown?.setup ? 'read the agent setup again' : known ? 'check the machine again' : undefined} onEnd={ended} />
         </div>
-        {term ? (
+      ) : form ? <AddForm key={machine ?? ''} from={editing?.args} /> : confirm ? (
+        <>
           <div className="host-body">
-            <MachineTerminal name={machine} on={at} ssh={homeSsh ?? ssh} run={typed} asked={terminal.run} why={terminal.why} forward={forward} back={!terminal.fromPanel ? undefined : shown?.setup ? 'read the agent setup again' : known ? 'check the machine again' : undefined} onEnd={ended} />
+            <div className="host-note" data-testid="host-confirm" data-op={confirm.forget ? 'forget' : 'remove'}>
+              {confirm.forget ? `Forget drops ${confirm.name} from this list. Nothing on it changes.` : `Remove uninstalls Svall on ${confirm.name}. Its fleets and files stay there.`}
+              {archived > 0 && ` ${archived} archived ${archived === 1 ? 'robot' : 'robots'} there cannot be restored until it is added again.`}
+            </div>
           </div>
-        ) : form ? <AddForm key={machine ?? ''} from={editing?.args} /> : confirm ? (
-          <>
-            <div className="host-body">
-              <div className="host-note" data-testid="host-confirm" data-op={confirm.forget ? 'forget' : 'remove'}>
-                {confirm.forget ? `Forget drops ${confirm.name} from this list. Nothing on it changes.` : `Remove uninstalls Svall on ${confirm.name}. Its fleets and files stay there.`}
-                {archived > 0 && ` ${archived} archived ${archived === 1 ? 'robot' : 'robots'} there cannot be restored until it is added again.`}
-              </div>
+          <div className="host-foot">
+            <div className="acts">
+              <button className="btn dan" data-testid="host-confirm-yes"
+                onClick={() => startHost('remove', { name: confirm.name, ...(confirm.forget && { forget: true }), ...(confirm.id && { id: confirm.id }) })}>
+                {confirm.forget ? 'Forget' : 'Remove'} {confirm.name}
+              </button>
+              <button className="btn" data-testid="host-confirm-no" onClick={() => app.store.getState().confirmHost(undefined)}>Cancel</button>
             </div>
-            <div className="host-foot">
-              <div className="acts">
-                <button className="btn dan" data-testid="host-confirm-yes"
-                  onClick={() => startHost('remove', { name: confirm.name, ...(confirm.forget && { forget: true }), ...(confirm.id && { id: confirm.id }) })}>
-                  {confirm.forget ? 'Forget' : 'Remove'} {confirm.name}
-                </button>
-                <button className="btn" data-testid="host-confirm-no" onClick={() => app.store.getState().confirmHost(undefined)}>Cancel</button>
-              </div>
+          </div>
+        </>
+      ) : !shown ? (
+        <>
+          <div className="host-body" />
+          <div className="host-foot">
+            <div className="acts">
+              <button className="btn pri" data-testid="machine-doctor" onClick={() => startHost('doctor', { name: machine! })}>Check</button>
             </div>
-          </>
-        ) : !shown ? (
-          <>
-            <div className="host-body" />
-            <div className="host-foot">
-              <div className="acts">
-                <button className="btn pri" data-testid="machine-doctor" onClick={() => startHost('doctor', { name: machine! })}>Check</button>
-              </div>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="host-body">
-              {adding && running && <span className="modal-sub">{shown.args.ssh}</span>}
-              {adding && !running ? failed && <NotAdded row={failed} terminal={opens} />
-                : <><AddLimits run={shown} answer={answer} answered={(r) => setLimitsSet({ name: shown.args.name, report: r })} /><Checklist run={shown} terminal={opens} open={unfolded} unfold={unfold} /></>}
-            </div>
-            <Outcome run={shown} edit={() => edit(shown)} asking={!!limitsOffer(shown) && !answer} />
-          </>
-        )}
-      </div>
-    </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <Verdict run={shown} asking={!!limitsOffer(shown) && !answer} />
+          <div className="host-body">
+            {adding && running && <span className="modal-sub">{shown.args.ssh}</span>}
+            {adding && !running ? failed && <NotAdded row={failed} terminal={opens} />
+              : <><AddLimits run={shown} answer={answer} answered={(r) => setLimitsSet({ name: shown.args.name, report: r })} /><Checklist run={shown} terminal={opens} open={unfolded} unfold={unfold} /></>}
+          </div>
+          <Outcome run={shown} edit={() => edit(shown)} asking={!!limitsOffer(shown) && !answer} />
+        </>
+      )}
+    </Dialog>
   );
 }
 

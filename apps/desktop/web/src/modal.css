@@ -1,26 +1,39 @@
-.modal-back { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; background: var(--shade-1); backdrop-filter: blur(2px); }
-/* a dialog rises into place over a fading backdrop */
+.modal-back { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: start center; box-sizing: border-box; padding-block: 12vh 4vh; overflow-y: auto;
+  background: var(--shade-1); backdrop-filter: blur(2px); }
+/* a dialog rises into place over a fading backdrop; its top edge stays put, so it grows only downward */
 .modal-back { animation: fade-in var(--dur-slow) var(--ease-out); }
 .modal-back > .modal { animation: dialog-in var(--dur-slow) var(--ease-out); }
 @keyframes dialog-in { from { opacity: 0; translate: 0 6px; scale: .98; } }
+/* two widths: a question or a form, and a sheet or a machine's report */
 .modal { width: 380px; max-width: calc(100vw - 40px); padding: var(--sp-3xl); display: flex; flex-direction: column; gap: var(--sp-xl); }
-/* the home, move and seed sheets, one family */
-.modal.sheet { width: 440px; }
+.modal:is(.sheet, .host) { width: 512px; }
 .modal:focus { outline: none; }
-/* every dialog's way out is the × at the right of its kicker, bled over the padding so the row keeps its height */
-:is(.kicker, .use-panel-title, .linkask-head, .set-bar) > .side-x { margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-sm)) calc(-1 * var(--sp-xs)) auto; }
-.modal .h2 { font: inherit; background: none; border: 0; border-bottom: 1px solid var(--line-soft); color: var(--ink); font-size: var(--text-3xl); font-weight: var(--w-semibold); letter-spacing: var(--track-tight); padding: var(--sp-2xs) 0; width: 100%; box-sizing: border-box; }
-.modal .h2::placeholder { color: var(--ink-3); }
-.modal .h2:focus { outline: none; border-bottom-color: var(--sand); }
+/* every dialog's way out is the × at the right of its title, bled over the padding so the row keeps its height */
+:is(.modal-head, .kicker, .use-panel-title, .linkask-head, .set-bar) > .side-x { margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-sm)) calc(-1 * var(--sp-xs)) auto; }
+.modal-head { display: flex; align-items: center; gap: var(--sp-sm); min-width: 0; }
+/* a dialog's title says what it does in sentence case, names as they were typed */
+.modal-title { margin: 0; min-width: 0; color: var(--ink); font-size: var(--text-lg); font-weight: var(--w-semibold); line-height: var(--lh); overflow-wrap: anywhere; }
 .modal textarea.fld { resize: vertical; min-height: 64px; }
 .modal .fld.mission { min-height: 96px; }
-.modal-name { color: var(--ink); font-size: var(--text-3xl); font-weight: var(--w-semibold); letter-spacing: var(--track-tight); overflow-wrap: anywhere; }
-.modal-note { color: var(--ink-3); font-size: var(--text-md); }
-.modal-quiet { font-size: var(--text-sm); }
+.modal-name { color: var(--ink); font-size: var(--text-2xl); font-weight: var(--w-semibold); letter-spacing: var(--track-tight); overflow-wrap: anywhere; }
+.modal-note { color: var(--ink-2); font-size: var(--text-md); line-height: var(--lh); }
+.modal-quiet { font-size: var(--text-sm); color: var(--ink-3); }
 .modal-pick { display: flex; flex-direction: column; gap: var(--sp-sm); }
-.modal .acts { display: flex; gap: var(--sp-md); }
-.modal .acts .btn { flex: 1; }
+/* the foot: buttons as wide as their words, at the right; the primary comes first in the markup, so it has the focus order's lead, and stands last */
+.modal .acts { display: flex; flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; gap: var(--sp-md); }
+.modal .acts .btn { min-width: 84px; }
+/* the act a confirm cannot take back is filled in its colour, never the same slab as Cancel */
+.modal .btn.dan { background: var(--blocked); color: var(--ink-on-blocked); }
+.modal .btn.dan:hover { background: color-mix(in srgb, var(--blocked) 85%, var(--ink)); }
 .modal-sub { display: block; font-size: var(--text-sm); line-height: var(--lh); color: var(--ink-3); }
+/* a form's field: its label over it in sentence case, then the control, then what is wrong with it */
+.modal-field { display: flex; flex-direction: column; gap: var(--sp-sm); min-width: 0; }
+.modal-label { display: block; font-size: var(--text-sm); line-height: var(--lh); color: var(--ink-2); }
+.modal .fld[aria-invalid="true"] { border-color: var(--danger); }
+/* a disclosure in a form: its caret, then its words */
+.modal-fold { align-self: flex-start; font-size: var(--text-sm); color: var(--ink-2); }
+/* what to do about a problem is the instruction, so it reads above a quiet note */
+.modal .said .modal-sub { color: var(--ink-2); }
 /* a sheet's facts are labelled rows in one weight, each label's info tip placed against its row */
 .modal .rows { border-top: 0; padding-top: 0; }
 .modal .row b { font-weight: var(--w-regular); }
@@ -53,10 +66,10 @@
 .said-run[data-own-line] { display: block; width: fit-content; }
 /* New Robot where it asks: the machines a robot can start on, the folder it starts in there, and under that folder, once opened, that machine's folders,
    fading at the foot while more lie below */
-.new-machine { display: flex; flex-direction: column; gap: var(--sp-xs); min-width: 0; }
+.new-machine { display: flex; flex-direction: column; gap: var(--sp-sm); min-width: 0; }
 .new-machine-list { display: flex; flex-direction: column; }
 .new-machine-list .n { margin-left: auto; color: var(--ink-3); font-size: var(--text-sm); }
-.new-folder { --folder-rows: calc(4 * (var(--lh) * var(--text-md) + 2 * var(--sp-xs))); display: flex; flex-direction: column; gap: var(--sp-xs); min-width: 0; }
+.new-folder { --folder-rows: calc(4 * (var(--lh) * var(--text-md) + 2 * var(--sp-xs))); display: flex; flex-direction: column; gap: var(--sp-sm); min-width: 0; }
 /* the chosen folder, the field for a path and the line said while the list is read hold one height, their text on the rows' edge:
    --sp-2xs is the field's two hairline borders */
 .new-folder .fld { height: calc(var(--lh) * var(--text-md) + 2 * var(--sp-sm) + var(--sp-2xs)); padding-inline: calc(var(--sp-md) - var(--sp-2xs) / 2); }

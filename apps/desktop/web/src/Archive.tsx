@@ -92,7 +92,7 @@ export function Archive() {
     <div className="ar-main" key={active?.key}>
       {active ? <Reader a={active} query={query.trim()} onEdit={on => setEditing(on ? active.key : undefined)} /> : <div className="ar-empty">{empty}</div>}
     </div>
-    {pending && deleting?.key === pending.key && <Confirm id={pending.id} testid="confirm-archive-delete" title="Delete from archive" name={deleting.name} act="Delete" focusAct={pending.focusAct}
+    {pending && deleting?.key === pending.key && <Confirm id={pending.id} testid="confirm-archive-delete" title="Delete from archive" name={deleting.name} act="Delete" label="Delete robot" danger focusAct={pending.focusAct}
       note="This permanently deletes the saved conversation, its summary and the robot's docs. The robot can no longer be restored. Files in the project stay."
       onCancel={cancel} onConfirm={() => void deleteArchived(deps(), pending)} />}
   </>;

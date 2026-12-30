@@ -133,15 +133,15 @@ describe('the sheet of a home move', () => {
     answer({ 'fleet.homeCheck': { ok: false, sheet: SHEET, refusal: { reason: 'studio is not reachable', action: 'try again when it is awake', details: [], more: [{ reason: 'studio2 is a worker of this fleet too', action: 'remove studio2 first, and add it again from studio' }] } } });
     await open();
     expect(screen.getByTestId('home-blocked').textContent).toBe('Not ready to move yet');
-    // the state line's mark is its own, apart from each refusal's warning
-    expect(screen.getAllByTestId('home-refusal')[0].querySelector('.said')!.getAttribute('data-mark')).toBe('warn');
+    // the state line's mark is its own, apart from each refusal's stop
+    expect(screen.getAllByTestId('home-refusal')[0].querySelector('.said')!.getAttribute('data-mark')).toBe('fail');
     expect(screen.getByTestId('home-blocked').querySelector('.move-mark')!.innerHTML).not.toBe(screen.getAllByTestId('home-refusal')[0].querySelector('.said-mark')!.innerHTML);
     expect(screen.queryByTestId('home-ready')).toBeNull();
     expect(screen.getAllByTestId('home-refusal').map(said)).toEqual([['studio is not reachable', 'try again when it is awake'], ['studio2 is a worker of this fleet too', 'remove studio2 first, and add it again from studio']]);
     expect(screen.queryByTestId('home-go')).toBeNull();
-    // the problems lead, what moves follows, and checking again is the way forward
+    // what moves leads, the problems follow it, and checking again is the way forward
     const order = [...document.querySelectorAll('[data-testid="home-refusal"], [data-testid="home-summary"]')].map((e) => e.getAttribute('data-testid'));
-    expect(order).toEqual(['home-refusal', 'home-refusal', 'home-summary']);
+    expect(order).toEqual(['home-summary', 'home-refusal', 'home-refusal']);
     expect(screen.getByTestId('home-again').className).toBe('btn pri');
     answer({ 'fleet.homeCheck': { ok: true, sheet: SHEET } });
     fireEvent.click(screen.getByTestId('home-again'));

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { startHomeRobot } from './actions.js';
 import { app, deps } from './boot.js';
-import { CloseX } from './CloseX.js';
-import { useApp } from './hooks.js';
+import { Dialog } from './Dialog.js';
+import { dialogKeys, useApp } from './hooks.js';
 import { covered } from './keyboard.js';
 
 // one prompt is the whole form: Enter sends it to a fresh mission control agent, Shift+Enter breaks the line
@@ -34,18 +34,15 @@ export function MissionPrompt() {
   };
 
   return (
-    <div className="modal-back" data-testid="mission-prompt" onPointerDown={close}>
-      <div className="modal dialog" onPointerDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
-        <div className="kicker">Mission control<CloseX onClose={close} testid="mission-prompt-close" /></div>
-        <textarea ref={field} className="fld mission" placeholder="what should the fleet do?" aria-label="Prompt"
-          value={text} data-testid="mission-prompt-text" onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-        <div className="acts">
-          <button className="btn pri" data-testid="mission-prompt-send" disabled={!text.trim()} onClick={send}>Send</button>
-          <button className="btn" onClick={close}>Cancel</button>
-        </div>
+    <Dialog testid="mission-prompt" title="Mission control" onClose={close} onBack={close}
+      onKeyDown={(e) => { if (e.key !== 'Enter') dialogKeys(close)(e); }}>
+      <textarea ref={field} className="fld mission" placeholder="what should the fleet do?" aria-label="Prompt"
+        value={text} data-testid="mission-prompt-text" onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+      <div className="acts">
+        <button className="btn pri" data-testid="mission-prompt-send" disabled={!text.trim()} onClick={send}>Send</button>
+        <button className="btn" onClick={close}>Cancel</button>
       </div>
-    </div>
+    </Dialog>
   );
 }

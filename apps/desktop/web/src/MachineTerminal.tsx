@@ -76,15 +76,15 @@ export function MachineTerminal({ name, on = name, ssh, run, asked, why, forward
           )}
         </div>
       )}
-      {failed && (
-        <div className="move-blocker" data-testid="host-terminal-failed">
+      {/* a shell that quit leaves no surface: its failure is the body, and trying again the way on */}
+      {failed ? (
+        <div data-testid="host-terminal-failed">
           <Said line={cut > 0 ? failed.slice(0, cut) : failed} raw={cut > 0 ? failed.slice(cut + 2) : undefined}
             fix={forward && /forwarding/.test(failed) ? `Port ${forward} on this Mac is taken${forward === 1455 ? ', as by a Codex login running here; close that' : '; close what uses it'}, then try again.` : undefined} />
-          <button className="btn sm" data-testid="host-terminal-again" onClick={() => { setFailed(undefined); setAttempt((a) => a + 1); }}>Try again</button>
         </div>
-      )}
-      <div ref={ref} className="host-term-surface" data-testid="host-terminal-surface" />
+      ) : <div ref={ref} className="host-term-surface" data-testid="host-terminal-surface" />}
       <div className="acts">
+        {failed && <button className="btn pri" data-testid="host-terminal-again" onClick={() => { setFailed(undefined); setAttempt((a) => a + 1); }}>Try again</button>}
         <button className="btn" data-testid="host-terminal-done" data-tip={back ? `Close the terminal and ${back}` : 'Close the terminal'} onClick={onEnd}>{failed ? 'Close' : 'Done'}</button>
       </div>
     </div>
