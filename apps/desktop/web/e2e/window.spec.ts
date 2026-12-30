@@ -155,6 +155,9 @@ test('a split keeps both panes readable as the window narrows, shows one when tw
   // a small half card there shows the same pane with its tabs in a menu, and offers no split it could never hold
   await page.getByTestId('card-size').click();
   await expect(card).toHaveAttribute('data-size', 'half');
+  // the card eases to its half size, and a press taken before it lands would fall on the board, which closes the card
+  const gripAt = () => page.getByTestId('card-grip').evaluate((el) => { const r = el.getBoundingClientRect(); return `${r.x},${r.y},${r.width},${r.height}`; });
+  await expect.poll(async () => { const a = await gripAt(); await page.waitForTimeout(300); return a === await gripAt(); }, { timeout: 30_000 }).toBe(true);
   const grip = (await page.getByTestId('card-grip').boundingBox())!;
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
