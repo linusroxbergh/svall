@@ -1,0 +1,9 @@
+- Robots can start a robot on another machine of the fleet with `svall robot new --machine <name>`. They use their own machine unless you name one or the task clearly needs another, such as a macOS-only step.
+- Board column titles print whole: the hover buttons float over the header. A new column scrolls into view before you name it.
+- The hover card goes away on a press or when a menu opens.
+- Menus have a separator above Delete. Reload moved from object menus to the palette as Reload window.
+- The Delete robot dialog names one action and says what it removes.
+- Zoom has a 70% step. The window has a minimum size of 900×560.
+- Notes and island descriptions start at two rows and grow as you type.
+- Starring a robot highlights only the row you clicked. Status dots, browser buttons and settings switches have accessible names.
+- If you run robots on another machine, update both machines.

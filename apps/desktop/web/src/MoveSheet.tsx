@@ -6,11 +6,11 @@ import {
 import { NOT_CONNECTED } from './api.js';
 import { blockersOf, INTERRUPT_AFTER_MS, interruptOf, KEPT, type Interrupt } from './blockers.js';
 import { app } from './boot.js';
-import { CloseX } from './CloseX.js';
+import { Dialog } from './Dialog.js';
 import { machineNames, plainStep, plural, splitRaw, stepLabel } from './host.js';
 import { Caret, Mark } from './icons.js';
 import { startHost, terminalOn } from './hostRun.js';
-import { dialogKeys, useApp } from './hooks.js';
+import { useApp } from './hooks.js';
 import { setupNote, showGaps } from './landings.js';
 import { destinationName, homeName } from './placement.js';
 import { Said } from './Said.js';
@@ -236,100 +236,102 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
     `${c.repo ? 'its branch, changes and session' : 'its session'} can travel`,
   ].join('; ');
   const pick = (f: string) => setCarry((was) => (was.includes(f) ? was.filter((x) => x !== f) : [...was, f]));
+  const cancel = <button className="btn" data-testid="move-cancel" onClick={close}>Cancel</button>;
 
   return (
-    <div className="modal-back" data-testid="move-sheet" onPointerDown={close}>
-      <div className={`modal sheet dialog${run ? '' : ' holds'}`} ref={panel} onPointerDown={(e) => e.stopPropagation()} onKeyDown={dialogKeys(close)}>
-        <div className="kicker"><span data-testid="move-title">Move {c.name} to {where}</span><CloseX ref={shut} onClose={close} testid="move-close" /></div>
-        {run && (
-          <Progress stand={stand(run, c.moving, retried, reached.current, steps, landed)} words={said(c.name, where, c.repo ? 'branch and session' : 'session')}
-            robot={c.name} where={where} here={here} setup={setup} close={close} show={to && !atMe ? () => { close(); app.store.getState().select(id); showGaps(app, to, id); } : undefined}
-            again={(s) => {
-              if (s.failed?.landed && s.failed.moveId) return retry(s.failed.moveId);
-              if (!s.failed?.refused) return go();
-              setRun(undefined);
-              recheck();
-            }} />
-        )}
-        {!run && !answer && (
-          <>
-            <span className="move-state" data-testid="move-checking" data-tip={checks}><span className="move-mark"><span className="move-spin" /></span>Checking that {c.name} can move…</span>
-            {/* the rows the check answers hold their place until it does */}
-            <div className="rows move-checks">
-              {(c.repo ? ['session', 'branch', 'clone'] : ['session', 'repository']).map((label) => <div key={label} className="row"><span>{label}</span><b>…</b></div>)}
-            </div>
-            <div className="acts"><button className="btn pri" data-testid="move-go-checking" disabled data-tip="Waits for the check">Move</button></div>
-          </>
-        )}
-        {!run && laid && (
-          <>
-            {sheet ? <span className="move-state" data-state="ready" data-testid="move-ready"><span className="move-mark"><Mark status="ok" /></span>Ready to move</span>
-              : <span className="move-state" data-state="blocked" data-testid="move-blocked"><span className="move-mark"><Mark status="blocked" /></span>Not ready to move yet</span>}
-            <div className="rows" data-testid="move-summary">
-              {moveRows(staying(laid), c.repo && c.repo.mainRoot.split('/').pop(), where).map(([label, value]) => <div key={label} className="row"><span>{label}</span><b>{value}</b></div>)}
-            </div>
-            {(laid.converts || laid.question) && (
-              <div className="host-note" data-testid="move-notes">
-                {laid.converts && <span className="modal-sub" data-testid="move-converts">{convertLine(laid.converts)}</span>}
-                {laid.question && <span className="modal-sub" data-testid="move-question">its open question is dropped; it asks again</span>}
-              </div>
-            )}
-            {laid.credentialFiles.map((f) => (
-              <label key={f} className="move-pick"><input type="checkbox" checked={carry.includes(f)} onChange={() => pick(f)} />copy {f} to {where}</label>
+    <Dialog testid="move-sheet" className="sheet" title={`Move ${c.name} to ${where}`} titleTestid="move-title" closeTestid="move-close" closeRef={shut} panelRef={panel}
+      onClose={close} onBack={close}>
+      {run && (
+        <Progress stand={stand(run, c.moving, retried, reached.current, steps, landed)} words={said(c.name, where, c.repo ? 'branch and session' : 'session')}
+          robot={c.name} where={where} here={here} setup={setup} close={close} show={to && !atMe ? () => { close(); app.store.getState().select(id); showGaps(app, to, id); } : undefined}
+          again={(s) => {
+            if (s.failed?.landed && s.failed.moveId) return retry(s.failed.moveId);
+            if (!s.failed?.refused) return go();
+            setRun(undefined);
+            recheck();
+          }} />
+      )}
+      {!run && !answer && (
+        <>
+          <span className="move-state" data-testid="move-checking" data-tip={checks}><span className="move-mark"><span className="move-spin" /></span>Checking that {c.name} can move…</span>
+          {/* what the check answers, each a step under way until it does */}
+          <ol className="move-steps">
+            {(c.repo ? ['Session', 'Branch', 'Clone'] : ['Session', 'Repository']).map((label) => (
+              <li key={label} data-state="doing"><span className="move-mark" aria-hidden><span className="move-spin" /></span><span>{label}</span></li>
             ))}
-            {owned && <label className="move-pick"><input type="checkbox" checked={!!own} onChange={() => { setPending(true); setOwn(!own); }} /><span>{WORKTREE_ACTION}{shared && <span className="modal-sub">{shared}</span>}</span></label>}
-            {kept && <label className="move-pick"><input type="checkbox" checked={!!interrupt} onChange={() => { setPending(true); setInterrupt(interrupt ? false : kept); }} /><span>{KEPT[kept]}{working && <span className="modal-sub">{working}</span>}</span></label>}
-            <div className="acts"><button className="btn pri" data-testid="move-go" disabled={!sheet || pending} data-tip={pending ? 'Waits for the check' : sheet ? undefined : blockers.map((b) => b.reason).join('; ')} onClick={go}>Move</button></div>
-          </>
-        )}
-        {!run && doing && <div className="modal-note" data-testid="move-fixing"><span className="move-spin" />{doing.doing}{step && `: ${stepLabel(step)}`}…</div>}
-        {!run && !doing && refusal && !laid && (
-          <>
-            <span className="move-state" data-state="blocked" data-testid="move-blocked"><span className="move-mark"><Mark status="blocked" /></span>Not ready to move yet</span>
-            {blockers.map((b, i) => {
-              const answerable = interruptOf(b.action);
-              const updates = b.run ? updatesIn(b.run) : undefined;
-              const at = (id: string) => (i ? `${id}-${i}` : id);
-              const button = atMe && (b.action === UPGRADE_ACTION || b.run) ? undefined : b.action === UPGRADE_ACTION ? (
-                <button className="btn sm" data-testid={at('move-action')} disabled={host?.running} data-tip={`Installs this Mac's release on ${far}, then checks again`}
-                  onClick={upgrade}>Upgrade {far}</button>
-              ) : updates && farId ? (
-                <button className="btn sm" data-testid={at('move-action')} data-tip={`Runs ${b.run} on ${far}, then checks again`}
-                  onClick={() => update(updates, farId)}>Update {updates.map((k) => AGENT_LABEL[k]).join(' and ')}</button>
-              ) : b.run ? (
-                <button className="btn sm" data-testid={at('move-action')} data-tip={`Opens a terminal on ${where} with ${b.run} typed, for you to run`}
-                  onClick={() => { setAway(true); terminalOn(where, b.run); }}>Open terminal</button>
-              ) : b.action === WORKTREE_ACTION ? (
-                <button className="btn sm" data-testid={at('move-action')} onClick={() => setOwn(true)}>{WORKTREE_ACTION}</button>
-              ) : answerable ? (
-                <button className="btn sm" data-testid={at('move-action')} onClick={() => setInterrupt(answerable)}>{b.action}</button>
-              ) : undefined;
-              const { line, raw } = b.raw ? { line: b.reason, raw: b.raw } : splitRaw(b.reason);
-              const tail = [raw, ...(i === 0 ? refusal.details : [])].filter(Boolean).join('\n');
-              return (
-                <div key={b.reason} className="move-blocker">
-                  <div className="host-note" data-testid={at('move-refusal')}>
-                    {/* a blocker whose button says what to do needs no line saying it */}
-                    <Said line={line} fix={button ? undefined : atMe && b.action === UPGRADE_ACTION ? 'Update Svall on this Mac' : b.action} raw={tail || undefined} mark="warn" />
-                    {i === 0 && fix && 'failed' in fix && <div role="status" data-testid="move-fix-failed"><Said {...(fix.raw ? { line: fix.failed, raw: fix.raw } : splitRaw(fix.failed))} /></div>}
-                  </div>
-                  {button}
+          </ol>
+          <div className="acts">{cancel}<button className="btn pri" data-testid="move-go-checking" disabled data-tip="Waits for the check">Move</button></div>
+        </>
+      )}
+      {!run && laid && (
+        <>
+          {sheet ? <span className="move-state" data-state="ready" data-testid="move-ready"><span className="move-mark"><Mark status="ok" /></span>Ready to move</span>
+            : <span className="move-state" data-state="blocked" data-testid="move-blocked"><span className="move-mark"><Mark status="blocked" /></span>Not ready to move yet</span>}
+          <div className="rows" data-testid="move-summary">
+            {moveRows(staying(laid), c.repo && c.repo.mainRoot.split('/').pop(), where).map(([label, value]) => <div key={label} className="row"><span>{label}</span><b>{value}</b></div>)}
+          </div>
+          {(laid.converts || laid.question) && (
+            <div className="host-note" data-testid="move-notes">
+              {laid.converts && <span className="modal-sub" data-testid="move-converts">{convertLine(laid.converts)}</span>}
+              {laid.question && <span className="modal-sub" data-testid="move-question">its open question is dropped; it asks again</span>}
+            </div>
+          )}
+          {laid.credentialFiles.map((f) => (
+            <label key={f} className="move-pick"><input type="checkbox" checked={carry.includes(f)} onChange={() => pick(f)} />copy {f} to {where}</label>
+          ))}
+          {owned && <label className="move-pick"><input type="checkbox" checked={!!own} onChange={() => { setPending(true); setOwn(!own); }} /><span>{WORKTREE_ACTION}{shared && <span className="modal-sub">{shared}</span>}</span></label>}
+          {kept && <label className="move-pick"><input type="checkbox" checked={!!interrupt} onChange={() => { setPending(true); setInterrupt(interrupt ? false : kept); }} /><span>{KEPT[kept]}{working && <span className="modal-sub">{working}</span>}</span></label>}
+          <div className="acts">{cancel}<button className="btn pri" data-testid="move-go" disabled={!sheet || pending} data-tip={pending ? 'Waits for the check' : sheet ? undefined : blockers.map((b) => b.reason).join('; ')} onClick={go}>Move</button></div>
+        </>
+      )}
+      {!run && doing && <div className="modal-note" data-testid="move-fixing"><span className="move-spin" />{doing.doing}{step && `: ${stepLabel(step)}`}…</div>}
+      {!run && !doing && refusal && !laid && (
+        <>
+          <span className="move-state" data-state="blocked" data-testid="move-blocked"><span className="move-mark"><Mark status="blocked" /></span>Not ready to move yet</span>
+          {blockers.map((b, i) => {
+            const answerable = interruptOf(b.action);
+            const updates = b.run ? updatesIn(b.run) : undefined;
+            const at = (id: string) => (i ? `${id}-${i}` : id);
+            const button = atMe && (b.action === UPGRADE_ACTION || b.run) ? undefined : b.action === UPGRADE_ACTION ? (
+              <button className="btn sm" data-testid={at('move-action')} disabled={host?.running} data-tip={`Installs this Mac's release on ${far}, then checks again`}
+                onClick={upgrade}>Upgrade {far}</button>
+            ) : updates && farId ? (
+              <button className="btn sm" data-testid={at('move-action')} data-tip={`Runs ${b.run} on ${far}, then checks again`}
+                onClick={() => update(updates, farId)}>Update {updates.map((k) => AGENT_LABEL[k]).join(' and ')}</button>
+            ) : b.run ? (
+              <button className="btn sm" data-testid={at('move-action')} data-tip={`Opens a terminal on ${where} with ${b.run} typed, for you to run`}
+                onClick={() => { setAway(true); terminalOn(where, b.run); }}>Open terminal</button>
+            ) : b.action === WORKTREE_ACTION ? (
+              <button className="btn sm" data-testid={at('move-action')} onClick={() => setOwn(true)}>{WORKTREE_ACTION}</button>
+            ) : answerable ? (
+              <button className="btn sm" data-testid={at('move-action')} onClick={() => setInterrupt(answerable)}>{b.action}</button>
+            ) : undefined;
+            const { line, raw } = b.raw ? { line: b.reason, raw: b.raw } : splitRaw(b.reason);
+            const tail = [raw, ...(i === 0 ? refusal.details : [])].filter(Boolean).join('\n');
+            return (
+              <div key={b.reason} className="move-blocker">
+                <div className="host-note" data-testid={at('move-refusal')}>
+                  {/* a blocker whose button says what to do needs no line saying it */}
+                  <Said line={line} fix={button ? undefined : atMe && b.action === UPGRADE_ACTION ? 'Update Svall on this Mac' : b.action} raw={tail || undefined} />
+                  {i === 0 && fix && 'failed' in fix && <div role="status" data-testid="move-fix-failed"><Said {...(fix.raw ? { line: fix.failed, raw: fix.raw } : splitRaw(fix.failed))} /></div>}
                 </div>
-              );
-            })}
-            {blockers.some((b) => !hasButton(b, atMe)) && (
-              <div className="acts"><button className="btn pri" data-testid="move-again" onClick={recheck}>Check again</button></div>
-            )}
-          </>
-        )}
-        {!run && failed && (
-          <>
-            <div data-testid="move-failed"><Said {...splitRaw(failed)} /></div>
-            <div className="acts"><button className="btn pri" data-testid="move-action" onClick={recheck}>Check again</button></div>
-          </>
-        )}
-      </div>
-    </div>
+                {button}
+              </div>
+            );
+          })}
+          <div className="acts">
+            {cancel}
+            {blockers.some((b) => !hasButton(b, atMe)) && <button className="btn pri" data-testid="move-again" onClick={recheck}>Check again</button>}
+          </div>
+        </>
+      )}
+      {!run && failed && (
+        <>
+          <div data-testid="move-failed"><Said {...splitRaw(failed)} /></div>
+          <div className="acts">{cancel}<button className="btn pri" data-testid="move-action" onClick={recheck}>Check again</button></div>
+        </>
+      )}
+    </Dialog>
   );
 }
 
@@ -390,8 +392,8 @@ function Progress({ stand: st, words, robot, where, here, setup, close, show, ag
       ) : list}
       {(act || st.lost) && (
         <div className="acts">
-          {act && <button className="btn pri" data-testid={act.testid} autoFocus onClick={act.run}>{act.label}</button>}
           {(f || st.lost) && <button className="btn" data-testid="move-close-failed" onClick={close}>Close</button>}
+          {act && <button className="btn pri" data-testid={act.testid} autoFocus onClick={act.run}>{act.label}</button>}
         </div>
       )}
     </>
