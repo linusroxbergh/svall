@@ -200,6 +200,13 @@ it('checks the conversation before it closes a terminal', async () => {
   expect(fleet.robot(id).tmux).toBeDefined();
 });
 
+it('says an archive, not a sleep, was refused when the live terminal runs no resumable agent', async () => {
+  const { fleet, store } = fixture();
+  store.update(d => { d.robots[id].tmux = { windowId: '@1', paneId: '%1' }; });
+  await expect(fleet.archiveRobot(id)).rejects.toThrow("can't be archived: its conversation can't be resumed. Delete it instead.");
+  expect(fleet.robot(id).tmux).toBeDefined();
+});
+
 it('closes a second terminal left open beside a sleeping main one', async () => {
   const { fleet, store, file, tmux } = fixture();
   const other = 'ses_0f3a5b7c9d1eAbCdEfGhIjKlMn';

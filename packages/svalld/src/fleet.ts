@@ -998,7 +998,8 @@ export class Fleet extends EventEmitter<Events> {
     const procs = await this.readLive();
     const flags = c.tmux && sleepFlags(c, procs);
     // an archive also closes a second terminal left open beside a dormant main one
-    if (c.tmux ? !flags : !(archiving && c.second?.tmux)) throw new Invalid(`${c.name} can't be put to sleep`);
+    const refused = archiving ? `${c.name} can't be archived: its conversation can't be resumed. Delete it instead.` : `${c.name} can't be put to sleep`;
+    if (c.tmux ? !flags : !(archiving && c.second?.tmux)) throw new Invalid(refused);
     const victims = await this.owned(c, procs);
     // only a process still running its agent is waited on, and killed if it outstays the wait; a dormant second's is stale
     const second = c.second?.tmux ? agentProc(c.second.agent, procs) : undefined;
@@ -1017,7 +1018,7 @@ export class Fleet extends EventEmitter<Events> {
         if (problem) throw new Invalid(problem);
         if (cur.second?.tmux?.windowId !== c.second?.tmux?.windowId) throw new Invalid('The second terminal changed.');
       }
-      if (cur.tmux?.windowId !== c.tmux?.windowId) throw new Invalid(`${c.name} can't be put to sleep`);
+      if (cur.tmux?.windowId !== c.tmux?.windowId) throw new Invalid(archiving ? `${c.name}'s terminal changed. Try again.` : `${c.name} can't be put to sleep`);
       if (c.tmux) {
         markDormant(cur, flags);
         delete cur.revive?.interrupted;
