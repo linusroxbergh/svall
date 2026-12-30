@@ -121,7 +121,7 @@ test('the note takes no more than the fleet does', () => {
 });
 
 test('the cwd says Copied only once the clipboard has it, and why not when it refuses', async () => {
-  const writeText = vi.fn(() => Promise.reject(new Error('Write permission denied.')));
+  const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.reject(new Error('Write permission denied.')));
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
   try {
     render(<Side />);

@@ -15,6 +15,7 @@ describe('keys', () => {
     expect(b['cmd+i']).toEqual({ type: 'toggleSideCard' });
     expect(b['cmd+shift+s']).toEqual({ type: 'toggleSides' });
     expect(b['cmd+shift+j']).toEqual({ type: 'nextIsland' });
+    expect(b['cmd+shift+i']).toEqual({ type: 'selectIsland' });
     expect(b['cmd+q']).toEqual({ type: 'none' });
     expect(b['cmd+1']).toEqual({ type: 'showPane', pane: 'terminal' });
     expect(b['cmd+2']).toEqual({ type: 'showPane', pane: 'browser' });

@@ -50,8 +50,10 @@ export const BoardCard = memoByValue(function BoardCard({ c, status, machine, is
   const ref = useRef<HTMLElement>(null);
   // a card the keys or the sidebar select comes into its column's view; one under the pointer stays put, so a double click lands twice
   useEffect(() => { if (selected && !ref.current?.matches(':hover')) ref.current?.scrollIntoView({ block: 'nearest' }); }, [selected]);
+  // the keys that move the selection move the focus with it while it is on the board's cards
+  useEffect(() => { if (selected && document.activeElement?.closest('.kc') && document.activeElement !== ref.current) ref.current?.focus({ preventScroll: true }); }, [selected]);
   return (
-    <article ref={ref} className="kc" aria-label={c.name} data-testid={lifted ? 'kc-lifted' : `kc-${c.id}`} data-status={status}
+    <article ref={ref} className="kc" aria-label={`${c.name}, ${statusName(status)}`} tabIndex={selected && !lifted ? 0 : -1} data-testid={lifted ? 'kc-lifted' : `kc-${c.id}`} data-status={status}
       data-selected={selected} data-need={status === 'blocked'} data-unread={unread} data-arrived={arrived}
       data-dragging={dragging} data-lifted={lifted}
       {...(!lifted && { 'data-drop': `robot:${c.id}`, 'data-drop-hover': fileHover })} {...on}>

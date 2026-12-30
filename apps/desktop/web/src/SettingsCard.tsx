@@ -698,7 +698,7 @@ export function SettingsCard() {
   const save = () => { if (drag && box.current) set({ settingsSize: { w: box.current.offsetWidth, h: box.current.offsetHeight } }); setDrag(undefined); };
   const wide = useWidthGrip(() => box.current!.offsetWidth, (from, dx) => setDrag((d) => ({ ...(d ?? saved), w: from + 2 * dx })), save);
   const tall = useWidthGrip(() => box.current!.offsetHeight, (from, dy) => setDrag((d) => ({ ...(d ?? saved), h: from + 2 * dy })), save, 'y');
-  const grip = Object.fromEntries(Object.keys(wide).map((k) => [k, (e: React.PointerEvent<HTMLElement>) => {
+  const grip = Object.fromEntries(Object.keys(wide).map((k) => [k, (e: React.PointerEvent<HTMLElement> & React.KeyboardEvent<HTMLElement>) => {
     const on = k as keyof typeof wide;
     wide[on](e);
     tall[on](e);
@@ -735,7 +735,7 @@ export function SettingsCard() {
       <div ref={panel} className="side" role="tabpanel" id="set-panel" aria-labelledby={`set-tab-${pane}`} data-testid="settings-panel" data-more={more} onScroll={readMore}>
         <div ref={rows}><Shown /></div>
       </div>
-      <i className="set-grip" data-testid="settings-grip" role="separator" aria-label="Resize the settings" data-tip="Drag to resize, double-click to reset" {...grip}
+      <i className="set-grip" data-testid="settings-grip" role="separator" tabIndex={0} aria-label="Resize the settings" data-tip="Drag to resize, double-click to reset" {...grip}
         onDoubleClick={() => { setDrag(undefined); set({ settingsSize: undefined }); }} />
     </div>
   );

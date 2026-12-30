@@ -4,7 +4,7 @@ import { commitFocused } from './Field.js';
 import { frozenLine } from './placement.js';
 import { chordOf, resolve, type KeyAction } from './keys.js';
 import { isTerminal, mainLeft, showBrowser, shows, toggleBrowserRight } from './panes.js';
-import { arrowFrom, robotsOf, firstOfNextIsland, isVeiled, neighbor, panesOf, selectedOf, STARRED, type Arrow } from './selectors.js';
+import { arrowFrom, robotsOf, firstOfNextIsland, islandsSorted, isVeiled, neighbor, panesOf, selectedOf, STARRED, type Arrow } from './selectors.js';
 import { zoomBy } from './settings.js';
 import type { AppState, AppStore } from './store/index.js';
 import { secondKey, viewedId } from './terminals.js';
@@ -117,7 +117,7 @@ export async function dispatchKey(action: KeyAction, ctx: KeyDeps): Promise<void
     if (s.archiveTarget) s.setDeletingArchive({ ...s.archiveTarget, focusAct: true });
     return;
   }
-  if (s.archiveOpen && ['nextRobot', 'prevRobot', 'nextIsland', 'toggleSides', 'toggleSideCard', 'toggleResources'].includes(action.type)) return;
+  if (s.archiveOpen && ['nextRobot', 'prevRobot', 'nextIsland', 'selectIsland', 'toggleSides', 'toggleSideCard', 'toggleResources'].includes(action.type)) return;
   switch (action.type) {
     // one modal at a time: the backdrops share a layer, so a second would mount unseen and take the keys
     case 'newRobot': closeModals(); store.getState().setNamingRobot(true); return;
@@ -183,6 +183,14 @@ export async function dispatchKey(action: KeyAction, ctx: KeyDeps): Promise<void
       return;
     }
     case 'nextIsland': go(firstOfNextIsland(f, current)?.id); return;
+    // the island of the robot picked, else the first, with its card: its folder, instructions and context
+    case 'selectIsland': {
+      const id = (current && f.robots[current]?.islandId) ?? s.selectedIslandId ?? islandsSorted(f)[0]?.id;
+      if (!id) return;
+      commitFocused();
+      store.getState().selectIsland(id);
+      return;
+    }
     case 'toggleBrowser': {
       const id = viewedId(s);
       if (!id) return;

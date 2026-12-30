@@ -89,7 +89,7 @@ export function Section({ name, title, head, testid, shut, children }: { name: s
       </div>
       {open && <Body opened={wasShut.current || undefined}>{children}</Body>}
       {open && (
-        <i className="sec-grip" data-testid={`sec-grip-${name}`} role="separator" aria-orientation="horizontal" aria-label={`Resize ${title}`}
+        <i className="sec-grip" data-testid={`sec-grip-${name}`} role="separator" tabIndex={0} aria-orientation="horizontal" aria-label={`Resize ${title}`}
           data-tip="Drag to resize, double-click to fit" {...grip} onDoubleClick={() => set({ ...fold, height: undefined })} />
       )}
     </section>

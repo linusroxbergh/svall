@@ -138,6 +138,14 @@ describe('dispatchKey', () => {
     c.store.getState().applyPatch([{ op: 'remove', path: '/robots/c0' }]);
     expect(c.store.getState().closingRobot).toBeUndefined();
   });
+  it('Select island picks the island of the robot picked, else the first, and opens its card', async () => {
+    const c = ctx();
+    await dispatchKey({ type: 'selectIsland' }, c);
+    expect(c.store.getState()).toMatchObject({ selectedIslandId: 'i_a', selectedId: undefined });
+    c.store.getState().select('c0');
+    await dispatchKey({ type: 'selectIsland' }, c);
+    expect(c.store.getState()).toMatchObject({ selectedIslandId: 'i_b', selectedId: undefined, sideCardOpen: true });
+  });
   it('on the board the navigation chords move the selection as on the map, and stay on the board', async () => {
     const c = ctx();
     c.store.getState().setView('board');

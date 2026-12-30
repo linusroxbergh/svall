@@ -198,7 +198,7 @@ textarea[rows="1"] { resize: none; }
   outline: 2px solid var(--sand); outline-offset: 2px; animation: ring-in var(--dur) var(--ease-out);
 }
 /* where an ancestor clips what reaches past the control, the ring is drawn inside it */
-:is(.tok .foot, .kb-chips > *, .phead .seg > *, .new-folder-list .list-row, .copy.clip-head):focus-visible { outline-offset: -2px; }
+:is(.tok .foot, .kb-chips > *, .phead .seg > *, .new-folder-list .list-row, .copy.clip-head, .kc):focus-visible { outline-offset: -2px; }
 /* a focus ring closes in on its control as it lands */
 @keyframes ring-in { from { outline-color: transparent; outline-offset: 6px; } }
 @keyframes ring-fade { from { outline-color: transparent; } }

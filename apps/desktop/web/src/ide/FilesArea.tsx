@@ -18,7 +18,7 @@ export function TreeGrip({ testid, label }: { testid: string; label: string }) {
     (el) => el.previousElementSibling!.getBoundingClientRect().width,
     (from, dx) => app.store.getState().setFilesTreeWidth(from + dx, false),
     () => { const { filesTree, setFilesTreeWidth } = app.store.getState(); if (filesTree.width !== undefined) setFilesTreeWidth(filesTree.width); });
-  return <i className="width-grip" data-testid={testid} role="separator" aria-orientation="vertical" aria-label={label} data-tip="Drag to resize" {...grip} />;
+  return <i className="width-grip" data-testid={testid} role="separator" tabIndex={0} aria-orientation="vertical" aria-label={label} data-tip="Drag to resize" {...grip} />;
 }
 
 /** The folders from the home folder, or the disk's top, down to the tree's top; each takes the tree up to it. */
