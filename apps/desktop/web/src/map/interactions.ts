@@ -19,7 +19,7 @@ export type Intent =
   | { type: 'moveIsland'; id: string; position: Cell }
   | { type: 'resize'; id: string; size: Size };
 
-type Interactions = { handle(ev: CellEv, fleet: FleetState, selectedId?: string, refusal?: (id: string) => string | undefined): Intent | undefined; drag(): Drag | undefined; cancel(): void };
+type Interactions = { handle(ev: CellEv, fleet: FleetState, refusal?: (id: string) => string | undefined): Intent | undefined; drag(): Drag | undefined; cancel(): void };
 
 const same = (a: Cell, b: Cell) => a.x === b.x && a.y === b.y;
 
@@ -76,18 +76,17 @@ export function createInteractions(opts: { dblClickMs?: number } = {}): Interact
     return island.size.w === d.size.w && island.size.h === d.size.h ? undefined : { type: 'resize', id: d.id, size: d.size };
   };
 
-  const click = (t: Target, time: number, selectedId?: string): Intent | undefined => {
+  const click = (t: Target, time: number): Intent | undefined => {
     const key = clicked(t);
     if (key) lastClick = { key, time };
-    // the card already selected has nothing left to say, so the click opens it
-    if (t.kind === 'figure') return { type: t.id === selectedId ? 'open' : 'select', id: t.id };
+    if (t.kind === 'figure') return { type: 'select', id: t.id };
     if (t.kind === 'label') return { type: 'selectIsland', id: t.islandId };
     if (t.kind === 'handle') return undefined;
     return { type: 'deselect' };
   };
 
   return {
-    handle(ev, fleet, selectedId, refusal) {
+    handle(ev, fleet, refusal) {
       switch (ev.type) {
         case 'down': {
           const target = ev.target ?? { kind: 'water' };
@@ -119,7 +118,7 @@ export function createInteractions(opts: { dblClickMs?: number } = {}): Interact
           if (!p) return undefined;
           // a drag, or the press that already opened, leaves no click behind to pair with the next one
           if (d || p.opened) { lastClick = undefined; return d ? drop(d, fleet) : undefined; }
-          return click(p.target, ev.time, selectedId);
+          return click(p.target, ev.time);
         }
         case 'cancel':
           pending = undefined; drag = undefined; lastClick = undefined;

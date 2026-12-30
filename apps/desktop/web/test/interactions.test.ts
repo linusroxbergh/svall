@@ -25,30 +25,27 @@ describe('interactions', () => {
   it('a figure the page refuses does not drag, says why once, and a press on it still selects', () => {
     const f = fleet(), i = createInteractions({ dblClickMs: 300 });
     const refusal = (id: string) => (id === 'c0' ? 'c0 runs on studio, which is not reachable' : undefined);
-    expect(i.handle(ev('down', 1, 1, fig('c0'), 0), f, undefined, refusal)).toBeUndefined();
-    expect(i.handle(ev('move', 2, 2), f, undefined, refusal)).toEqual({ type: 'refused', line: 'c0 runs on studio, which is not reachable' });
-    expect(i.handle(ev('move', 3, 2), f, undefined, refusal)).toBeUndefined();
+    expect(i.handle(ev('down', 1, 1, fig('c0'), 0), f, refusal)).toBeUndefined();
+    expect(i.handle(ev('move', 2, 2), f, refusal)).toEqual({ type: 'refused', line: 'c0 runs on studio, which is not reachable' });
+    expect(i.handle(ev('move', 3, 2), f, refusal)).toBeUndefined();
     expect(i.drag()).toBeUndefined();
-    expect(i.handle(ev('up', 3, 2, undefined, 50), f, undefined, refusal)).toEqual({ type: 'select', id: 'c0' });
-    i.handle(ev('down', 4, 1, fig('c1'), 1000), f, undefined, refusal);
-    i.handle(ev('move', 5, 2), f, undefined, refusal);
+    expect(i.handle(ev('up', 3, 2, undefined, 50), f, refusal)).toEqual({ type: 'select', id: 'c0' });
+    i.handle(ev('down', 4, 1, fig('c1'), 1000), f, refusal);
+    i.handle(ev('move', 5, 2), f, refusal);
     expect(i.drag()).toMatchObject({ kind: 'figure', id: 'c1' });
   });
 
-  it('a click on the figure already selected opens it', () => {
+  it('a click on the figure already selected only selects it', () => {
     const f = fleet(), i = createInteractions({ dblClickMs: 300 });
-    expect(i.handle(ev('down', 1, 1, fig('c0'), 0), f, 'c0')).toBeUndefined();
-    expect(i.handle(ev('up', 1, 1, undefined, 50), f, 'c0')).toEqual({ type: 'open', id: 'c0' });
-    // another figure still only selects
-    expect(i.handle(ev('down', 4, 1, fig('c1'), 1000), f, 'c0')).toBeUndefined();
-    expect(i.handle(ev('up', 4, 1, undefined, 1050), f, 'c0')).toEqual({ type: 'select', id: 'c1' });
+    expect(i.handle(ev('down', 1, 1, fig('c0'), 0), f)).toBeUndefined();
+    expect(i.handle(ev('up', 1, 1, undefined, 50), f)).toEqual({ type: 'select', id: 'c0' });
   });
 
   it('a drag off the selected figure still moves it', () => {
     const f = fleet(), i = createInteractions();
-    i.handle(ev('down', 1, 1, fig('c0')), f, 'c0');
-    i.handle(ev('move', 1, 3), f, 'c0');
-    expect(i.handle(ev('up', 1, 3), f, 'c0')).toEqual({ type: 'move', id: 'c0', islandId: 'i_b', cell: { x: 1, y: 3 } });
+    i.handle(ev('down', 1, 1, fig('c0')), f);
+    i.handle(ev('move', 1, 3), f);
+    expect(i.handle(ev('up', 1, 3), f)).toEqual({ type: 'move', id: 'c0', islandId: 'i_b', cell: { x: 1, y: 3 } });
   });
   it('a drag whose release never arrived is dropped by nothing the next press does', () => {
     const f = fleet(), i = createInteractions();

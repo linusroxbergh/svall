@@ -120,7 +120,7 @@ export function Home({
         </button>
         <div className="ilabel" data-testid="island-label-home" {...label} onContextMenu={(e) => islandMenu(e, island.id)}>
           <b>{island.name}</b>
-          <span className="ct">{count || 'empty'}</span>
+          <span className="ct">{count}</span>
         </div>
         <button className="hact dim" data-testid="home-arrange" data-tip="Fit islands to their crews and pack them together"
           onPointerDown={stop} onClick={onArrange}>arrange</button>

@@ -5,8 +5,8 @@ import { app, deps } from './boot.js';
 import type { DropTarget } from './drop.js';
 import { memoByValue, stop, useApp, usePanelWidth } from './hooks.js';
 import { robotMenu, islandMenu } from './menus.js';
-import { Crown, ArchiveBox, Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
-import { MachineLine, reviewText } from './indicators.js';
+import { Ask, Crown, ArchiveBox, Caret, Eye, Feedback, Plus, Pr, Star, Update } from './icons.js';
+import { asksText, MachineLine, reviewText } from './indicators.js';
 import { buttonTry, useRefusal } from './frozen.js';
 import { machineOf, type Via } from './placement.js';
 import { robotsOf, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, mainPr, resumeErrorOf, STARRED, statusName, statusOf, waitsOnPhone, wantsUser, type DisplayStatus } from './selectors.js';
@@ -52,19 +52,22 @@ const dropZone = (target: DropTarget) => ({
 function NameField({ name, testid, onDone }: { name: string; testid: string; onDone(name?: string): void }) {
   return (
     <input
-      className="fld" autoFocus defaultValue={name} aria-label={`Rename ${name}`} data-testid={testid} onClick={stop}
+      className="fld" autoFocus defaultValue={name} aria-label={`Rename ${name}`} data-testid={testid} onClick={stop} onDoubleClick={stop}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); onDone(); } }}
       onBlur={(e) => { const next = e.currentTarget.value.trim(); onDone(next && next !== name ? next : undefined); }}
     />
   );
 }
 
-// a click reads and a click on the row already selected opens the card — as does any click once a card is open,
-// which the selection then moves to
+// a click selects and a double click opens the card; once a card is open, a click moves it to the row's robot
 const pick = (id: string, starred = false) => {
   const s = app.store.getState();
-  if (s.card || s.selectedId === id) s.focus(id); else s.select(id);
+  if (s.card) s.focus(id); else s.select(id);
   s.setStarredRow(starred ? id : undefined);
+};
+const openCard = (id: string, starred = false) => {
+  app.store.getState().focus(id);
+  app.store.getState().setStarredRow(starred ? id : undefined);
 };
 
 function StarButton({ c, testid }: { c: Robot; testid: string }) {
@@ -72,7 +75,7 @@ function StarButton({ c, testid }: { c: Robot; testid: string }) {
   const refuse = useRefusal(c.id);
   return (
     <button className="ib xs sb-star" data-testid={testid} aria-pressed={on} aria-label={`Star ${c.name}`} data-tip={on ? 'Unstar' : 'Star'} {...buttonTry(refuse)}
-      onClick={(e) => { stop(e); setStar(deps(), c.id, !on); }}><Star on={on} /></button>
+      onClick={(e) => { stop(e); setStar(deps(), c.id, !on); }} onDoubleClick={stop}><Star on={on} /></button>
   );
 }
 
@@ -127,9 +130,14 @@ function Dot({ status }: { status?: DisplayStatus }) {
 function Marks({ c }: { c: Robot }) {
   const pr = inReview(c) ? mainPr(c) : undefined;
   const monitor = isMonitoring(c);
-  if (!pr && !monitor) return null;
-  const title = [pr && reviewText(pr), monitor && 'Monitoring'].filter(Boolean).join(' · ');
-  return <span className="sb-ind" data-tip={title}>{pr && <i data-kind="review"><Pr /></i>}{monitor && <i data-kind="monitor"><Eye /></i>}</span>;
+  const asks = c.asks?.open.length ?? 0;
+  if (!pr && !monitor && !asks) return null;
+  const title = [asks && asksText(asks), pr && reviewText(pr), monitor && 'Monitoring'].filter(Boolean).join(' · ');
+  return (
+    <span className="sb-ind" data-tip={title}>
+      {asks > 0 && <i data-kind="ask" data-testid={`sb-asks-${c.id}`}><Ask /></i>}{pr && <i data-kind="review"><Pr /></i>}{monitor && <i data-kind="monitor"><Eye /></i>}
+    </span>
+  );
 }
 
 function RobotName({ c, machine, title }: { c: Robot; machine?: string; title?: string }) {
@@ -156,7 +164,7 @@ const RobotRow = memo(function RobotRow({ c, machine, editing, setEditing }: { c
       draggable={!editing} data-dragging={dragging}
       onDragStart={(e) => { if (refuse) { e.preventDefault(); refuse(); return; } e.dataTransfer.setData(ROBOT_DRAG, c.id); e.dataTransfer.effectAllowed = 'move'; setDragging(true); }}
       onDragEnd={() => { setDragging(false); app.store.getState().setDropHover(undefined); }}
-      onClick={() => pick(c.id)}
+      onClick={() => pick(c.id)} onDoubleClick={() => openCard(c.id)}
       onContextMenu={editing ? undefined : (e) => robotMenu(e, c.id, () => setEditing(c.id))}
     >
       <Dot status={status} />
@@ -196,7 +204,7 @@ const StarredRow = memoByValue(function StarredRow({ c, machine, hover, zone }: 
       draggable data-dragging={dragging} {...zone}
       onDragStart={(e) => { if (refuse) { e.preventDefault(); refuse(); return; } e.dataTransfer.setData(STAR_DRAG, c.id); e.dataTransfer.effectAllowed = 'move'; setDragging(true); }}
       onDragEnd={() => setDragging(false)}
-      onClick={() => pick(c.id, true)} onContextMenu={(e) => robotMenu(e, c.id)}>
+      onClick={() => pick(c.id, true)} onDoubleClick={() => openCard(c.id, true)} onContextMenu={(e) => robotMenu(e, c.id)}>
       <Dot status={status} />
       <RobotName c={c} machine={machine} title={c.name} />
       <span className="sb-where"><span>{island}</span></span>
