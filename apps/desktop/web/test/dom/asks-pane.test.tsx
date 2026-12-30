@@ -120,7 +120,7 @@ test('a refused send keeps the draft in the box under the reason', async () => {
 test('sent: the message waits with a way to take it back, which puts its text back in the box', async () => {
   withAsks({ next: 3, open, sent: { text: '1 run it', labels: open, at: AT, delivery: 'queued' } });
   render(<RobotPanes id="c0" />);
-  expect(screen.getByTestId('asks-sent').textContent).toBe(`You, ${clock(AT)} · queued, goes in when its prompt line frees · take back1 run it`);
+  expect(screen.getByTestId('asks-sent').textContent).toBe(`You, ${clock(AT)} · queued, goes in when its prompt line frees · Take back1 run it`);
   call.mockResolvedValueOnce({ text: '1 run it' });
   await act(async () => { fireEvent.click(screen.getByTestId('asks-take-back')); });
   expect(call).toHaveBeenCalledWith('robot.asks.unsend', { id: 'c0' });

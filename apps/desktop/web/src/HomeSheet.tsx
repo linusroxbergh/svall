@@ -204,13 +204,13 @@ export function HomeSheet() {
       {!run && check && 'error' in check && <div data-testid="home-error"><Said {...splitRaw(check.error)} /></div>}
       {!run && (sheet || checking) && (
         <div className="rows" data-testid={sheet ? 'home-summary' : undefined}>
-          <div className="row"><span>moves<Info id="home-moves">Push keys and phone pairing move too, so paired phones stay paired. Open the phone once from the new QR code.</Info></span><b>islands, notes, settings, phone link</b></div>
+          <div className="row"><span>Moves<Info id="home-moves">Push keys and phone pairing move too, so paired phones stay paired. Open the phone once from the new QR code.</Info></span><b>islands, notes, settings, phone link</b></div>
           {/* while the check runs, the row it counts holds its place */}
-          <div className="row"><span>robots</span><b>{!sheet ? '…' : `stay where they run · ${back ? `${sheet.there} here, ${sheet.here}` : `${sheet.here} here, ${sheet.there}`} on ${name}`}</b></div>
-          {sheet && sheet.mission.length > 0 && <div className="row"><span>mission control</span><b data-testid="home-mission">{sheet.mission.length === 1 ? '1 robot moves' : `${sheet.mission.length} robots move`} to {dest} first</b></div>}
+          <div className="row"><span>Robots</span><b>{!sheet ? '…' : `stay where they run · ${back ? `${sheet.there} here, ${sheet.here}` : `${sheet.here} here, ${sheet.there}`} on ${name}`}</b></div>
+          {sheet && sheet.mission.length > 0 && <div className="row"><span>Mission control</span><b data-testid="home-mission">{sheet.mission.length === 1 ? '1 robot moves' : `${sheet.mission.length} robots move`} to {dest} first</b></div>}
           {sheet?.rewrites.map((r) => (
             <div key={r.key} className="row" data-testid="home-rewrite">
-              <span>{CONFIG_WORD[r.key] ?? r.key}</span>
+              <span>{(CONFIG_WORD[r.key] ?? r.key).replace(/^./, (ch) => ch.toUpperCase())}</span>
               {r.lacks && made(r.key) ? <b data-tip={r.to}>made on {dest} during the move</b> : <b>{r.to}{r.lacks && ` · not on ${dest} yet`}</b>}
             </div>
           ))}

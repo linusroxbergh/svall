@@ -621,8 +621,8 @@ test('a placed robot wears its machine, moves back to this Mac, and its folder b
   bridge.present = true;
   try { fireEvent.click(screen.getByTestId('side-cwd')); } finally { bridge.present = false; }
   expect(sent).toContainEqual({ type: 'copy', text: 'linus-vault:/home/ada/svall' });
-  expect(row('folder')!.textContent).toBe('Shell on linus-vault');
-  expect(row('folder')!.dataset.tip).toBe('A shell on linus-vault in /home/ada/svall');
+  expect(row('folder')!.textContent).toBe('Terminal on linus-vault');
+  expect(row('folder')!.dataset.tip).toBe('A terminal on linus-vault in /home/ada/svall');
   pick('folder');
   expect(sent).toContainEqual({ type: 'host.list' });
   expect(store.getState().hostTerminal).toEqual({ run: "cd '/home/ada/svall'" });
@@ -818,7 +818,7 @@ describe('what a robot offers by where it runs', () => {
     onFar({ cwd: '/home/linus/app' });
     await act(async () => { render(<Side />); });
     expect(screen.getByTestId('side-machine').textContent).toBe('Runs on studio');
-    expect(folder()).toBe('Shell on studio');
+    expect(folder()).toBe('Terminal on studio');
     await finder();
     expect(shownInFinder()).toEqual([]);
     expect(store.getState().hostMachine).toBe('studio');
@@ -837,7 +837,7 @@ describe('what a robot offers by where it runs', () => {
     onFar({ machine: LAPTOP }, { [LAPTOP]: { name: 'ada-laptop', reachable: true, since: 0 } });
     await act(async () => { render(<Side />); });
     expect(sent).toContainEqual({ type: 'host.list' });
-    expect(folder()).toBe('Shell on ada-laptop');
+    expect(folder()).toBe('Terminal on ada-laptop');
     act(() => store.getState().setMachines([{ name: 'studio', id: STUDIO, ssh: 'linus@studio', platform: 'linux' }, { name: 'ada-laptop', id: LAPTOP, platform: 'darwin' }]));
     expect(folder()).toBeNull();
     expect(screen.getByTestId('side-machine').textContent).toBe('Runs on ada-laptop');
@@ -913,7 +913,7 @@ describe('what a robot offers by where it runs', () => {
     onFar({ machine: LAPTOP }, { [LAPTOP]: { name: 'ada-laptop', reachable: true, since: 0 } });
     act(() => store.getState().setMachines([], 'svall host list exited with code 1'));
     await act(async () => { render(<Side />); });
-    expect(folder()).toBe('Shell on ada-laptop');
+    expect(folder()).toBe('Terminal on ada-laptop');
   });
 
   test('a machine missing from the list is asked for once more, and offers its terminal once it is there', async () => {
@@ -923,7 +923,7 @@ describe('what a robot offers by where it runs', () => {
     expect(folder()).toBeNull();
     expect(sent.filter((m) => m.type === 'host.list')).toHaveLength(1);
     act(() => store.getState().setMachines([{ name: 'added', id: LAPTOP, ssh: 'linus@added', platform: 'linux' }]));
-    expect(folder()).toBe('Shell on added');
+    expect(folder()).toBe('Terminal on added');
     expect(sent.filter((m) => m.type === 'host.list')).toHaveLength(1);
   });
 

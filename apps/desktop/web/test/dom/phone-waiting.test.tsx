@@ -34,13 +34,13 @@ test('the header\'s count opens the page, and through a worker sits beside the w
   store.getState().setFleet(f);
   const onWaiting = vi.fn();
   render(<Fleet onWaiting={onWaiting} onOpen={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: '1 waiting' }));
+  fireEvent.click(screen.getByRole('button', { name: '1 needs you' }));
   expect(onWaiting).toHaveBeenCalledOnce();
   act(() => store.getState().setVia({ machine: VAULT, home: HOME }));
   f.robots.c0 = { ...f.robots.c0, machine: VAULT };
   act(() => store.getState().setFleet({ ...f, robots: { ...f.robots } }));
   expect(screen.getByText(/asleep$/)).toBeTruthy();
-  expect(screen.getByRole('button', { name: '1 waiting' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '1 needs you' })).toBeTruthy();
 });
 
 test('a yes or no is answered on its card, for the question it asked, once', async () => {

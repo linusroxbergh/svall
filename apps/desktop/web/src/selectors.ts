@@ -136,6 +136,7 @@ export const statusOf = (c: Robot, f?: Pick<FleetState, 'machines'>, via?: Via):
 
 /** A status as the window says it: a robot whose machine does not answer is not reachable, as its machine is. */
 export const statusName = (s: DisplayStatus): string => (s === 'unknown' ? 'not reachable' : s === 'blocked' ? 'needs you' : s);
+export const needYou = (n: number): string => `${n} ${n === 1 ? 'needs' : 'need'} you`;
 
 export const isUnread = (c: Robot): boolean => c.unread || !!c.second?.unread;
 

@@ -70,7 +70,7 @@ test('a shell on a robot\'s machine waits while that machine is not reachable, s
   act(() => store.getState().setPanes('c0', { left: 'terminal', right: 'files' }));
   const { rerender } = render(<RobotPanes id="c0" />);
   const shell = () => screen.getAllByTestId(/^pane-(left|right)-terminal-there$/).map((b) => [b.getAttribute('aria-disabled') === 'true', b.dataset.tip]);
-  expect(shell()).toEqual([[false, "A shell on linus-vault in /tmp"], [false, "A shell on linus-vault in /tmp"]]);
+  expect(shell()).toEqual([[false, "A terminal on linus-vault in /tmp"], [false, "A terminal on linus-vault in /tmp"]]);
   act(() => store.getState().applyPatch([{ op: 'replace', path: `/machines/${VAULT}/reachable`, value: false }]));
   rerender(<RobotPanes id="c0" />);
   expect(shell()).toEqual([[true, 'linus-vault is not reachable'], [true, 'linus-vault is not reachable']]);
@@ -115,7 +115,7 @@ test('a robot elsewhere offers a terminal there from each pane\'s line, and one 
   act(() => { store.getState().setVia({ machine: MAC, home: STUDIO, name: 'studio', online: true }); store.getState().setPanes('c0', { left: 'terminal', right: 'files' }); });
   const { rerender } = render(<RobotPanes id="c0" />);
   expect(screen.getByTestId('pane-left-machine').textContent).toBe('Runs on studio');
-  expect(screen.getByTestId('pane-right-terminal-there').textContent).toBe('Shell on studio');
+  expect(screen.getByTestId('pane-right-terminal-there').textContent).toBe('Terminal on studio');
   fireEvent.click(screen.getByTestId('pane-right-terminal-there'));
   expect(store.getState().hostTerminal).toEqual({ run: "cd '/tmp'" });
   expect(store.getState().hostMachine).toBe('studio');

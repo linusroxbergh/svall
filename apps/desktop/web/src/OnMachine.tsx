@@ -21,15 +21,15 @@ export function useRoute(name: string | undefined): boolean {
 }
 
 /**
- * A shell on the machine for what only it can reach, with a `cd` to `dir` typed there; a machine this Mac has no ssh to, such
+ * A terminal on the machine for what only it can reach, with a `cd` to `dir` typed there; a machine this Mac has no ssh to, such
  * as another Mac, offers none, and one out of reach, `away` saying why, offers it disabled.
  */
-export function TerminalThere({ name, dir, className = 'btn sm', testid, label = `Shell on ${name}`, away }: {
+export function TerminalThere({ name, dir, className = 'btn sm', testid, label = `Terminal on ${name}`, away }: {
   name: string; dir: string; className?: string; testid: string; label?: string; away?: string;
 }) {
   if (!useRoute(name)) return null;
   return (
-    <button className={className} data-testid={testid} data-tip={`A shell on ${name} in ${dir}`} {...heldBack(away)}
+    <button className={className} data-testid={testid} data-tip={`A terminal on ${name} in ${dir}`} {...heldBack(away)}
       onClick={() => terminalOn(name, cdLine(dir))}>{label}</button>
   );
 }

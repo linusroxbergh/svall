@@ -112,7 +112,7 @@ export function AsksPane({ id, aside }: Props) {
           <div className="asks-said me" data-testid="asks-sent">
             <span className="asks-meta">
               You, {clock(sent.at)} · {sent.delivery === 'queued'
-                ? <>queued, goes in when its prompt line frees · <button className="asks-link" data-testid="asks-take-back" onClick={takeBack}>take back</button></>
+                ? <>queued, goes in when its prompt line frees · <button className="asks-link" data-testid="asks-take-back" onClick={takeBack}>Take back</button></>
                 : `delivered ${clock(sent.deliveredAt ?? sent.at)}`}
             </span>
             <span>{sent.text}</span>

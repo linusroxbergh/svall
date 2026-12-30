@@ -77,3 +77,12 @@ test('a column rename keeps its draft and its focus through Shift+F10, the menu 
     expect(call).not.toHaveBeenCalledWith('column.rename', expect.anything());
   } finally { off(); }
 });
+
+test('a column says how many need you, one in the singular', () => {
+  render(<Board />);
+  const tips = () => [...document.querySelectorAll('.kb-col .count')].map((el) => el.getAttribute('data-tip'));
+  act(() => store.getState().applyPatch([{ op: 'add', path: '/robots/c0/unread', value: true }]));
+  expect(tips()).toEqual(['1 needs you']);
+  act(() => store.getState().applyPatch([{ op: 'add', path: '/robots/c1/unread', value: true }]));
+  expect(tips()).toEqual(['2 need you']);
+});

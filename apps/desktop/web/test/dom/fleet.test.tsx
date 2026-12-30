@@ -104,7 +104,7 @@ test('the header counts the robots waiting on the user', () => {
   store.getState().setFleet(f);
   store.getState().setStatus('online');
   render(<Fleet onWaiting={() => {}} onOpen={() => {}} />);
-  expect(screen.getByText('1 waiting')).toBeTruthy();
+  expect(screen.getByText('1 needs you')).toBeTruthy();
 });
 
 test('all quiet when nobody is waiting', () => {

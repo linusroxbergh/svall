@@ -115,7 +115,9 @@ it('keeps unsaved files by refusing to archive over them', () => {
   render(<ConfirmArchive />);
   fireEvent.click(screen.getByTestId('confirm-archive-archive'));
   expect(call).not.toHaveBeenCalled();
-  expect(JSON.stringify(store.getState().toast)).toContain('1 unsaved file. Save or discard it, then archive.');
+  expect(store.getState().toast).toMatchObject({ text: '1 unsaved file. Save or discard it, then archive.', action: { label: 'Show files' } });
+  act(() => store.getState().runToastAction());
+  expect([store.getState().card, store.getState().ide.c1.panes.left]).toEqual(['c1', 'files']);
 });
 
 it('keeps a summary being edited while the list changes around it', async () => {

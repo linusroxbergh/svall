@@ -42,7 +42,7 @@ describe('the sheet of a home move', () => {
     expect(screen.getByTestId('home-title').textContent).toBe("Make studio this fleet's home");
     expect(screen.getByRole('dialog').classList.contains('sheet')).toBe(true);
     expect(screen.getByTestId('home-ready').textContent).toBe('Ready to move');
-    expect(summary()).toEqual(['moves: islands, notes, settings, phone link', 'robots: stay where they run · 3 here, 7 on studio']);
+    expect(summary()).toEqual(['Moves: islands, notes, settings, phone link', 'Robots: stay where they run · 3 here, 7 on studio']);
     expect(document.getElementById('set-tip-home-moves')!.textContent).toBe('Push keys and phone pairing move too, so paired phones stay paired. Open the phone once from the new QR code.');
     expect(screen.getByTestId('home-go').textContent).toBe('Make it the home');
   });
@@ -112,19 +112,19 @@ describe('the sheet of a home move', () => {
     answer({ 'fleet.homeCheck': { ok: true, sheet: { ...SHEET, mission: [{ id: 'c_a', name: 'crew' }, { id: 'c_b', name: 'crew2' }], rewrites: [{ key: 'defaultCwd', to: '~/code' }] } } });
     await open();
     expect(screen.getByTestId('home-mission').textContent).toBe('2 robots move to studio first');
-    expect(summary().slice(2)).toEqual(['mission control: 2 robots move to studio first', "new robots' folder: ~/code"]);
+    expect(summary().slice(2)).toEqual(['Mission control: 2 robots move to studio first', "New robots' folder: ~/code"]);
   });
 
   it('says of a rewritten path that the machine taking the fleet does not have it, and goes on', async () => {
     answer({ 'fleet.homeCheck': { ok: true, sheet: { ...SHEET, rewrites: [{ key: 'defaultCwd', to: '~/code', lacks: true }, { key: 'home.cwd', to: '~/crew' }, { key: 'onboarding.firstProject', to: '~/app', kept: true, lacks: true }] } } });
     await open();
-    expect(summary().slice(2)).toEqual(["new robots' folder: ~/code · not on studio yet", "mission control's folder: ~/crew", 'first project folder: ~/app · not on studio yet']);
+    expect(summary().slice(2)).toEqual(["New robots' folder: ~/code · not on studio yet", "Mission control's folder: ~/crew", 'First project folder: ~/app · not on studio yet']);
   });
 
   it('says of mission control\'s folder the new home lacks that the move makes it, its path in the tip', async () => {
     answer({ 'fleet.homeCheck': { ok: true, sheet: { ...SHEET, rewrites: [{ key: 'home.cwd', to: '/home/ada/.svall/home', lacks: true }] } } });
     await open();
-    expect(summary().slice(2)).toEqual(["mission control's folder: made on studio during the move"]);
+    expect(summary().slice(2)).toEqual(["Mission control's folder: made on studio during the move"]);
     expect(screen.getByTestId('home-rewrite').querySelector('b')!.dataset.tip).toBe('/home/ada/.svall/home');
     expect(screen.getByTestId('home-go')).toBeTruthy();
   });
@@ -543,7 +543,7 @@ describe('the sheet of a home move', () => {
     await open(true);
     expect(call).toHaveBeenCalledWith('fleet.homeCheck', { to: ME });
     expect(screen.getByTestId('home-title').textContent).toBe('Bring the fleet back to this Mac');
-    expect(summary()[1]).toBe('robots: stay where they run · 3 here, 7 on studio');
+    expect(summary()[1]).toBe('Robots: stay where they run · 3 here, 7 on studio');
     fireEvent.click(screen.getByTestId('home-go'));
     expect(sent.at(-1)).toEqual({ type: 'host.start', op: 'home', args: { name: 'local' } });
     expect(screen.getByTestId('home-step-adopt').textContent).toBe("Move the fleet's home to this Mac");

@@ -288,17 +288,17 @@ test('the waiting page answers a yes or no on its card, and a robot opened from 
   await page.goto('/mobile.html');
   await expect(page.getByTestId('phone-machine-c0')).toHaveText('on linus-vault');
   await expect(page.getByTestId('phone-machine-c1')).toHaveCount(0);
-  await page.getByRole('button', { name: '2 waiting' }).click();
+  await page.getByRole('button', { name: '2 need you' }).click();
   await expect(page).toHaveURL(/\/waiting$/);
   await page.getByRole('article', { name: 'ada' }).getByRole('button', { name: 'approve' }).click();
   await expect.poll(() => answers).toEqual([{ id: 'c0', answer: 'approve', promptId: 'p1' }]);
 
   await page.getByRole('article', { name: 'bob' }).getByRole('button', { name: /open/ }).click();
   await expect(page).toHaveURL(/\/robot\/c1$/);
-  await page.getByRole('button', { name: 'Back to waiting' }).click();
+  await page.getByRole('button', { name: 'Back to Needs you' }).click();
   await expect(page).toHaveURL(/\/waiting$/);
   await page.getByRole('button', { name: 'Back to fleet' }).click();
-  await expect(page.getByRole('button', { name: '2 waiting' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '2 need you' })).toBeVisible();
 });
 
 for (const width of [320, 390]) {

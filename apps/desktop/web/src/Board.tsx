@@ -11,7 +11,7 @@ import { HoverCard } from './map/HoverCard.js';
 import { TerminalCard } from './map/TerminalCard.js';
 import { columnMenu, menuAt, placingMenu, robotActions, robotMenu } from './menus.js';
 import { frozenLine, machineOf } from './placement.js';
-import { boardColumns, islandsSorted, placesOf, robotsOf, scribePlaces, statusOf, wantsUser, type BoardColumn } from './selectors.js';
+import { boardColumns, islandsSorted, needYou, placesOf, robotsOf, scribePlaces, statusOf, wantsUser, type BoardColumn } from './selectors.js';
 import { COLUMN_SECTION } from './store/index.js';
 import { theme } from './theme.js';
 import { TIPPED } from './Tips.js';
@@ -244,7 +244,7 @@ export function Board() {
         <button key={id} className="kb-strip" data-col={id} data-testid={`col-strip-${id}`} data-target={Boolean(target)} data-reorder={reorder}
           aria-label={`${column.name}, collapsed`} data-tip={`Expand ${column.name}`} onClick={() => fold(id, false)}>
           <span className="kb-col-ct tnum">{robots.length}</span>
-          {attention > 0 && <span className="count tnum" data-testid={`col-strip-attention-${id}`} data-tip={`${attention} need you`}>{attention}</span>}
+          {attention > 0 && <span className="count tnum" data-testid={`col-strip-attention-${id}`} data-tip={needYou(attention)}>{attention}</span>}
           <span className="kb-strip-n">{column.name}</span>
         </button>
       );
@@ -257,7 +257,7 @@ export function Board() {
             ? <NameInput name={column.name} className="kb-ren" testid="col-name-input" onSave={(name) => renameColumn(deps(), id, name)} onDone={() => setRenaming(undefined)} />
             : <span className="kb-col-n" data-testid={`col-name-${id}`} onDoubleClick={() => setRenaming(id)}>{column.name}</span>}
           <span className="kb-col-ct tnum" data-testid={`col-count-${id}`}>{robots.length}</span>
-          {attention > 0 && <span className="count tnum" data-tip={`${attention} need you`}>{attention}</span>}
+          {attention > 0 && <span className="count tnum" data-tip={needYou(attention)}>{attention}</span>}
           {renaming !== id && <span className="kb-col-act">
             <span className="ib kb-grip" data-testid={`col-grip-${id}`} data-tip="Drag to reorder" onPointerDown={(e) => liftColumn(e, id)}><Grip /></span>
             <button type="button" className="ib" data-testid={`col-new-${id}`} aria-label={`New robot in ${column.name}`} data-tip="New robot here" onClick={() => void newIn(id)}><Plus size="md" /></button>

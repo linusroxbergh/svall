@@ -8,7 +8,7 @@ import { deleteDoc } from './docs.js';
 import { loadResources } from './load.js';
 import { docsOf } from './model.js';
 
-/** An island's or a robot's docs as its agent is told of them; the shelf is where one is written. */
+/** An island's or a robot's docs as its agent is told of them; Resources is where one is written. */
 export function DocsList({ tier, id }: { tier: 'island' | 'robot'; id: string }) {
   const sources = useApp((s) => s.resources);
   // nothing watches the docs tree, so the card reads it again each time it opens
@@ -18,7 +18,7 @@ export function DocsList({ tier, id }: { tier: 'island' | 'robot'; id: string })
   const open = (naming: boolean) => app.store.getState().toggleResources(true, { where: source.rootId, what: 'docs', naming });
   return (
     <Section name={`${tier}.docs`} title="Docs" testid="side-docs"
-      head={<button className="side-docs-new res-open" data-testid="side-docs-new" data-tip="Write a doc in the shelf" onClick={() => open(true)}><Plus size="xs" />New doc</button>}>
+      head={<button className="side-docs-new res-open" data-testid="side-docs-new" data-tip={tier === 'robot' ? "Write a doc for this robot's agent" : "Write a doc for this island's agents"} onClick={() => open(true)}><Plus size="xs" />New doc</button>}>
       {items.map((i) => {
         const o = i.open;
         return (

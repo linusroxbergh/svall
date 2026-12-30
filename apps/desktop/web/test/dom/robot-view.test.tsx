@@ -706,13 +706,13 @@ test('next opens the robot after this one that waits on the user in its place, a
   render(<App />);
   const depth = history.length;
   // the count is of the others that wait, not of this one
-  expect(screen.getByRole('button', { name: 'Next waiting: c2' }).textContent).toBe('1 waiting');
-  fireEvent.click(screen.getByRole('button', { name: 'Next waiting: c2' }));
+  expect(screen.getByRole('button', { name: 'Next that needs you: c2' }).textContent).toBe('1 needs you');
+  fireEvent.click(screen.getByRole('button', { name: 'Next that needs you: c2' }));
   expect(location.pathname).toBe('/robot/c2');
   expect(history.length).toBe(depth);
   expect(history.state).toEqual({ pushed: true });
   expect(screen.getByRole('status').textContent).toContain('Run rm -rf?');
-  expect(screen.queryByRole('button', { name: /^Next waiting/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Next that needs you/ })).toBeNull();
 });
 
 test('a prompt that fails once its view is gone waits in the draft, unless a newer one does', async () => {

@@ -4,7 +4,7 @@ import { useApp, usePanelWidth } from './hooks.js';
 import { Plus } from './icons.js';
 import { fleetActions } from './menus.js';
 import { MoreButton } from './MoreButton.js';
-import { robotsOf, countsByStatus, DISPLAY_STATUSES, islandsSorted, isUnread, statusName, statusOf, type DisplayStatus } from './selectors.js';
+import { robotsOf, countsByStatus, DISPLAY_STATUSES, islandsSorted, isUnread, needYou, statusName, statusOf, type DisplayStatus } from './selectors.js';
 
 export function FleetSummary() {
   const fleet = useApp((s) => s.fleet);
@@ -21,7 +21,7 @@ export function FleetSummary() {
     <aside className="side" style={width} data-testid="fleet-summary">
       <div className="kicker">The fleet</div>
       <h2 className="h2">{robots.length} {robots.length === 1 ? 'robot' : 'robots'}<br />on {islands.length} {islands.length === 1 ? 'island' : 'islands'}</h2>
-      <div className="desc">{need} {need === 1 ? 'needs' : 'need'} you, {unread} unread.</div>
+      <div className="desc">{needYou(need)}, {unread} unread.</div>
       <div className="side-secs">
         <div className="rows">
           {[...DISPLAY_STATUSES, ...(['moving', 'unknown'] as const).filter((s) => counts[s] > 0)].map((s) => (
