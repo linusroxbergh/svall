@@ -386,11 +386,13 @@ test('long island and column names keep to their row: the sections never pan sid
   const col = cols.find((k) => k.name === long)!;
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'long' });
   await svall.api.call('robot.place', { id: c.id, columnId: col.id });
-  for (const card of [320, 240]) {
-    await svall.open();
-    await page.evaluate((card) => import('/src/boot.ts').then(({ app }) => { const s = app.store.getState(); s.setSideWidths({ ...s.sideWidths, card }); }), card);
-    await page.getByTestId(`sb-robot-${c.id}`).click();
-    const side = page.getByTestId('side-card');
+  await svall.open();
+  await page.getByTestId(`sb-robot-${c.id}`).click();
+  const side = page.getByTestId('side-card');
+  // the card as it opens, then dragged to its narrowest
+  for (const narrow of [false, true]) {
+    if (narrow) await drag(page, 'side-drag-card', 120);
+    expect(await widthOf(page, 'side-card')).toBeCloseTo(narrow ? 240 : 320, -1);
     const secs = side.locator('.side-secs');
     for (const t of ['side-island', 'side-column']) {
       const pick = side.getByTestId(t);
