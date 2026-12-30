@@ -411,24 +411,27 @@ Options:
   --island <id>
   --cwd <path>
   --name <name>
-  --agent [name]   start claude, codex or opencode in its terminal; without a
-                   name, the main agent
-  --claude         the same as --agent claude
-  --codex          the same as --agent codex
-  --opencode       the same as --agent opencode
+  --agent [name]    start claude, codex or opencode in its terminal; without a
+                    name, the main agent
+  --claude          the same as --agent claude
+  --codex           the same as --agent codex
+  --opencode        the same as --agent opencode
   --command <cmd>
   --cell <x,y>
-  --run <text>     type text and Enter once the agent has started; starts the
-                   main agent unless --agent or --command says otherwise; exits
-                   2 when it could not be sent
-  --leader         make it a leader, which coordinates workers of its own: for a
-                   goal that needs several robots
-  --report         with --run, notify you automatically when the other robot
-                   finishes, gets blocked or stops
-  -h, --help       display help for command
+  --run <text>      type text and Enter once the agent has started; starts the
+                    main agent unless --agent or --command says otherwise; exits
+                    2 when it could not be sent
+  --leader          make it a leader, which coordinates workers of its own: for
+                    a goal that needs several robots
+  --report          with --run, notify you automatically when the other robot
+                    finishes, gets blocked or stops
+  --machine <name>  start it on that machine of the fleet, or local for this
+                    one; --cwd is then an absolute path there
+  -h, --help        display help for command
 
 Handing work to a new robot:
   svall robot new --island <id> --cwd <path> --name "<name>" --run "<prompt>" --report
+  - It starts on this machine. Pass --machine only when the user names one or the task clearly needs it, as a macOS-only step does. svall status --json lists the others under machines.
   - The Work in worktrees setting tells robots in git repos to create a worktree for each task. After verifying the merge and deployment, they remove it or explain why it needs to stay.
   - --cwd can name an existing worktree if its branch is the work and no other agent is using it.
   - The prompt is all it knows: goal, paths, links, what done looks like.
