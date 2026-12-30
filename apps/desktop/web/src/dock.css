@@ -97,7 +97,7 @@ button.load-nm:hover { background: none; color: var(--ink); text-decoration: und
 .load-cpu { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-sm); }
 .load-bar { flex: none; width: 24px; height: 4px; overflow: hidden; border-radius: var(--r-pill); background: var(--line-soft); }
 .load-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--sand); }
-.load-acts { display: flex; gap: var(--sp-2xs); justify-content: flex-end; }
+.load-acts { display: flex; gap: var(--sp-xs); justify-content: flex-end; }
 .load-ib { color: var(--ink-3); }
 .load-ib.dan:hover { color: var(--danger); }
 .load-row[data-app] { border-top: 1px solid var(--line-soft); border-radius: 0 0 var(--r-sm) var(--r-sm); }

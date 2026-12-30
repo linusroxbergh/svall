@@ -84,7 +84,8 @@
 :is(.set-win, .side) select.fld.inline, .set-win input.fld.inline { height: var(--ctl-sm); padding: 0 var(--sp-md); border: 0; border-radius: var(--r-sm); background-color: var(--fill-2);
   color: var(--ink); font-size: var(--text-sm); font-weight: var(--w-medium); }
 :is(.set-win, .side) select.fld.inline:hover, .set-win input.fld.inline:hover { background-color: var(--fill-3); }
-:is(.set-win, .side) select.fld.inline { field-sizing: content; padding-right: calc(var(--sp-2xl) + var(--sp-xs)); background: var(--fill-2) var(--caret) no-repeat right var(--sp-sm) center; }
+/* a WebKit before field-sizing sizes a select to its longest option, so it is held to its row */
+:is(.set-win, .side) select.fld.inline { field-sizing: content; min-width: 0; max-width: 100%; text-overflow: ellipsis; padding-right: calc(var(--sp-2xl) + var(--sp-xs)); background: var(--fill-2) var(--caret) no-repeat right var(--sp-sm) center; }
 :is(.set-win, .side) select.fld.inline:hover { background-color: var(--fill-3); }
 .set-win input.fld.inline { width: 16em; text-align: left; }
 .set-win input.fld.inline.flag-initials { width: 4em; text-align: center; }
@@ -200,7 +201,7 @@
 .set-zoom .tnum { text-align: center; }
 /* a switch, for what takes effect at once: a pill whose round knob sits at the side it is switched to, sand only when on */
 .set-switch { position: relative; display: inline-block; flex: none; vertical-align: middle; box-sizing: border-box; width: calc(var(--sp-2xl) + var(--sp-xl)); height: var(--sp-2xl);
-  padding: 0; border-radius: var(--r-pill); background: var(--fill-3); }
+  padding: 0; border-radius: var(--r-pill); background: var(--fill-3); font-size: var(--text-sm); }
 .set-switch::before { content: ''; position: absolute; top: var(--sp-2xs); left: var(--sp-2xs); width: var(--sp-xl); height: var(--sp-xl); border-radius: 50%;
   background: var(--ink-2); transition: translate var(--dur) var(--ease), background var(--dur) var(--ease); }
 .set-switch:hover { background: color-mix(in srgb, var(--line-strong) 55%, transparent); }

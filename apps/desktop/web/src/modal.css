@@ -93,6 +93,7 @@ button.new-folder-at:hover { background: var(--fill-2); }
 .new-folder-list .new-folder-other[aria-selected="true"] { background: linear-gradient(var(--fill-2), var(--fill-2)), var(--surface-2); }
 /* while more folders lie below, Other folder… casts a shadow up over the rows that scroll under it, their words left whole */
 .new-folder-list[data-more] .new-folder-other { box-shadow: 0 -6px 6px -4px var(--shade-2); }
+.new-folder-list[data-more] .new-folder-other[aria-selected="true"] { box-shadow: inset 2px 0 var(--sel), 0 -6px 6px -4px var(--shade-2); }
 .new-folder-quiet { display: flex; align-items: center; gap: var(--sp-sm); padding: var(--sp-xs) var(--sp-md); color: var(--ink-3); font-size: var(--text-sm); }
 .new-folder-clone { color: var(--ink-3); font-family: var(--sans); white-space: nowrap; }
 .new-folder > .new-folder-quiet { padding-inline: 0; }

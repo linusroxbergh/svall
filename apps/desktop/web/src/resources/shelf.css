@@ -22,12 +22,12 @@
 .res-subh { padding: var(--sp-sm) var(--sp-md) var(--sp-2xs) calc(var(--sp-md) + var(--sp-2xl)); }
 /* a tier's shape tells it apart, in ink: the status colours are the fleet's */
 .res-glyph { flex: none; width: 12px; text-align: center; font-style: normal; color: var(--ink-3); }
-/* the open file is the one lit row, ruled in sand; a folder whose file shows below it stays plain */
-.res-item[data-active="true"] { box-shadow: inset 2px 0 var(--sand); }
+/* the open file is the one lit row, ruled in blue as every list's current item is; a folder whose file shows below it stays plain */
+.res-item[data-active="true"] { box-shadow: inset 2px 0 var(--sel); }
 .res-row:has(+ .res-files) > .res-item[data-active="true"] { background: none; box-shadow: none; }
-.res-files .tree-row[data-active="true"] { background: var(--fill-2); box-shadow: inset 2px 0 var(--sand); }
+.res-files .tree-row[data-active="true"] { background: var(--fill-2); box-shadow: inset 2px 0 var(--sel); }
 /* one pick a column: bright in the column that has the keys, plain in one the walk came through */
-.res-tree:focus-within .res-node[aria-pressed="true"], .res-list:focus-within .res-item[data-active="true"] { background: var(--sand-fill); }
+.res-tree:focus-within .res-node[aria-pressed="true"], .res-list:focus-within .res-item[data-active="true"] { background: var(--fill-2); }
 .res-kinds { flex: none; display: flex; gap: var(--sp-xs); margin: 0 0 var(--sp-md); overflow-x: auto; }
 .res-kinds > * { flex: none; }
 .res-chip i { font-style: normal; color: var(--ink-3); }
@@ -104,4 +104,6 @@ em.res-bdg[data-kind="lookup"] { border: 1px solid var(--line); color: var(--ink
 /* the arrows walk the columns, so a row must say where the keyboard stands */
 .res-shelf:focus { outline: none; }
 .res-shelf :is(.res-node, .res-chip, .res-item, .res-field, .res-link):focus-visible { outline: 2px solid var(--sel); outline-offset: -2px; }
+/* the rows' scroller clips what reaches past a row, so its ring is drawn inside it */
+.res-rows .res-item:focus-visible { outline-offset: -2px; }
 .res-away { flex: none; display: inline-flex; align-items: center; gap: var(--sp-md); color: var(--ink-3); font-size: var(--text-xs); }
