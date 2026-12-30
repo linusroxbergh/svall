@@ -37,7 +37,7 @@ describe('leadership', () => {
     const saved = Store.load(paths.state, () => {}).state;
     expect(saved.robots[c.id].leader).toBe(true);
     expect(saved.robots[ordinary.id].leader).toBe(true);
-    expect(leadershipOf(saved)).toEqual({ builtin: true, personal, subleaders: false, cap: 8 });
+    expect(leadershipOf(saved)).toEqual({ builtin: true, personal, cap: 8 });
     fleet.updateRobot(c.id, { leader: false });
     expect(fleet.brief(c.id)).toContain('two robots');
     expect(fleet.brief(c.id)).not.toContain(personal);
@@ -71,17 +71,17 @@ describe('leadership', () => {
     expect(fleet.brief(worker.id)).not.toContain('Skip progress updates');
   });
 
-  it('only allows a leader to delegate leadership, and only with explicit opt-in', async () => {
+  it('lets any robot start a leader, which counts toward the limit', async () => {
     const { fleet, p } = setup();
+    fleet.setLeadership({ cap: 2 });
     const lead = await fleet.createRobot({ ...p, leader: true });
-    const child = { ...p, startedBy: lead.id, leader: true as const };
-    await expect(fleet.createRobot(child)).rejects.toThrow(/may not start leaders/);
-    fleet.setLeadership({ subleaders: true });
-    const sub = await fleet.createRobot(child);
+    const sub = await fleet.createRobot({ ...p, startedBy: lead.id, leader: true });
     expect(sub).toMatchObject({ leader: true, startedBy: lead.id, delegated: true });
-    const worker = await fleet.createRobot({ ...p, startedBy: sub.id });
-    await expect(fleet.createRobot({ ...child, startedBy: worker.id })).rejects.toThrow(/Only the user/);
-    expect(fleet.robot(worker.id).leader).toBeUndefined();
+    const plain = await fleet.createRobot(p);
+    const started = await fleet.createRobot({ ...p, startedBy: plain.id, leader: true });
+    expect(started).toMatchObject({ leader: true, startedBy: plain.id, delegated: true });
+    await expect(fleet.createRobot({ ...p, startedBy: plain.id, leader: true })).rejects.toThrow(/limit of 2/);
+    expect((await fleet.createRobot({ ...p, startedBy: plain.id })).delegated).toBeUndefined();
   });
 
   it('counts descendants across leaders, separately per island, and never caps a manual or ordinary start', async () => {

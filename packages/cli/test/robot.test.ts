@@ -760,7 +760,7 @@ describe('leader commands', () => {
     const state = {
       islands: { i_1: { id: 'i_1', name: 'home' } },
       robots: { c_a: { ...base, startedBy: 'lead' }, other: { ...base, id: 'other', name: 'unrelated' }, lead: { ...base, name: 'boss', id: 'lead', leader: true } },
-      leadership: { cap: 5, subleaders: true },
+      leadership: { cap: 5 },
     };
     const call = vi.fn(async (method: string, p: { leader?: boolean }) => {
       if (method === 'state.get') return state;
@@ -787,6 +787,17 @@ describe('leader commands', () => {
     ]);
   });
 
+  it('lets a robot make itself a leader from its first terminal and prints the role', async () => {
+    vi.stubEnv('SVALL_ROBOT_ID', 'c_a');
+    const { run, call } = cli();
+    vi.stubEnv('SVALL_TERM', '2');
+    await expect(run('update', 'c_a', '--leader')).rejects.toThrow(/first terminal/);
+    vi.stubEnv('SVALL_TERM', '1');
+    await run('update', 'c_a', '--leader');
+    expect(call).toHaveBeenCalledWith('robot.update', expect.objectContaining({ id: 'c_a', leader: true }));
+    expect(vi.mocked(process.stdout.write).mock.calls.join('')).toMatch(/You are now a leader\.\nLeader role\n[^]*\(end of leader role\)/);
+  });
+
   it('still accepts the old --agree flag as a read-only preview', async () => {
     const { run, call } = cli();
     await run('leadership', '--agree');
@@ -806,7 +817,7 @@ describe('leader commands', () => {
     vi.stubEnv('SVALL_TERM', '1');
     await run('archive', 'c_a');
     expect(call).toHaveBeenCalledWith('robot.archive', { id: 'c_a' });
-    await expect(run('update', 'c_a', '--leader')).rejects.toThrow(/only the user/);
+    await expect(run('update', 'c_a', '--leader')).rejects.toThrow(/only itself/);
     await expect(run('update', 'lead', '--no-leader')).rejects.toThrow(/only the user/);
     vi.stubEnv('SVALL_ROBOT_ID', 'gone');
     await expect(run(...create)).rejects.toThrow(/no longer/);

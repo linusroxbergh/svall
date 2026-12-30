@@ -33,12 +33,12 @@ export function LeaderPick({ robot, refuse }: { robot: Robot; refuse?: () => voi
 }
 
 // Each control saves just its own field, so concurrent edits elsewhere in the fleet survive.
-async function save(changes: Partial<Pick<LeaderSettings, 'cap' | 'builtin' | 'subleaders'>>) {
+async function save(changes: Partial<Pick<LeaderSettings, 'cap' | 'builtin'>>) {
   try { await deps().api.call('robot.leadership.set', changes); }
   catch (e) { app.store.getState().showToast(e as Error); }
 }
 
-function LeaderSwitch({ label, name, on }: { label: string; name: 'builtin' | 'subleaders'; on: boolean }) {
+function LeaderSwitch({ label, name, on }: { label: string; name: 'builtin'; on: boolean }) {
   const [busy, setBusy] = useState(false);
   const flip = async () => {
     setBusy(true);
@@ -53,7 +53,7 @@ function LeaderSwitch({ label, name, on }: { label: string; name: 'builtin' | 's
 
 export function LeaderOptions() {
   const settings = leadershipOf({ leadership: useApp((s) => s.fleet.leadership) });
-  const { builtin, personal, subleaders, cap } = settings;
+  const { builtin, personal, cap } = settings;
   // Match the preview to the field, including a local edit awaiting a retry.
   const [draft, setDraft] = useState(personal);
   const focused = useRef(false);
@@ -87,7 +87,6 @@ export function LeaderOptions() {
           {Array.from({ length: LEADER_CAP_MAX }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
         </select></b>
       </div>
-      <LeaderSwitch name="subleaders" label="Let leaders start other leaders" on={subleaders} />
       <div className="set-note">Workers can use your agent quota. Merges, releases and deployments still need your approval.</div>
     </Group>
   </>;

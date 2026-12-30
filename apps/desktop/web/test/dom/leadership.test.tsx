@@ -75,7 +75,6 @@ test('Settings → Leaders previews edits and saves each fleet setting independe
   await click(screen.getByRole('tab', { name: 'Leaders' }));
   expect(screen.getByRole('tabpanel', { name: 'Leaders' })).toBeTruthy();
   await click(screen.getByRole('switch', { name: 'Use built-in instructions', checked: true }));
-  await click(screen.getByRole('switch', { name: 'Let leaders start other leaders', checked: false }));
   const cap = screen.getByLabelText('Delegated robots per island');
   fireEvent.change(cap, { target: { value: '3' } });
   await click(screen.getByText('Preview leader instructions'));
@@ -86,7 +85,6 @@ test('Settings → Leaders previews edits and saves each fleet setting independe
   await act(async () => { fireEvent.blur(text); });
   expect(call.mock.calls).toEqual([
     ['robot.leadership.set', { builtin: false }],
-    ['robot.leadership.set', { subleaders: true }],
     ['robot.leadership.set', { cap: 3 }],
     ['robot.leadership.set', { personal: 'Custom rules' }],
   ]);

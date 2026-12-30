@@ -269,7 +269,7 @@ export const methods = {
   'robot.leadership.set': {
     params: z.object({
       agreed: z.literal(true).optional(), builtin: z.boolean().optional(), personal: Instructions.optional(),
-      subleaders: z.boolean().optional(), cap: z.number().int().min(1).max(LEADER_CAP_MAX).optional(),
+      cap: z.number().int().min(1).max(LEADER_CAP_MAX).optional(),
     }),
     result: z.object({}),
   },
