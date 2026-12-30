@@ -146,7 +146,7 @@ function RobotName({ c, machine, title, pick: key, open, rename }: { c: Robot; m
   const name = (
     <button type="button" className="sb-name sb-pick" data-tip={title} data-pick={key}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); open(); }
+        if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); open(); }
         if (e.key === 'F2' && rename) { e.preventDefault(); rename(); }
       }}>{c.leader && <Crown />}{c.name}</button>
   );

@@ -42,7 +42,7 @@ export function DocTab({ base, tabKey, name, active, tip, onPick, onClose, testi
   return (
     <span className="dtab" data-testid={testid} data-active={active} data-dirty={dirty} data-tip={tip} onClick={onPick}>
       <button type="button" className="dtab-name" role="tab" id={tabId(base, tabKey)} aria-selected={active} aria-controls={active ? panelId(base) : undefined}
-        tabIndex={active ? 0 : -1} onKeyDown={(e) => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onClose(); } }}>{name}</button>
+        tabIndex={active ? 0 : -1} onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); onClose(); } }}>{name}</button>
       {children}
     </span>
   );

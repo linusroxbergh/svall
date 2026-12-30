@@ -81,7 +81,7 @@ export const Island = memoByValue(function Island({
           onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onClick={onToggle}><Caret dir="up" /></button>
         {/* the pointer picks the island through the label, the keys through its name */}
         <b {...(onSelect && { tabIndex: 0, role: 'button', 'aria-label': `Select ${island.name}`, 'data-testid': `island-pick-${island.id}`,
-          onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onSelect(); } } })}>{island.name}</b>
+          onKeyDown: (e: React.KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); onSelect(); } } })}>{island.name}</b>
         <span className="ct">{count}</span>
       </div>
       <button

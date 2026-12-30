@@ -83,3 +83,10 @@ test('a section\'s grip says the height it is drawn at and how far it can go', a
   expect(Number(grip.getAttribute('aria-valuemax'))).toBeGreaterThanOrEqual(120);
   vi.restoreAllMocks();
 });
+
+test('a chord with Enter on a robot row is left to the page', () => {
+  const name = screen.getByTestId('sb-robot-c0').querySelector<HTMLElement>('.sb-pick')!;
+  name.focus();
+  expect(fireEvent.keyDown(name, { key: 'Enter', metaKey: true })).toBe(true);
+  expect(store.getState().card).toBeUndefined();
+});
