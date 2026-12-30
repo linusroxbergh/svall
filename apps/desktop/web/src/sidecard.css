@@ -176,7 +176,7 @@
 .set-group:first-child > .kicker { padding-top: calc(var(--sp-sm) / 2); }
 .set-group > .kicker > .btn { margin: calc(-1 * var(--sp-xs)) 0 calc(-1 * var(--sp-xs)) auto; height: var(--ctl-sm); text-transform: none; letter-spacing: normal; }
 .set-win .rows { border-top: 0; padding: var(--sp-2xs) var(--sp-xl); border-radius: var(--r-md); background: var(--fill-1); }
-.set-win .rows > * + :is(.row, .machine) { border-top: 1px solid var(--line-soft); }
+.set-win .rows > * + :is(.row, .machine, div:has(> .row:first-child)) { border-top: 1px solid var(--line-soft); }
 .set-win .rows > .set-note { padding-block: var(--sp-sm); }
 .set-win .row { box-sizing: border-box; min-height: calc(var(--ctl-md) + var(--sp-xs)); align-items: center; color: var(--ink); }
 .set-win .row.set-sub { padding-left: var(--sp-2xl); }
@@ -230,7 +230,16 @@
 .set-switch[aria-checked="true"]:hover { background: var(--sand-hi); }
 .row[data-dim="true"] { opacity: var(--disabled); }
 .row b.set-keys { display: flex; align-items: center; gap: var(--sp-xs); }
-.key-chord { min-width: 52px; height: var(--ctl-sm); padding: 0 var(--sp-md); border-radius: var(--r-sm); font-family: var(--mono); font-size: var(--text-sm); }
+/* a chord as keycaps; its unbind and reset in a slot of their own width, shown on the row's hover or focus, so the caps never move */
+.key-chord { display: inline-flex; align-items: center; gap: var(--sp-xs); min-width: 52px; height: var(--ctl-sm); padding: 0 var(--sp-xs); border-radius: var(--r-sm);
+  background: none; font-size: var(--text-sm); justify-content: flex-end; }
+.key-chord kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 var(--sp-xs); border-radius: var(--r-xs);
+  background: var(--fill-2); font-family: inherit; font-weight: var(--w-regular); color: var(--ink); }
+.key-chord:hover kbd { background: var(--fill-3); }
+.key-acts { display: flex; justify-content: flex-end; gap: var(--sp-xs); width: calc(2 * var(--ctl-sm) + var(--sp-xs)); }
+.key-acts > .ib { opacity: 0; }
+.row:is(:hover, :focus-within) .key-acts > .ib { opacity: 1; }
+.key-scope { margin-bottom: var(--sp-lg); }
 .key-chord[data-listening="true"] { background: var(--sand); color: var(--ink-sand); }
 /* the answer to a key that is already spoken for, under the row it belongs to */
 .row.key-ask { padding-top: 0; color: var(--ink-2); font-size: var(--text-sm); font-weight: var(--w-regular); }

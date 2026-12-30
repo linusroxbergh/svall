@@ -682,8 +682,13 @@ test('each pane is groups of rows under their names, and an action is a row with
   act(() => store.getState().setShell({ home: '/Users/ada/.svall', log: [], op: true }));
   expect(screen.queryByTestId('set-1password-needs')).toBeNull();
   show('keyboard');
-  expect(kickers()).toEqual(['Shortcuts']);
-  expect(document.querySelector('.set-group .set-note')!.textContent).toContain('Unlisted ⌘ chords go to the terminal.');
+  // the shortcuts by what they act on, under what they reach, which is said first
+  expect(kickers()).toEqual(['Robots', 'Islands and views', 'Panes', 'Browser', 'Window']);
+  expect(document.querySelector('.key-scope + .set-group')).not.toBeNull();
+  expect(document.querySelector('.key-scope')!.textContent).toContain('Unlisted ⌘ chords go to the terminal.');
+  // a chord is a keycap each for ⌘, ⇧ and its key, which still reads as one chord
+  const arrange = screen.getByTestId('key-arrange');
+  expect([[...arrange.querySelectorAll('kbd')].map((k) => k.textContent), arrange.textContent]).toEqual([['⌘', '⇧', 'A'], '⌘⇧A']);
   show('machine');
   const denied = screen.getByTestId('set-notify-denied');
   expect([denied.className, denied.firstChild!.textContent, denied.querySelector('b')!.firstChild!.textContent]).toEqual(['row', 'macOS', 'off for Svall']);
@@ -699,7 +704,7 @@ test('Keyboard\'s rows read in the window\'s lowercase, a name keeping its capit
   render(<SettingsCard />);
   show('keyboard');
   const labels = [...document.querySelectorAll('.set-group .row > span:first-child')].map((r) => r.textContent);
-  expect(labels.slice(0, 3)).toEqual(['new robot', 'mission control', 'arrange the fleet']);
+  expect(labels.slice(0, 3)).toEqual(['new robot', 'mission control', 'close']);
   expect(labels).toContain('quit Svall');
 });
 
