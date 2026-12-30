@@ -45,7 +45,7 @@ test.each([
   ['a setup outcome', '<span class="host-verdict" id="w">Setup failed</span>'],
   ['a move refusal', '<div class="host-note" id="w">the robot is working</div>'],
   ['a failed move step', '<ol class="move-steps"><li data-state="failed"><span>x</span><span id="w">could not copy</span></li></ol>'],
-  ['a terminal that failed', '<div class="revive"><span id="w">attach failed</span></div>'],
+  ['a terminal that failed', '<div class="revive"><div class="state"><h2 class="state-title" id="w">attach failed</h2></div></div>'],
   ['a machine\'s check', '<b class="machine-said" id="w">unreachable</b>'],
   ['a chord that is taken', '<div class="row key-ask"><span id="w">⌘K is taken</span></div>'],
   ['a file tree error', '<div class="tree-err" id="w">permission denied</div>'],
