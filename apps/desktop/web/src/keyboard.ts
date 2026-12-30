@@ -224,6 +224,20 @@ export function followBindings({ store, bridge }: Pick<Deps, 'store' | 'bridge'>
   });
 }
 
+// Shift+F10 or the menu key opens the right-click menu of what has the focus, as a press at its bottom-left would, its first row ready
+function menuOnFocus(ctx: KeyDeps, e: KeyboardEvent): boolean {
+  const at = document.activeElement;
+  if (!(at instanceof HTMLElement) || at === document.body) return false;
+  const r = at.getBoundingClientRect();
+  const press = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left, clientY: r.bottom });
+  at.dispatchEvent(press);
+  if (!press.defaultPrevented) return false;
+  e.preventDefault();
+  const menu = ctx.store.getState().menu;
+  if (menu) ctx.store.getState().openMenu({ ...menu, keys: true });
+  return true;
+}
+
 export function installKeyHandlers(ctx: KeyDeps, win: Window = window): () => void {
   const map = () => resolve(ctx.store.getState().settings.bindings);
   // a chord pressed while settings waits for one is the answer to that, not a command
@@ -274,6 +288,7 @@ export function installKeyHandlers(ctx: KeyDeps, win: Window = window): () => vo
   const inEditor = (e: KeyboardEvent): boolean => Boolean((e.target as Element | null)?.closest?.('.cm-editor'));
   // plain keys the page itself handles: Esc closes the card, Enter opens the selection's, the arrows walk its island
   const onPlain = (e: KeyboardEvent): boolean => {
+    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') return menuOnFocus(ctx, e);
     if (inEditor(e)) return false;
     if (e.key === 'Escape') {
       // a field saves on blur, which never fires once the card has unmounted

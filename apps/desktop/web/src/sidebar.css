@@ -58,6 +58,8 @@
 /* a starred tree row keeps its star; any other star shows only under the pointer */
 .sb-star { margin: calc(-1 * var(--sp-2xs)) 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease); }
 .sb-row:is(:hover, :focus-within) .sb-star, .sb-child:not(.sb-starred-row) .sb-star[aria-pressed="true"] { opacity: 1; pointer-events: auto; }
+.sb-more { margin: calc(-1 * var(--sp-2xs)) 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease); }
+.sb-row:is(:hover, :focus-within) .sb-more { opacity: 1; pointer-events: auto; }
 .sb-star[aria-pressed="true"] { color: var(--star); }
 .sb-star-mark { flex: none; display: grid; place-items: center; width: var(--ctl-xs); color: var(--star); font-style: normal; }
 .sb-where { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; container-type: inline-size; font-size: var(--text-xs); font-weight: var(--w-regular); color: var(--ink-3); }

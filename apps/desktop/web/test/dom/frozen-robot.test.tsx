@@ -253,7 +253,7 @@ const AWAY = 'linus-vault is not reachable';
 test('a far robot\'s menu rows stand disabled and say why as a tip', () => {
   act(() => store.getState().setVia(COPY));
   robotMenu(press, 'c0', () => {});
-  expect(items()).toEqual([['Open terminal', false, AWAY], ['Move to island', false, WHY], ['Move to column', false, WHY], ['Shell on linus-vault', false, AWAY],
+  expect(items()).toEqual([['Open terminal', false, AWAY], ['Move to island', false, WHY], ['Move to column', false, WHY], ['Move down', false, WHY], ['Shell on linus-vault', false, AWAY],
     ['Resources…', true, undefined], ['Rename', false, WHY], ['Unstar', false, WHY], ['Delete…', false, WHY]]);
   render(<ContextMenu />);
   expect(screen.getByTestId('menu-delete').querySelector('.ctx-why')!.textContent).toBe(WHY);

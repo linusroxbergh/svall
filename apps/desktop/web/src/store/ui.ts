@@ -24,7 +24,8 @@ export type LinkAsk = { url: string; robotId: string; x: number; y: number; surf
 // key names it for tests where the title carries a name or an ellipsis
 export type MenuEntry = { title: string; key?: string; run?: () => void; danger?: boolean; items?: MenuEntry[]; checked?: boolean; note?: string; sep?: boolean; tip?: string };
 // up: where a menu that has no room below its button rises from, the button's top
-export type PageMenu = { x: number; y: number; up?: number; items: MenuEntry[] };
+// `keys`: opened from the keyboard, so its first row starts active
+export type PageMenu = { x: number; y: number; up?: number; keys?: boolean; items: MenuEntry[] };
 type ArchiveRef = Params<'robot.archiveDelete'>;
 export type MoveAsk = { id: string; to?: MachineId };
 

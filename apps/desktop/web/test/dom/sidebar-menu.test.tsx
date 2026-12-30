@@ -20,8 +20,10 @@ const rightClick = (testid: string): boolean => !fireEvent.contextMenu(screen.ge
 const pick = (title: string) => fireEvent.click(screen.getByTestId(`menu-${title}`));
 // each row's title, a greyed one's reason left out, and whether it runs
 const entries = () => screen.getAllByRole('menuitem').map((el) => [el.querySelector('.ctx-text')!.firstChild!.textContent, el.getAttribute('aria-disabled') !== 'true']);
-const menu = (deletable: boolean) => [['Rename', true], ['Collapse', true], ['Resources…', true], ['Delete…', deletable]];
-const robotMenu = [['Open terminal', true], ['Move to island', true], ['Move to column', true], ['Show in Finder', true], ['Resources…', true], ['Rename', true], ['Star', true], ['Delete…', true]];
+// the islands stand alpha, beta, empty: the empty one last, so it moves up only
+const menu = (deletable: boolean) => [['Rename', true], ['Collapse', true], ['Move up', true], ...(deletable ? [] : [['Move down', true]]), ['Resources…', true], ['Delete…', deletable]];
+// c0 stands first on its island, so it moves down only
+const robotMenu = [['Open terminal', true], ['Move to island', true], ['Move to column', true], ['Move down', true], ['Show in Finder', true], ['Resources…', true], ['Rename', true], ['Star', true], ['Delete…', true]];
 
 test('a robot row opens the app menu at the pointer, and Delete opens the delete confirmation', () => {
   expect(rightClick('sb-robot-c0')).toBe(true);
@@ -91,7 +93,8 @@ test('mission control offers its fold and Resources, and a row being renamed kee
 test('a page without the shell draws the same menu', () => {
   bridge.present = false;
   expect(rightClick('sb-robot-c2')).toBe(true);
-  expect(entries()).toEqual(robotMenu);
+  // c2 is alone on its island, with nowhere to step
+  expect(entries()).toEqual(robotMenu.filter(([title]) => title !== 'Move down'));
 });
 
 test('a second right-click replaces the menu, and a pick answers that one', () => {
