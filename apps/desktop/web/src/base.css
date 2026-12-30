@@ -12,7 +12,25 @@ textarea { overflow-x: hidden; }
    those (WebKit never refreshes an explicit inherit of it). untyped: WebKit applies the page zoom to a typed length twice */
 @property --sb-w { syntax: '*'; inherits: false; }
 @property --side-w { syntax: '*'; inherits: false; }
-.connect { display: grid; place-items: center; height: 100%; color: var(--ink-3); text-align: center; }
+.connect { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3xl); height: 100%; overflow: auto; padding: var(--sp-3xl); color: var(--ink-3); text-align: center; }
+/* centred while it fits, scrolled from its top once taller */
+.connect > :first-child { margin-top: auto; }
+.connect > :last-child { margin-bottom: auto; }
+/* a state: the mark, what happened, what to do and its buttons, in one centred column */
+.state { display: flex; flex-direction: column; align-items: center; gap: var(--sp-lg); width: min(100%, 420px); text-align: center; color: var(--ink-2); }
+.state > .island-mark { margin-bottom: calc(-1 * var(--sp-xl)); }
+.island-mark.still { opacity: .6; }
+/* at the body's size, the weight alone sets it over its lines; a setup page's keeps the page's heading size */
+.state-title { margin: 0; font-size: var(--text-lg); font-weight: var(--w-semibold); line-height: var(--lh); color: var(--ink); }
+.setup-state .state-title { font-size: var(--text-3xl); line-height: var(--lh-tight); letter-spacing: var(--track-tight); }
+.state-says { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-lg); width: 100%; line-height: var(--lh); }
+/* what to do on the connect screen, at the size its old small print had */
+.state-small { display: contents; font-size: smaller; }
+.state-says p { margin: 0; }
+.state-says code { font-family: var(--mono); color: var(--ink); }
+.state-says p code { white-space: nowrap; }
+.state-says :is(.setup-code, .said) { text-align: left; }
+.state-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-md); margin-top: var(--sp-sm); }
 /* shown after a beat, so a quick start never flashes it; with motion reduced the contours rest in rings */
 .starting { display: grid; justify-items: center; gap: var(--sp-md); animation: fade-in var(--dur-slow) var(--dur-slow) both; }
 .starting-wave { fill: none; stroke: color-mix(in srgb, var(--sand) 40%, transparent); stroke-dasharray: 3 4; stroke-linecap: round;
@@ -23,9 +41,10 @@ textarea { overflow-x: hidden; }
 @keyframes wash { from { transform: scale(1); opacity: 0; } 20% { opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
-.connect > .use { text-align: left; }
-.connect-log + .btn, .connect small + .btn { margin-top: var(--sp-xl); }
-.connect-log { max-width: min(90vw, 900px); max-height: 40vh; overflow: auto; margin-top: var(--sp-xl); padding: var(--sp-md) var(--sp-xl); text-align: left; font: var(--text-sm)/var(--lh) var(--mono); background: var(--shade-1); border: 1px solid var(--line); border-radius: var(--r-sm); white-space: pre-wrap; }
+/* the feedback form opens under the state it is about, not in the dock's corner */
+.connect > .use { position: static; text-align: left; }
+.connect > .use > .use-panel { margin: 0; }
+.connect-log { flex: none; box-sizing: border-box; width: min(100%, 900px); max-height: 40vh; overflow: auto; margin: 0; padding: var(--sp-md) var(--sp-xl); text-align: left; font: var(--text-sm)/var(--lh) var(--mono); background: var(--shade-1); border: 1px solid var(--line); border-radius: var(--r-sm); white-space: pre-wrap; }
 /* what scrolls into view stops above the pinned buttons and their fade */
 .setup { display: flex; height: 100%; overflow: auto; scroll-padding-bottom: calc(var(--sp-3xl) * 4); color: var(--ink); font-size: var(--text-lg); }
 .setup-body { display: flex; flex-direction: column; gap: var(--sp-3xl); width: min(90vw, 600px); margin: 0 auto; padding: clamp(calc(var(--sp-3xl) * 2), 16vh, calc(var(--sp-2xl) * 10)) 0 calc(var(--sp-3xl) * 2); }
@@ -55,9 +74,7 @@ button.setup-row > svg { color: var(--ink-3); }
 .setup-field { display: flex; flex-direction: column; gap: var(--sp-sm); }
 .setup-row .setup-agent-status { align-items: flex-end; color: var(--ink); font-size: var(--text-md); }
 .setup-agent-status small { color: var(--ink-2); font-size: var(--text-sm); text-align: right; overflow-wrap: anywhere; }
-.setup-agent-choice { display: flex; flex-wrap: wrap; gap: var(--sp-3xl); margin-bottom: var(--sp-md); }
-.setup-agent-choice label { display: flex; align-items: center; gap: var(--sp-md); }
-.setup-agent-choice input { margin: 0; accent-color: var(--sand); }
+.setup-agent-choice { align-self: flex-start; margin-bottom: var(--sp-md); }
 .setup-review { border-top: 1px solid var(--line); padding-top: var(--sp-3xl); }
 .setup-review .modal-more > summary { gap: var(--sp-xs); padding: var(--sp-lg) 0; color: var(--ink); font-size: var(--text-md); }
 .setup-review summary span { color: var(--ink-2); margin-left: var(--sp-md); }
@@ -104,12 +121,15 @@ button.setup-row > svg { color: var(--ink-3); }
   background: var(--surface-1); }
 .setup-acts::before { content: ''; position: absolute; inset: auto 0 100%; height: var(--sp-3xl); background: linear-gradient(transparent, var(--surface-1)); pointer-events: none; }
 .setup-acts .btn { padding-inline: var(--sp-3xl); }
-.setup .setup-blocker, .setup .setup-error { color: var(--danger); font-size: var(--text-lg); }
-/* banners: a strip over what it is about, its words and then its buttons, in the tone of what it reports */
-.banner { display: flex; align-items: center; gap: var(--sp-lg); padding: var(--sp-sm) var(--sp-xl); border-bottom: 1px solid var(--line-soft); font-size: var(--text-md); }
+/* banners: a strip over what it is about on the app's own surface, its tone a rule and a mark at its edge, its words and then its buttons */
+.banner { --tone: var(--sel); box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-lg); min-height: 36px; padding: var(--sp-xs) var(--sp-xl);
+  border-bottom: 1px solid var(--line-soft); box-shadow: inset 3px 0 var(--tone); background: var(--surface-2); color: var(--ink); font-size: var(--text-md); }
 .banner > span { flex: 1; min-width: 0; }
-.banner.dan { background: color-mix(in srgb, var(--blocked) 16%, transparent); color: var(--danger); }
-.banner.warn { background: color-mix(in srgb, var(--working) 14%, transparent); color: var(--ink); }
+.banner.warn { --tone: var(--working); }
+.banner.dan { --tone: var(--blocked); }
+.banner-mark { flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; color: var(--tone); }
+.banner-mark .move-spin { width: 11px; height: 11px; }
+.banner .ib { flex: none; margin-right: calc(-1 * var(--sp-sm)); }
 /* the fact, then what it means and how it stands, at one size in two weights */
 .banner b { font-weight: var(--w-medium); color: var(--ink); }
 .banner-sub { color: var(--ink-2); }
@@ -117,7 +137,7 @@ button.setup-row > svg { color: var(--ink-3); }
 /* the words of what went wrong can be selected and copied */
 .toast[data-tone="error"] .toast-text, .banner > span, .connect > div, .fb-error, .fleet-error, .host-failed,
 .host-step[data-status="fail"] .host-said, .host-verdict, .host-note, .move-steps > li[data-state="failed"] > span:last-child,
-.revive > span, .machine-said, .key-ask > span, .tree-err, .ide-empty, .modal-note, .baddr-err, [data-error="true"] { -webkit-user-select: text; user-select: text; }
+.revive :is(.state-title, .state-says), .machine-said, .key-ask > span, .tree-err, .ide-empty, .modal-note, .baddr-err, [data-error="true"] { -webkit-user-select: text; user-select: text; }
 /* surfaces: glass over the map; solid for a dialog and, a step lower, a popover (a menu, tip or utility panel) */
 .panel { background: var(--panel); backdrop-filter: blur(var(--blur-panel)) saturate(1.15); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-3); }
 .dialog, .popover { border: 1px solid var(--line); background: var(--surface-2); }
