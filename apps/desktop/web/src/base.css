@@ -148,6 +148,7 @@ button.setup-row > svg { color: var(--ink-3); }
 .row > span { flex: none; }
 .row b { font-weight: var(--w-medium); color: var(--ink); text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .copy { all: unset; cursor: copy; }
+.copy:focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; border-radius: var(--r-sm); }
 .copy:hover { text-decoration: underline; }
 /* one line that loses its head, not its tail: the end of a path or label is what names the thing */
 .clip-head { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
@@ -196,6 +197,8 @@ textarea[rows="1"] { resize: none; }
 :where(a, button, summary, select, [tabindex], input:is([type="checkbox"], [type="radio"], [type="range"])):focus-visible {
   outline: 2px solid var(--sand); outline-offset: 2px; animation: ring-in var(--dur) var(--ease-out);
 }
+/* where an ancestor clips what reaches past the control, the ring is drawn inside it */
+:is(.tok .foot, .kb-chips > *, .phead .seg > *, .new-folder-list .list-row, .copy.clip-head):focus-visible { outline-offset: -2px; }
 /* a focus ring closes in on its control as it lands */
 @keyframes ring-in { from { outline-color: transparent; outline-offset: 6px; } }
 @keyframes ring-fade { from { outline-color: transparent; } }

@@ -129,7 +129,7 @@ function Marks({ c }: { c: Robot }) {
   const monitor = isMonitoring(c);
   if (!pr && !monitor) return null;
   const title = [pr && reviewText(pr), monitor && 'Monitoring'].filter(Boolean).join(' · ');
-  return <span className="sb-ind" data-tip={title}>{pr && <i data-kind="review"><Pr /></i>}{monitor && <i data-kind="monitor"><Eye /></i>}</span>;
+  return <span className="sb-ind" role="img" aria-label={title} data-tip={title}>{pr && <i data-kind="review"><Pr /></i>}{monitor && <i data-kind="monitor"><Eye /></i>}</span>;
 }
 
 function RobotName({ c, machine, title }: { c: Robot; machine?: string; title?: string }) {

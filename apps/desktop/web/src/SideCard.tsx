@@ -135,7 +135,7 @@ export function SideCard({ id }: { id: string }) {
         {placed && away && <AwayLine name={placed} id={c.machine} line={away} running={hostRunning} readOnly={readOnly} />}
         {c.repo && (
           <div className="side-branch" data-testid="side-branch">
-            <span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">wt</span>}
+            <button className="copy mono" data-testid="side-branch-copy" data-tip={`Copy ${c.repo.branch}`} onClick={() => void copyAndSay(deps(), c.repo!.branch)}>{c.repo.branch}</button>{c.repo.isWorktree && <span className="badge">wt</span>}
           </div>
         )}
         {c.hint && <div className="side-hint" data-testid="side-hint">{hintText(c)}</div>}
@@ -172,7 +172,9 @@ export function SideCard({ id }: { id: string }) {
                 {islandsSorted(fleet).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </select></b>
             </div>
-            <div className="row"><span>model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model ?? 'no agent'}</b></div>
+            <div className="row"><span>model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model
+              ? <button className="copy" data-testid="side-model-copy" data-tip={`Copy ${c.agent.model}`} onClick={() => void copyAndSay(deps(), c.agent!.model!)}>{c.agent.model}</button>
+              : 'no agent'}</b></div>
             <div className="row"><span>cwd</span><b className="mono">
               <button className="copy clip-head" data-tip={`Copy ${cwd}`} data-testid="side-cwd"
                 onClick={() => void copyAndSay(deps(), cwd)}><bdi>{c.cwd}</bdi></button>

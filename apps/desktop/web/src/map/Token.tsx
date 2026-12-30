@@ -123,8 +123,8 @@ export const Token = memoByValue(function Token({
                 <Pr />
               </button>
             )}
-            {monitor && <span className="mark monitor" data-tip={MONITORING} data-testid={`token-monitor-${c.id}`}><Eye /></span>}
-            {shell && <span className="mark shell" data-tip={SHELL_RUNNING} data-testid={`token-shell-${c.id}`}><Shell /></span>}
+            {monitor && <span className="mark monitor" role="img" aria-label={MONITORING} data-tip={MONITORING} data-testid={`token-monitor-${c.id}`}><Eye /></span>}
+            {shell && <span className="mark shell" role="img" aria-label={SHELL_RUNNING} data-tip={SHELL_RUNNING} data-testid={`token-shell-${c.id}`}><Shell /></span>}
           </span>
           {subs > 0 && (
             <span className="marks left">

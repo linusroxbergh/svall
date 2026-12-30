@@ -66,10 +66,10 @@ export const BoardCard = memoByValue(function BoardCard({ c, status, machine, is
         {unread && <span className="kc-un">unread</span>}
         <span className="kc-sp" />
         {island && <span className="kc-isl" data-tip={island} data-testid={`kc-island-${c.id}`}>{island}</span>}
-        {pr && <span className="kc-mk" data-kind="review" data-tip={reviewText(pr)} data-testid={`kc-review-${c.id}`}><Pr size="xs" /></span>}
-        {isMonitoring(c) && <span className="kc-mk" data-kind="monitor" data-tip={MONITORING} data-testid={`kc-monitor-${c.id}`}><Eye size="xs" /></span>}
-        {isShellRunning(c) && <span className="kc-mk" data-kind="shell" data-tip={SHELL_RUNNING} data-testid={`kc-shell-${c.id}`}><Shell size="xs" /></span>}
-        {c.columnSource === 'manual' && <span className="kc-hand" data-tip={"Placed by hand\nThe scribe leaves it in this column"} data-testid={`kc-hand-${c.id}`}><Hand /></span>}
+        {pr && <span className="kc-mk" data-kind="review" role="img" aria-label={reviewText(pr)} data-tip={reviewText(pr)} data-testid={`kc-review-${c.id}`}><Pr size="xs" /></span>}
+        {isMonitoring(c) && <span className="kc-mk" data-kind="monitor" role="img" aria-label={MONITORING} data-tip={MONITORING} data-testid={`kc-monitor-${c.id}`}><Eye size="xs" /></span>}
+        {isShellRunning(c) && <span className="kc-mk" data-kind="shell" role="img" aria-label={SHELL_RUNNING} data-tip={SHELL_RUNNING} data-testid={`kc-shell-${c.id}`}><Shell size="xs" /></span>}
+        {c.columnSource === 'manual' && <span className="kc-hand" role="img" aria-label="Placed by hand" data-tip={"Placed by hand\nThe scribe leaves it in this column"} data-testid={`kc-hand-${c.id}`}><Hand /></span>}
         {pct !== undefined && (
           <span className="kc-ring tnum">
             <svg viewBox="0 0 14 14" aria-hidden="true">
