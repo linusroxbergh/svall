@@ -1,7 +1,6 @@
 .panes { position: absolute; inset: 0; display: flex; min-width: 0; }
-.pane { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
-.phead { flex: none; display: flex; align-items: center; gap: var(--sp-lg); padding: var(--sp-md) var(--sp-lg); border-bottom: 1px solid var(--line-soft); background: var(--surface-2);
-  container-type: inline-size; }
+.pane { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.phead { flex: none; display: flex; align-items: center; gap: var(--sp-lg); padding: var(--sp-md) var(--sp-lg); border-bottom: 1px solid var(--line-soft); background: var(--surface-2); }
 /* the panes are tabs, flat and underlined, so they never read as the Map | Board switch that holds the same place */
 /* as tall as the row a control of --ctl-md makes, reaching over its padding so the underline lies on the head's hairline */
 .ptabs { position: relative; flex: none; display: flex; height: calc(var(--ctl-md) + 2 * var(--sp-md)); margin-block: calc(-1 * var(--sp-md)); }
@@ -11,9 +10,12 @@
 .ptabs > .glide { z-index: 1; top: auto; bottom: -1px; height: 2px; border-radius: var(--r-pill); background: var(--ink); }
 /* a word or its glyph, never part of a word: a single pane too narrow for five words, and every split, shows the glyphs */
 .ptab-i { display: none; }
-@container (width < 700px) { .ptab-l { display: none; } .ptab-i { display: contents; } }
+@container (width < 700px) { .ptab-l { display: none; } .ptab-i { display: contents; } .ptab { padding: 0 var(--sp-md); } }
 .panes[data-two="true"] .ptab-l { display: none; }
 .panes[data-two="true"] .ptab-i { display: contents; }
+.panes[data-two="true"] .ptab { padding: 0 var(--sp-md); }
+/* a card dragged small keeps its corner marks: the row's gaps close up first */
+@container (width < 440px) { .phead { gap: var(--sp-sm); } }
 .phead .psplit { flex: none; display: inline-flex; align-items: center; gap: var(--sp-md); padding: 0 var(--sp-xl); border: 1px solid var(--line-soft); color: var(--ink-2); white-space: nowrap; }
 @container (width < 520px) { .psplit-l { display: none; } }
 .phead .psplit:hover { color: var(--ink); }
