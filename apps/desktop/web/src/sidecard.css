@@ -78,7 +78,6 @@
 .side-head textarea.h2 { flex: 1; }
 .side-island-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--sp-md); }
 .side-island-head textarea.h2 { flex: 1 1 110px; }
-.side-island-head .btn { flex: none; white-space: nowrap; }
 .side textarea.h2:focus { outline: none; border-color: var(--sand); }
 .side .desc { color: var(--ink-2); font-size: var(--text-md); line-height: var(--lh); }
 /* a field that takes no change reads as text, its why in its tip */
@@ -101,8 +100,6 @@
 .flag-colours button:hover, .flag-colours button[aria-pressed="true"], .flag-custom:hover, .flag-custom:focus-within, .flag-custom[data-selected="true"] { outline: 1px solid var(--ink); outline-offset: 2px; }
 .flag-custom { position: relative; display: grid; place-items: center; background: var(--fill-3); }
 .flag-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
-.side .opens { display: flex; gap: var(--sp-md); }
-.side .opens .btn { flex: 1; }
 .side .addlink { display: flex; gap: var(--sp-md); }
 .side .addlink .btn { flex: none; height: auto; }
 .side .pills { margin-top: 0; }
@@ -128,18 +125,15 @@
 .side .acts { display: flex; gap: var(--sp-md); margin-top: auto; padding-top: var(--sp-2xl); }
 /* the sections reach down to the foot, a section's gap above it */
 .side > .side-secs + .acts { padding-top: 0; }
-.side .acts .btn { flex: 1; }
-/* a card's own buttons: two even columns, where a button alone takes both; the moves start rows of their own, a move alone on its row taking both */
-.side > .acts, .side > .acts > .moves { display: grid; grid-template-columns: 1fr 1fr; }
-.side > .acts > .moves { grid-column: 1 / -1; gap: var(--sp-md); }
-.side > .acts .btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side > .acts > :only-child, .side > .acts > .moves > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-/* a move wears the card's fill, the worker's blue only in its glyphs, and its chevron leans on hover */
-.side > .acts .btn.move { display: flex; align-items: center; justify-content: center; gap: var(--sp-sm); }
-.btn.move > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.btn.move svg { color: var(--away); }
-.btn.move svg:last-child { transition: translate var(--dur) var(--ease); }
-.btn.move:hover svg:last-child { translate: 2px 0; }
+/* a card's one row of buttons: its primary takes the room, the others their label's width, then the ⋯ with the rest */
+.side > .acts { align-items: center; }
+.side > .acts .btn { flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side > .acts .btn.pri { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-xs); }
+.side-more { width: var(--ctl-md); height: var(--ctl-md); border-radius: var(--r-sm); }
+.side .fleet-row { box-sizing: border-box; padding: var(--sp-xs) var(--sp-sm); margin-inline: calc(-1 * var(--sp-sm)); width: calc(100% + 2 * var(--sp-sm));
+  border-radius: var(--r-sm); background: none; font: inherit; font-size: var(--text-sm); text-align: left; color: var(--ink-3); }
+.side .fleet-row:hover:not(:disabled) { background: var(--fill-1); color: var(--ink-2); }
+.side .fleet-row:disabled { opacity: 1; }
 .side .sname { display: flex; align-items: center; gap: var(--sp-md); }
 /* the settings window: its panes listed down the left, the one picked beside them in a side card's dress; sized by its grip, inside the window */
 .set-win { position: fixed; inset: 0; margin: auto; z-index: var(--z-settings); box-sizing: border-box; overflow: hidden;
@@ -193,8 +187,7 @@
 .set-qr { display: flex; align-items: center; gap: var(--sp-xl); padding: var(--sp-xs) 0; }
 .set-qr .mob-qr { width: 168px; }
 /* the explanation waits behind the mark, so the panel reads as a list of controls rather than a page of prose */
-.side .row:has(.set-info), .side .opens:has(.set-info), .side .kicker:has(.set-info) { position: relative; }
-.side .opens:has(.set-info) { align-items: center; }
+.side .row:has(.set-info), .side .kicker:has(.set-info) { position: relative; }
 .set-info > .ib { margin: calc(-1 * var(--sp-2xs)) 0 calc(-1 * var(--sp-2xs)) var(--sp-2xs); vertical-align: middle; }
 /* the tip is opened and placed by the script: it flips over its row when the panel's floor is too near */
 .set-tip { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 5px); z-index: var(--z-popover); overflow: hidden auto; box-sizing: border-box;
@@ -234,7 +227,6 @@
   font-size: var(--text-md); line-height: var(--lh); color: var(--ink-2);
   background: var(--fill-1); border: 1px solid transparent; border-radius: var(--r-sm); padding: var(--sp-md) var(--sp-lg); }
 .side .sec[data-fit="false"] .cmd-text { flex: 1 1 auto; max-height: none; }
-.side > .acts .side-wide { grid-column: 1 / -1; }
 
 .leader-controls { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--sp-xs) var(--sp-sm); font-size: var(--text-md); cursor: pointer; }
 .leader-controls input { margin: 0; accent-color: var(--sand); }

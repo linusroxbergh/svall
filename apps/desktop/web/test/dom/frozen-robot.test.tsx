@@ -13,7 +13,7 @@ const { SideCard } = await import('../../src/SideCard.js');
 const { Sidebar } = await import('../../src/Sidebar.js');
 const { Board } = await import('../../src/Board.js');
 const { EditorPane } = await import('../../src/resources/EditorPane.js');
-const { boardRobotMenu, robotMenu } = await import('../../src/menus.js');
+const { robotActions, robotMenu } = await import('../../src/menus.js');
 const { dispatchKey } = await import('../../src/keyboard.js');
 const { ContextMenu } = await import('../../src/ContextMenu.js');
 const { TerminalArea } = await import('../../src/TerminalArea.js');
@@ -44,7 +44,8 @@ const box = (testid: string) => screen.getByTestId(testid) as HTMLTextAreaElemen
 const WHY = 'c0 runs on linus-vault, which is not reachable; you can change it once it answers.';
 const told = () => { const text = store.getState().toast?.text; act(() => store.getState().clearToast()); return text; };
 const press = { clientX: 0, clientY: 0, preventDefault() {} };
-const BUTTONS = ['side-star', 'portrait-prev', 'portrait-next', 'side-close'];
+const BUTTONS = ['side-star', 'portrait-prev', 'portrait-next'];
+const entry = (id: string, key: string) => robotActions(id, { card: true }).find((i) => i.key === key);
 const writes = () => call.mock.calls.filter(([m]) => /^robot\.(update|star|close|move|place|reorder)/.test(m));
 
 test('the card of a far robot on the Mac\'s copy is read-only, says so, its fields saying why in their tip and its buttons at each press', async () => {
@@ -64,6 +65,7 @@ test('the card of a far robot on the Mac\'s copy is read-only, says so, its fiel
     fireEvent.click(screen.getByTestId(t));
     expect(told()).toBe(WHY);
   }
+  expect([entry('c0', 'delete')!.run, entry('c0', 'delete')!.tip]).toEqual([undefined, WHY]);
   expect(store.getState().closingRobot).toBeUndefined();
   expect(screen.queryByTestId('context-add')).toBeNull();
   expect(screen.queryByTestId('context-remove')).toBeNull();
@@ -90,7 +92,7 @@ test.each([
   fireEvent.click(screen.getByTestId('side-star'));
   expect(call).toHaveBeenCalledWith(expect.stringMatching(/^robot\./), expect.objectContaining({ id }));
   expect(store.getState().toast).toBeUndefined();
-  fireEvent.click(screen.getByTestId('side-close'));
+  entry(id, 'delete')!.run!();
   expect(store.getState().closingRobot).toBe(id);
 });
 
@@ -120,7 +122,7 @@ test.each(STATES.flatMap((row) => [['c0', 'linus-vault', 'linus-vault', ...row],
     render(<><SideCard id={id} /><TerminalArea id={id} /></>);
     await act(async () => {});
     // the home is what does not answer, so it is the home that is tried again, not the robot's machine checked
-    expect(screen.getByTestId('side-away').textContent).toBe(`${line}${readOnly}Try again`);
+    expect(screen.getByTestId('side-away').textContent).toBe(`${line}${readOnly}`);
     expect(screen.queryByTestId('side-away-run')).toBeNull();
     fireEvent.click(screen.getByTestId('side-away-retry'));
     expect(retryHome).toHaveBeenCalledTimes(1);
@@ -129,7 +131,7 @@ test.each(STATES.flatMap((row) => [['c0', 'linus-vault', 'linus-vault', ...row],
     fireEvent.click(screen.getByTestId('side-star'));
     expect(told()).toBe(`${id} runs on ${on}, which ${which}`);
     robotMenu(press, id, () => {});
-    expect(store.getState().menu!.items.find((i) => i.title === 'Delete')!.tip).toBe(`${id} runs on ${on}, which ${which}`);
+    expect(store.getState().menu!.items.find((i) => i.key === 'delete')!.tip).toBe(`${id} runs on ${on}, which ${which}`);
   });
 
 test('a far robot\'s island and held message take no change on the Mac\'s copy and say why, and a Mac robot\'s do', async () => {
@@ -178,11 +180,7 @@ test('while a move of the home stands, a robot\'s card takes no change, its fiel
   fireEvent.keyDown(box('side-note'), { key: 'a' });
   expect(told()).toBeUndefined();
   expect(screen.queryByTestId('context-ref')).toBeNull();
-  for (const t of ['side-close', `side-move-${GPU}`]) {
-    expect(screen.getByTestId(t).getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(screen.getByTestId(t));
-    expect(told()).toBe(why);
-  }
+  for (const k of ['delete', `move-${GPU}`]) expect([entry('c0', k)!.run, entry('c0', k)!.tip]).toEqual([undefined, why]);
   expect([store.getState().closingRobot, store.getState().moveSheet]).toEqual([undefined, undefined]);
   unmount();
   act(() => store.getState().setHomeMove({ id: 'hm_0123456789', to: GPU, name: 'gpu-box', asks: false, unmarked: true } as never));
@@ -250,23 +248,21 @@ test('the sidebar refuses a far robot\'s drag and star in words, and lets a Mac 
 });
 
 const items = () => store.getState().menu!.items.map((i) => [i.title, Boolean(i.run || i.items), i.tip]);
-const ALLOWED = [['Open terminal', true, undefined], ['Rename', true, undefined], ['Unstar', true, undefined], ['Delete', true, undefined]];
+const AWAY = 'linus-vault is not reachable';
 
 test('a far robot\'s menu rows stand disabled and say why as a tip', () => {
   act(() => store.getState().setVia(COPY));
   robotMenu(press, 'c0', () => {});
-  expect(items()).toEqual([['Open terminal', true, undefined], ['Rename', false, WHY], ['Unstar', false, WHY], ['Delete', false, WHY]]);
+  expect(items()).toEqual([['Open terminal', false, AWAY], ['Move to island', false, WHY], ['Move to column', false, WHY], ['Shell on linus-vault', false, AWAY],
+    ['Resources…', true, undefined], ['Rename', false, WHY], ['Unstar', false, WHY], ['Delete…', false, WHY]]);
   render(<ContextMenu />);
   expect(screen.getByTestId('menu-delete').getAttribute('data-tip')).toBe(WHY);
   expect(screen.getByTestId('menu-delete').getAttribute('aria-disabled')).toBe('true');
-  expect(screen.getByTestId('menu-open terminal').getAttribute('data-tip')).toBeNull();
-  boardRobotMenu(press, 'c0', () => {});
-  expect(items()).toEqual([['Open terminal', true, undefined], ['Rename', false, WHY], ['Unstar', false, WHY], ['Move to', false, WHY], ['Let the scribe place it', false, WHY], ['Delete', false, WHY]]);
-  robotMenu(press, 'c1', () => {});
-  expect(items()).toEqual(ALLOWED);
+  // a robot on this Mac takes every change but a move, which only the home runs; while the window follows the home, it takes them all
+  const open = (id: string) => { robotMenu(press, id, () => {}); return items().filter(([, live]) => !live); };
+  expect(open('c1')).toEqual([['Move to linus-vault…', false, AWAY]]);
   act(() => store.getState().setVia(FOLLOWING));
-  robotMenu(press, 'c0', () => {});
-  expect(items()).toEqual(ALLOWED);
+  expect(open('c0')).toEqual([]);
 });
 
 test('a robot whose machine does not answer reads not reachable on its board card and its hover card, as the machine does', () => {

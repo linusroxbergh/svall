@@ -4,14 +4,27 @@ import { AS_TYPED } from './Field.js';
 import { useApp } from './hooks.js';
 import { dispatchKey, openFleetPicker, type KeyDeps } from './keyboard.js';
 import { ACTIONS, actionIds, keyLabel, type Bindings } from './keys.js';
+import { islandActions, newIslandEntry, robotActions } from './menus.js';
+import type { MenuEntry } from './store/ui.js';
 
 type Command = { label: string; key?: string; run: () => void };
 
 // the browser comes up with the socket, and only the first-link command needs it
 const keyDeps = (): KeyDeps => { const d = deps(); try { return { ...d, browser: app.browser() }; } catch { return d; } };
 
-// every action the keys reach, then the menu's commands that have none; Quit stays with the shell
+// the selection's own menu, each entry under its kind's name and a submenu's entries under theirs; what cannot run now is left out
+const scoped = (prefix: string, items: MenuEntry[]): Command[] =>
+  items.flatMap((it) => (it.items ? scoped(`${prefix}${it.title} › `, it.items) : it.run ? [{ label: `${prefix}${it.title}`, run: it.run }] : []));
+
+const selection = (): Command[] => {
+  const s = app.store.getState();
+  if (s.selectedId) return scoped('Robot: ', robotActions(s.selectedId));
+  return s.selectedIslandId ? scoped('Island: ', islandActions(s.selectedIslandId)) : [];
+};
+
+// what the selection offers, every action the keys reach, then the menu's commands that have none; Quit stays with the shell
 const commandsOf = (b: Bindings): Command[] => [
+  ...selection(),
   ...actionIds().filter((id) => id !== 'palette' && id !== 'quit').map((id) => ({
     label: ACTIONS[id].label,
     key: keyLabel(id, b),
@@ -22,6 +35,7 @@ const commandsOf = (b: Bindings): Command[] => [
   { label: 'Leader settings', run: () => app.store.getState().toggleSettings(true, 'leaders') },
   { label: 'Keyboard shortcuts', run: () => app.store.getState().toggleSettings(true, 'keyboard') },
   { label: 'Send feedback', run: () => app.store.getState().toggleFeedback(true) },
+  { label: newIslandEntry.title, run: newIslandEntry.run! },
   { label: 'Reload window', run: () => window.location.reload() },
 ];
 

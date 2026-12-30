@@ -1,21 +1,23 @@
 import { LeaderPick } from './Leadership.js';
 import { useId } from 'react';
-import { ROBOT_NOTE_MAX, archiveProblem, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
+import { ROBOT_NOTE_MAX, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
 import { app, deps } from './boot.js';
 import { saveRobot, saveRobotContext, setStar } from './actions.js';
-import { copyText, openFolder } from './bridge.js';
+import { copyText } from './bridge.js';
 import { AddLink, ContextPills } from './ContextList.js';
 import { FollowLine, FollowTextarea } from './Field.js';
 import { useApp, usePanelWidth, useTick } from './hooks.js';
 import { splitRaw } from './host.js';
-import { Crown, Caret, Mac, Machine, Star } from './icons.js';
+import { Crown, Caret, Star } from './icons.js';
 import { MachineLine } from './indicators.js';
 import { Info } from './Info.js';
 import { keyTip } from './keys.js';
 import { ago, hintText } from './map/tokenText.js';
-import { SetupLink, TerminalThere, useCheck } from './OnMachine.js';
+import { handOver, robotActions } from './menus.js';
+import { MoreButton } from './MoreButton.js';
+import { SetupLink, useCheck, useRoute } from './OnMachine.js';
 import { buttonTry, fieldTry, useRefusal } from './frozen.js';
-import { answers, awayLine, frozenWhy, homeName, machineOf, robotMachine } from './placement.js';
+import { awayLine, frozenWhy, machineOf } from './placement.js';
 import { figureOf, figureUrl, stepFigure } from './portraits.js';
 import { usePromptHistory } from './promptHistory.js';
 import { DocsList } from './resources/DocsList.js';
@@ -78,7 +80,6 @@ export function SideCard({ id }: { id: string }) {
   const readOnly = useApp((s) => { const why = frozenWhy(s, id); return why && `Read-only until ${why.once}.`; });
   const machines = useApp((s) => s.fleet.machines);
   const via = useApp((s) => s.via);
-  const shell = useApp((s) => s.shell);
   const islands = useApp((s) => s.fleet.islands);
   const fleet = { machines, islands };
   const hover = useApp((s) => s.dropHover?.kind === 'robot' && s.dropHover.id === id);
@@ -89,22 +90,17 @@ export function SideCard({ id }: { id: string }) {
   const by = useApp((s) => (c?.startedBy && Object.hasOwn(s.fleet.robots, c.startedBy) ? s.fleet.robots[c.startedBy].name : undefined));
   // the ids alone, so another robot's change redraws nothing here
   const started = useApp((s) => Object.values(s.fleet.robots).filter((k) => k.startedBy === id).map((k) => k.id).join(' '));
-  const unready = useApp((s) => c && archiveProblem(c, s.fleet.robots));
+  // the ⋯ menu's shell on the robot's machine reads the machines list, asked for here when it lacks the machine
+  useRoute(c ? machineOf(fleet, c, via) : undefined);
   if (!c) return null;
 
   const status = statusOf(c, fleet, via);
   // a robot on a worker: its folder buttons act there or step aside, and it moves back here
   const placed = machineOf(fleet, c, via);
   const away = awayLine(fleet, c, via, home);
-  const archiveTip = away ?? unready;
   const cwd = placed ? `${placed}:${c.cwd}` : c.cwd;
   // one on a worker moves back from wherever on the map it stands
   const onHome = c.machine === undefined || c.machine === via?.home;
-  // and nothing moves while the page stands in for a home it cannot reach, or the robot's machine is out of reach, as the move's check asks both
-  const recover = !!c.handover?.original && !!c.handoverError;
-  const checkable = (!via || via.online === true) && !away;
-  const movable = (!onHome || fleet.islands[c.islandId]?.kind !== 'home') && !c.moving;
-  const workers = Object.entries(fleet.machines ?? {}).filter(([, m]) => answers(m));
   const accent = `var(--${status})`;
   const pct = contextPctOf(c);
   const starred = c.star !== undefined;
@@ -131,7 +127,8 @@ export function SideCard({ id }: { id: string }) {
             {c.machine && !onHome && !c.moving && !away && <SetupLink key={`${id}:${c.machine}:${c.placement?.generation}`} id={id} machine={c.machine} name={placed} />}
           </div>
         )}
-        {placed && away && <AwayLine name={placed} id={c.machine} line={away} running={hostRunning} readOnly={readOnly} />}
+        {placed && away && <AwayLine line={away} readOnly={readOnly} />}
+        {c.handover && <HandoverLine id={id} handover={c.handover} error={!!c.handoverError} refuse={refuse} />}
         {c.repo && (
           <div className="side-branch" data-testid="side-branch">
             <span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">wt</span>}
@@ -191,36 +188,10 @@ export function SideCard({ id }: { id: string }) {
         </Section>
       </div>
       <div className="acts">
-        {movable && (!onHome || (checkable && workers.length > 0)) && (
-          <div className="moves">
-            {!onHome
-              ? (
-                <button className="btn sm move" data-testid="side-move-home" disabled={!checkable} data-tip={checkable ? undefined : away ?? `${homeName(fleet, via!)} is not reachable`} {...buttonTry(refuse)}
-                  onClick={() => app.store.getState().setMoveSheet({ id, ...(via && { to: via.home }) })}>{via ? <Machine /> : <Mac />}<span>Move to {via ? homeName(fleet, via) : 'this Mac'}</span><Caret dir="right" /></button>
-              )
-              : workers.map(([m, w]) => (
-                <button key={m} className="btn sm move" data-testid={`side-move-${m}`} {...buttonTry(refuse)} onClick={() => app.store.getState().setMoveSheet({ id, to: m as MachineId })}>{m === via?.machine ? <Mac /> : <Machine />}<span>Move to {m === via?.machine ? 'this Mac' : w.name}</span><Caret dir="right" /></button>
-              ))}
-          </div>
-        )}
-        {placed ? <TerminalThere name={placed} dir={c.cwd} testid="side-finder" away={away} /> : (
-          <button className="btn sm" data-testid="side-finder" data-tip={`Reveal ${c.cwd} in Finder`}
-            onClick={() => openFolder(app.bridge, c.cwd, robotMachine(c, { via, shell }))}>Finder</button>
-        )}
+        {placed && away ? <AwayAction name={placed} id={c.machine} running={hostRunning} />
+          : <button className="btn sm pri" data-testid="side-open" onClick={() => app.store.getState().focus(id)}>Open terminal</button>}
         <ResourcesButton root={c.repo?.mainRoot ?? c.cwd} machine={c.machine} testid="side-resources" />
-        <button className={c.agent?.transcriptPath ? 'btn sm pri side-wide' : 'btn sm pri'} data-testid="side-open" disabled={!!away} data-tip={away} onClick={() => app.store.getState().focus(id)}>Open terminal</button>
-        {(c.agent || c.handover) && <button className="btn sm side-wide" data-testid="side-handover"
-          disabled={!checkable || !!c.moving || (!recover && (!!c.handover || c.agent?.status === 'blocked'))}
-          data-tip={away ?? (recover ? 'Keep the acknowledged session or restore the original when safe' : 'Ask the agent to save a checkpoint and continue in a fresh session in this workspace')} {...buttonTry(refuse)}
-          onClick={() => void app.api().call('robot.handover', recover ? { id, recover: true } : { id, sessionId: c.agent?.sessionId }).then(
-            r => app.store.getState().showToast(r.status === 'recovered' ? 'Handover recovered' : r.status === 'queued' ? 'Handover request queued' : 'Asked the agent to prepare a handover', 'ok'),
-            (e: Error) => app.store.getState().showToast(e.message, 'error'))}>
-          {recover ? 'Recover handover' : c.handover ? c.handoverError ? 'Handover stalled' : c.handover.phase === 'waiting' ? 'Waiting for turn to finish…' : 'Handing over…' : 'Request handover'}
-        </button>}
-        {c.agent?.transcriptPath && <button className="btn sm" data-testid="side-archive" disabled={!!archiveTip} data-tip={archiveTip ?? 'Keep this conversation in the archive'} {...buttonTry(refuse)}
-          onClick={() => app.store.getState().setArchivingRobot(id)}>Archive robot</button>}
-        <button className="btn sm dan" data-testid="side-close" data-tip="Ends its terminal and deletes its note and docs" {...buttonTry(refuse)}
-          onClick={() => app.store.getState().setClosingRobot(id)}>Delete robot</button>
+        <MoreButton label={`More actions for ${c.name}`} testid="side-more" items={() => robotActions(id, { card: true })} />
       </div>
     </aside>
   );
@@ -257,16 +228,32 @@ function Held({ id, n, promptId, refuse }: { id: string; n: number; promptId: st
   );
 }
 
-// why the robot's machine is out of reach, and a check of it, whose release row offers the upgrade when it is the machine's to take;
-// on this Mac's copy of the fleet it is the home that is out of reach, and the home is tried again
-function AwayLine({ name, id, line, running, readOnly }: { name: string; id?: string; line: string; running: boolean; readOnly?: string }) {
-  const run = useCheck(name, id);
-  const copy = useApp((s) => !!s.via && !s.via.online);
+// why the robot's machine is out of reach; the card's first button checks it
+function AwayLine({ line, readOnly }: { line: string; readOnly?: string }) {
   return (
     <div className="side-away" data-testid="side-away">
       <span>{line}{readOnly && <small data-testid="side-away-read-only">{readOnly}</small>}</span>
-      {copy ? <button className="btn sm" data-testid="side-away-retry" onClick={() => app.api().retryHome()}>Try again</button>
-        : <button className="btn sm" data-testid="side-away-run" disabled={running} data-tip="What is wrong on the machine, checked now" onClick={run}>Check {name}</button>}
+    </div>
+  );
+}
+
+// a check of the machine out of reach, whose release row offers the upgrade when it is the machine's to take;
+// on this Mac's copy of the fleet it is the home that is out of reach, and the home is tried again
+function AwayAction({ name, id, running }: { name: string; id?: MachineId; running: boolean }) {
+  const run = useCheck(name, id);
+  const copy = useApp((s) => !!s.via && !s.via.online);
+  return copy ? <button className="btn sm pri" data-testid="side-away-retry" onClick={() => app.api().retryHome()}>Try again</button>
+    : <button className="btn sm pri" data-testid="side-away-run" disabled={running} data-tip="What is wrong on the machine, checked now" onClick={run}>Check {name}</button>;
+}
+
+// a handover under way is a state of the robot, said under its name; one stopped after the new conversation began is finished from here
+function HandoverLine({ id, handover, error, refuse }: { id: string; handover: NonNullable<Robot['handover']>; error: boolean; refuse?: () => void }) {
+  const recover = !!handover.original && error;
+  return (
+    <div className="side-away" data-testid="side-handover-state">
+      <span>{error ? 'Handover stopped' : handover.phase === 'waiting' ? 'Handing over · waiting for the turn to end' : 'Handing over…'}</span>
+      {recover && <button className="btn sm" data-testid="side-handover" data-tip="Keeps the new conversation if it started, otherwise goes back to the old one"
+        {...buttonTry(refuse)} onClick={() => void handOver(id, true)}>Finish handover</button>}
     </div>
   );
 }

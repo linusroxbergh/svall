@@ -23,22 +23,25 @@ test('a placed robot names its machine on its card, row, panes and token, offers
   const card = page.getByTestId('side-card');
   await expect(card.locator('.kicker').first()).toContainText('not reachable');
   await expect(card.getByTestId('side-machine')).toHaveText('Runs on linus-vault');
-  await expect(card.getByTestId('side-away')).toHaveText('linus-vault is not reachableCheck linus-vault');
-  await expect(card.getByTestId('side-move-home')).toHaveText('Move to this Mac');
-  // one size of button in two columns: the move alone on its row across both, the folder pair, then open and delete
+  await expect(card.getByTestId('side-away')).toHaveText('linus-vault is not reachable');
+  // one row at the foot: a check of the machine where Open terminal stands, Resources, then the rest in ⋯
   const box = async (t: string) => (await card.getByTestId(t).boundingBox())!;
-  const [there, res, home, open, close] = await Promise.all(['side-finder', 'side-resources', 'side-move-home', 'side-open', 'side-close'].map(box));
-  expect(new Set([there, res, home, open, close].map((b) => b.height)).size).toBe(1);
-  expect([there.y, open.y]).toEqual([res.y, close.y]);
-  expect(home.y < there.y && there.y < open.y).toBe(true);
-  expect(home.width).toBeCloseTo(close.x + close.width - open.x, 0);
+  const [check, res, more] = await Promise.all(['side-away-run', 'side-resources', 'side-more'].map(box));
+  await expect(card.getByTestId('side-away-run')).toHaveText('Check linus-vault');
+  expect(new Set([check, res, more].map((b) => Math.round(b.y + b.height / 2))).size).toBe(1);
+  expect(check.x < res.x && res.x < more.x).toBe(true);
   await expect(card.getByTestId('side-cwd')).toHaveAttribute('data-tip', 'Copy linus-vault:/tmp');
-  // the robot's terminal and a shell there, on the card and the pane strip, open onto nothing while the machine is out of reach
-  await expect(card.getByTestId('side-finder')).toHaveText('Shell on linus-vault');
-  for (const button of [card.getByTestId('side-finder'), card.getByTestId('side-open'), page.getByTestId('pane-left-terminal-there')]) {
-    await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute('data-tip', 'linus-vault is not reachable');
+  // a shell there and the move, in the menu and on the pane strip, open onto nothing while the machine is out of reach
+  await card.getByTestId('side-more').click();
+  await expect(page.getByTestId('menu-move-home')).toHaveText('Move to this Mac…');
+  await expect(page.getByTestId('menu-folder')).toHaveText('Shell on linus-vault');
+  for (const row of [page.getByTestId('menu-folder'), page.getByTestId('menu-move-home')]) {
+    await expect(row).toHaveAttribute('aria-disabled', 'true');
+    await expect(row).toHaveAttribute('data-tip', 'linus-vault is not reachable');
   }
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('pane-left-terminal-there')).toBeDisabled();
+  await expect(page.getByTestId('pane-left-terminal-there')).toHaveAttribute('data-tip', 'linus-vault is not reachable');
 
   // a neighbour here, to hold the placed robot's card up against
   const here = await svall.api.call('robot.create', { islandId: (await svall.api.call('state.get', {})).robots[id].islandId, cwd: '/tmp', name: 'bo' });
@@ -87,7 +90,9 @@ test('the card greys while moving, and the terminal shows Try again on an activa
   await expect(moving).toContainText('The move to linus-vault stopped');
   await expect(moving.getByTestId('move-error')).toHaveText('claude exited back to its shell');
   await expect(moving.getByTestId('move-retry')).toHaveText('Try again');
-  await expect(page.getByTestId('side-card').locator('[data-testid^="side-move"]')).toHaveCount(0);
+  await page.getByTestId('side-card').getByTestId('side-more').click();
+  await expect(page.locator('[data-testid^="menu-move-"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });
 
 test('mission control has no move button; a refusal shows one sentence and one button', async ({ page, svall }) => {
@@ -97,11 +102,14 @@ test('mission control has no move button; a refusal shows one sentence and one b
   await svall.open();
   await page.getByTestId(`sb-robot-${crew.id}`).click();
   await expect(page.getByTestId('side-card').getByTestId('side-name')).toHaveValue('crew');
-  await expect(page.getByTestId('side-card').locator('[data-testid^="side-move"]')).toHaveCount(0);
+  await page.getByTestId('side-card').getByTestId('side-more').click();
+  await expect(page.locator('[data-testid^="menu-move-"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   await page.getByTestId(`sb-robot-${id}`).click();
   await expect(page.getByTestId('side-card').getByTestId('side-machine')).toHaveCount(0);
-  await page.getByTestId('side-card').getByTestId(`side-move-${VAULT}`).click();
+  await page.getByTestId('side-card').getByTestId('side-more').click();
+  await page.getByTestId(`menu-move-${VAULT}`).click();
   const sheet = page.getByTestId('move-sheet');
   await expect(sheet.getByTestId('move-title')).toHaveText('Move ada to linus-vault');
   // the daemon's own first check: no link to the machine
@@ -131,7 +139,8 @@ test('a robot sharing a main checkout gets its own worktree in the one sheet, an
   });
   await svall.open();
   await page.getByTestId(`sb-robot-${id}`).click();
-  await page.getByTestId('side-card').getByTestId(`side-move-${VAULT}`).click();
+  await page.getByTestId('side-card').getByTestId('side-more').click();
+  await page.getByTestId(`menu-move-${VAULT}`).click();
   const sheet = page.getByTestId('move-sheet');
   await expect(sheet.getByTestId('move-converts')).toHaveText("it leaves svall's main checkout for a new branch ada; the checkout keeps its 3 changed files");
   await expect(sheet.getByTestId('move-refusal')).toHaveCount(0);
@@ -161,7 +170,8 @@ test('a move runs in its sheet, one line per step as it gets there, and a failur
   await svall.open();
   const mark = (phase: string) => fake.page!({ event: 'state.patch', data: { ops: [{ op: 'add', path: `/robots/${id}/moving`, value: { id: 'mv_0123456789', to: VAULT, phase } }] } });
   await page.getByTestId(`sb-robot-${id}`).click();
-  await page.getByTestId('side-card').getByTestId(`side-move-${VAULT}`).click();
+  await page.getByTestId('side-card').getByTestId('side-more').click();
+  await page.getByTestId(`menu-move-${VAULT}`).click();
   const sheet = page.getByTestId('move-sheet');
   await sheet.getByTestId('move-go').click();
   await expect(sheet.getByTestId('move-step-check')).toHaveText('Checking…');

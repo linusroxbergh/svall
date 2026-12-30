@@ -121,9 +121,9 @@ test('right-click Move to places the robot, and Let the scribe place it hands th
   await svall.open();
   await page.getByTestId(`kc-${c.id}`).click({ button: 'right' });
   await expect(page.getByTestId('context-menu').getByRole('menuitem'))
-    .toHaveText(['Open terminal', 'Rename', 'Star', 'Move to', 'Let the scribe place it', 'Delete']);
-  await expect(page.getByTestId('menu-let the scribe place it')).toHaveAttribute('aria-disabled', 'true');
-  await page.getByTestId('menu-move to').hover();
+    .toHaveText(['Open terminal', 'Move to island', 'Move to column', 'Show in Finder', 'Resources…', 'Rename', 'Star', 'Delete…']);
+  await expect(page.getByTestId('menu-place')).toHaveCount(0);
+  await page.getByTestId('menu-column').hover();
   const sub = page.getByTestId('context-submenu');
   await expect(sub.getByRole('menuitem')).toHaveText(['To do', 'In progress', 'In review', 'Done']);
   await expect(sub.getByTestId('menu-to do').getByTestId('menu-checked')).toBeVisible();
@@ -131,16 +131,16 @@ test('right-click Move to places the robot, and Let the scribe place it hands th
   await sub.getByTestId('menu-to do').click();
   await expect(page.getByTestId('context-menu')).toHaveCount(0);
   await page.getByTestId(`kc-${c.id}`).click({ button: 'right' });
-  await expect(page.getByTestId('menu-let the scribe place it')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByTestId('menu-place')).toHaveCount(0);
   expect((await robotOf(svall, c.id)).columnSource).toBeUndefined();
-  await page.getByTestId('menu-move to').hover();
+  await page.getByTestId('menu-column').hover();
   await sub.getByTestId('menu-in progress').click();
   await expect(page.getByTestId('context-menu')).toHaveCount(0);
   await expect(page.getByTestId(`col-${k['In progress']}`).getByTestId(`kc-${c.id}`)).toBeVisible();
   await expect.poll(() => robotOf(svall, c.id)).toMatchObject({ column: k['In progress'], columnSource: 'manual' });
 
   await page.getByTestId(`kc-${c.id}`).click({ button: 'right' });
-  await page.getByTestId('menu-let the scribe place it').click();
+  await page.getByTestId('menu-place').click();
   await expect.poll(async () => (await robotOf(svall, c.id)).columnSource).toBeUndefined();
   await expect(page.getByTestId(`kc-hand-${c.id}`)).toHaveCount(0);
   await expect(page.getByTestId(`col-${k['In progress']}`).getByTestId(`kc-${c.id}`)).toBeVisible();
@@ -185,7 +185,7 @@ test("a card's menu renames it in place and opens its terminal", async ({ page, 
   await expect.poll(async () => (await robotOf(svall, c.id)).name).toBe('away');
 
   await page.getByTestId(`kc-${c.id}`).click({ button: 'right' });
-  await page.getByTestId('menu-open terminal').click();
+  await page.getByTestId('menu-open').click();
   await expect(page.getByTestId('terminal-card')).toBeVisible();
 });
 
@@ -293,7 +293,7 @@ test('a column renames in place, a new one comes last with its name ready to typ
   await expect(page.getByTestId(`col-empty-${blocked}`)).toBeVisible();
 
   await page.getByTestId(`col-menu-${blocked}`).click();
-  await expect(page.getByTestId('context-menu').getByRole('menuitem')).toHaveText(['Rename', 'Collapse', 'Delete']);
+  await expect(page.getByTestId('context-menu').getByRole('menuitem')).toHaveText(['Rename', 'Collapse', 'Delete…']);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('context-menu')).toHaveCount(0);
   // the grip drags it to the side of the column it lands on
@@ -450,7 +450,8 @@ test('renames and deletes an island from the sidebar', async ({ page, svall }) =
   await expect(page.getByTestId(`sb-robot-${c.id}`)).toHaveCount(0);
   await page.getByTestId(`sb-island-${islandId}`).click();
   // the island's docs go with it, so the first press only asks
-  await page.getByTestId('side-island-delete').click();
+  await page.getByTestId('side-island-more').click();
+  await page.getByTestId('menu-delete').click();
   await expect(page.getByTestId('island-name').filter({ hasText: name })).toHaveCount(1);
   await page.getByTestId('confirm-delete-island-delete').click();
   await expect(page.getByTestId('island-name').filter({ hasText: name })).toHaveCount(0);

@@ -20,7 +20,7 @@ function Item({ it, active, onEnter, onLeave, onPick, rowRef }: {
 }) {
   return (
     <div ref={rowRef} role="menuitem" className={`ctx-item menu-item${it.danger ? ' dan' : ''}`} aria-disabled={!live(it) || undefined} aria-haspopup={it.items ? 'menu' : undefined}
-      data-active={active} data-testid={`menu-${it.title.toLowerCase()}`} data-tip={it.tip}
+      data-active={active} data-testid={`menu-${it.key ?? it.title.toLowerCase()}`} data-tip={it.tip}
       onPointerEnter={onEnter} onPointerLeave={onLeave} onClick={onPick}>
       {it.title}
       {it.items && <span className="ctx-mark"><Caret dir="right" /></span>}
@@ -76,7 +76,7 @@ export function ContextMenu() {
     const el = box.current;
     if (!menu || !el) return;
     const m = theme.menu.margin, w = el.offsetWidth, h = el.offsetHeight;
-    const left = Math.max(m, Math.min(menu.x, window.innerWidth - w - m)), top = Math.max(m, menu.y + h + m > window.innerHeight ? menu.y - h : menu.y);
+    const left = Math.max(m, Math.min(menu.x, window.innerWidth - w - m)), top = Math.max(m, menu.y + h + m > window.innerHeight ? (menu.up ?? menu.y) - h : menu.y);
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     el.style.setProperty('--origin', `${menu.x - left}px ${menu.y - top}px`);

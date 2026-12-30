@@ -162,12 +162,14 @@ test('a folded island is off the map, label, crew and all, and the map can only 
   expect(call).toHaveBeenCalledWith('island.update', { id: 'i_a', collapsed: true });
 });
 
-test('mission control puts arrange beside its name, as bright as the buttons that start an agent', async () => {
+test('mission control puts arrange beside its name, as quiet as the prompts, and saves the sand for New robot', async () => {
   render(<Map />);
   await act(async () => {});
   const row = [...screen.getByTestId('home-row').children].map((el) => el.getAttribute('data-testid'));
   expect(row.slice(0, 5)).toEqual(['home-toggle', 'island-label-home', 'home-arrange', 'home-action-update info', 'home-action-status']);
-  expect(screen.getByTestId('home-arrange').className).toBe('hact');
+  expect(screen.getByTestId('home-arrange').className).toBe('hact dim');
+  expect(screen.getByTestId('home-action-status').className).toBe('hact dim');
+  expect(screen.getByTestId('home-new').className).toBe('hact');
 });
 
 test('the arrange key arranges the fleet once, to the shape of the map', async () => {

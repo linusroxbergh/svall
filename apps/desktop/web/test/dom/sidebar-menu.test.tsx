@@ -19,8 +19,8 @@ const rightClick = (testid: string): boolean => !fireEvent.contextMenu(screen.ge
 
 const pick = (title: string) => fireEvent.click(screen.getByTestId(`menu-${title}`));
 const entries = () => screen.getAllByRole('menuitem').map((el) => [el.textContent, el.getAttribute('aria-disabled') !== 'true']);
-const menu = (deletable: boolean) => [['Rename', true], ['Delete', deletable]];
-const robotMenu = [['Open terminal', true], ['Rename', true], ['Star', true], ['Delete', true]];
+const menu = (deletable: boolean) => [['Rename', true], ['Collapse', true], ['Resources…', true], ['Delete…', deletable]];
+const robotMenu = [['Open terminal', true], ['Move to island', true], ['Move to column', true], ['Show in Finder', true], ['Resources…', true], ['Rename', true], ['Star', true], ['Delete…', true]];
 
 test('a robot row opens the app menu at the pointer, and Delete opens the delete confirmation', () => {
   expect(rightClick('sb-robot-c0')).toBe(true);
