@@ -189,3 +189,16 @@ test('a window that changes size closes the menu, whose place and height were me
   act(() => { window.dispatchEvent(new Event('resize')); });
   expect(shown()).toBeNull();
 });
+
+test('Tab closes the menu and hands the focus back where it was, as a dismissal does', () => {
+  const before = document.body.appendChild(document.createElement('button'));
+  before.focus();
+  open();
+  expect(document.activeElement).toBe(screen.getByTestId('context-menu'));
+  const tab = fireEvent.keyDown(window, { key: 'Tab' });
+  expect(tab).toBe(false);
+  expect(shown()).toBeNull();
+  expect(document.activeElement).toBe(before);
+  expect(rename).not.toHaveBeenCalled();
+  before.remove();
+});
