@@ -1,6 +1,6 @@
 import { AgentKind, contextKind, DEFAULT_SIZE, HOME_ISLAND, keptSession, type Cell, type Column, type ContextItem, type HomeAction, type MachineId, type Params, type Result, type Robot, type Size } from '@svall/protocol';
 import { ApiError, CONNECTION_LOST, type Api } from './api.js';
-import { shim, type Bridge } from './bridge.js';
+import { copyText, shim, type Bridge } from './bridge.js';
 import type { DropTarget } from './drop.js';
 import { withoutSecond } from './panes.js';
 import { phoneProblem, phoneSaid } from './phoneText.js';
@@ -14,6 +14,10 @@ export type Deps = { api: Api; store: AppStore; bridge: Bridge };
 type ActionDeps = Pick<Deps, 'api' | 'store'>;
 
 const toast = (d: ActionDeps) => (e: Error) => d.store.getState().showToast(e);
+
+/** Copies `text` and says so once the clipboard holds it, or why it does not. */
+export const copyAndSay = (d: Pick<Deps, 'store' | 'bridge'>, text: string): Promise<void> =>
+  copyText(d.bridge, text).then(() => d.store.getState().showToast('Copied', 'ok'), (e: Error) => d.store.getState().showToast(`Not copied: ${e.message}`));
 
 // the codes the fleet refuses an edit with; any other failure, as a dropped link, a timeout or a restart, leaves it to send again
 const REFUSALS = new Set(['frozen', 'invalid', 'invalid_params', 'not_found', 'moving']);

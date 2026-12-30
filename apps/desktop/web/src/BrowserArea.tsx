@@ -3,9 +3,10 @@ import { ellipsis } from '@svall/protocol';
 import { activateBrowserTab, closeBrowserTab } from './actions.js';
 import { app, deps } from './boot.js';
 import { rectOf } from './bridge.js';
+import { DocTab, DocTabs } from './DocTabs.js';
 import { AS_TYPED } from './Field.js';
 import { useApp } from './hooks.js';
-import { Caret, Close, Plus, Reload } from './icons.js';
+import { Caret, Close, More, Plus, Reload } from './icons.js';
 import { canFill } from './settings.js';
 import { isVeiled } from './selectors.js';
 
@@ -76,19 +77,25 @@ export function BrowserArea({ id, aside }: { id: string; aside?: boolean }) {
 
   return (
     <div className="browser" data-testid="browser-area">
-      <div className="dtabs" data-testid="browser-tabs">
-        {tabs.map((t) => (
-          <span key={t.id} className="dtab" data-testid={`btab-${t.id}`} data-active={t.id === active}
-            onClick={() => activateBrowserTab(deps(), id, t.id)} data-tip={t.url}>
-            <span className="dtab-name">{ellipsis(t.title || t.url.replace(/^https?:\/\//, '') || 'New tab', 24)}</span>
-            <button className="ib bar" data-testid={`btab-close-${t.id}`} aria-label="Close tab"
-              onClick={(e) => { e.stopPropagation(); closeBrowserTab(deps(), id, t.id); }}><Close size="xs" /></button>
-          </span>
-        ))}
+      <DocTabs label="Pages" testid="browser-tabs">
+        {tabs.map((t) => {
+          const name = ellipsis(t.title || t.url.replace(/^https?:\/\//, '') || 'New tab', 24);
+          return (
+            <DocTab key={t.id} name={name} active={t.id === active} tip={t.url} testid={`btab-${t.id}`} onPick={() => activateBrowserTab(deps(), id, t.id)}>
+              <button className="ib bar" data-testid={`btab-close-${t.id}`} aria-label={`Close ${name}`}
+                onClick={(e) => { e.stopPropagation(); closeBrowserTab(deps(), id, t.id); }}><Close size="xs" /></button>
+            </DocTab>
+          );
+        })}
         <button className="ib" data-testid="browser-new" data-tip="New tab" aria-label="New tab" onClick={() => { fresh.current = true; setDraft(''); input.current?.focus(); }}><Plus /></button>
-        <button className="btn ghost bcookies" data-testid="browser-cookies" data-tip="Copy sign-ins from a Chrome profile"
-          onClick={() => app.bridge.send({ type: 'browser.importCookies', tab: active })}>Import cookies</button>
-      </div>
+        <button className="ib bmore" data-testid="browser-more" data-tip="More" aria-label="More for the browser" aria-haspopup="menu"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            app.store.getState().openMenu({ x: r.left, y: r.bottom, items: [
+              { title: 'Import cookies from Chrome', run: () => app.bridge.send({ type: 'browser.importCookies', tab: active }) },
+            ] });
+          }}><More /></button>
+      </DocTabs>
       <div className="baddr">
         <button className="ib bar" data-testid="browser-back" aria-label="Back" data-tip="Back" disabled={!view?.canGoBack} onClick={() => active && app.browser().go(active, 'back')}><Caret dir="left" /></button>
         <button className="ib bar" data-testid="browser-forward" aria-label="Forward" data-tip="Forward" disabled={!view?.canGoForward} onClick={() => active && app.browser().go(active, 'forward')}><Caret dir="right" /></button>

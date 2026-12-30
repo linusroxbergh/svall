@@ -2,8 +2,8 @@ import { LeaderPick } from './Leadership.js';
 import { useId } from 'react';
 import { ROBOT_NOTE_MAX, archiveProblem, lastActive, type Robot, type ContextItem, type FleetState, type MachineId, type Params } from '@svall/protocol';
 import { app, deps } from './boot.js';
-import { saveRobot, saveRobotContext, setStar } from './actions.js';
-import { copyText, openFolder } from './bridge.js';
+import { copyAndSay, saveRobot, saveRobotContext, setStar } from './actions.js';
+import { openFolder } from './bridge.js';
 import { AddLink, ContextPills } from './ContextList.js';
 import { FollowLine, FollowTextarea } from './Field.js';
 import { useApp, usePanelWidth, useTick } from './hooks.js';
@@ -174,7 +174,7 @@ export function SideCard({ id }: { id: string }) {
             <div className="row"><span>model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model ?? 'no agent'}</b></div>
             <div className="row"><span>cwd</span><b className="mono">
               <button className="copy clip-head" data-tip={`Copy ${cwd}`} data-testid="side-cwd"
-                onClick={() => { copyText(app.bridge, cwd); app.store.getState().showToast('Copied', 'ok'); }}><bdi>{c.cwd}</bdi></button>
+                onClick={() => void copyAndSay(deps(), cwd)}><bdi>{c.cwd}</bdi></button>
             </b></div>
             {pct !== undefined && (
               <div className="row"><span>context</span>

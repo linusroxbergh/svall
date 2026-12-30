@@ -116,6 +116,22 @@ test('the note takes no more than the fleet does', () => {
   expect(field('side-note').maxLength).toBe(ROBOT_NOTE_MAX);
 });
 
+test('the cwd says Copied only once the clipboard has it, and why not when it refuses', async () => {
+  const writeText = vi.fn(() => Promise.reject(new Error('Write permission denied.')));
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  try {
+    render(<Side />);
+    await act(async () => { fireEvent.click(screen.getByTestId('side-cwd')); });
+    expect(writeText).toHaveBeenCalledWith(store.getState().fleet.robots.c0.cwd);
+    expect(store.getState().toast).toMatchObject({ text: 'Not copied: Write permission denied.', tone: 'error' });
+    writeText.mockImplementation(() => Promise.resolve());
+    await act(async () => { fireEvent.click(screen.getByTestId('side-cwd')); });
+    expect(store.getState().toast).toMatchObject({ text: 'Copied', tone: 'ok' });
+  } finally {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  }
+});
+
 test('the Leader switch is the only robot role control', () => {
   render(<Side />);
   expect(screen.getByRole('switch', { name: 'Leader' }).getAttribute('aria-checked')).toBe('false');

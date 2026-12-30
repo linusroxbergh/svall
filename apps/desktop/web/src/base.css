@@ -264,11 +264,13 @@ button.pill:hover { background: var(--fill-2); color: var(--ink); }
 .dtabs { flex: none; display: flex; align-items: center; gap: var(--sp-2xs); padding: var(--sp-sm) var(--sp-md) 0; border-bottom: 1px solid var(--line-soft);
   overflow-x: auto; scrollbar-width: none; }
 .dtabs::-webkit-scrollbar { display: none; }
-.dtab { display: inline-flex; align-items: center; gap: var(--sp-sm); max-width: 200px; overflow: hidden; margin-bottom: -1px; padding: var(--sp-xs) var(--sp-md) var(--sp-sm);
+.dtab { display: inline-flex; align-items: center; gap: var(--sp-sm); min-width: 8ch; max-width: 200px; overflow: hidden; margin-bottom: -1px; padding: var(--sp-xs) var(--sp-md) var(--sp-sm);
   border-bottom: 2px solid transparent; font-size: var(--text-md); color: var(--ink-2); white-space: nowrap; cursor: default; }
 .dtab:hover { color: var(--ink); }
 .dtab[data-active="true"] { color: var(--ink); border-bottom-color: var(--sand); }
-.dtab-name { overflow: hidden; text-overflow: ellipsis; }
+.dtab-name { all: unset; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the tab clips what reaches past it, so the ring is drawn inside */
+.dtab-name:focus-visible { outline: 2px solid var(--sand); outline-offset: -2px; border-radius: var(--r-sm); }
 .dtab-dot { flex: none; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--working); }
 .dtab > .ib { margin: calc(-1 * var(--sp-xs)) calc(-1 * var(--sp-md)) calc(-1 * var(--sp-sm)) 0; }
 /* a small button; in a settings or detail row it takes the row's control height, as the switches and steppers there do */

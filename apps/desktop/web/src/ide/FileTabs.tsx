@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { app, deps } from '../boot.js';
+import { DocTab, DocTabs } from '../DocTabs.js';
 import { useApp } from '../hooks.js';
 import { Close } from '../icons.js';
 import { basename } from '../paths.js';
@@ -14,17 +15,16 @@ export function FileTabs({ id }: { id: string }) {
   const close = (path: string) => { closeFile(app, id, path); setClosing(undefined); };
   return (
     <div className="ftabs" data-testid="file-tabs">
-      <div className="dtabs">
+      <DocTabs label="Files">
         {ide.open.map((path) => (
-          <div key={path} className="dtab" data-testid={`file-tab-${path}`} data-active={path === ide.active} data-dirty={ide.dirty.includes(path)}
-            onClick={() => app.store.getState().activateFile(id, path)} data-tip={path}>
-            <span className="dtab-name">{basename(path)}</span>
-            {ide.dirty.includes(path) && <span className="dtab-dot" />}
+          <DocTab key={path} name={basename(path)} active={path === ide.active} dirty={ide.dirty.includes(path)} tip={path} testid={`file-tab-${path}`}
+            onPick={() => app.store.getState().activateFile(id, path)}>
+            {ide.dirty.includes(path) && <span className="dtab-dot" role="img" aria-label="Unsaved" />}
             <button className="ib bar" data-testid={`file-close-${path}`} aria-label={`Close ${basename(path)}`}
               onClick={(e) => { e.stopPropagation(); if (ide.dirty.includes(path)) setClosing(path); else close(path); }}><Close size="xs" /></button>
-          </div>
+          </DocTab>
         ))}
-      </div>
+      </DocTabs>
       {ide.active && !away && <button className="btn ghost ftab-finder" data-testid="files-finder" data-tip={`Reveal ${ide.active} in Finder`}
         onClick={() => revealPath(deps(), id, ide.active!)}>Show in Finder</button>}
       {closing && (

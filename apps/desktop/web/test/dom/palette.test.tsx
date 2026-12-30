@@ -81,3 +81,13 @@ test('Leader settings opens the Leaders tab directly', () => {
   expect(store.getState().settingsOpen).toBe(true);
   expect(store.getState().settingsAsk?.pane).toBe('leaders');
 });
+
+test('a screen reader hears a modal dialog, and the field names the command the arrows are on', () => {
+  store.getState().setPalette(true);
+  render(<CommandPalette />);
+  expect(screen.getByRole('dialog', { name: 'Command palette' }).getAttribute('aria-modal')).toBe('true');
+  const field = screen.getByRole('combobox', { name: 'Command' });
+  expect(document.getElementById(field.getAttribute('aria-controls')!)?.getAttribute('role')).toBe('listbox');
+  fireEvent.keyDown(field, { key: 'ArrowDown' });
+  expect(document.getElementById(field.getAttribute('aria-activedescendant')!)).toBe(screen.getAllByTestId('palette-row')[1]);
+});

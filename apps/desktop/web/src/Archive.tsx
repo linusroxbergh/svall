@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AGENT_LABEL, type Archived, type ArchiveMessage, type Result } from '@svall/protocol';
 import { app, deps } from './boot.js';
-import { copyText } from './bridge.js';
+import { copyAndSay } from './actions.js';
 import { Confirm } from './Confirm.js';
-import { CloseX } from './CloseX.js';
+import { Dialog } from './Dialog.js';
 import { dialogKeys, useApp } from './hooks.js';
 import { ArchiveBox, Caret, Copy, Edit, Isles } from './icons.js';
 import { deleteArchived } from './keyboard.js';
@@ -134,22 +134,19 @@ function ArchiveActions({ a }: { a: Archived }) {
     </div>
     <button className="btn dan" data-testid="archive-delete" aria-label="Delete from archive" disabled={busy} data-tip={keyTip('Delete from archive', 'closeRobot', bindings)}
       onClick={() => app.store.getState().setDeletingArchive(refOf(a))}>Delete</button>
-    {chooser && <div className="modal-back" onPointerDown={cancel}>
-      <div className="modal dialog" role="dialog" aria-label="Restore robot" tabIndex={-1} onPointerDown={e => e.stopPropagation()} onKeyDown={dialogKeys(cancel)}>
-        <div className="kicker">Restore robot<CloseX onClose={cancel} testid="archive-restore-close" /></div>
-        <div className="modal-name">{a.name}</div>
-        {!original && <p className="modal-note">The original island is gone. {create ? 'Create a new island with the same name or choose another island.' : 'Choose an existing island.'}</p>}
-        <select autoFocus className="fld" aria-label="Destination island" value={target} onChange={e => setTarget(e.target.value)}>
-          {!original && <option value="" disabled={!create}>{create ? `Create “${a.origin.name}”` : 'Choose an island'}</option>}
-          {Object.values(islands).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
-        </select>
-        <div className="modal-note">The robot keeps its machine and project folder. It stays asleep until you open its terminal.</div>
-        <div className="acts">
-          <button className="btn" onClick={cancel}>Cancel</button>
-          <button className="btn pri" disabled={busy || (!target && !create)} onClick={() => void restore(target)}>{!target && create ? 'Create and restore' : 'Restore'}</button>
-        </div>
+    {chooser && <Dialog testid="archive-restore-dialog" title="Restore robot" closeTestid="archive-restore-close" onClose={cancel} onBack={cancel}>
+      <div className="modal-name">{a.name}</div>
+      {!original && <p className="modal-note">The original island is gone. {create ? 'Create a new island with the same name or choose another island.' : 'Choose an existing island.'}</p>}
+      <select autoFocus className="fld" aria-label="Destination island" value={target} onChange={e => setTarget(e.target.value)}>
+        {!original && <option value="" disabled={!create}>{create ? `Create “${a.origin.name}”` : 'Choose an island'}</option>}
+        {Object.values(islands).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
+      </select>
+      <div className="modal-note">The robot keeps its machine and project folder. It stays asleep until you open its terminal.</div>
+      <div className="acts">
+        <button className="btn" onClick={cancel}>Cancel</button>
+        <button className="btn pri" disabled={busy || (!target && !create)} onClick={() => void restore(target)}>{!target && create ? 'Create and restore' : 'Restore'}</button>
       </div>
-    </div>}
+    </Dialog>}
   </>;
 }
 
@@ -237,7 +234,7 @@ function Reader({ a, query, onEdit }: { a: Archived; query: string; onEdit(on: b
         <div className="ar-line"><span className="kicker">Files</span>{page.files.length}<span>Paths only</span></div>
         <div className="ar-files">{page.files.map(file => <div key={file}>
           <code>{file}</code>
-          <button className="ib" aria-label={`Copy ${file}`} data-tip="Copy path" onClick={() => { copyText(app.bridge, file); app.store.getState().showToast('Copied', 'ok'); }}><Copy /></button>
+          <button className="ib" aria-label={`Copy ${file}`} data-tip="Copy path" onClick={() => void copyAndSay(deps(), file)}><Copy /></button>
         </div>)}</div>
       </section>}
     </>}
