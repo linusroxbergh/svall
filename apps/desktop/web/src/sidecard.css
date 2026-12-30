@@ -256,9 +256,7 @@
 .leader-controls .leader-crown { margin-right: var(--sp-sm); }
 .leader-controls .modal-sub { grid-column: 2; }
 .leader-text { display: flex; flex-direction: column; gap: var(--sp-sm); margin: var(--sp-sm) 0; font-size: var(--text-sm); color: var(--ink-2); }
-.leader-text textarea { resize: vertical; min-height: 4lh; }
-.leader-preview { color: var(--ink-2); font-size: var(--text-sm); line-height: var(--lh); }
-.leader-preview summary { cursor: pointer; }
-.leader-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: inherit; margin: var(--sp-md) 0 0; }
+.leader-text textarea { resize: none; min-height: 4lh; }
+.leader-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: inherit; font-size: var(--text-sm); line-height: var(--lh); margin: var(--sp-xs) 0 0; }
 .modal:has(.leader-controls) { max-height: calc(100vh - 40px); overflow-y: auto; }
 .modal:has(.leader-controls) > * { flex-shrink: 0; }
