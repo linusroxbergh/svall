@@ -1,16 +1,16 @@
-import { useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { openSecondTerminal } from './actions.js';
 import { AsksPane } from './AsksPane.js';
 import { app, deps } from './boot.js';
 import { BrowserArea } from './BrowserArea.js';
 import { useApp } from './hooks.js';
-import { Bubble, Diff, Folder, Globe, Shell, Split, Unsplit } from './icons.js';
+import { Bubble, Caret, Diff, Folder, Globe, Shell, Split, Unsplit } from './icons.js';
 import { Changes } from './ide/Changes.js';
 import { Glide } from './Glide.js';
 import { FilesArea } from './ide/FilesArea.js';
 import { MachineLine } from './indicators.js';
 import { keyTip, type ActionId } from './keys.js';
-import { closeSide, isTerminal, kindOf, pick, shows, snapRatio, split, type Kind, type Panes, type Side, type Surface } from './panes.js';
+import { closeSide, fitRatio, fitsTwo, isTerminal, kindOf, loneSide, pick, shows, snapRatio, split, type Kind, type Panes, type Side, type Surface } from './panes.js';
 import { awayLine, machineOf } from './placement.js';
 import { Away, TerminalThere } from './OnMachine.js';
 import { panesOf, slotStatus } from './selectors.js';
@@ -23,14 +23,27 @@ const KINDS: { kind: Kind; label: string; icon: React.ReactNode; action: ActionI
   { kind: 'changes', label: 'Changes', icon: <Diff />, action: 'paneChanges' },
   { kind: 'asks', label: 'Asks', icon: <Bubble />, action: 'paneAsks' },
 ];
-// narrower than this a pane's head and a browser's address no longer read, so a split card grows and the divider stops here
-const MIN_PANE = 320;
 
-type Props = { id: string; opacity?: number; lead?: React.ReactNode; trail?: React.ReactNode };
+// `room` is the widest the card can grow, which says whether it can ever hold two panes
+type Props = { id: string; opacity?: number; lead?: React.ReactNode; trail?: React.ReactNode; room?: number };
+
+function useWidth(ref: React.RefObject<HTMLElement | null>): number {
+  const [w, setW] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setW(el.offsetWidth);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return w;
+}
 
 // one or two panes of a robot, each with the control that says what it holds;
 // the card's own name and marks ride the same row, at the far left and the far right
-export function RobotPanes({ id, opacity, lead, trail }: Props) {
+export function RobotPanes({ id, opacity, lead, trail, room }: Props) {
   const c = useApp((s) => s.fleet.robots[id]);
   const panes = useApp((s) => panesOf(s, id));
   const ratio = useApp((s) => s.ide[id]?.ratio ?? 0.5);
@@ -38,9 +51,21 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
   const machines = useApp((s) => s.fleet.machines);
   const via = useApp((s) => s.via);
   const home = useApp((s) => s.home);
+  const cardSize = useApp((s) => s.cardSize);
   const host = useRef<HTMLDivElement>(null);
+  const width = useWidth(host);
+  // a split in a card too narrow for two shows one pane, the side the last change filled
+  const [lone, setLone] = useState<Side>('left');
+  const was = useRef(panes);
+  useEffect(() => { const next = loneSide(was.current, panes, lone); was.current = panes; setLone(next); }, [panes.left, panes.right]);
+  // a split begun in a half card too narrow for it, by the button or a key, fills the window
+  const split2 = panes.right !== undefined;
+  useEffect(() => {
+    if (split2 && cardSize === 'half' && width > 0 && !fitsTwo(width)) app.store.getState().toggleCardSize();
+  }, [split2]);
   if (!c) return null;
-  const two = panes.right !== undefined;
+  const fits = width === 0 || fitsTwo(width);
+  const two = split2 && fits;
   // the files of a robot on a worker are read there, so they wait while it is out of reach
   const away = awayLine({ machines }, c, via, home);
   const on = machineOf({ machines }, c, via);
@@ -52,13 +77,12 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
   const dragTo = (e: React.PointerEvent<HTMLElement>) => {
     const box = host.current?.getBoundingClientRect();
     if (!box || e.buttons === 0 || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    const edge = Math.min(0.5, MIN_PANE / box.width);
-    app.store.getState().setRatio(id, snapRatio(Math.min(1 - edge, Math.max(edge, (e.clientX - box.left) / box.width))));
+    app.store.getState().setRatio(id, fitRatio(snapRatio((e.clientX - box.left) / box.width), box.width));
   };
-  const splitIn = () => {
-    const s = app.store.getState();
-    if (s.cardSize === 'half' && (host.current?.offsetWidth ?? 0) < 2 * MIN_PANE) s.toggleCardSize();
-    set(split(panes));
+  const kindsMenu = (e: React.MouseEvent<HTMLElement>, side: Side, surface: Surface) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    app.store.getState().openMenu({ x: r.left, y: r.bottom + 4, items: KINDS.map(({ kind, label }) => (
+      { title: label, checked: kindOf(surface) === kind, run: () => set(pick(panes, side, kind)) })) });
   };
 
   const body = (surface: Surface, side: Side) => {
@@ -76,9 +100,9 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
   };
 
   const pane = (side: Side, surface: Surface) => (
-    <div className="pane" data-testid={`pane-${side}`} style={side === 'left' && two ? { flex: `0 0 ${ratio * 100}%` } : undefined}>
+    <div className="pane" data-testid={`pane-${side}`} style={side === 'left' && two ? { flex: `0 0 ${fitRatio(ratio, width) * 100}%` } : undefined}>
       <div className="phead" onPointerDown={(e) => e.stopPropagation()}>
-        {side === 'left' && lead}
+        {(side === 'left' || !two) && lead}
         <span className="ptabs" role="tablist">
           <Glide at={kindOf(surface)} />
           {KINDS.map(({ kind, label, icon, action }) => {
@@ -93,10 +117,18 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
             );
           })}
         </span>
+        {/* a head too narrow for the tabs keeps the pane's glyph, and the rest in a menu */}
+        <button className="ib bar ptabs-menu" data-testid={`pane-${side}-kinds`} aria-haspopup="menu" aria-label={`Pane: ${KINDS.find((k) => k.kind === kindOf(surface))!.label}`}
+          onClick={(e) => kindsMenu(e, side, surface)}>{KINDS.find((k) => k.kind === kindOf(surface))!.icon}<Caret dir="down" /></button>
         <span className="spacer" />
-        {two
-          ? <button className="ib bar px" data-testid={`pane-${side}-close`} data-tip="Close this pane" aria-label="Close this pane" onClick={() => set(closeSide(panes, side))}><Unsplit side={side} /></button>
-          : <button className="btn sm psplit" data-testid="pane-split" data-tip="Split in two" aria-label="Split in two" onClick={splitIn}><Split /><span className="psplit-l">Split</span></button>}
+        {two && <button className="ib bar px" data-testid={`pane-${side}-close`} data-tip="Close this pane" aria-label="Close this pane" onClick={() => set(closeSide(panes, side))}><Unsplit side={side} /></button>}
+        {split2 && !two && (
+          <button className="ib bar px" data-testid="pane-hidden-close" data-tip="Close the pane there is no room for" aria-label="Close the pane there is no room for"
+            onClick={() => set(closeSide(panes, side === 'left' ? 'right' : 'left'))}><Unsplit side={side === 'left' ? 'right' : 'left'} /></button>
+        )}
+        {!split2 && (room === undefined || fitsTwo(room)) && (
+          <button className="btn sm psplit" data-testid="pane-split" data-tip="Split in two" aria-label="Split in two" onClick={() => set(split(panes))}><Split /><span className="psplit-l">Split</span></button>
+        )}
         {(side === 'right' || !two) && trail}
       </div>
       {on && (
@@ -111,13 +143,13 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
 
   return (
     <div ref={host} className="panes" data-testid="panes" data-two={two}>
-      {pane('left', panes.left)}
-      {panes.right && (
+      {two || !split2 ? pane('left', panes.left) : pane(lone, panes[lone]!)}
+      {two && panes.right && (
         // the native surfaces are drawn over the page, so the divider is a strip of its own between them
         <i className="pdivider" data-testid="pane-divider" data-tip="Drag to resize" onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={dragTo} onDoubleClick={(e) => { e.stopPropagation(); app.store.getState().setRatio(id, 0.5); }} />
       )}
-      {panes.right && pane('right', panes.right)}
+      {two && panes.right && pane('right', panes.right)}
     </div>
   );
 }

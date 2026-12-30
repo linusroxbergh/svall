@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SINGLE, closeSide, kindOf, mainLeft, pick, showBrowser, shows, snapRatio, split, toggleBrowserRight } from '../src/panes.js';
+import { SINGLE, closeSide, fitRatio, fitsTwo, kindOf, loneSide, mainLeft, pick, showBrowser, shows, snapRatio, split, toggleBrowserRight } from '../src/panes.js';
 
 describe('panes', () => {
   it('starts on one terminal pane', () => {
@@ -63,5 +63,25 @@ describe('panes', () => {
     expect(snapRatio(0.9)).toBe(0.75);
     expect(snapRatio(0.515)).toBe(0.5);
     expect(snapRatio(0.6)).toBe(0.6);
+  });
+});
+
+describe('two panes in a narrow card', () => {
+  it('draws the asked ratio where it leaves both panes at 320px, and moves it only that far', () => {
+    expect(fitRatio(0.5, 1000)).toBe(0.5);
+    expect(fitRatio(0.25, 1000)).toBeCloseTo(0.32);
+    expect(fitRatio(0.75, 1000)).toBeCloseTo(0.672);
+    // the stop moves as the card narrows, and the ratio asked for comes back as it widens
+    expect(fitRatio(0.25, 648)).toBeCloseTo(320 / 648);
+    expect(fitRatio(0.25, 2000)).toBe(0.25);
+  });
+  it('holds two panes from 648px, the two and the divider', () => {
+    expect(fitsTwo(648)).toBe(true);
+    expect(fitsTwo(647)).toBe(false);
+  });
+  it('shows the side the last change filled, and keeps it through a swap', () => {
+    expect(loneSide({ left: 'terminal' }, { left: 'terminal', right: 'browser' }, 'left')).toBe('right');
+    expect(loneSide({ left: 'terminal', right: 'browser' }, { left: 'files', right: 'browser' }, 'right')).toBe('left');
+    expect(loneSide({ left: 'terminal', right: 'browser' }, { left: 'browser', right: 'terminal' }, 'right')).toBe('right');
   });
 });

@@ -18,6 +18,7 @@ import { IslandCard } from './IslandCard.js';
 import { keyTip } from './keys.js';
 import { LinkAsk } from './LinkAsk.js';
 import { Map } from './map/Map.js';
+import { OVERLAY_BELOW, RAIL_BELOW, sideCardStep, useNarrower } from './narrow.js';
 import { MissionPrompt } from './MissionPrompt.js';
 import { HomeSheet } from './HomeSheet.js';
 import { SeedSheet } from './SeedSheet.js';
@@ -40,60 +41,26 @@ const OUTDATED = (): [string, string] => (window.__svallVariant === 'release'
   ? ['Svall and its background service run different versions.', 'Quit and reopen Svall.']
   : ['The app and Svall\'s background service run different versions.', 'Run pnpm desktop:install, then reopen the app.']);
 
-// window widths, in CSS pixels, under which the side card lies over the work and the islands fold to their rail
-const OVERLAY_BELOW = 1100;
-const RAIL_BELOW = 900;
-
-function useNarrower(px: number): boolean {
-  const query = `(max-width: ${px - 0.02}px)`;
-  // a page without media queries, as under test, is a wide window
-  const [narrow, setNarrow] = useState(() => window.matchMedia?.(query).matches ?? false);
-  useEffect(() => {
-    const mq = window.matchMedia?.(query);
-    if (!mq) return;
-    const read = () => setNarrow(mq.matches);
-    mq.addEventListener('change', read);
-    return () => mq.removeEventListener('change', read);
-  }, [query]);
-  return narrow;
-}
-
-// the islands fold to the rail as the window narrows past RAIL_BELOW and come back as it widens, without touching the
-// choice storage keeps; opening them while narrow is left alone
-function useRailWhenNarrow(): void {
-  const narrow = useNarrower(RAIL_BELOW);
-  const folded = useRef(false);
-  useEffect(() => {
-    const s = app.store.getState();
-    if (narrow && s.sidebarOpen) { folded.current = true; s.toggleSidebar(false, false); }
-    if (!narrow && folded.current) { folded.current = false; if (!s.sidebarOpen) s.toggleSidebar(true, false); }
-  }, [narrow]);
-}
-
-/** The side card beside the work, or over its right edge in a narrow window, where Escape or a terminal card opening puts it away. */
-function SideDock({ children }: { children: React.ReactNode }) {
+// the islands fold to the rail in a narrow window, and the side card lying over the work steps aside for a terminal card
+function useNarrowWindow(): void {
+  const rail = useNarrower(RAIL_BELOW);
+  useEffect(() => app.store.getState().foldSidebar(rail), [rail]);
   const over = useNarrower(OVERLAY_BELOW);
   const card = useApp((s) => s.card);
-  const box = useRef<HTMLDivElement>(null);
-  // a card that opens, or a window that narrows under one, sends it away; shown again over a card, it stays
   const was = useRef({ over, card });
   useEffect(() => {
-    if (over && card && (card !== was.current.card || !was.current.over)) app.store.getState().toggleSideCard(false, false);
+    const step = sideCardStep(was.current, { over, card });
+    if (step) app.store.getState().stowSideCard(step === 'stow');
     was.current = { over, card };
   }, [over, card]);
+}
+
+/** The side card beside the work, or over its right edge in a narrow window. */
+function SideDock({ children }: { children: React.ReactNode }) {
+  const over = useNarrower(OVERLAY_BELOW);
+  const box = useRef<HTMLDivElement>(null);
   // terminals are drawn over the page, so a card lying over one needs its rect given up
   useEffect(() => (over && box.current ? holdCutout(app.bridge, box.current) : undefined), [over]);
-  useEffect(() => {
-    if (!over) return;
-    const key = (e: KeyboardEvent) => {
-      // only with the keys on the page itself or on the card, so a field, a dialog or a panel keeps its own Escape
-      const t = e.target as Element;
-      if (e.key !== 'Escape' || e.defaultPrevented || (t !== document.body && !box.current?.contains(t)) || t.closest('input, textarea, [contenteditable="true"]')) return;
-      app.store.getState().toggleSideCard(false, false);
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [over]);
   return <div ref={box} className="side-dock" data-over={over} data-testid="side-dock">{children}</div>;
 }
 
@@ -118,7 +85,7 @@ function Screen() {
   const bindings = useApp((s) => s.settings.bindings);
   // a launch finds svalld in moments, even one still starting; the setup hint and the log wait out that grace
   const [waiting, setWaiting] = useState(true);
-  useRailWhenNarrow();
+  useNarrowWindow();
   useEffect(() => { const t = setTimeout(() => setWaiting(false), theme.connectGraceMs); return () => clearTimeout(t); }, []);
 
   if (!loaded && waiting && !feedbackOpen && status !== 'outdated') return <div className="connect" data-testid="connect-screen"><Starting /></div>;

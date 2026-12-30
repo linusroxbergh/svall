@@ -14,8 +14,11 @@
 .panes[data-two="true"] .ptab-l { display: none; }
 .panes[data-two="true"] .ptab-i { display: contents; }
 .panes[data-two="true"] .ptab { padding: 0 var(--sp-md); }
-/* a card dragged small keeps its corner marks: the row's gaps close up first */
+/* a card dragged small keeps its corner marks: the row's gaps close up first, then the tabs fold into a menu under the pane's glyph */
 @container (width < 440px) { .phead { gap: var(--sp-sm); } }
+.phead .ptabs-menu { display: none; align-items: center; gap: var(--sp-xs); }
+@container (width < 390px) { .panes:not([data-two="true"]) .ptabs { display: none; } .panes:not([data-two="true"]) .ptabs-menu { display: inline-flex; } }
+@container (width < 300px) { .ptabs { display: none; } .phead .ptabs-menu { display: inline-flex; } }
 .phead .psplit { flex: none; display: inline-flex; align-items: center; gap: var(--sp-md); padding: 0 var(--sp-xl); border: 1px solid var(--line-soft); color: var(--ink-2); white-space: nowrap; }
 @container (width < 520px) { .psplit-l { display: none; } }
 .phead .psplit:hover { color: var(--ink); }

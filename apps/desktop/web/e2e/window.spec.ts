@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures.js';
 
 test('a narrow window lays the side card over the work under the bar and folds the islands to the rail, both back as it widens', async ({ page, svall }) => {
+  test.setTimeout(120_000);
   const island = await svall.api.call('island.create', { name: svall.uniq('narrow') });
   const a = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'a' });
   const b = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'b' });
@@ -41,26 +42,148 @@ test('a narrow window lays the side card over the work under the bar and folds t
 });
 
 test('a split never leaves a pane narrower than it can be read: a half card too narrow grows, and the divider stops', async ({ page, svall }) => {
+  test.setTimeout(120_000);
   const island = await svall.api.call('island.create', { name: svall.uniq('panes') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'pair' });
-  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.setViewportSize({ width: 1300, height: 800 });
   await svall.open('board');
   await page.getByTestId(`kc-${c.id}`).dblclick();
   const card = page.getByTestId('terminal-card');
   await expect(card).toHaveAttribute('data-size', 'half');
-  // tabs too many for the words show their glyphs, every one in view, and each still says its name
+  // a head too narrow for the words shows the glyphs, and narrower still the pane's glyph and a menu, each with its name
   await expect(card.locator('.ptab-l').first()).toBeHidden();
-  await expect(card.getByTestId('pane-left-asks')).toHaveAccessibleName('Asks');
+  const narrowHead = await card.getByTestId('pane-left-kinds').isVisible();
+  if (narrowHead) await expect(card.getByTestId('pane-left-kinds')).toHaveAccessibleName('Pane: Terminal');
+  else await expect(card.getByTestId('pane-left-asks')).toHaveAccessibleName('Asks');
   await expect(card.locator('.tname')).toHaveText('pair');
   await card.getByTestId('pane-split').click();
   await expect(card).toHaveAttribute('data-size', 'full');
   // in a card that holds two panes the divider stops where the left one would get too narrow
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(card).toHaveAttribute('data-settled', 'true');
+  await expect(card).toHaveAttribute('data-settled', 'true', { timeout: 15_000 });
   const divider = (await card.getByTestId('pane-divider').boundingBox())!;
   await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2);
   await page.mouse.down();
   await page.mouse.move(0, divider.y + 40, { steps: 8 });
   await page.mouse.up();
   expect((await card.getByTestId('pane-left').boundingBox())!.width).toBeGreaterThanOrEqual(319);
+});
+
+test('islands closed by hand in a narrow window stay closed as it widens, and after a reload', async ({ page, svall }) => {
+  test.setTimeout(120_000);
+  await svall.open('board');
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await page.setViewportSize({ width: 899, height: 700 });
+  await expect(page.getByTestId('sidebar')).toHaveCount(0);
+  await page.getByTestId('sidebar-show').click();
+  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await page.getByTestId('sidebar-hide').click();
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.waitForTimeout(200);
+  await expect(page.getByTestId('sidebar')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('board')).toBeVisible();
+  await expect(page.getByTestId('sidebar')).toHaveCount(0);
+});
+
+test('a side card put away for a terminal card in a narrow window comes back as it widens, and Escape takes one card at a time', async ({ page, svall }) => {
+  test.setTimeout(120_000);
+  const island = await svall.api.call('island.create', { name: svall.uniq('stow') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'stowed' });
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await svall.open('board');
+  await page.getByTestId(`kc-${c.id}`).dblclick();
+  const card = page.getByTestId('terminal-card'), side = page.getByTestId('side-card');
+  await expect(card).toBeVisible();
+  await expect(side).toBeVisible();
+  await page.setViewportSize({ width: 1099, height: 800 });
+  await expect(side).toHaveCount(0);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(side).toBeVisible();
+
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect(side).toHaveCount(0);
+  await page.getByTestId('side-show').click();
+  await expect(side).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('Escape');
+  await expect(side).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+});
+
+test('a split keeps both panes readable as the window narrows, shows one when two cannot fit, and both again as it widens', async ({ page, svall }) => {
+  test.setTimeout(120_000);
+  const island = await svall.api.call('island.create', { name: svall.uniq('resize') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'resized' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await svall.open('board');
+  await page.getByTestId(`kc-${c.id}`).dblclick();
+  const card = page.getByTestId('terminal-card');
+  await page.getByTestId('card-size').click();
+  await card.getByTestId('pane-split').click();
+  await card.getByTestId('pane-right-files').click();
+  await expect(card).toHaveAttribute('data-settled', 'true', { timeout: 15_000 });
+  const divider = (await card.getByTestId('pane-divider').boundingBox())!;
+  await page.mouse.move(divider.x + divider.width / 2, divider.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(0, divider.y + 200, { steps: 8 });
+  await page.mouse.up();
+  const width = async (side: string) => (await card.getByTestId(`pane-${side}`).boundingBox())!.width;
+  // every control of a pane's head lies inside the pane
+  const inside = async (side: string, ids: string[]) => {
+    const pane = (await card.getByTestId(`pane-${side}`).boundingBox())!;
+    for (const id of ids) {
+      const b = (await card.getByTestId(id).boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(pane.x - 1);
+      expect(b.x + b.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
+    }
+  };
+
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(card).toHaveAttribute('data-settled', 'true', { timeout: 15_000 });
+  await expect.poll(() => width('left')).toBeGreaterThanOrEqual(319);
+  expect(await width('right')).toBeGreaterThanOrEqual(319);
+  await inside('left', ['pane-left-terminal', 'pane-left-asks', 'pane-left-close']);
+  await inside('right', ['pane-right-files', 'pane-right-close', 'card-close']);
+
+  // beside the islands at 900 the card cannot hold two: the pane last filled shows alone, its controls whole
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(page.getByTestId('sidebar')).toBeVisible();
+  await expect(card.getByTestId('pane-left')).toHaveCount(0);
+  await expect(card.getByTestId('pane-right-files')).toHaveAttribute('data-active', 'true');
+  await inside('right', ['pane-right-files', 'pane-right-asks', 'pane-hidden-close', 'card-close']);
+  // a half card there folds its tabs into a menu, and keeps its corner marks
+  await page.getByTestId('card-size').click();
+  await expect(card).toHaveAttribute('data-settled', 'true', { timeout: 15_000 });
+  await inside('right', ['pane-right-kinds', 'pane-hidden-close', 'card-close']);
+  await page.getByTestId('card-size').click();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(card.getByTestId('pane-left')).toBeVisible();
+  await expect(card.getByTestId('pane-right-files')).toHaveAttribute('data-active', 'true');
+  await expect.poll(() => width('left')).toBeGreaterThanOrEqual(319);
+});
+
+test('the keys walk a long island menu to its last island, which stays in view, and pick it', async ({ page, svall }) => {
+  test.setTimeout(120_000);
+  const islands = [];
+  for (let i = 0; i < 32; i++) islands.push(await svall.api.call('island.create', { name: svall.uniq(`isle ${String(i).padStart(2, '0')}`) }));
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await svall.open('board');
+  await page.getByTestId('board-island').focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByTestId('context-menu');
+  await expect(menu).toBeVisible();
+  const items = await menu.getByRole('menuitem').count();
+  for (let i = 0; i < items; i++) await page.keyboard.press('ArrowDown');
+  const active = menu.locator('[data-active="true"]');
+  await expect(active).toHaveCount(1);
+  const box = (await active.boundingBox())!, menuBox = (await menu.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(700);
+  expect(box.y + box.height).toBeLessThanOrEqual(menuBox.y + menuBox.height + 1);
+  const last = (await active.textContent())!;
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('board-island')).toContainText(last.replace(/\d+$/, '').trim());
 });

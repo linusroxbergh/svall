@@ -39,6 +39,8 @@ export type UiState = {
   starredRow?: string;
   sideCardOpen: boolean;
   sideCardCollapsed: boolean;
+  // the side card a narrow window put away from over a terminal card, to come back when the room does
+  sideCardStowed: boolean;
   namingRobot: boolean;
   namingIsland?: { name: string; position?: Cell };
   namingGeneration: number;
@@ -86,6 +88,8 @@ export type UiState = {
   // the Mac's record as this window last read it
   keyRecord?: KeyRecord;
   sidebarOpen: boolean;
+  // the islands a narrow window folded to the rail, to come back as it widens; the user's own toggle forgets it
+  sidebarFolded: boolean;
   // the sides ⌘⇧S hid, so the next press brings back those and no others
   hiddenSides?: { sidebar: boolean; card: boolean };
   settingsOpen: boolean;
@@ -132,6 +136,7 @@ export type UiActions = {
   toggleCardSize(): void;
   // `collapse` false puts the card away for now, and the next robot selected opens it again
   toggleSideCard(open?: boolean, collapse?: boolean): void;
+  stowSideCard(stow: boolean): void;
   setNamingRobot(open: boolean, column?: string): void;
   setNamingIsland(island: UiState['namingIsland']): void;
   setMissionPrompt(open: boolean): void;
@@ -174,7 +179,8 @@ export type UiActions = {
   setNotifyPermission(p: NotifyPermission): void;
   setUpdate(version?: string): void;
   setCapturingKey(id?: ActionId): void;
-  toggleSidebar(open?: boolean, persist?: boolean): void;
+  toggleSidebar(open?: boolean): void;
+  foldSidebar(narrow: boolean): void;
   toggleSides(): void;
   toggleSettings(open?: boolean, pane?: string, limits?: string): void;
   toggleUsage(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
@@ -219,6 +225,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     selectedIslandId: undefined,
     sideCardOpen: false,
     sideCardCollapsed: false,
+    sideCardStowed: false,
     namingRobot: false,
     namingGeneration: 0,
     missionPrompt: false,
@@ -247,6 +254,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     notifyPermission: 'unknown',
     update: undefined,
     sidebarOpen: storage?.getSidebarOpen() ?? true,
+    sidebarFolded: false,
     settingsOpen: false,
     settingsAsk: undefined,
     capturingKey: undefined,
@@ -275,8 +283,8 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
       set({ archiveOpen: false, view: v, resourcesOpen: v === 'map' && s.resourcesOpen,
         ...(v === 'map' && s.view === 'board' && s.settings.autoArrange && { arrangeAsk: 'auto' as const }) });
     },
-    select: (id, card) => set((s) => ({ archiveOpen: false, selectedId: id, selectedIslandId: undefined, sideCardOpen: (card ?? id !== undefined) && !s.sideCardCollapsed })),
-    selectIsland: (id) => set((s) => ({ archiveOpen: false, selectedIslandId: id, selectedId: undefined, sideCardOpen: id !== undefined && !s.sideCardCollapsed })),
+    select: (id, card) => set((s) => ({ archiveOpen: false, selectedId: id, selectedIslandId: undefined, sideCardOpen: (card ?? id !== undefined) && !s.sideCardCollapsed, sideCardStowed: false })),
+    selectIsland: (id) => set((s) => ({ archiveOpen: false, selectedIslandId: id, selectedId: undefined, sideCardOpen: id !== undefined && !s.sideCardCollapsed, sideCardStowed: false })),
     // a robot's terminal is its card
     focus: (id) => {
       storage?.setFocus(id);
@@ -308,7 +316,8 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
       set({ multipleFleets });
     },
     setFleetPicker: (mode) => set({ fleetPicker: mode }),
-    toggleSideCard: (open, collapse = true) => set((s) => { const next = open ?? !s.sideCardOpen; return { sideCardOpen: next, sideCardCollapsed: collapse ? !next : s.sideCardCollapsed }; }),
+    toggleSideCard: (open, collapse = true) => set((s) => { const next = open ?? !s.sideCardOpen; return { sideCardOpen: next, sideCardCollapsed: collapse ? !next : s.sideCardCollapsed, sideCardStowed: false }; }),
+    stowSideCard: (stow) => set((s) => (stow ? (s.sideCardOpen ? { sideCardOpen: false, sideCardStowed: true } : {}) : (s.sideCardStowed ? { sideCardOpen: true, sideCardStowed: false } : {}))),
     termOpened: (id, rect) => set((s) => ({ terminals: { ...s.terminals, [id]: { id, rect } } })),
     termMoved: (id, rect) => set((s) => (s.terminals[id] && !sameRect(s.terminals[id].rect, rect) ? { terminals: { ...s.terminals, [id]: { ...s.terminals[id], rect } } } : s)),
     termGone: (id) => set((s) => { const terminals = { ...s.terminals }; delete terminals[id]; return { terminals }; }),
@@ -353,7 +362,8 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     }),
     setNotifyPermission: (notifyPermission) => set({ notifyPermission }),
     setUpdate: (update) => set({ update }),
-    toggleSidebar: (open, persist = true) => set((s) => { const next = open ?? !s.sidebarOpen; if (persist) storage?.setSidebarOpen(next); return { sidebarOpen: next }; }),
+    toggleSidebar: (open) => set((s) => { const next = open ?? !s.sidebarOpen; storage?.setSidebarOpen(next); return { sidebarOpen: next, sidebarFolded: false }; }),
+    foldSidebar: (narrow) => set((s) => (narrow ? (s.sidebarOpen ? { sidebarOpen: false, sidebarFolded: true } : {}) : (s.sidebarFolded ? { sidebarOpen: true, sidebarFolded: false } : {}))),
     toggleSides: () => {
       const s = get();
       const open = { sidebar: s.sidebarOpen, card: s.sideCardOpen };

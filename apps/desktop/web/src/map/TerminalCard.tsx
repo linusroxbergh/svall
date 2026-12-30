@@ -53,7 +53,7 @@ export function TerminalCard({ id, host, top = 0 }: Props) {
       onWheel={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
       <div className="card-body">
-        <RobotPanes key={id} id={id} opacity={opacity}
+        <RobotPanes key={id} id={id} opacity={opacity} room={host.w}
           lead={<span className="tname-row"><i className="sdot" data-status={status} /><span className="tname">{c.leader && <Crown />}{c.name}</span></span>}
           trail={
             <span className="tctl">
