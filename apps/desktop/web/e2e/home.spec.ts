@@ -23,9 +23,11 @@ test('a button spawns a crew member on home and hands it the prompt', async ({ p
   expect(crew).toBeDefined();
   expect(crew!.name).toBe('organise');
   expect(crew!.cell).toEqual({ x: 1, y: 1 });
-  await expect(page.getByTestId(`token-${crew!.id}`)).toHaveAttribute('data-status', 'done', { timeout: 15_000 });
+  // the button opens the robot it starts, so its turn is read as it ends
+  await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-robot', crew!.id);
   await expect.poll(async () => (await svall.api.call('robot.read', { id: crew!.id, source: 'transcript', lines: 5 })).text, { timeout: 15_000 })
-    .toContain('/svall-organise');
+    .toContain('did: /svall-organise');
+  await expect(page.getByTestId(`token-${crew!.id}`)).toHaveAttribute('data-status', 'idle', { timeout: 15_000 });
   // on a map with no other islands home's cards stand at their largest, and still clear its bottom edge
   await settleMap(page);
   const map = (await page.getByTestId('map').boundingBox())!, card = (await page.getByTestId(`token-${crew!.id}`).locator('.card').boundingBox())!;

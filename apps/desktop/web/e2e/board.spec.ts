@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { FAKE_CLAUDE, expect, test, type Svall } from './fixtures.js';
@@ -556,40 +555,41 @@ test('a banner\'s words can be selected', async ({ page, svall }) => {
 });
 
 test('a refusal from a dialog stands over its scrim, on the board and the map, and a press on it leaves the dialog up', async ({ page, svall }) => {
-  const gone = fs.mkdtempSync(path.join(os.tmpdir(), 'gone-'));
   const island = await svall.api.call('island.create', { name: svall.uniq('scrim') });
-  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: gone, name: 'a' });
-  // an agent's start command only runs where it was meant to, so a folder that has gone is refused
-  await svall.api.call('robotPreferences.set', { newRobotStart: 'agent' });
-  fs.rmSync(gone, { recursive: true });
-  try {
-    await svall.open();
-    await page.getByTestId(`kc-${c.id}`).click();
-    const toast = page.getByTestId('toast');
-    const refused = async () => {
-      await page.keyboard.press('Meta+t');
-      await page.getByTestId('new-robot-name').fill('refused');
-      await page.getByTestId('new-robot-name').press('Enter');
-      await expect(toast).toContainText('is not a directory');
-      // once it has eased in; what is on top at its middle is what the user reads
-      await expect.poll(() => toast.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      })).toBe(true);
-      await page.getByTestId('toast-text').click();
-      await expect(page.getByTestId('new-robot')).toBeVisible();
-      await page.getByTestId('toast-dismiss').click();
-      await expect(toast).toHaveCount(0);
-      await expect(page.getByTestId('new-robot')).toBeVisible();
-      await page.getByTestId('new-robot-close').click();
-    };
-    await refused();
-    await page.keyboard.press('Meta+m');
-    await expect(page.getByTestId('map')).toBeVisible();
-    await refused();
-  } finally {
-    await svall.api.call('robotPreferences.set', { newRobotStart: 'shell' });
-  }
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'a' });
+  // svalld behind the page, but for robot.create, which refuses every folder it is given
+  await page.routeWebSocket((url) => url.port === String(svall.port), (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((raw) => {
+      const m = JSON.parse(String(raw)) as { id?: number; method?: string; params: { cwd?: string } };
+      if (m.method !== 'robot.create') { server.send(raw); return; }
+      ws.send(JSON.stringify({ id: m.id, error: { code: 'not_a_folder', message: `cwd ${m.params.cwd} is not a directory`, data: { kind: 'missing' } } }));
+    });
+  });
+  await svall.open();
+  await page.getByTestId(`kc-${c.id}`).click();
+  const toast = page.getByTestId('toast');
+  const refused = async () => {
+    await page.keyboard.press('Meta+t');
+    await page.getByTestId('new-robot-name').fill('refused');
+    await page.getByTestId('new-robot-name').press('Enter');
+    await expect(toast).toContainText('is not a directory');
+    // once it has eased in; what is on top at its middle is what the user reads
+    await expect.poll(() => toast.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })).toBe(true);
+    await page.getByTestId('toast-text').click();
+    await expect(page.getByTestId('new-robot')).toBeVisible();
+    await page.getByTestId('toast-dismiss').click();
+    await expect(toast).toHaveCount(0);
+    await expect(page.getByTestId('new-robot')).toBeVisible();
+    await page.getByTestId('new-robot-close').click();
+  };
+  await refused();
+  await page.keyboard.press('Meta+m');
+  await expect(page.getByTestId('map')).toBeVisible();
+  await refused();
 });
 
 test('the board asks once whether the scribe places robots, and Turn on brings the scribe with it', async ({ page, svall }) => {

@@ -42,12 +42,15 @@ export async function startDaemon(home: string): Promise<DaemonInfo> {
   const portFile = path.join(home, 'port');
   fs.rmSync(portFile, { force: true });
   const log = fs.openSync(path.join(home, 'e2e-svalld.log'), 'a');
+  // a run inside a live fleet's terminal keeps off that fleet's robot, tmux server and shell
+  const env = { ...process.env };
+  for (const k of ['SVALL_RELEASE_ROOT', 'SVALL_ROBOT_ID', 'SVALL_CHAR_ID', 'SVALL_TERM', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'ZDOTDIR', 'SVALL_ZDOTDIR', 'TMUX', 'TMUX_PANE']) delete env[k];
   // node itself runs svalld, so the pid stopDaemon signals is the daemon's own and not a launcher's. The home in its argv,
   // which svalld ignores, is how the reaper finds a daemon a worker restarted and then outlived
   const child = spawn(process.execPath, ['--import', 'tsx', path.join(ROOT, 'packages/svalld/src/bin.ts'), home], {
     // a fake `claude` first on PATH and a HOME of its own: nothing svalld spawns may reach the real account or files
     env: {
-      ...process.env, HOME: path.join(home, 'home'), SVALL_HOME: home, CLAUDE_CONFIG_DIR: path.join(home, 'claude'), CODEX_HOME: path.join(home, 'codex'),
+      ...env, HOME: path.join(home, 'home'), SVALL_HOME: home, CLAUDE_CONFIG_DIR: path.join(home, 'claude'), CODEX_HOME: path.join(home, 'codex'),
       // the node running this, which a version manager's shim could not find from the HOME above
       PATH: `${path.join(ROOT, 'packages/svalld/test/fixtures/bin')}:${path.dirname(process.execPath)}:${process.env.PATH}`,
     },

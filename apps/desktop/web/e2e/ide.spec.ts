@@ -208,7 +208,7 @@ test('edits a file in the Files tab and sees the change in the Changes tab', asy
   await page.keyboard.press('Enter');
   await page.keyboard.type('export const added = 2;');
   await expect(page.getByTestId('file-tab-src/hello.ts')).toHaveAttribute('data-dirty', 'true');
-  await page.keyboard.press('Meta+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(page.getByTestId('file-tab-src/hello.ts')).toHaveAttribute('data-dirty', 'false');
   await expect.poll(() => fs.readFileSync(path.join(dir, 'src/hello.ts'), 'utf8')).toContain('export const added = 2;');
 
@@ -281,7 +281,7 @@ test('following a file an agent writes keeps the cursor and the scroll', async (
   await expect(editor.locator('.cm-content')).toContainText('line0 = 0');
   // the search panel puts the cursor on line 150, far down the file
   await editor.locator('.cm-content').click();
-  await page.keyboard.press('Meta+f');
+  await page.keyboard.press('ControlOrMeta+f');
   await page.keyboard.type('line150 =');
   await page.keyboard.press('Enter');
   await editor.locator('.cm-panel.cm-search button[name="close"]').click();
