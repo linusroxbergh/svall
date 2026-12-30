@@ -74,7 +74,7 @@ test('a served window identifies the local folders and explains that the path is
   act(() => store.getState().setVia({ ...far, served: true }));
   newIsland(deps());
   await act(async () => { render(<CreationDialog />); });
-  expect(screen.getByTestId('new-island-where').textContent).toBe('folder on this Mac');
+  expect(screen.getByTestId('new-island-where').textContent).toBe('Folder on this Mac');
   expect(screen.getByText(/Robots on other machines/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByTestId('new-island-create')); });
   expect(call).toHaveBeenCalledWith('island.create', { name: 'Island 4', folder: '/Users/ada/app' });
@@ -135,7 +135,7 @@ test('the + beside an island whose robot works on this Mac opens the dialog, and
   act(() => { store.getState().select('c0'); store.getState().setVia(far); store.getState().setFleet({ ...f, robots: { c3: { ...f.robots.c0, id: 'c3', islandId: 'i_e', machine: MAC, cwd: '/Users/ada/x' } } }); });
   await act(async () => { await newRobotOn(deps(), 'i_e', 'k_review'); render(<CreationDialog />); });
   expect(creates()).toEqual([]);
-  expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on studio');
+  expect(screen.getByTestId('new-robot-where').textContent).toBe('Folder on studio');
   pick('/home/linus/notes');
   await create();
   expect(creates()).toEqual([expect.objectContaining({ islandId: 'i_e', cwd: '/home/linus/notes' })]);
@@ -146,7 +146,7 @@ test('the + beside an island whose robot works on this Mac opens the dialog, and
 test('on a far home it lists the home\'s folders and starts in the one chosen, naming no machine', async () => {
   answers(STUDIO, FOLDERS);
   await open(far);
-  expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on studio');
+  expect(screen.getByTestId('new-robot-where').textContent).toBe('Folder on studio');
   expect(shown()).toEqual(['~/app', '~/notes']);
   pick('/home/linus/notes');
   expect(picked()).toBe('/home/linus/notes');
@@ -267,7 +267,7 @@ test('in fallback the list is this Mac\'s, its clones alone, and the worker\'s a
   const outside = '/Users/ada/notes is not inside a clone on ada-mac; start it in one';
   answers(MAC, [{ path: '/Users/ada/app', clone: true }, { path: '/Users/ada/notes', clone: false }], () => Promise.reject(new ApiError('invalid', outside)));
   await open(apart);
-  expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on this Mac');
+  expect(screen.getByTestId('new-robot-where').textContent).toBe('Folder on this Mac');
   const away = screen.getByTestId('new-robot-away');
   expect([...away.querySelectorAll('.said > div > span')].map((e) => e.textContent)).toEqual(['studio is not reachable', 'This robot starts on this Mac.']);
   expect(away.querySelector('.said')!.getAttribute('data-mark')).toBe('warn');
@@ -298,7 +298,7 @@ test('a refusal in fallback that names no folder there says this Mac, never the 
 test('a window whose home dials it reads the list where the robot would start, and says so', async () => {
   answers(MAC, FOLDERS);
   await open(far);
-  expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on this Mac');
+  expect(screen.getByTestId('new-robot-where').textContent).toBe('Folder on this Mac');
 });
 
 test('a window that changes source reads the list again, and a folder the user chose stands', async () => {
@@ -325,6 +325,13 @@ test('a list that cannot be read leaves the field to type in', async () => {
   expect(shown()).toEqual([]);
   expect(screen.getByText('studio did not list its folders')).toBeTruthy();
   expect(screen.queryByTestId('new-robot-none')).toBeNull();
+  expect(folder().value).toBe('');
+});
+
+test('an answer that holds no folder list is a list that cannot be read', async () => {
+  call.mockImplementation(((m: string) => Promise.resolve(m === 'workspace.clones' ? { machine: STUDIO, defaults: DEFAULTS } : {})) as never);
+  await open(far);
+  expect(screen.getByText('studio did not list its folders')).toBeTruthy();
   expect(folder().value).toBe('');
 });
 
@@ -417,11 +424,11 @@ test('the field takes a path as typed', async () => {
 test('a window its daemon stops serving reads the list again, as the robot now starts on the home', async () => {
   answers(MAC, [{ path: '/Users/ada/app', clone: true }]);
   await open({ ...far, served: true });
-  expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on this Mac');
+  expect(screen.getByTestId('new-robot-where').textContent).toBe('Folder on this Mac');
   answers(STUDIO, FOLDERS);
   await act(async () => { store.getState().setVia(far); });
   expect(asked()).toBe(2);
-  expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on studio');
+  expect(screen.getByTestId('new-robot-where').textContent).toBe('Folder on studio');
 });
 
 test('a robot\'s folder gone gives way to the fleet\'s default, not to the first clone sorted', async () => {
@@ -611,7 +618,7 @@ describe('a fleet with a worker that answers', () => {
     await open();
     expect(rows()).toEqual(['this Machome *', 'linus-vault']);
     expect(lists()).toEqual([{ islandId: 'i_b', beside: 'c0' }]);
-    expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on this Mac');
+    expect(screen.getByTestId('new-robot-where').textContent).toBe('Folder on this Mac');
     expect(picked()).toBe('/Users/ada/app');
     fireEvent.keyDown(name(), { key: 'Enter' });
     await act(async () => {});
@@ -626,7 +633,7 @@ describe('a fleet with a worker that answers', () => {
     await act(async () => { fireEvent.keyDown(name(), { key: 'ArrowDown' }); });
     expect(rows()).toEqual(['this Machome', 'linus-vault *']);
     expect(lists().at(-1)).toEqual({ islandId: 'i_b', beside: 'c0', machine: VAULT });
-    expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on linus-vault');
+    expect(screen.getByTestId('new-robot-where').textContent).toBe('Folder on linus-vault');
     // a folder chosen on one machine is not another's
     expect(picked()).toBe('/home/linus/app');
     expect(screen.getByTestId('new-robot-at').textContent).toBe('~/app will clone (first time)');
@@ -685,7 +692,7 @@ describe('a fleet with a worker that answers', () => {
     expect(rows()).toEqual(['studiohome *', 'this Mac', 'linus-vault']);
     await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${MAC}`)); });
     expect(lists().at(-1)).toEqual({ islandId: 'i_b', beside: 'c0', machine: MAC });
-    expect(screen.getByTestId('new-robot-where').textContent).toBe('folder on this Mac');
+    expect(screen.getByTestId('new-robot-where').textContent).toBe('Folder on this Mac');
   });
 
   test('a worker that stops answering gives the choice back to the home', async () => {

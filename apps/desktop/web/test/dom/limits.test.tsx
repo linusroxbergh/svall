@@ -341,14 +341,14 @@ describe('Add machine', () => {
     // the ask stands for the run's own row, which is not folded under the notes as well
     expect(screen.queryByTestId('host-notes')).toBeNull();
     // unanswered, the add is not called ready, and Done does not lead
-    expect([screen.getByTestId('host-outcome').querySelector('.host-verdict')!.textContent, screen.getByTestId('host-done').className]).toEqual(['studio is added', 'btn']);
+    expect([screen.getByTestId('host-verdict').textContent, screen.getByTestId('host-done').className]).toEqual(['studio is added', 'btn']);
     call.mockImplementationOnce(() => Promise.reject(new ApiError('invalid', '6.2 GB is in use now; stop a robot or allow at least 7 GB')));
     fireEvent.click(screen.getByTestId('limits-set'));
     await waitFor(() => expect(said(ask.parentElement!)).toEqual({ line: '6.2 GB is in use now', fix: 'Stop a robot or allow at least 7 GB', raw: undefined }));
     fireEvent.click(screen.getByTestId('limits-set'));
     expect(call).toHaveBeenCalledWith('machines.setLimits', { machine: STUDIO, cpus: 11, memoryMb: 95232 });
     expect((await screen.findByTestId('limits-done')).textContent).toBe('limits11 of 12 cores · 93 of 94 GBChange');
-    expect([screen.getByTestId('host-outcome').querySelector('.host-verdict')!.textContent, screen.getByTestId('host-done').className]).toEqual(['studio is ready', 'btn pri']);
+    expect([screen.getByTestId('host-verdict').textContent, screen.getByTestId('host-done').className]).toEqual(['studio is ready', 'btn pri']);
     // Change asks again, filled in with what was set; both fields empty is no limit, as in the first run
     fireEvent.click(screen.getByTestId('limits-change'));
     expect([field('cores').value, field('memory').value]).toEqual(['11', '93']);
