@@ -85,6 +85,16 @@ test('a card stands its robot under the name and its foot alone says the status'
   await expect(tok.locator('.foot .sw')).toHaveText('blocked', { timeout: 15_000 });
 });
 
+test('a double click on a link on a card follows the link and opens nothing', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('linked') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'linked' });
+  await svall.api.call('robot.update', { id: c.id, context: [{ kind: 'other', ref: 'https://example.com/a', label: 'a', source: 'manual' }] });
+  await showLinks(page);
+  await svall.open('map');
+  await page.getByTestId(`token-${c.id}`).locator('.rail .chip').first().dblclick();
+  await expect(page.getByTestId('terminal-card')).toHaveCount(0);
+});
+
 test('the corner marks lift with their card and leave a full rail of links to click', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('robots'), seed: 3 });
   const agent = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'agent', command: FAKE_CLAUDE });

@@ -52,7 +52,7 @@ const dropZone = (target: DropTarget) => ({
 function NameField({ name, testid, onDone }: { name: string; testid: string; onDone(name?: string): void }) {
   return (
     <input
-      className="fld" autoFocus defaultValue={name} aria-label={`Rename ${name}`} data-testid={testid} onClick={stop}
+      className="fld" autoFocus defaultValue={name} aria-label={`Rename ${name}`} data-testid={testid} onClick={stop} onDoubleClick={stop}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); onDone(); } }}
       onBlur={(e) => { const next = e.currentTarget.value.trim(); onDone(next && next !== name ? next : undefined); }}
     />
@@ -75,7 +75,7 @@ function StarButton({ c, testid }: { c: Robot; testid: string }) {
   const refuse = useRefusal(c.id);
   return (
     <button className="ib xs sb-star" data-testid={testid} aria-pressed={on} aria-label={`Star ${c.name}`} data-tip={on ? 'Unstar' : 'Star'} {...buttonTry(refuse)}
-      onClick={(e) => { stop(e); setStar(deps(), c.id, !on); }}><Star on={on} /></button>
+      onClick={(e) => { stop(e); setStar(deps(), c.id, !on); }} onDoubleClick={stop}><Star on={on} /></button>
   );
 }
 
