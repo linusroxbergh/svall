@@ -190,7 +190,7 @@ const RobotRow = memo(function RobotRow({ c, machine, editing, setEditing }: { c
       {!editing && <Marks c={c} />}
       {!editing && <StarButton c={c} testid={`sb-robot-star-${c.id}`} />}
       {!editing && <button type="button" className="ib xs sb-more" data-testid={`sb-robot-more-${c.id}`} aria-label={`More actions for ${c.name}`} aria-haspopup="menu" data-tip="More actions"
-        onClick={(e) => { stop(e); menuAt(e.currentTarget, robotActions(c.id, { rename: () => setEditing(c.id) })); }}><More /></button>}
+        onDoubleClick={stop} onClick={(e) => { stop(e); menuAt(e.currentTarget, robotActions(c.id, { rename: () => setEditing(c.id) })); }}><More /></button>}
     </div>
   );
 });

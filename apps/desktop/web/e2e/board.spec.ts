@@ -769,3 +769,17 @@ test('the first board with robots on this Mac says where they start, once, and o
   await expect(page.getByTestId(`kc-${c.id}`)).toBeVisible();
   await expect(page.getByTestId('toast')).toHaveCount(0);
 });
+
+test('a long name on a card stops short of its ⋯, shown or not', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('longname') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'long name keyboard robot 12345' });
+  await svall.open('board');
+  const name = page.getByTestId(`kc-${c.id}`).locator('.kc-nm');
+  const more = page.getByTestId(`kc-more-${c.id}`);
+  // where the name's text may run to: its box less the room it keeps
+  const room = async () => (await name.evaluate((el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight))) <= (await more.boundingBox())!.x + 1;
+  expect(await room()).toBe(true);
+  await page.getByTestId(`kc-${c.id}`).hover();
+  await expect(more).toHaveCSS('opacity', '1');
+  expect(await room()).toBe(true);
+});

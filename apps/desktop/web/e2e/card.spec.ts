@@ -225,8 +225,17 @@ test('a double click on a control inside a row or a card is the control\'s, and 
   await page.getByTestId('robot-name-input').dblclick();
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
+  // the row's ⋯ opens its menu, and a double click on it opens no terminal
+  await row.hover();
+  await page.getByTestId(`sb-robot-more-${c.id}`).dblclick();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
 
   await svall.open('board');
+  await page.getByTestId(`kc-${c.id}`).hover();
+  await page.getByTestId(`kc-more-${c.id}`).dblclick();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
   await page.getByTestId(`kc-${c.id}`).click({ button: 'right' });
   await page.getByTestId('menu-rename').click();
   await page.getByTestId(`kc-name-input-${c.id}`).dblclick();

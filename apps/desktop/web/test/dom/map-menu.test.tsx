@@ -96,3 +96,16 @@ test('a right press puts away the hover card, so it stands under neither the men
     vi.useRealTimers();
   }
 });
+
+test('mission control\'s name takes the keys: Enter selects it and Shift+F10 opens its menu', async () => {
+  const { installKeyHandlers } = await import('../../src/keyboard.js');
+  const off = installKeyHandlers({ store, api: { call } as never, bridge });
+  try {
+    const name = screen.getByTestId('island-pick-home');
+    name.focus();
+    fireEvent.keyDown(name, { key: 'Enter' });
+    expect(store.getState().selectedIslandId).toBe('home');
+    fireEvent.keyDown(name, { key: 'F10', shiftKey: true });
+    expect(entries().map(([title]) => title)).toEqual(['Collapse', 'Resources…']);
+  } finally { off(); }
+});

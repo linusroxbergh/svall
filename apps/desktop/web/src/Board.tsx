@@ -252,7 +252,7 @@ export function Board() {
     return (
       <section key={id} className="kb-col" aria-label={column.name} data-col={id} data-testid={`col-${id}`}
         data-target={Boolean(target)} data-reorder={reorder} data-moving={shift?.id === id}>
-        <header className="kb-col-h" onContextMenu={(e) => menu(e, id)}>
+        <header className="kb-col-h" onContextMenu={(e) => { if (!(e.target as Element).closest('input')) menu(e, id); }}>
           {renaming === id
             ? <NameInput name={column.name} className="kb-ren" testid="col-name-input" onSave={(name) => renameColumn(deps(), id, name)} onDone={() => setRenaming(undefined)} />
             : <span className="kb-col-n" data-testid={`col-name-${id}`} onDoubleClick={() => setRenaming(id)}>{column.name}</span>}

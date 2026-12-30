@@ -228,6 +228,8 @@ export function followBindings({ store, bridge }: Pick<Deps, 'store' | 'bridge'>
 function menuOnFocus(ctx: KeyDeps, e: KeyboardEvent): boolean {
   const at = document.activeElement;
   if (!(at instanceof HTMLElement) || at === document.body) return false;
+  // a field, an editor, a terminal or a dialog keeps its own keys, and a draft in it stays a draft
+  if (at.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])') || at.closest('.cm-editor, [data-testid="surface"], [aria-modal="true"], .modal-back')) return false;
   const r = at.getBoundingClientRect();
   const press = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left, clientY: r.bottom });
   at.dispatchEvent(press);

@@ -147,3 +147,25 @@ test('Move down steps a robot past the next on its island, and Move up an island
   pick('step-back');
   expect(call).toHaveBeenCalledWith('island.reorder', { id: 'i_e', targetId: 'i_b', after: false });
 });
+
+test.each([
+  ['a text field', '<input id="t" />'],
+  ['an editor', '<div class="cm-editor"><div id="t" tabindex="0"></div></div>'],
+  ['a terminal', '<div data-testid="surface"><div id="t" tabindex="0"></div></div>'],
+  ['a dialog', '<div role="dialog" aria-modal="true"><button id="t">Cancel</button></div>'],
+])('Shift+F10 and the menu key leave %s its own keys and open no menu', async (_, html) => {
+  const { installKeyHandlers } = await import('../../src/keyboard.js');
+  const off = installKeyHandlers({ store, api: { call } as never, bridge });
+  const host = document.body.appendChild(document.createElement('div'));
+  host.innerHTML = html;
+  const asked = vi.fn();
+  window.addEventListener('contextmenu', asked);
+  try {
+    document.getElementById('t')!.focus();
+    for (const key of [{ key: 'F10', shiftKey: true }, { key: 'ContextMenu' }]) {
+      expect(fireEvent.keyDown(document.activeElement!, key)).toBe(true);
+    }
+    expect(asked).not.toHaveBeenCalled();
+    expect(store.getState().menu).toBeUndefined();
+  } finally { window.removeEventListener('contextmenu', asked); host.remove(); off(); }
+});

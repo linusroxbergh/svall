@@ -126,6 +126,8 @@
 /* a card's ⋯ shows under the pointer or the keys, over its top right corner */
 .kc-more { position: absolute; top: var(--sp-sm); right: var(--sp-sm); opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease); }
 .kc:is(:hover, :focus-within) .kc-more { opacity: 1; pointer-events: auto; }
+/* its room is kept in the name's line, shown or not, so a long name never runs under it */
+.kc:has(.kc-more) .kc-nm { padding-right: calc(var(--ctl-xs) + var(--sp-xs)); }
 .kc-track, .kc-fill { fill: none; stroke-width: 2.2; }
 .kc-track { stroke: var(--line); }
 .kc-fill { stroke: var(--lit); }
