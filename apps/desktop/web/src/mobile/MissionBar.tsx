@@ -41,9 +41,9 @@ export function MissionBar({ onOpen }: { onOpen(id: string): void }): JSX.Elemen
   return (
     <form className="composer mission" onSubmit={(e) => { e.preventDefault(); void send(); }}>
       {error && <p className="sheet-error">{error}</p>}
-      <textarea ref={field} value={text} rows={1} placeholder="what should the fleet do?" aria-label="Mission control" enterKeyHint="enter"
+      <textarea ref={field} value={text} rows={1} placeholder="What should the fleet do?" aria-label="Mission control" enterKeyHint="enter"
         autoCapitalize="off" autoCorrect="off" onChange={(e) => setText(e.target.value)} />
-      <button type="submit" disabled={busy || !text.trim()}>{busy ? 'starting…' : 'start'}</button>
+      <button type="submit" disabled={busy || !text.trim()}>{busy ? 'Starting…' : 'Start'}</button>
     </form>
   );
 }
