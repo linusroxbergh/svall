@@ -24,7 +24,7 @@ import { DocsList } from './resources/DocsList.js';
 import { ResourcesButton } from './ResourcesButton.js';
 import { Said } from './Said.js';
 import { Section } from './Section.js';
-import { contextPctOf, inReview, islandsSorted, isUnread, mainPr, priorityOf, resumeErrorOf, statusName, statusOf, type DisplayStatus } from './selectors.js';
+import { contextPctOf, inReview, islandsSorted, isUnread, mainPr, priorityOf, resumeErrorOf, slotStatus, statusName, statusOf, type DisplayStatus } from './selectors.js';
 
 type Patch = Omit<Params<'robot.update'>, 'id'>;
 
@@ -73,10 +73,14 @@ function StatusLine({ c, status, word }: { c: Robot; status: DisplayStatus; word
   useTick(10_000);
   const pr = inReview(c) ? mainPr(c) : undefined;
   const asks = c.asks?.open.length ?? 0;
+  // the time is the terminal's that gives the state, said when that is the second one
+  const second = !!c.second && slotStatus(c, 2) === status && slotStatus(c, 1) !== status;
+  const agent = second ? c.second?.agent : c.agent;
+  const at = agent ? lastActive(agent) : c.shell.lastOutputAt;
   return (
     <div className="side-status" data-testid="side-status">
       <span className="side-state" style={{ color: `var(--${status})` }}><i className="sdot" data-status={status} />{sentence(word)}</span>
-      <span className="side-ago tnum">{ago(c.agent ? lastActive(c.agent) : c.shell.lastOutputAt)} ago</span>
+      <span className="side-ago tnum">{ago(at)} ago{second && ' · second terminal'}</span>
       {pr && <span className="pill xs" data-testid="side-pr">{reviewText(pr)}</span>}
       {asks > 0 && <span className="pill xs" data-testid="side-asks">{asks} {asks === 1 ? 'ask' : 'asks'}</span>}
     </div>
@@ -148,7 +152,8 @@ export function SideCard({ id }: { id: string }) {
             <span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">wt</span>}
           </div>
         )}
-        {(c.hint || status === 'blocked') && <div className="side-hint" data-testid="side-hint">{c.hint ? hintText(c) : 'Waiting on you in its terminal'}</div>}
+        {(c.hint || status === 'blocked' || isUnread(c)) && <div className="side-hint" data-testid="side-hint" data-unread={!c.hint && status !== 'blocked' || undefined}>
+          {c.hint ? hintText(c) : status === 'blocked' ? 'Waiting on you in its terminal' : 'Finished a turn you have not read'}</div>}
         {by && <div className="side-by" data-testid="side-started-by">started by <RobotLink c={{ id: c.startedBy!, name: by }} /></div>}
         {c.relayed?.held && <Held id={id} n={c.relayed.n} promptId={c.relayed.held} refuse={refuse} />}
         {refuse && <span id={whyId} hidden>{refuse.why}</span>}
@@ -176,14 +181,14 @@ export function SideCard({ id }: { id: string }) {
         <Section name="robot.details" title="Details">
           <div className="rows">
             <div className="row"><span>island</span>
-              <b><select className="fld inline" aria-label="Island" value={c.islandId} data-testid="side-island" aria-disabled={refuse && true}
+              <b><select className="fld inline" aria-label="Island" value={c.islandId} title={islands[c.islandId]?.name} data-testid="side-island" aria-disabled={refuse && true}
                 onMouseDownCapture={refuse && ((e) => { e.preventDefault(); refuse(); })} onChange={(e) => (refuse ? refuse() : save({ islandId: e.target.value }))}>
                 {islandsSorted(fleet).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </select></b>
             </div>
             <div className="row"><span>column</span>
               <b>{c.columnSource === 'manual' && <small className="side-hand" data-testid="side-hand" data-tip="The scribe leaves it in this column">by hand</small>}
-                <select className="fld inline" aria-label="Column" value={column} data-testid="side-column" aria-disabled={refuse && true}
+                <select className="fld inline" aria-label="Column" value={column} title={columnOf({ columns }, c).name} data-testid="side-column" aria-disabled={refuse && true}
                   onMouseDownCapture={refuse && ((e) => { e.preventDefault(); refuse(); })}
                   onChange={(e) => (refuse ? refuse() : void placeRobot(deps(), id, e.target.value))}>
                   {columns.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
@@ -264,7 +269,8 @@ function AwayAction({ name, id, running }: { name: string; id?: MachineId; runni
   const run = useCheck(name, id);
   const copy = useApp((s) => !!s.via && !s.via.online);
   return copy ? <button className="btn sm pri" data-testid="side-away-retry" onClick={() => app.api().retryHome()}>Try again</button>
-    : <button className="btn sm pri" data-testid="side-away-run" disabled={running} data-tip="What is wrong on the machine, checked now" onClick={run}>Check {name}</button>;
+    : <button className="btn sm pri" data-testid="side-away-run" disabled={running} aria-label={`Check ${name}`}
+      data-tip={`Check ${name}\nWhat is wrong on the machine, checked now`} onClick={run}><span className="btn-label">Check {name}</span></button>;
 }
 
 // a handover under way is a state of the robot, said under its name; one stopped after the new conversation began is finished from here

@@ -31,10 +31,16 @@
 .side-branch .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
 .side-branch .badge { flex: none; }
 .side-hint { color: var(--danger); font-size: var(--text-sm); }
+.side-hint[data-unread] { color: var(--ink-2); }
 /* the robot's state under its name, in its colour, then how long since it did anything and what waits on it */
 .side-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-xs) var(--sp-md); font-size: var(--text-sm); color: var(--ink-3); }
-.side-state { display: inline-flex; align-items: center; gap: var(--sp-sm); font-weight: var(--w-semibold); }
-.side .row .side-hand { margin-right: var(--sp-md); color: var(--ink-3); font-size: var(--text-xs); }
+.side-state { display: inline-flex; align-items: center; gap: var(--sp-sm); font-size: var(--text-xs); font-weight: var(--w-semibold); }
+/* a picker in a row keeps to the row's width, its value cut short with the whole of it in its tip, and the by-hand mark wraps above it */
+.side .row > b:has(> select) { min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: var(--sp-md); }
+.side .row select.fld.inline { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .row .side-hand { color: var(--ink-3); font-size: var(--text-xs); }
+/* a label that cannot fit its button ends in an ellipsis, its whole name kept for a screen reader */
+.side > .acts .btn.pri > .btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the robot that started this one, and those it started */
 .side-by { color: var(--ink-3); font-size: var(--text-sm); }
 .side-link { cursor: pointer; color: var(--ink); }

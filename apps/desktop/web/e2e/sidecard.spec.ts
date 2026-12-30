@@ -378,3 +378,31 @@ test('an empty note or description opens two lines tall, and instructions three'
   expect(await lines('side-island-description')).toBe(2);
   expect(await lines('side-island-instructions')).toBe(3);
 });
+
+test('long island and column names keep to their row: the sections never pan sideways, a picker cuts its value short with the whole in its tip', async ({ page, svall }) => {
+  const long = 'engineering-development-platform-production-schedule-doing';
+  const island = await svall.api.call('island.create', { name: `${long}-island` });
+  const cols = await svall.api.call('column.add', { name: long });
+  const col = cols.find((k) => k.name === long)!;
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'long' });
+  await svall.api.call('robot.place', { id: c.id, columnId: col.id });
+  for (const card of [320, 240]) {
+    await svall.open();
+    await page.evaluate((card) => import('/src/boot.ts').then(({ app }) => { const s = app.store.getState(); s.setSideWidths({ ...s.sideWidths, card }); }), card);
+    await page.getByTestId(`sb-robot-${c.id}`).click();
+    const side = page.getByTestId('side-card');
+    const secs = side.locator('.side-secs');
+    for (const t of ['side-island', 'side-column']) {
+      const pick = side.getByTestId(t);
+      await pick.focus();
+      expect(await secs.evaluate((el) => [el.scrollLeft, el.scrollWidth <= el.clientWidth])).toEqual([0, true]);
+      const [box, row] = [(await pick.boundingBox())!, (await pick.locator('xpath=ancestor::div[contains(@class,"row")][1]').boundingBox())!];
+      expect(box.x + box.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+    }
+    await expect(side.getByTestId('side-column')).toHaveAttribute('title', long);
+    await expect(side.getByTestId('side-island')).toHaveAttribute('title', `${long}-island`);
+    // the state reads at the size of the labels it sits among
+    const sizes = await side.evaluate((el) => [el.querySelector('.side-state'), el.querySelector('.sec > .kicker')].map((n) => getComputedStyle(n!).fontSize));
+    expect(sizes[0]).toBe(sizes[1]);
+  }
+});

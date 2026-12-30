@@ -1037,3 +1037,29 @@ test('Archive from the card\'s ⋯ asks in its dialog and archives, and waits wi
   fireEvent.click(screen.getByTestId('confirm-archive-archive'));
   expect(calls()).toContainEqual(['robot.archive', { id: 'c0' }]);
 });
+
+test('the time on the state line is the terminal\'s that gives the state, said when that is the second one', () => {
+  const f = store.getState().fleet;
+  const agent = (status: 'idle' | 'blocked', mins: number) => ({ kind: 'claude' as const, sessionId: 's', status, lastActivityAt: Date.now() - mins * 60_000 });
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: agent('idle', 1), tmux: { windowId: '@1', paneId: '%1' },
+    second: { cwd: '/tmp', unread: false, agent: agent('blocked', 7), tmux: { windowId: '@2', paneId: '%2' } } } } }));
+  render(<Side />);
+  expect(screen.getByTestId('side-status').querySelector('.side-state')!.textContent).toBe('Blocked');
+  expect(screen.getByTestId('side-status').querySelector('.side-ago')!.textContent).toBe('7m ago · second terminal');
+});
+
+test('a finished turn not yet read says so under the name', () => {
+  const f = store.getState().fleet;
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, unread: true, agent: { kind: 'claude', sessionId: 's', status: 'done', lastActivityAt: 0 } } } }));
+  render(<Side />);
+  expect(screen.getByTestId('side-hint').textContent).toBe('Finished a turn you have not read');
+});
+
+test('the pickers carry their whole value in a tip, and the machine check its whole name for a screen reader', () => {
+  withVault(false, { machine: VAULT, cwd: '/home/ada/svall' });
+  render(<Side />);
+  const f = store.getState().fleet;
+  expect((screen.getByTestId('side-island') as HTMLSelectElement).title).toBe(f.islands[f.robots.c0!.islandId]!.name);
+  expect((screen.getByTestId('side-column') as HTMLSelectElement).title).toBe(f.columns[0]!.name);
+  expect(screen.getByTestId('side-away-run').getAttribute('aria-label')).toBe('Check linus-vault');
+});
