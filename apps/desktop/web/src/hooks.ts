@@ -1,7 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useState, type FunctionComponent, type KeyboardEvent, type RefObject, type SyntheticEvent } from 'react';
 import { useStore } from 'zustand';
-import { DEFAULT_SETTINGS } from './settings.js';
-import { SIDE_WIDTH_RANGE, type AppActions, type AppState, type AppStore } from './store/index.js';
+import type { AppActions, AppState, AppStore } from './store/index.js';
 
 let current: AppStore | undefined;
 
@@ -12,14 +11,9 @@ export function useApp<T>(selector: (s: AppState & AppActions) => T): T {
   return useStore(current, selector);
 }
 
-// a side panel holds its width on screen as the page zooms: its stored width is its width at the default zoom, and it never
-// narrows past its least
-export const panelPx = (side: 'sidebar' | 'card', w: number, zoom: number): number =>
-  Math.max(SIDE_WIDTH_RANGE[side].min, Math.round((w * DEFAULT_SETTINGS.zoom) / zoom));
-
 // a side panel's width, as the style of an element that reads it (base.css)
 export function usePanelWidth(side: 'sidebar' | 'card'): React.CSSProperties {
-  const w = useApp((s) => panelPx(side, s.sideWidths[side], s.settings.zoom));
+  const w = useApp((s) => s.sideWidths[side]);
   return { [side === 'sidebar' ? '--sb-w' : '--side-w']: `${w}px` } as React.CSSProperties;
 }
 
