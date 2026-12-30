@@ -27,7 +27,7 @@ export function LeaderPick({ robot, refuse }: { robot: Robot; refuse?: () => voi
       <span>Leader</span>
       <button type="button" className="set-switch" role="switch" aria-label="Leader" aria-checked={!!robot.leader}
         aria-description={ROLE_HINT} data-tip={ROLE_HINT}
-        disabled={busy} {...buttonTry(refuse)} onClick={change}>{robot.leader ? 'on' : 'off'}</button>
+        disabled={busy} {...buttonTry(refuse)} onClick={change} />
     </div>
   );
 }
@@ -47,7 +47,7 @@ function LeaderSwitch({ label, name, on }: { label: string; name: 'builtin'; on:
   };
   return <div className="row">
     <span>{label}</span>
-    <b><button className="set-switch" role="switch" aria-label={label} aria-checked={on} disabled={busy} onClick={flip}>{on ? 'on' : 'off'}</button></b>
+    <b><button className="set-switch" role="switch" aria-label={label} aria-checked={on} disabled={busy} onClick={flip} /></b>
   </div>;
 }
 
@@ -76,7 +76,7 @@ export function LeaderOptions() {
       {draft.length >= INSTRUCTIONS_MAX * 0.9 && <div className="set-note tnum">{draft.length}/{INSTRUCTIONS_MAX} characters</div>}
       {!builtin && !draft.trim() && <div className="set-note">Leaders will only get delegation limits and general guidance.</div>}
       <details className="leader-preview">
-        <summary>Preview leader instructions</summary>
+        <summary className="link">Preview leader instructions</summary>
         <pre>{leaderLines({ ...settings, personal: draft }).join('\n')}</pre>
       </details>
     </Group>

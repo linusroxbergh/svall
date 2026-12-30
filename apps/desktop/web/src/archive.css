@@ -10,7 +10,7 @@
 }
 .ar-filter > div, .ar-line, .ar-meta, .ar-at, .ar-info > span { color: var(--ink-cool); font-size: var(--text-sm); }
 .ar-filter > div { margin-top: var(--sp-md); white-space: nowrap; justify-content: space-between; }
-.ar-filter select { width: auto; min-width: 0; padding: var(--sp-xs); font-size: var(--text-sm); }
+.ar-filter select { width: auto; min-width: 0; padding: var(--sp-xs) calc(var(--sp-2xl) + var(--sp-xs)) var(--sp-xs) var(--sp-sm); font-size: var(--text-sm); }
 .ar-list { padding-inline: var(--sp-md); }
 .ar-list .kicker { padding: var(--sp-2xl) var(--sp-md) var(--sp-sm); }
 .ar-list .list-row { padding-block: var(--sp-lg); cursor: pointer; }
@@ -30,7 +30,7 @@
 .ar-reader section { border-top: 1px solid var(--line); padding: var(--sp-3xl) 0; }
 .ar-line { margin-bottom: var(--sp-xl); }
 .ar-line .btn.ghost, .ar-line > span:last-child:not(.kicker) { margin-left: auto; }
-.ar-line .btn.ghost { display: flex; align-items: center; gap: var(--sp-sm); color: var(--sand); }
+.ar-line .btn.ghost { display: flex; align-items: center; gap: var(--sp-sm); color: var(--ink-2); }
 .ar-reader p, .ar-files code { white-space: pre-wrap; user-select: text; -webkit-user-select: text; }
 .ar-reader section p { margin: 0; font-size: var(--text-lg); line-height: var(--lh-read); }
 .ar-reader textarea { resize: vertical; font-size: var(--text-lg); line-height: var(--lh-read); }

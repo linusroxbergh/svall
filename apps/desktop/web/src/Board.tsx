@@ -321,11 +321,11 @@ export function Board() {
           </button>
           <span className="kb-gap" />
           {/* its name whole, as a narrowed bar shows only the state */}
-          <button type="button" className="btn sm kb-chip" data-testid="chip-placing" data-on={placing} data-busy={placingNow} aria-busy={placingNow} aria-haspopup="menu"
+          <button type="button" className="btn sm outline kb-chip" data-testid="chip-placing" data-on={placing} data-busy={placingNow} aria-busy={placingNow} aria-haspopup="menu"
             aria-label={`Auto-place: ${placeState}`} data-tip={`Auto-place: ${placeState}`} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); placingMenu(r.left, r.bottom + 4); }}>
             <Place /><span className="kb-wide">Auto-place: </span>{placeState}<Caret dir="down" />
           </button>
-          <button type="button" className="btn sm" data-testid="board-add-column" aria-label="New column" data-tip="New column" onClick={() => void add()}><Plus size="xs" /><span className="kb-wide">Column</span></button>
+          <button type="button" className="btn sm outline" data-testid="board-add-column" aria-label="New column" data-tip="New column" onClick={() => void add()}><Plus size="xs" /><span className="kb-wide">Column</span></button>
         </>}
       </div>
       <div ref={ground} className="kb-ground">

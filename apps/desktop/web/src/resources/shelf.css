@@ -88,9 +88,9 @@ em.res-bdg[data-kind="lookup"] { border: 1px solid var(--line); color: var(--ink
 /* the line under the panes: the file's path, clipped at its head so the name stays, then the actions on it */
 .res-foot { position: relative; flex: none; display: flex; align-items: center; gap: var(--sp-xl); min-height: 30px;
   padding: var(--sp-sm) var(--sp-2xl); border-top: 1px solid var(--line-soft); background: var(--surface-2);
-  font: var(--w-regular) var(--text-xs) var(--mono); color: var(--ink-3); }
+  font: var(--w-regular) var(--text-xs) var(--sans); color: var(--ink-3); }
 .res-foot:has(.card-grip) { padding-right: var(--sp-3xl); }
-.res-path { flex: 1; min-width: 12ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.res-path { flex: 1; min-width: 12ch; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
 /* what the picked source's robot or island reads, a row under the crumbs, scrolled across rather than wrapped */
 .res-chain { flex: none; display: flex; align-items: center; gap: var(--sp-xs); padding: var(--sp-sm) var(--sp-xl); overflow-x: auto; white-space: nowrap;
   border-bottom: 1px solid var(--line-soft); }
@@ -103,5 +103,5 @@ em.res-bdg[data-kind="lookup"] { border: 1px solid var(--line); color: var(--ink
 .res-link:hover { color: var(--ink); }
 /* the arrows walk the columns, so a row must say where the keyboard stands */
 .res-shelf:focus { outline: none; }
-.res-shelf :is(.res-node, .res-chip, .res-item, .res-field, .res-link):focus-visible { outline: 2px solid var(--sand); outline-offset: -2px; }
+.res-shelf :is(.res-node, .res-chip, .res-item, .res-field, .res-link):focus-visible { outline: 2px solid var(--sel); outline-offset: -2px; }
 .res-away { flex: none; display: inline-flex; align-items: center; gap: var(--sp-md); color: var(--ink-3); font-size: var(--text-xs); }
