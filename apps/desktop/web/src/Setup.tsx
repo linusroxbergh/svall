@@ -7,7 +7,9 @@ import { useCopied } from './hooks.js';
 import { onThisMac, plainStep, plural, splitRaw, stepLabel, stepTier, withoutTokens } from './host.js';
 import { shortPath } from './paths.js';
 import { Caret, Close, Mark } from './icons.js';
+import { Glide } from './Glide.js';
 import { Said } from './Said.js';
+import { State } from './State.js';
 import { DEFAULT_SETTINGS, type Settings } from './settings.js';
 import { LIMITS_ASK_KEY, localAppStorage, TOUR_KEY } from './store/persist.js';
 import { LimitsAsk, limitsArg } from './Limits.js';
@@ -186,12 +188,15 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
     </Page>
   );
   if (!plan && error) return (
-    <Page>
-      <div className="setup-error" role="alert"><Said {...splitRaw(error)} /></div>
-      <div className="setup-acts"><button type="button" className="btn" disabled={busy} onClick={check}>Check again</button></div>
-    </Page>
+    <div className="connect" data-testid="setup">
+      <State className="setup-state" mark="still" title="Svall could not check this Mac"
+        actions={<button type="button" className="btn pri" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check again'}</button>}>
+        <p>Setup first reads your shell and your agents&apos; settings. Fix what stopped it, then check again.</p>
+        <div role="alert"><Said {...splitRaw(error)} /></div>
+      </State>
+    </div>
   );
-  if (!plan) return <div className="connect" data-testid="setup" role="status">Looking for Claude Code, Codex and OpenCode…</div>;
+  if (!plan) return <div className="connect" data-testid="setup"><State role="status" mark="waves" title="Looking for Claude Code, Codex and OpenCode…" /></div>;
   const on = plan.agents.filter((a) => !off.includes(a.kind));
   const writes = plan.writes.filter((w) => !w.agent || !off.includes(w.agent)).map((w) => ({ ...w,
     what: w.agent === 'claude' ? `Claude Code: hooks, status line${permissions ? ' and svall permissions' : ''}`
@@ -219,7 +224,7 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
         <h1>Where should your fleet run?</h1>
         <p>The machine that runs the fleet is its home. You can change it later in Settings → Machines.</p>
       </header>
-      {blockers.map((b) => <p key={b} className="setup-blocker">{b}</p>)}
+      {blockers.map((b) => <Said key={b} line={b} />)}
       <div className="setup-list" data-testid="setup-fork">
         {FORKS.map(({ to, title, says }) => (
           <button key={to} type="button" className="setup-row" data-testid={`fork-${to}`} onClick={() => setFork(to)}>
@@ -255,7 +260,7 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
           <h1>{fork === 'server' ? 'Set up a server' : 'Connect to your server'}</h1>
           <p>{farSteps ? ssh.trim() : 'Needs Tailscale on this Mac and on the server.'}</p>
         </header>
-        {blockers.map((b) => <p key={b} className="setup-blocker">{b}</p>)}
+        {blockers.map((b) => <Said key={b} line={b} />)}
         {farSteps ? <FarSteps rows={farSteps.filter((r) => !(r.op === 'add' && r.offer))} running={running} code={farCode} stopped={stopped} bridge={bridge} server={ssh.trim()} /> : (
           <>
             <fieldset className="setup-fields" aria-busy={busy}>
@@ -295,6 +300,7 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
   const pick = (which: 'projects' | 'project') => { picking.current = which; bridge.send({ type: 'folder.pick', start: projects.trim() || '~', ...(machine.current && { machine: machine.current }) }); };
   const line = `export PATH="$HOME/.local/bin:$PATH"`;
   const installer = plan.install?.find((i) => i.kind === installAgent) ?? plan.install?.[0];
+  const installing = step === 1 && !!plan.install && plan.blockers.length > 0;
   const run = () => {
     if (pending.current) return;
     pending.current = 'run';
@@ -307,20 +313,21 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
     <Page>
       <header className="setup-intro">
         <div className="setup-progress" aria-label={`Step ${step} of 3`}><div>{[1, 2, 3].map((n) => <span key={n} data-complete={n <= step} />)}</div><span>Step {step} of 3</span></div>
-        <h1>{step === 1 ? 'Connect your agents' : step === 2 ? 'Choose where you work' : 'While your agents work'}</h1>
-        <p>{step === 1 ? 'Svall runs your robots with these.' : step === 2 ? 'Robots start in your projects folder.' : 'Change any of these later in Settings.'}</p>
+        <h1>{installing ? 'Install an agent' : step === 1 ? 'Connect your agents' : step === 2 ? 'Choose where you work' : 'While your agents work'}</h1>
+        {/* no agent yet is a step to take, not a failure, so what the check says is the page's intro */}
+        <p>{installing ? plan.blockers.join(' ') : step === 1 ? 'Svall runs your robots with these.' : step === 2 ? 'Robots start in your projects folder.' : 'Change any of these later in Settings.'}</p>
       </header>
       <fieldset className="setup-fields" disabled={running} aria-busy={busy} aria-label="Setup options">
-        {step === 1 && <>{plan.blockers.map((b) => <p key={b} className="setup-blocker">{b}</p>)}
+        {step === 1 && <>{!installing && plan.blockers.map((b) => <Said key={b} line={b} />)}
         {plan.install && <section>
-          <h2>Choose an agent to install</h2>
-          <div className="setup-agent-choice" role="radiogroup" aria-label="Agent to install">
-            {plan.install.map((i) => <label key={i.kind}><input type="radio" name="install-agent" checked={installer?.kind === i.kind} onChange={() => setInstallAgent(i.kind)} />{AGENT_LABEL[i.kind]}</label>)}
+          <div className="seg setup-agent-choice" role="radiogroup" aria-label="Agent to install">
+            <Glide at={installer?.kind ?? ''} />
+            {plan.install.map((i) => <button key={i.kind} type="button" role="radio" aria-checked={installer?.kind === i.kind} data-active={installer?.kind === i.kind} onClick={() => setInstallAgent(i.kind)}>{AGENT_LABEL[i.kind]}</button>)}
           </div>
           {installer && (
             <div className="setup-install">
               <div className="setup-install-head">
-                <span>Run in Terminal</span>
+                <span>{plan.shimOnPath ? 'Run in Terminal' : '1. Run in Terminal'}</span>
                 <a href={installer.url} target="_blank" rel="noreferrer" aria-label={`Other ways to install ${AGENT_LABEL[installer.kind]}`} onClick={(e) => { e.preventDefault(); openUrl(bridge, installer.url); }}>Other ways</a>
               </div>
               <Command bridge={bridge} text={installer.command} />
@@ -328,6 +335,7 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
           )}
           <p>Svall checks again when you return to this window.</p>
           {!plan.shimOnPath && <div className="setup-install">
+            <div className="setup-install-head"><span>2. Add it to your PATH</span></div>
             {/* OpenCode's installer uses ~/.opencode/bin and puts that on PATH itself */}
             <p>{installer?.kind === 'opencode' ? "Svall's command goes" : 'The installer puts the command'} in {shortPath(plan.shimDir)}, which is not on your PATH; add this line to ~/.zshrc, or your shell's startup file, then check again.</p>
             <Command bridge={bridge} text={line} />
@@ -383,12 +391,12 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
           <Review writes={writes} />
         </>}
       </fieldset>
-      {error && <div className="setup-error" role="alert"><Said {...splitRaw(error)} /></div>}
+      {error && <div role="alert"><Said {...splitRaw(error)} /></div>}
       <div className="setup-acts">
-        {/* the main agent must be one whose CLI setup found */}
-        <button type="button" className="btn pri" disabled={busy || !on.some((a) => !a.folderOnly) || plan.blockers.length > 0 || (step > 1 && !projects.trim())} onClick={() => step < 3 ? setStep(step + 1) : run()}>{running ? 'Setting up…' : step < 3 ? 'Continue' : 'Set up Svall'}</button>
+        {/* while something blocks, checking again is the way on; the main agent must be one whose CLI setup found */}
+        {plan.blockers.length > 0 ? <button type="button" className="btn pri" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check again'}</button>
+          : <button type="button" className="btn pri" disabled={busy || !on.some((a) => !a.folderOnly) || (step > 1 && !projects.trim())} onClick={() => step < 3 ? setStep(step + 1) : run()}>{running ? 'Setting up…' : step < 3 ? 'Continue' : 'Set up Svall'}</button>}
         {step > 1 && <button type="button" className="btn" disabled={running} onClick={() => setStep(step - 1)}>Back</button>}
-        {plan.blockers.length > 0 && <button type="button" className="btn" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check again'}</button>}
       </div>
       <p className="setup-status" role="status">{running ? 'Connecting your agents and configuring Svall…' : busy ? 'Looking for your agents…' : ''}</p>
     </Page>

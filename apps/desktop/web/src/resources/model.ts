@@ -9,21 +9,21 @@ export type CardKind = 'note' | 'agentInstructions' | 'links';
 export type Kind = ResourceKind | CardKind;
 export type What = Kind | 'all';
 
-// colour is a CSS custom property; card marks what comes off the card
-const KINDS: { kind: Kind; label: string; colour: string; card?: true }[] = [
-  { kind: 'docs', label: 'Docs', colour: '--pt-earth' },
-  { kind: 'note', label: 'Note', colour: '--pt-slate', card: true },
-  { kind: 'agentInstructions', label: 'Island instructions', colour: '--sand', card: true },
-  { kind: 'links', label: 'Links', colour: '--pt-sky', card: true },
-  { kind: 'instructions', label: 'Instructions', colour: '--sand' },
-  { kind: 'skills', label: 'Skills', colour: '--pt-sun' },
-  { kind: 'agents', label: 'Agents', colour: '--ink-cool' },
-  { kind: 'commands', label: 'Commands', colour: '--ink-cool' },
-  { kind: 'plugins', label: 'Plugins', colour: '--pt-moss' },
-  { kind: 'mcp', label: 'MCP servers', colour: '--pt-sky' },
-  { kind: 'hooks', label: 'Hooks', colour: '--pt-coral' },
-  { kind: 'settings', label: 'Settings', colour: '--ink-cool' },
-  { kind: 'autoMemory', label: 'Memory', colour: '--ink-cool' },
+// card marks what comes off the card
+const KINDS: { kind: Kind; label: string; card?: true }[] = [
+  { kind: 'docs', label: 'Docs' },
+  { kind: 'note', label: 'Note', card: true },
+  { kind: 'agentInstructions', label: 'Island instructions', card: true },
+  { kind: 'links', label: 'Links', card: true },
+  { kind: 'instructions', label: 'Instructions' },
+  { kind: 'skills', label: 'Skills' },
+  { kind: 'agents', label: 'Agents' },
+  { kind: 'commands', label: 'Commands' },
+  { kind: 'plugins', label: 'Plugins' },
+  { kind: 'mcp', label: 'MCP servers' },
+  { kind: 'hooks', label: 'Hooks' },
+  { kind: 'settings', label: 'Settings' },
+  { kind: 'autoMemory', label: 'Memory' },
 ];
 
 export const kindOf = (kind: Kind) => KINDS.find((k) => k.kind === kind)!;
@@ -112,12 +112,12 @@ export const sourceOfRoot = (sources: ResourceSource[], root: string | undefined
 
 
 // one is the label of a single source of the tier
-const TIERS: { tier: Tier; label: string; one: string; glyph: string; colour: string }[] = [
-  { tier: 'global', label: 'Global', one: 'Global', glyph: '◎', colour: '--ink-cool' },
-  { tier: 'fleet', label: 'Fleet', one: 'Fleet', glyph: '◆', colour: '--pt-coral' },
-  { tier: 'repo', label: 'Repos', one: 'Repo', glyph: '▣', colour: '--pt-sky' },
-  { tier: 'island', label: 'Islands', one: 'Island', glyph: '▲', colour: '--pt-moss' },
-  { tier: 'robot', label: 'Robots', one: 'Robot', glyph: '●', colour: '--pt-sun' },
+const TIERS: { tier: Tier; label: string; one: string; glyph: string }[] = [
+  { tier: 'global', label: 'Global', one: 'Global', glyph: '◎' },
+  { tier: 'fleet', label: 'Fleet', one: 'Fleet', glyph: '◆' },
+  { tier: 'repo', label: 'Repos', one: 'Repo', glyph: '▣' },
+  { tier: 'island', label: 'Islands', one: 'Island', glyph: '▲' },
+  { tier: 'robot', label: 'Robots', one: 'Robot', glyph: '●' },
 ];
 
 export const tierOf = (tier: Tier) => TIERS.find((t) => t.tier === tier)!;
@@ -158,9 +158,9 @@ export function whereGroups(sources: ResourceSource[], f: FleetState, query: str
 
 /** The What column: All, then every kind whether the source holds any or not, so the column keeps its length.
  *  The card's kinds are only for an island or a robot; nothing else has one. */
-export function kindRows(s: Source | undefined): { what: What; label: string; colour?: string; n: number; zero: boolean }[] {
-  const row = (what: What, label: string, colour?: string) => { const n = countOf(s, what); return { what, label, colour, n, zero: n === 0 }; };
-  return [row('all', 'All'), ...KINDS.filter((k) => offers(s?.tier, k.kind)).map((k) => row(k.kind, kindLabel(k.kind, s?.tier), k.colour))];
+export function kindRows(s: Source | undefined): { what: What; label: string; n: number; zero: boolean }[] {
+  const row = (what: What, label: string) => { const n = countOf(s, what); return { what, label, n, zero: n === 0 }; };
+  return [row('all', 'All'), ...KINDS.filter((k) => offers(s?.tier, k.kind)).map((k) => row(k.kind, kindLabel(k.kind, s?.tier)))];
 }
 
 /** Whether a tier is offered a kind at all: only an island and a robot have a card, and only islands have instructions. */
