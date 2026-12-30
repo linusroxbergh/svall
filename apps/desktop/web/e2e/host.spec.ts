@@ -173,7 +173,7 @@ test('a fix the machine leaves to the user opens a terminal there with its comma
   await expect(panel.getByTestId('host-terminal-tmux')).toHaveCount(0);
 
   await panel.getByTestId('host-terminal-claude').click();
-  await expect(panel.getByTestId('host-machine')).toHaveText('Terminal on linus-vault');
+  await expect(panel.getByTestId('host-machine')).toHaveText('Terminal on studio');
   await expect(panel.getByTestId('host-terminal-note')).toContainText('Press Return to log in to Claude Code on studio.');
   await expect(panel.getByTestId('host-steps')).toHaveCount(0);
   const shown = (await sent(page)).filter((m) => m.type === 'term.show');

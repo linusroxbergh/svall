@@ -433,7 +433,7 @@ test('the filters show the open islands, one island, or the robots that want the
   await expect(islandsOn).toHaveText('Expanded islands 3');
   await expect(page.getByTestId(`kc-${folded.id}`)).toHaveCount(0);
   await islandsOn.click();
-  await expect(page.getByTestId('menu-open islands').getByTestId('menu-checked')).toHaveCount(1);
+  await expect(page.getByTestId('menu-expanded islands').getByTestId('menu-checked')).toHaveCount(1);
   await expect(page.getByTestId(`menu-${a.name}`)).toContainText('2');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('chip-needs')).toHaveText('Needs you 1');
