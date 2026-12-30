@@ -984,6 +984,7 @@ test('the robots a leader started list the one that needs the user first', () =>
     c1: { ...f.robots.c1!, startedBy: 'c0', agent: agent('working') }, c2: { ...f.robots.c2!, startedBy: 'c0', agent: agent('blocked') } } }));
   render(<Side />);
   expect([...screen.getByTestId('side-started').querySelectorAll('.row b')].map((b) => b.textContent)).toEqual(['c2', 'c1']);
+});
 
 test('a stopped handover stays in sight while its machine is out of reach, and is finished only once it answers', async () => {
   const agent = { kind: 'claude' as const, sessionId: 'new', status: 'idle' as const, lastActivityAt: 0 };
