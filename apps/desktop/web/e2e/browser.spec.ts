@@ -66,10 +66,7 @@ test("the map's card flips between the terminal and the browser", async ({ page,
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'surfer' });
   const tab = await svall.api.call('browser.open', { id: c.id, url: 'https://a.test/' });
   await svall.open('map');
-  // the card opens the way card.spec.ts opens it: the first click selects the token, the second opens it
-  const token = page.getByTestId(`token-${c.id}`);
-  await token.click();
-  await token.click();
+  await page.getByTestId(`token-${c.id}`).dblclick();
   const card = page.getByTestId('terminal-card');
   await expect(card).toBeVisible();
   await expect(card.getByTestId('surface')).toBeVisible();

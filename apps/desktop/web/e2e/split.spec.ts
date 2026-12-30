@@ -3,10 +3,7 @@ import path from 'node:path';
 import { FAKE_CLAUDE, expect, test } from './fixtures.js';
 
 async function openCard(page: import('@playwright/test').Page, id: string) {
-  // the first click selects the token, the second opens its card
-  const token = page.getByTestId(`token-${id}`);
-  await token.click();
-  await token.click();
+  await page.getByTestId(`token-${id}`).dblclick();
   const card = page.getByTestId('terminal-card');
   await expect(card).toBeVisible();
   return card;
