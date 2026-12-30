@@ -160,6 +160,42 @@ test('a new fleet asks once before the scribe runs, and the settings show its la
   await expect(page.getByTestId('set-scribe-error')).toContainText('Not logged in');
 });
 
+test('the sheet keeps inside a small window at the largest page zoom', async ({ page, svall }) => {
+  await page.setViewportSize({ width: 900, height: 560 });
+  await svall.open();
+  await page.evaluate(() => document.documentElement.style.setProperty('zoom', '1.5'));
+  await page.getByTestId('settings-open').click();
+  const win = page.getByTestId('settings');
+  await expect.poll(() => win.evaluate((el) => el.getAnimations().length)).toBe(0);
+  const box = (await win.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(900);
+  expect(box.y + box.height).toBeLessThanOrEqual(560);
+});
+
+test('the settings sheet veils an open terminal on every pane but the one whose sliders set its opacity', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('veil') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'veiled' });
+  const { sent } = await svall.nativeShell();
+  await svall.open();
+  await page.getByTestId(`kc-${c.id}`).dblclick();
+  const last = async () => (await sent()).filter((m) => (m.type === 'term.show' || m.type === 'term.hide') && m.id === c.id).at(-1)?.type;
+  await expect.poll(last).toBe('term.show');
+  await page.getByTestId('settings-open').click();
+  await expect(page.getByTestId('settings-tab-machine')).toHaveAttribute('aria-selected', 'true');
+  await page.waitForTimeout(300);
+  expect(await last()).toBe('term.show');
+  await page.getByTestId('settings-tab-browser').click();
+  await expect.poll(last).toBe('term.hide');
+  await page.getByTestId('settings-tab-machine').click();
+  await expect.poll(last).toBe('term.show');
+  await page.getByTestId('settings-tab-keyboard').click();
+  await expect.poll(last).toBe('term.hide');
+  await page.getByTestId('settings-close').click();
+  await expect.poll(last).toBe('term.show');
+});
+
 test('the shell is told the opacity, the zoom and which config to open', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('set') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'a' });
@@ -230,12 +266,14 @@ test('the first launch on a machine leaves the settings closed, at their default
   await expect(page.getByTestId('settings')).toHaveCount(0);
 });
 
-test('a new island made with settings open puts them away and shows the island', async ({ page, svall }) => {
+test('a press beside the settings sheet puts it away, and the app behind takes the next one', async ({ page, svall }) => {
   await svall.open('map');
   await page.getByTestId('settings-open').click();
   await expect(page.getByTestId('settings')).toBeVisible();
-  await page.getByTestId('sidebar-new-island').click();
+  // the sheet is modal: the sidebar under its scrim takes no press while it stands
+  await page.getByTestId('settings-sheet').click({ position: { x: 4, y: 4 } });
   await expect(page.getByTestId('settings')).toHaveCount(0);
+  await page.getByTestId('sidebar-new-island').click();
   await page.getByTestId('new-island-create').click();
   await expect(page.getByTestId('side-island-card')).toBeVisible();
 });
@@ -311,27 +349,17 @@ test('closing the settings while a row waits for a key leaves the other chords w
   await expect(page.getByTestId('map')).toBeVisible();
 });
 
-test('the window resizes from its corner within the page and keeps its size, and every pane lines up with the nav and the ×', async ({ page, svall }) => {
+test('the sheet stands at one size in the middle of the window with no grip, and every pane lines up with the nav and the ×', async ({ page, svall }) => {
   await svall.open();
   await page.getByTestId('settings-open').click();
   const win = page.getByTestId('settings');
   await expect.poll(() => win.evaluate((el) => el.getAnimations().length)).toBe(0);
-  expect(await win.boundingBox()).toMatchObject({ width: 760, height: 600 });
-  // centred, so the corner moves half of what the size does; the floor is 440 tall
-  const grip = (await page.getByTestId('settings-grip').boundingBox())!;
-  await page.mouse.move(grip.x + 8, grip.y + 8);
-  await page.mouse.down();
-  await page.mouse.move(grip.x + 58, grip.y - 92, { steps: 4 });
-  await page.mouse.up();
-  expect(await win.boundingBox()).toMatchObject({ width: 860, height: 440 });
-  await page.keyboard.press('Escape');
-  await page.reload();
-  await expect(page.getByTestId('board')).toBeVisible();
-  await page.getByTestId('settings-open').click();
-  await expect.poll(() => win.evaluate((el) => el.getAnimations().length)).toBe(0);
-  expect(await win.boundingBox()).toMatchObject({ width: 860, height: 440 });
-  await page.getByTestId('settings-grip').dblclick();
-  expect(await win.boundingBox()).toMatchObject({ width: 760, height: 600 });
+  const box = (await win.boundingBox())!;
+  expect(box).toMatchObject({ width: 760, height: 600 });
+  const view = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(1);
+  expect(Math.abs(box.y + box.height / 2 - view.height / 2)).toBeLessThan(1);
+  await expect(page.getByTestId('settings-grip')).toHaveCount(0);
 
   // a text's baseline: a zero-height box set on it, in a wrapper that lays out as the text did
   const lines = () => page.evaluate(() => {
@@ -350,7 +378,7 @@ test('the window resizes from its corner within the page and keeps its size, and
     const right = side.getBoundingClientRect().left + side.clientWidth - parseFloat(getComputedStyle(side).paddingRight);
     return {
       nav: baseline(document.querySelector('.set-nav [role="tab"]')!), kicker: baseline(document.querySelector('.set-win .side .set-group > .kicker')!),
-      x: document.querySelector('.set-bar .side-x svg path')!.getBoundingClientRect().right, right,
+      x: document.querySelector('.set-win > .modal-head .side-x svg path')!.getBoundingClientRect().right, right,
       rows: [...new Set([...document.querySelectorAll('.set-win .side .row')].map((r) => r.getBoundingClientRect().height))],
     };
   });

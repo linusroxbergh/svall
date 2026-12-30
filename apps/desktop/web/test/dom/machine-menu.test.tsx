@@ -149,8 +149,28 @@ test.each([
   });
   const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('machine-menu') ? 200 : 0; });
   try {
-    render(<div className="set-win"><MachineActions name="vault" /></div>);
+    render(<div className="modal set-win"><MachineActions name="vault" /></div>);
     fireEvent.click(more());
     expect(document.querySelector<HTMLElement>('.machine-menu')!.style.left).toBe(left);
   } finally { rect.mockRestore(); width.mockRestore(); }
+});
+
+test('the menu in a dialog stops above the dialog\'s buttons', () => {
+  freshStore();
+  store.getState().setFleet(fleet());
+  act(() => store.getState().setMachines([{ name: 'vault', id: VAULT, ssh: 'ada@vault', platform: 'linux-x64' }]));
+  const box = (top: number, bottom: number) => ({ left: 0, right: 500, top, bottom, width: 500, height: bottom - top, x: 0, y: top, toJSON() {} } as DOMRect);
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('modal') ? box(0, 600) : this.classList.contains('host-foot') ? box(300, 340) : this.dataset.testid === 'machine-more' ? box(100, 128) : box(0, 0);
+  });
+  const tall = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.classList.contains('machine-menu') ? 400 : 0; });
+  try {
+    render(<div className="modal"><MachineActions name="vault" /><div className="host-foot" /></div>);
+    fireEvent.click(more());
+    const menu = document.querySelector<HTMLElement>('.machine-menu')!;
+    expect(menu.style.top).toBe('132px');
+    const max = parseFloat(menu.style.maxHeight);
+    expect(max).toBeGreaterThan(0);
+    expect(132 + max).toBeLessThanOrEqual(300);
+  } finally { rect.mockRestore(); tall.mockRestore(); }
 });

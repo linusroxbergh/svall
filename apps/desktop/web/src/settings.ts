@@ -34,8 +34,6 @@ export type Settings = {
   dockColour?: string;
   // the board's first-launch toast, saying where every robot starts, has had its one showing
   boardToastShown: boolean;
-  // the settings window as last dragged; none keeps SETTINGS_SIZE
-  settingsSize?: { w: number; h: number };
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -43,7 +41,6 @@ export const DEFAULT_SETTINGS: Settings = {
   notifications: { on: false, sound: true, statuses: [...PUSH_STATUSES] }, keepAwake: 'needs', boardToastShown: false,
 };
 export const OPACITY = { min: 0.3, max: 1, step: 0.05 };
-export const SETTINGS_SIZE = { w: 760, h: 600 };
 
 export const canFill = (s: { settings: Settings; shell?: { op: boolean } }): boolean => s.settings.onePassword && !!s.shell?.op;
 
@@ -110,12 +107,6 @@ export function readRecord(v: Record<string, unknown>): KeyRecord | undefined {
   return { bindings, others };
 }
 
-function readSize(v: unknown): Settings['settingsSize'] {
-  const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
-  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
-  return ok(o.w) && ok(o.h) ? { w: o.w, h: o.h } : undefined;
-}
-
 function readNotify(v: unknown): NotifySettings {
   const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
   const statuses = Array.isArray(o.statuses) ? PUSH_STATUSES.filter((s) => (o.statuses as unknown[]).includes(s)) : DEFAULT_SETTINGS.notifications.statuses;
@@ -139,7 +130,6 @@ export function readSettings(v: unknown): Settings {
     dockInitials: typeof o.dockInitials === 'string' && /^[A-Z0-9]{0,2}$/.test(o.dockInitials) ? o.dockInitials : undefined,
     dockColour: typeof o.dockColour === 'string' && /^#[a-f0-9]{6}$/i.test(o.dockColour) ? o.dockColour.toLowerCase() : undefined,
     boardToastShown: o.boardToastShown === true,
-    settingsSize: readSize(o.settingsSize),
   };
 }
 

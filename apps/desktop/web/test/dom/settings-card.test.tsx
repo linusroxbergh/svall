@@ -13,6 +13,7 @@ bridge.present = true;
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
 const { SettingsCard } = await import('../../src/SettingsCard.js');
+const { isVeiled } = await import('../../src/selectors.js');
 const { dropBuffer, getBuffer, isDirty } = await import('../../src/ide/buffers.js');
 const { openFile, saveFile } = await import('../../src/ide/files.js');
 const { deps } = await import('../../src/boot.js');
@@ -364,6 +365,7 @@ test('the keyboard pane lists the shortcuts in place, and leaving it while a row
 });
 
 test('a press anywhere but the waiting row stops the listening, so the next chord is not taken', () => {
+  act(() => store.getState().toggleSettings(true));
   render(<SettingsCard />);
   show('keyboard');
   const quit = screen.getByTestId('key-quit');
@@ -374,7 +376,29 @@ test('a press anywhere but the waiting row stops the listening, so the next chor
     away();
     expect(store.getState().capturingKey).toBeUndefined();
     expect(quit.textContent).not.toBe('press a key');
+    // the press answered the row, and the sheet stays
+    expect(store.getState().settingsOpen).toBe(true);
   }
+});
+
+test('a press on a terminal around the sheet closes it as the scrim does, and nothing opens or closes it while a machine\'s terminal is in use', () => {
+  act(() => store.getState().toggleSettings(true));
+  render(<SettingsCard />);
+  act(() => shell({ type: 'shell.pressedAway' }));
+  expect(store.getState().settingsOpen).toBe(false);
+
+  act(() => { store.getState().toggleSettings(true, 'machines'); store.getState().toggleHost(true, 'studio'); store.getState().openHostTerminal('studio', 'claude auth login'); });
+  expect(store.getState().hostTerminal).toBeDefined();
+  act(() => shell({ type: 'shell.pressedAway' }));
+  act(() => store.getState().toggleSettings());
+  act(() => store.getState().toggleUsage(true));
+  expect(store.getState()).toMatchObject({ settingsOpen: true, usageOpen: false, hostOpen: true });
+  act(() => store.getState().closeHostTerminal());
+  act(() => store.getState().toggleSettings());
+  expect(store.getState().settingsOpen).toBe(false);
+  // and one in its own dialog, opened with the sheet shut, keeps the sheet shut
+  act(() => { store.getState().toggleHost(true, 'studio'); store.getState().openHostTerminal('studio', 'claude auth login'); store.getState().toggleSettings(true); });
+  expect(store.getState().settingsOpen).toBe(false);
 });
 
 test('robot motion starts on, and its switch turns the stored setting off', () => {
@@ -599,6 +623,8 @@ test('Machines lists every machine with its ssh, its release and last check, eac
   expect(sent).toContainEqual({ type: 'host.start', op: 'doctor', args: { name: 'trift' } });
   expect(store.getState().hostOpen).toBe(true);
   expect(store.getState().hostMachine).toBe('trift');
+  // the machine's flow stands in the pane; Back leaves its run going
+  act(() => store.getState().toggleHost(false));
 
   // one run at a time
   fireEvent.click(screen.getByTestId('machine-studio').querySelector('[data-testid="machine-more"]')!);
@@ -771,6 +797,7 @@ test('the scribe\'s failure names the machine its pass failed on and offers its 
   fireEvent.click(within(said()).getByRole('button', { name: 'Open terminal' }));
   expect(store.getState().hostMachine).toBe('box');
   expect(store.getState().hostTerminal).toMatchObject({ run: 'codex login' });
+  act(() => { store.getState().closeHostTerminal(); store.getState().toggleHost(false); });
   // and one this Mac made, as a worker, is this Mac's to copy
   act(() => store.getState().setFleet({ ...fleet(), scribeError: { message: 'codex exec failed: Not logged in', at: 1, machine: 'aaaaaaaa-0000-4000-8000-000000000000' } } as never));
   expect(said().querySelector('.said > div > span')!.textContent).toBe('Codex is not logged in on this Mac');
@@ -815,34 +842,36 @@ test('a fleet name that will not do is said in a note under its row, and the las
   expect(screen.getByTestId('set-scribe-error').querySelector('.said > div > span')!.textContent).toBe("Codex did not finish the scribe's last pass");
 });
 
-describe('the window', () => {
-  // a box as wide and tall as its inline size, which is what the browser lays out within its clamps
-  const sized = { offsetWidth: { get(this: HTMLElement) { return parseFloat(this.style.width) || 0; } }, offsetHeight: { get(this: HTMLElement) { return parseFloat(this.style.height) || 0; } } };
-  const was = { w: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!, h: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')! };
-  beforeEach(() => { Object.defineProperties(HTMLElement.prototype, sized); Element.prototype.setPointerCapture ??= function () {}; });
-  afterEach(() => { Object.defineProperty(HTMLElement.prototype, 'offsetWidth', was.w); Object.defineProperty(HTMLElement.prototype, 'offsetHeight', was.h); });
-
-  test('starts at 760 by 600, grows by twice the drag of its corner as it stays centred, keeps the size on release and goes back on a double-click', () => {
+describe('the sheet', () => {
+  test('is a modal dialog, and veils the terminals on every pane but the one whose sliders set their opacity', () => {
+    act(() => store.getState().toggleSettings(true));
     render(<SettingsCard />);
-    const win = screen.getByTestId('settings');
-    const grip = screen.getByTestId('settings-grip');
-    expect([win.style.width, win.style.height]).toEqual(['760px', '600px']);
-    fireEvent.pointerDown(grip, { pointerId: 1, clientX: 1000, clientY: 700 });
-    fireEvent.pointerMove(grip, { pointerId: 1, clientX: 1030, clientY: 690, buttons: 1 });
-    expect([win.style.width, win.style.height]).toEqual(['820px', '580px']);
-    expect(store.getState().settings.settingsSize).toBeUndefined();
-    fireEvent.pointerUp(grip, { pointerId: 1 });
-    expect(store.getState().settings.settingsSize).toEqual({ w: 820, h: 580 });
-    // a press that does not move keeps nothing
-    act(() => store.getState().setSettings({ settingsSize: undefined }));
-    fireEvent.pointerDown(grip, { pointerId: 1, clientX: 1000, clientY: 700 });
-    fireEvent.pointerUp(grip, { pointerId: 1 });
-    expect(store.getState().settings.settingsSize).toBeUndefined();
-    act(() => store.getState().setSettings({ settingsSize: { w: 900, h: 500 } }));
-    expect([win.style.width, win.style.height]).toEqual(['900px', '500px']);
-    fireEvent.doubleClick(grip);
-    expect(store.getState().settings.settingsSize).toBeUndefined();
-    expect([win.style.width, win.style.height]).toEqual(['760px', '600px']);
+    const sheet = screen.getByTestId('settings');
+    expect(sheet.getAttribute('role')).toBe('dialog');
+    expect(sheet.getAttribute('aria-modal')).toBe('true');
+    expect(screen.queryByTestId('settings-grip')).toBeNull();
+    expect(store.getState().settingsPane).toBe('machine');
+    expect(isVeiled(store.getState())).toBe(false);
+    for (const tab of screen.getAllByRole('tab').map((t) => t.dataset.testid!.replace('settings-tab-', ''))) {
+      fireEvent.click(screen.getByTestId(`settings-tab-${tab}`));
+      expect(isVeiled(store.getState()), tab).toBe(tab !== 'machine');
+    }
+    act(() => store.getState().toggleSettings(false));
+    expect(isVeiled(store.getState())).toBe(false);
+  });
+
+  test('opened on a pane veils from the start, and a machine\'s flow stands in the pane with Back to it', () => {
+    act(() => store.getState().toggleSettings(true, 'machines'));
+    expect(isVeiled(store.getState())).toBe(true);
+    render(<SettingsCard />);
+    expect(screen.getByTestId('settings-tab-machines').getAttribute('aria-selected')).toBe('true');
+    act(() => store.getState().toggleHost(true));
+    const page = within(screen.getByTestId('settings-panel')).getByTestId('host-setup');
+    expect(within(page).getByTestId('host-machine').textContent).toBe('Add a machine');
+    fireEvent.click(within(page).getByTestId('host-close'));
+    expect(store.getState().hostOpen).toBe(false);
+    expect(store.getState().settingsOpen).toBe(true);
+    expect(screen.queryByTestId('host-setup')).toBeNull();
   });
 });
 
@@ -1146,12 +1175,12 @@ describe('Machines', () => {
     expect(said('box')).toBe('Upgrading box…');
     fireEvent.click(screen.getByTestId('machine-running'));
     expect(store.getState()).toMatchObject({ hostOpen: true, hostMachine: 'box' });
-    act(() => { store.getState().toggleHost(false); store.getState().hostDone('upgrade', 0); store.getState().hostStarted('add', { name: 'spare', ssh: 'ada@spare' }); });
+    act(() => { store.getState().toggleHost(false); store.getState().hostDone('upgrade', 0); store.getState().hostStarted('add', { name: 'spare', ssh: 'ada@spare' }); store.getState().toggleHost(false); });
     expect(said('box')).toBe('not checked yet');
     expect(screen.getByTestId('machine-running').textContent).toBe('Adding spare…');
     fireEvent.click(screen.getByTestId('machine-add'));
     expect(store.getState().hostMachine).toBe('spare');
-    act(() => store.getState().hostDone('add', 1));
+    act(() => { store.getState().toggleHost(false); store.getState().hostDone('add', 1); });
     expect(screen.queryByTestId('machine-running')).toBeNull();
   });
 
@@ -1164,6 +1193,7 @@ describe('Machines', () => {
     expect(said('box')).toBe('Upgrading box…');
     fireEvent.click(screen.getByTestId('machine-running'));
     expect(store.getState()).toMatchObject({ hostOpen: true, hostMachine: 'box' });
+    act(() => store.getState().toggleHost(false));
     fireEvent.click(screen.getByTestId('machine-add'));
     expect(store.getState()).toMatchObject({ hostOpen: true, hostMachine: undefined });
   });

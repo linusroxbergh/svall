@@ -6,7 +6,7 @@ const inside = (dialog: Locator) => dialog.evaluate((el) => el.contains(document
 
 async function staysIn(page: Page, dialog: Locator) {
   // a press on the title leaves no control focused; Shift+Tab and Tab go on from inside the dialog
-  await dialog.getByRole('heading').click();
+  await dialog.getByRole('heading').first().click();
   await page.keyboard.press('Shift+Tab');
   expect(await inside(dialog)).toBe(true);
   for (let i = 0; i < 8; i++) {
@@ -28,7 +28,7 @@ test('Tab stays in New robot after a press on its title', async ({ page, svall }
   await staysIn(page, dialog);
 });
 
-test('a machine dialog over Settings keeps Tab, and closed gives the focus back to Add machine', async ({ page, svall }) => {
+test('a machine\'s page in Settings keeps Tab in the sheet, and Escape goes back to the pane with the focus on Add machine', async ({ page, svall }) => {
   await nativeShell(page, { port: svall.port, token: svall.token, info: { type: 'shell.info', home: '/tmp/fleet-x', log: [], op: false } });
   await svall.open();
   await page.getByTestId('settings-open').click();
@@ -36,12 +36,12 @@ test('a machine dialog over Settings keeps Tab, and closed gives the focus back 
   const add = page.getByTestId('machine-add');
   await add.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByTestId('host-setup').getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await staysIn(page, dialog);
-  // nothing of the Settings window behind it is reached
-  await expect(page.getByTestId('settings')).toBeVisible();
+  // the page stands in the pane, inside the one dialog, with nothing of the app behind it reached
+  await expect(page.getByTestId('settings-panel').getByTestId('host-setup')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await staysIn(page, page.getByTestId('settings'));
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('host-setup')).toHaveCount(0);
+  await expect(page.getByTestId('settings')).toBeVisible();
   await expect(add).toBeFocused();
 });
