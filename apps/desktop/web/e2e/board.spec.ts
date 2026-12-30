@@ -557,39 +557,41 @@ test('a banner\'s words can be selected', async ({ page, svall }) => {
 
 test('a refusal from a dialog stands over its scrim, on the board and the map, and a press on it leaves the dialog up', async ({ page, svall }) => {
   const gone = fs.mkdtempSync(path.join(os.tmpdir(), 'gone-'));
-  const island = await svall.api.call('island.create', { name: svall.uniq('scrim') });
-  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: gone, name: 'a' });
-  // an agent's start command only runs where it was meant to, so a folder that has gone is refused
-  await svall.api.call('robotPreferences.set', { newRobotStart: 'agent' });
   fs.rmSync(gone, { recursive: true });
-  try {
-    await svall.open();
-    await page.getByTestId(`kc-${c.id}`).click();
-    const toast = page.getByTestId('toast');
-    const refused = async () => {
-      await page.keyboard.press('Meta+t');
-      await page.getByTestId('new-robot-name').fill('refused');
-      await page.getByTestId('new-robot-name').press('Enter');
-      await expect(toast).toContainText('is not a directory');
-      // once it has eased in; what is on top at its middle is what the user reads
-      await expect.poll(() => toast.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      })).toBe(true);
-      await page.getByTestId('toast-text').click();
-      await expect(page.getByTestId('new-robot')).toBeVisible();
-      await page.getByTestId('toast-dismiss').click();
-      await expect(toast).toHaveCount(0);
-      await expect(page.getByTestId('new-robot')).toBeVisible();
-      await page.getByTestId('new-robot-close').click();
-    };
-    await refused();
-    await page.keyboard.press('Meta+m');
-    await expect(page.getByTestId('map')).toBeVisible();
-    await refused();
-  } finally {
-    await svall.api.call('robotPreferences.set', { newRobotStart: 'shell' });
-  }
+  const island = await svall.api.call('island.create', { name: svall.uniq('scrim') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'a' });
+  // a gone folder gives way to the next one the page knows, so every folder it tries is sent to svalld as the gone one
+  await page.routeWebSocket((url) => url.port === String(svall.port), (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((raw) => {
+      const m = JSON.parse(String(raw)) as { method?: string; params: { cwd?: string } };
+      server.send(m.method === 'robot.create' ? JSON.stringify({ ...m, params: { ...m.params, cwd: gone } }) : raw);
+    });
+  });
+  await svall.open();
+  await page.getByTestId(`kc-${c.id}`).click();
+  const toast = page.getByTestId('toast');
+  const refused = async () => {
+    await page.keyboard.press('Meta+t');
+    await page.getByTestId('new-robot-name').fill('refused');
+    await page.getByTestId('new-robot-name').press('Enter');
+    await expect(toast).toContainText(`cwd ${gone} is not a directory`);
+    // once it has eased in; what is on top at its middle is what the user reads
+    await expect.poll(() => toast.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })).toBe(true);
+    await page.getByTestId('toast-text').click();
+    await expect(page.getByTestId('new-robot')).toBeVisible();
+    await page.getByTestId('toast-dismiss').click();
+    await expect(toast).toHaveCount(0);
+    await expect(page.getByTestId('new-robot')).toBeVisible();
+    await page.getByTestId('new-robot-close').click();
+  };
+  await refused();
+  await page.keyboard.press('Meta+m');
+  await expect(page.getByTestId('map')).toBeVisible();
+  await refused();
 });
 
 test('the board asks once whether the scribe places robots, and Turn on brings the scribe with it', async ({ page, svall }) => {
