@@ -13,7 +13,7 @@ import { MachineLine } from './indicators.js';
 import { Info } from './Info.js';
 import { keyTip } from './keys.js';
 import { ago, hintText } from './map/tokenText.js';
-import { handOver, robotActions } from './menus.js';
+import { handOver, handoverHeld, robotActions } from './menus.js';
 import { MoreButton } from './MoreButton.js';
 import { SetupLink, useCheck, useRoute } from './OnMachine.js';
 import { buttonTry, fieldTry, useRefusal } from './frozen.js';
@@ -128,7 +128,7 @@ export function SideCard({ id }: { id: string }) {
           </div>
         )}
         {placed && away && <AwayLine line={away} readOnly={readOnly} />}
-        {c.handover && <HandoverLine id={id} handover={c.handover} error={!!c.handoverError} refuse={refuse} />}
+        {c.handover && <HandoverLine c={{ ...c, handover: c.handover }} refuse={refuse} />}
         {c.repo && (
           <div className="side-branch" data-testid="side-branch">
             <span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">wt</span>}
@@ -247,13 +247,16 @@ function AwayAction({ name, id, running }: { name: string; id?: MachineId; runni
 }
 
 // a handover under way is a state of the robot, said under its name; one stopped after the new conversation began is finished from here
-function HandoverLine({ id, handover, error, refuse }: { id: string; handover: NonNullable<Robot['handover']>; error: boolean; refuse?: () => void }) {
-  const recover = !!handover.original && error;
+function HandoverLine({ c, refuse }: { c: Robot & { handover: NonNullable<Robot['handover']> }; refuse?: () => void }) {
+  const error = !!c.handoverError;
+  const recover = !!c.handover.original && error;
+  const held = useApp((s) => (recover ? handoverHeld(s, c) : undefined));
   return (
     <div className="side-away" data-testid="side-handover-state">
-      <span>{error ? 'Handover stopped' : handover.phase === 'waiting' ? 'Handing over · waiting for the turn to end' : 'Handing over…'}</span>
-      {recover && <button className="btn sm" data-testid="side-handover" data-tip="Keeps the new conversation if it started, otherwise goes back to the old one"
-        {...buttonTry(refuse)} onClick={() => void handOver(id, true)}>Finish handover</button>}
+      <span>{error ? 'Handover stopped' : c.handover.phase === 'waiting' ? 'Handing over · waiting for the turn to end' : 'Handing over…'}
+        {held && <small data-testid="side-handover-held">{held}</small>}</span>
+      {recover && <button className="btn sm" data-testid="side-handover" disabled={!!held} data-tip="Keeps the new conversation if it started, otherwise goes back to the old one"
+        {...buttonTry(refuse)} onClick={() => void handOver(c.id, true)}>Finish handover</button>}
     </div>
   );
 }

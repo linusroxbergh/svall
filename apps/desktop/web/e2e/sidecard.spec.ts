@@ -138,7 +138,7 @@ test('edits an island from the side card on the map', async ({ page, svall }) =>
   await page.getByTestId(`island-label-${island.id}`).click();
   await card.getByTestId('side-island-more').click();
   await expect(page.getByTestId('menu-delete')).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.getByTestId('menu-delete')).toHaveAttribute('data-tip', 'Move or delete its 1 robot first');
+  await expect(page.getByTestId('menu-delete').locator('.ctx-why')).toHaveText('Move or delete its 1 robot first');
   await page.keyboard.press('Escape');
   await svall.api.call('robot.close', { id: created });
   await page.getByTestId(`island-label-${island.id}`).click();

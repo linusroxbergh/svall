@@ -4,7 +4,7 @@ import { AS_TYPED } from './Field.js';
 import { useApp } from './hooks.js';
 import { dispatchKey, openFleetPicker, type KeyDeps } from './keyboard.js';
 import { ACTIONS, actionIds, keyLabel, type Bindings } from './keys.js';
-import { islandActions, newIslandEntry, robotActions } from './menus.js';
+import { fleetActions, islandActions, newIslandEntry, robotActions } from './menus.js';
 import type { MenuEntry } from './store/ui.js';
 
 type Command = { label: string; key?: string; run: () => void };
@@ -22,6 +22,9 @@ const selection = (): Command[] => {
   return s.selectedIslandId ? scoped('Island: ', islandActions(s.selectedIslandId)) : [];
 };
 
+// the fleet's commands that an action above already reaches with its key
+const KEYED = new Set(['arrange', 'mission', 'fleets']);
+
 // what the selection offers, every action the keys reach, then the menu's commands that have none; Quit stays with the shell
 const commandsOf = (b: Bindings): Command[] => [
   ...selection(),
@@ -30,7 +33,7 @@ const commandsOf = (b: Bindings): Command[] => [
     key: keyLabel(id, b),
     run: () => void dispatchKey(ACTIONS[id].action, keyDeps()).catch((e: Error) => app.store.getState().showToast(e)),
   })),
-  { label: 'Open archive', run: () => app.store.getState().toggleArchive(true) },
+  ...fleetActions().filter((e) => !KEYED.has(e.key!)).map((e) => ({ label: e.title, run: e.run! })),
   { label: 'New fleet', run: () => openFleetPicker(app.store, 'new') },
   { label: 'Leader settings', run: () => app.store.getState().toggleSettings(true, 'leaders') },
   { label: 'Keyboard shortcuts', run: () => app.store.getState().toggleSettings(true, 'keyboard') },

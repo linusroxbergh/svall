@@ -1,24 +1,17 @@
-import type { Robot, ContextItem, Params } from '@svall/protocol';
+import type { ContextItem, Params } from '@svall/protocol';
 import { newRobotOn, saveIsland, saveIslandContext } from './actions.js';
 import { deps } from './boot.js';
 import { AddLink, ContextPills } from './ContextList.js';
 import { AS_TYPED, FollowLine, FollowTextarea } from './Field.js';
 import { useApp, usePanelWidth } from './hooks.js';
 import { Plus } from './icons.js';
-import { islandActions } from './menus.js';
+import { islandActions, islandRepo } from './menus.js';
 import { MoreButton } from './MoreButton.js';
 import { DocsList } from './resources/DocsList.js';
 import { ResourcesButton } from './ResourcesButton.js';
 import { Section } from './Section.js';
 import { shortPath } from './paths.js';
 import { islandCwd, robotsOf } from './selectors.js';
-
-// the repository most of the island's robots stand in
-const commonRoot = (robots: Robot[]): string | undefined => {
-  const n = new Map<string, number>();
-  for (const c of robots) { const r = c.repo?.mainRoot ?? c.cwd; n.set(r, (n.get(r) ?? 0) + 1); }
-  return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-};
 
 export function IslandCard({ id }: { id: string }) {
   const i = useApp((s) => s.fleet.islands[id]);
@@ -61,7 +54,7 @@ export function IslandCard({ id }: { id: string }) {
       </div>
       <div className="acts">
         <button className="btn sm pri" data-testid="side-island-new" onClick={() => newRobotOn(deps(), id)}><Plus size="xs" />New robot</button>
-        <ResourcesButton root={commonRoot(robots)} testid="side-island-resources" />
+        <ResourcesButton {...islandRepo(robots)} testid="side-island-resources" />
         <MoreButton label={`More actions for ${i.name}`} testid="side-island-more" items={() => islandActions(id, { card: true })} />
       </div>
     </aside>

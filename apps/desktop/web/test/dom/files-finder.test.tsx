@@ -62,7 +62,7 @@ test('a robot on another machine offers no Finder', async () => {
   expect(screen.queryByTestId('files-finder')).toBeNull();
   fireEvent.contextMenu(await screen.findByTestId('tree-README'));
   expect(entry().getAttribute('aria-disabled')).toBe('true');
-  expect(entry().dataset.tip).toBe('On linus-vault');
+  expect(entry().querySelector('.ctx-why')!.textContent).toBe('On linus-vault');
   fireEvent.click(entry());
   expect(reveals()).toEqual([]);
 });

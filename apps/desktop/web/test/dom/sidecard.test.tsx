@@ -29,7 +29,9 @@ const { SideCard } = await import('../../src/SideCard.js');
 const { followLink } = await import('../../src/LinkAsk.js');
 const { cdLine } = await import('../../src/OnMachine.js');
 const { IslandCard } = await import('../../src/IslandCard.js');
-const { ConfirmClose, ConfirmDeleteIsland } = await import('../../src/Confirm.js');
+const { ConfirmArchive, ConfirmClose, ConfirmDeleteIsland } = await import('../../src/Confirm.js');
+const { islandMenu } = await import('../../src/menus.js');
+const islandMenuAt = (id: string) => islandMenu({ clientX: 0, clientY: 0, preventDefault() {} }, id);
 const { dispatchKey } = await import('../../src/keyboard.js');
 const { FleetSummary } = await import('../../src/FleetSummary.js');
 const { followQuit } = await import('../../src/quit.js');
@@ -58,6 +60,8 @@ const row = (key: string, more = 'side-more') => {
 const pick = (key: string, more = 'side-more') => fireEvent.click(row(key, more)!);
 const shut = () => act(() => store.getState().closeMenu());
 const disabled = (el: Element | null) => el?.getAttribute('aria-disabled') === 'true';
+// what a greyed row says of why, in the row itself
+const why = (el: Element | null) => el?.querySelector('.ctx-why')?.textContent ?? undefined;
 
 const updates = () => calls().filter(([m]) => m === 'robot.update' || m === 'island.update');
 const field = (testId: string) => screen.getByTestId(testId) as HTMLTextAreaElement;
@@ -97,7 +101,8 @@ test('a blocked agent cannot be asked to hand over, and its menu row says what t
   store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: { kind: 'codex', sessionId: 'a', status: 'blocked', lastActivityAt: 0 } } } });
   render(<Side />);
   expect(disabled(row('handover'))).toBe(true);
-  expect(row('handover')!.dataset.tip).toBe('Answer its question first');
+  expect(why(row('handover'))).toBe('Answer its question first');
+  expect(row('handover')!.textContent).toBe('Hand over to a fresh conversationAnswer its question first');
 });
 
 test('a robot names the robot that started it and lists those it started, each selecting its robot', () => {
@@ -552,7 +557,7 @@ const withVault = (reachable: boolean, c0: Partial<Robot> = {}) => {
 };
 const moves = () => {
   row('none');
-  const out = [...document.querySelectorAll('[data-testid^="menu-move-"]')].map((b) => b.textContent);
+  const out = [...document.querySelectorAll('[data-testid^="menu-move-"] .ctx-text')].map((b) => b.firstChild!.textContent);
   shut();
   return out;
 };
@@ -618,7 +623,7 @@ test('a robot on a worker this Mac cannot reach says so under its machine line, 
   // the card's first button checks the machine in place of a terminal that would open onto nothing
   expect(foot()).toEqual(['Check linus-vault', 'Resources', '']);
   // a shell there and the move's check, which asks the machine, wait, saying why
-  expect(['folder', 'move-home'].map((k) => [disabled(row(k)), row(k)!.dataset.tip])).toEqual([
+  expect(['folder', 'move-home'].map((k) => [disabled(row(k)), why(row(k))])).toEqual([
     [true, 'linus-vault is not reachable'], [true, 'linus-vault is not reachable'],
   ]);
   expect(disabled(row('delete'))).toBe(false);
@@ -735,11 +740,11 @@ test('a window standing in for its home offers its move disabled, saying why, as
   });
   render(<Side />);
   expect(moves()).toEqual(['Move to studio…']);
-  expect([disabled(row('move-home')), row('move-home')!.dataset.tip]).toEqual([false, undefined]);
+  expect([disabled(row('move-home')), why(row('move-home'))]).toEqual([false, undefined]);
   shut();
   act(() => store.getState().setVia({ machine: ME, home: HOME, name: 'studio' }));
   expect(moves()).toEqual(['Move to studio…']);
-  expect([disabled(row('move-home')), row('move-home')!.dataset.tip]).toEqual([true, 'studio is not reachable']);
+  expect([disabled(row('move-home')), why(row('move-home'))]).toEqual([true, 'studio is not reachable']);
 });
 
 test('the summary counts far robots as not reachable in a window standing in for its home', () => {
@@ -923,9 +928,9 @@ test('the island card ends in New robot, Resources and ⋯, whose Delete says wh
   store.getState().selectIsland('i_b');
   render(<IslandSide />);
   expect(foot()).toEqual(['New robot', 'Resources', '']);
-  expect(row('delete', 'side-island-more')!.textContent).toBe('Delete…');
+  expect(row('delete', 'side-island-more')!.firstElementChild!.firstChild!.textContent).toBe('Delete…');
   expect(disabled(row('delete', 'side-island-more'))).toBe(true);
-  expect(row('delete', 'side-island-more')!.dataset.tip).toMatch(/^Move or delete its \d robots? first$/);
+  expect(why(row('delete', 'side-island-more'))).toMatch(/^Move or delete its \d robots? first$/);
 });
 
 test('the fleet summary ends in New robot, New island and ⋯, and its rows select what they count', () => {
@@ -940,4 +945,56 @@ test('the fleet summary ends in New robot, New island and ⋯, and its rows sele
   expect(store.getState().namingRobot).toBe(true);
   fireEvent.click(screen.getByTestId('fleet-more'));
   expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Arrange islands', 'Ask mission control…', 'Open archive', 'Machines…', 'Open a fleet…']);
+});
+
+test('a stopped handover stays in sight while its machine is out of reach, and is finished only once it answers', async () => {
+  const agent = { kind: 'claude' as const, sessionId: 'new', status: 'idle' as const, lastActivityAt: 0 };
+  const stopped = { machine: VAULT, cwd: '/home/ada/svall', agent, handoverError: 'Interrupted',
+    handover: { phase: 'starting' as const, from: 'old', at: 1, note: 'carry on', original: { cwd: '/home/ada/svall', unread: false, agent } } };
+  withVault(false, stopped);
+  render(<Side />);
+  expect(screen.getByTestId('side-handover-state').textContent).toBe('Handover stoppedlinus-vault is not reachableFinish handover');
+  const finish = () => screen.getByTestId('side-handover') as HTMLButtonElement;
+  expect(finish().disabled).toBe(true);
+  fireEvent.click(finish());
+  expect(calls().some(([m]) => m === 'robot.handover')).toBe(false);
+  withVault(true, { ...stopped, moving: { id: 'mv_0123456789', to: VAULT, phase: 'bundle' } });
+  expect([finish().disabled, screen.getByTestId('side-handover-held').textContent]).toEqual([true, 'Wait for the move to finish']);
+  withVault(true, stopped);
+  expect(finish().disabled).toBe(false);
+  expect(screen.queryByTestId('side-handover-held')).toBeNull();
+  await act(async () => { fireEvent.click(finish()); });
+  expect(call).toHaveBeenCalledWith('robot.handover', { id: 'c0', recover: true });
+});
+
+test('the island\'s Resources open the same repository from its card and from its menu, the one most of its crew stand in on their machine', () => {
+  const f = fleet();
+  for (const k of Object.keys(f.robots)) delete f.robots[k];
+  f.robots.a = chr('a', 'i_b', { x: 1, y: 1 }, { cwd: '/w/alpha' });
+  f.robots.b = chr('b', 'i_b', { x: 2, y: 1 }, { cwd: '/w/beta', machine: VAULT });
+  f.robots.c = chr('c', 'i_b', { x: 3, y: 1 }, { cwd: '/w/beta', machine: VAULT });
+  f.machines = { [VAULT]: { name: 'linus-vault', reachable: true, since: 0 } };
+  const repo = (rootId: string, root: string): ResourceSource => ({ rootId, root, name: root, tier: 'repo', islandIds: [], robotIds: [], groups: [] });
+  act(() => { store.getState().setFleet(f); store.getState().setResources([repo('r:/w/alpha', '/w/alpha'), repo('r:/w/beta', '/w/beta'), repo(farRootId(VAULT, '/w/beta'), '/w/beta')]); store.getState().selectIsland('i_b'); });
+  render(<IslandSide />);
+  fireEvent.click(screen.getByTestId('side-island-resources'));
+  const fromCard = store.getState().resourcesWhere;
+  act(() => store.getState().toggleResources(false));
+  act(() => { islandMenuAt('i_b'); });
+  fireEvent.click(screen.getByTestId('menu-resources'));
+  expect([fromCard, store.getState().resourcesWhere]).toEqual([farRootId(VAULT, '/w/beta'), farRootId(VAULT, '/w/beta')]);
+});
+
+test('Archive from the card\'s ⋯ asks in its dialog and archives, and waits with its reason in the row while work is under way', () => {
+  const f = store.getState().fleet;
+  const agent = (status: 'idle' | 'working') => ({ kind: 'codex' as const, sessionId: 's', status, lastActivityAt: 0, transcriptPath: '/log' });
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: agent('working') } } }));
+  render(<><Side /><ConfirmArchive /></>);
+  expect(disabled(row('archive'))).toBe(true);
+  expect(why(row('archive'))).toBeTruthy();
+  shut();
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: agent('idle') } } }));
+  pick('archive');
+  fireEvent.click(screen.getByTestId('confirm-archive-archive'));
+  expect(calls()).toContainEqual(['robot.archive', { id: 'c0' }]);
 });

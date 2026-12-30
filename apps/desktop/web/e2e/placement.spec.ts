@@ -33,11 +33,11 @@ test('a placed robot names its machine on its card, row, panes and token, offers
   await expect(card.getByTestId('side-cwd')).toHaveAttribute('data-tip', 'Copy linus-vault:/tmp');
   // a shell there and the move, in the menu and on the pane strip, open onto nothing while the machine is out of reach
   await card.getByTestId('side-more').click();
-  await expect(page.getByTestId('menu-move-home')).toHaveText('Move to this Mac…');
-  await expect(page.getByTestId('menu-folder')).toHaveText('Shell on linus-vault');
+  await expect(page.getByTestId('menu-move-home')).toHaveText('Move to this Mac…linus-vault is not reachable');
+  await expect(page.getByTestId('menu-folder')).toHaveText('Shell on linus-vaultlinus-vault is not reachable');
   for (const row of [page.getByTestId('menu-folder'), page.getByTestId('menu-move-home')]) {
     await expect(row).toHaveAttribute('aria-disabled', 'true');
-    await expect(row).toHaveAttribute('data-tip', 'linus-vault is not reachable');
+    await expect(row.locator('.ctx-why')).toHaveText('linus-vault is not reachable');
   }
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('pane-left-terminal-there')).toBeDisabled();

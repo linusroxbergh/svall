@@ -132,6 +132,8 @@ button.setup-row > svg { color: var(--ink-3); }
 .menu-item[data-active="true"], .menu-item:not([data-active], :disabled):is(:hover, :focus-visible) { background: var(--fill-2); }
 .menu-item[aria-disabled="true"] { opacity: var(--disabled); }
 .menu-item.dan { color: var(--danger); }
+.ctx-text { display: flex; flex-direction: column; min-width: 0; }
+.ctx-why { max-width: 30ch; font-size: var(--text-xs); color: var(--ink-3); white-space: normal; }
 .menu { position: fixed; z-index: var(--z-popover); box-sizing: border-box; display: flex; flex-direction: column; padding: var(--sp-xs); overflow: hidden auto; user-select: none; }
 .menu-sep { flex: none; height: 1px; margin: var(--sp-xs) var(--sp-md); background: var(--line-soft); }
 /* a count of robots that want you */
