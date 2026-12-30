@@ -48,3 +48,14 @@ test('a press on a card sends its hover card away', () => {
   fireEvent.pointerDown(screen.getByTestId('kc-c1'), { button: 0, pointerId: 1 });
   expect(screen.queryByTestId('hover-card')).toBeNull();
 });
+
+test('a card\'s ⋯ opens its menu at the button without picking the card, and the card takes the focus while picked', () => {
+  render(<><Board /><ContextMenu /></>);
+  fireEvent.click(screen.getByTestId('kc-more-c1'));
+  expect(screen.getAllByRole('menuitem').map((el) => el.getAttribute('data-testid'))).toContain('menu-delete');
+  expect(store.getState().selectedId).toBeUndefined();
+  act(() => store.getState().closeMenu());
+  expect(screen.getByTestId('kc-c1').tabIndex).toBe(-1);
+  act(() => store.getState().select('c1'));
+  expect(screen.getByTestId('kc-c1').tabIndex).toBe(0);
+});

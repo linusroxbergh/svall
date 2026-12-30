@@ -121,3 +121,29 @@ test('a folded island counts its unread and blocked robots, not their open asks'
   patch('/robots/c1/unread', true);
   expect(screen.getByTestId('sb-island-attention-i_b').textContent).toBe('1');
 });
+
+test('Shift+F10 on a focused row opens its menu at the row with its first row ready, and the ⋯ opens the same menu', async () => {
+  const { installKeyHandlers } = await import('../../src/keyboard.js');
+  const off = installKeyHandlers({ store, api: { call } as never, bridge });
+  try {
+    screen.getByTestId('sb-robot-c0').querySelector<HTMLElement>('.sb-pick')!.focus();
+    fireEvent.keyDown(document.activeElement!, { key: 'F10', shiftKey: true });
+    expect(entries()).toEqual(robotMenu);
+    expect(store.getState().menu?.keys).toBe(true);
+    const box = screen.getByTestId('context-menu');
+    expect(document.getElementById(box.getAttribute('aria-activedescendant')!)?.textContent).toBe('Open terminal');
+    act(() => store.getState().closeMenu());
+    fireEvent.click(screen.getByTestId('sb-robot-more-c0'));
+    expect(entries()).toEqual(robotMenu);
+    expect(store.getState().selectedId).not.toBe('c0');
+  } finally { off(); }
+});
+
+test('Move down steps a robot past the next on its island, and Move up an island past the one above it', () => {
+  rightClick('sb-robot-c0');
+  pick('step-on');
+  expect(call).toHaveBeenCalledWith('robot.reorder', { id: 'c0', targetId: 'c1', after: true });
+  rightClick('sb-island-i_e');
+  pick('step-back');
+  expect(call).toHaveBeenCalledWith('island.reorder', { id: 'i_e', targetId: 'i_b', after: false });
+});
