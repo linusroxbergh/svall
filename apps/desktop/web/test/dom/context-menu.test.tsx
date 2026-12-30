@@ -130,3 +130,38 @@ test('the menu opens down and right of the pointer, and flips where the window h
   expect(box.style.left).toBe(`${window.innerWidth - 150 - 8}px`);
   expect(box.style.top).toBe(`${window.innerHeight - 20 - 90}px`);
 });
+
+test('a submenu taller than the window is held inside it, keeps the keys\' row in sight, and Left goes back to its row', () => {
+  const into = vi.fn();
+  Element.prototype.scrollIntoView = into;
+  const islands = Array.from({ length: 25 }, (_, i) => ({ title: `island ${i}`, key: `island-${i}`, run: vi.fn() }));
+  act(() => store.getState().openMenu({ x: 40, y: 90, items: [{ title: 'Rename', run: rename }, { title: 'Move to island', key: 'island', items: islands }] }));
+  key('ArrowDown');
+  key('ArrowDown');
+  key('ArrowRight');
+  const submenu = screen.getByTestId('context-submenu');
+  expect(submenu.style.maxHeight).toBe(`${window.innerHeight - 2 * theme.menu.margin}px`);
+  for (let i = 0; i < 24; i++) key('ArrowDown');
+  expect(screen.getByTestId('menu-island-24').dataset.active).toBe('true');
+  expect(into.mock.contexts.at(-1)).toBe(screen.getByTestId('menu-island-24'));
+  key('ArrowLeft');
+  expect(screen.queryByTestId('context-submenu')).toBeNull();
+  expect(screen.getByTestId('menu-island').dataset.active).toBe('true');
+  key('Enter');
+  expect(screen.getByTestId('context-submenu')).toBeTruthy();
+});
+
+test('the menu holds the focus while it stands, names the keys\' row, a greyed one too, as the active one, and hands the focus back', () => {
+  const before = document.body.appendChild(document.createElement('button'));
+  before.focus();
+  open(40, 90, false);
+  const menu = screen.getByTestId('context-menu');
+  expect(document.activeElement).toBe(menu);
+  key('ArrowUp');
+  expect(menu.getAttribute('aria-activedescendant')).toBe(screen.getByTestId('menu-delete').id);
+  key('ArrowUp');
+  expect(menu.getAttribute('aria-activedescendant')).toBe(screen.getByTestId('menu-rename').id);
+  act(() => store.getState().closeMenu());
+  expect(document.activeElement).toBe(before);
+  before.remove();
+});
