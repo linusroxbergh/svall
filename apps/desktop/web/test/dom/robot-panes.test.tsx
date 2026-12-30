@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { MachineId } from '@svall/protocol';
 import { fleet } from '../fixtures.js';
@@ -156,4 +156,18 @@ test('with both panes open each strip has a name of its own, and each open tab a
     expect([panel.getAttribute('role'), panel.getAttribute('aria-labelledby')]).toEqual(['tabpanel', tab.id]);
     expect(screen.getByTestId(`pane-${side}`).contains(panel)).toBe(true);
   }
+});
+
+test('a split in a card too narrow for two shows the pane last filled, with a way to close the one there is no room for', () => {
+  act(() => store.getState().setPanes('c0', { left: 'terminal' }));
+  const { container, unmount } = render(<RobotPanes id="c0" width={500} room={500} />);
+  const q = within(container);
+  // a card that could never hold two offers no split
+  expect(q.queryByTestId('pane-split')).toBeNull();
+  act(() => store.getState().setPanes('c0', { left: 'terminal', right: 'files' }));
+  expect(q.queryByTestId('pane-left')).toBeNull();
+  expect(q.getByTestId('pane-right-files').dataset.active).toBe('true');
+  fireEvent.click(q.getByTestId('pane-hidden-close'));
+  expect(store.getState().ide.c0?.panes ?? { left: 'terminal' }).toMatchObject({ left: 'files' });
+  unmount();
 });
