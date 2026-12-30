@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { DropTarget } from '../drop.js';
 import { stop } from '../hooks.js';
 import { Caret, Plus } from '../icons.js';
+import { islandMenu } from '../menus.js';
 import type { DisplayStatus } from '../selectors.js';
 import { theme } from '../theme.js';
 import { coastPath } from './coast.js';
@@ -117,7 +118,7 @@ export function Home({
           aria-label={collapsed ? 'Show island' : 'Hide island'} aria-expanded={!collapsed} onPointerDown={stop} onClick={onToggle}>
           <Caret dir={collapsed ? 'up' : 'down'} />
         </button>
-        <div className="ilabel" data-testid="island-label-home" {...label}>
+        <div className="ilabel" data-testid="island-label-home" {...label} onContextMenu={(e) => islandMenu(e, island.id)}>
           <b>{island.name}</b>
           <span className="ct">{count || 'empty'}</span>
         </div>

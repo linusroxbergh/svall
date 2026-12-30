@@ -256,7 +256,7 @@ test('a far robot\'s menu rows stand disabled and say why as a tip', () => {
   expect(items()).toEqual([['Open terminal', false, AWAY], ['Move to island', false, WHY], ['Move to column', false, WHY], ['Shell on linus-vault', false, AWAY],
     ['Resources…', true, undefined], ['Rename', false, WHY], ['Unstar', false, WHY], ['Delete…', false, WHY]]);
   render(<ContextMenu />);
-  expect(screen.getByTestId('menu-delete').getAttribute('data-tip')).toBe(WHY);
+  expect(screen.getByTestId('menu-delete').querySelector('.ctx-why')!.textContent).toBe(WHY);
   expect(screen.getByTestId('menu-delete').getAttribute('aria-disabled')).toBe('true');
   // a robot on this Mac takes every change but a move, which only the home runs; while the window follows the home, it takes them all
   const open = (id: string) => { robotMenu(press, id, () => {}); return items().filter(([, live]) => !live); };

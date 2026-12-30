@@ -7,6 +7,7 @@ bridge.present = true;
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
 const { ContextMenu } = await import('../../src/ContextMenu.js');
+const { theme } = await import('../../src/theme.js');
 
 const rename = vi.fn();
 const remove = vi.fn();
@@ -57,16 +58,17 @@ test('the menu takes the keys from a terminal and holds a hole in the surfaces u
   expect(cutouts().at(-1)).toEqual({ type: 'shell.cutout', rects: [], passive: [] });
 });
 
-test('the arrows walk past a greyed entry and Enter picks, while the keys reach nothing behind the menu', () => {
+test('the arrows stop on a greyed entry too, which Enter leaves be, and Enter picks a live one, while the keys reach nothing behind the menu', () => {
   const behind = vi.fn();
   window.addEventListener('keydown', behind);
   try {
     open(40, 90, false);
+    key('ArrowUp');
+    expect(screen.getByTestId('menu-delete').dataset.active).toBe('true');
     key('Enter');
+    expect(remove).not.toHaveBeenCalled();
     expect(shown()).not.toBeNull();
     key('ArrowUp');
-    expect(screen.getByTestId('menu-rename').dataset.active).toBe('true');
-    key('ArrowDown');
     expect(screen.getByTestId('menu-rename').dataset.active).toBe('true');
     key('Enter');
     expect(rename).toHaveBeenCalledOnce();
@@ -75,6 +77,25 @@ test('the arrows walk past a greyed entry and Enter picks, while the keys reach 
   } finally {
     window.removeEventListener('keydown', behind);
   }
+});
+
+test('a greyed entry says why in its row, for the eye and a screen reader alike, and a live one keeps its reason as a tip', () => {
+  act(() => store.getState().openMenu({ x: 40, y: 90, items: [{ title: 'Archive…', key: 'archive', tip: 'Waits for its report' }, { title: 'Delete…', key: 'delete', tip: 'Ends its terminal', run: remove }] }));
+  const archive = screen.getByTestId('menu-archive');
+  expect([archive.getAttribute('aria-disabled'), archive.textContent, archive.dataset.tip]).toEqual(['true', 'Archive…Waits for its report', undefined]);
+  expect(screen.getByRole('menuitem', { name: 'Archive…Waits for its report' })).toBe(archive);
+  expect([screen.getByTestId('menu-delete').textContent, screen.getByTestId('menu-delete').dataset.tip]).toEqual(['Delete…', 'Ends its terminal']);
+});
+
+test('a menu taller than the window is held inside it and scrolls the row the keys are on into sight', () => {
+  const into = vi.fn();
+  Element.prototype.scrollIntoView = into;
+  const items = Array.from({ length: 30 }, (_, i) => ({ title: `Move to worker ${i}…`, key: `move-${i}`, run: vi.fn() }));
+  act(() => store.getState().openMenu({ x: 40, y: 500, up: 480, items: [...items, { title: 'Delete…', key: 'delete', run: remove }] }));
+  expect(screen.getByTestId('context-menu').style.maxHeight).toBe(`${window.innerHeight - 2 * theme.menu.margin}px`);
+  key('ArrowUp');
+  expect(screen.getByTestId('menu-delete').dataset.active).toBe('true');
+  expect(into.mock.contexts.at(-1)).toBe(screen.getByTestId('menu-delete'));
 });
 
 test('Escape closes the menu unpicked and hands the keys back to the terminal on show', () => {

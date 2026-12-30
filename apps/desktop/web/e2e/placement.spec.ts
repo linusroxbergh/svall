@@ -33,11 +33,11 @@ test('a placed robot names its machine on its card, row, panes and token, offers
   await expect(card.getByTestId('side-cwd')).toHaveAttribute('data-tip', 'Copy linus-vault:/tmp');
   // a shell there and the move, in the menu and on the pane strip, open onto nothing while the machine is out of reach
   await card.getByTestId('side-more').click();
-  await expect(page.getByTestId('menu-move-home')).toHaveText('Move to this Mac…');
-  await expect(page.getByTestId('menu-folder')).toHaveText('Shell on linus-vault');
+  await expect(page.getByTestId('menu-move-home')).toHaveText('Move to this Mac…linus-vault is not reachable');
+  await expect(page.getByTestId('menu-folder')).toHaveText('Shell on linus-vaultlinus-vault is not reachable');
   for (const row of [page.getByTestId('menu-folder'), page.getByTestId('menu-move-home')]) {
     await expect(row).toHaveAttribute('aria-disabled', 'true');
-    await expect(row).toHaveAttribute('data-tip', 'linus-vault is not reachable');
+    await expect(row.locator('.ctx-why')).toHaveText('linus-vault is not reachable');
   }
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('pane-left-terminal-there')).toBeDisabled();
@@ -114,7 +114,7 @@ test('mission control has no move button; a refusal shows one sentence and one b
   await expect(sheet.getByTestId('move-title')).toHaveText('Move ada to linus-vault');
   // the daemon's own first check: no link to the machine
   await expect(sheet.getByTestId('move-refusal').locator('.said > div > span').first()).toHaveText('linus-vault is not reachable');
-  await expect(sheet.locator('.acts button')).toHaveCount(1);
+  await expect(sheet.locator('.acts button')).toHaveText(['Cancel', 'Check again']);
   await expect(sheet.getByTestId('move-go')).toHaveCount(0);
 });
 
@@ -190,7 +190,7 @@ test('a move runs in its sheet, one line per step as it gets there, and a failur
   await expect(sheet.getByTestId('move-step-carry').locator('.said > div > span').first()).toHaveText('linus-vault is not reachable; ada is back on this Mac');
   await expect(sheet.getByTestId('move-step-carry')).toHaveAttribute('data-state', 'failed');
   await expect(sheet.getByTestId('move-step-land')).toHaveCount(0);
-  await expect(sheet.locator('.acts button')).toHaveText(['Try again', 'Close']);
+  await expect(sheet.locator('.acts button')).toHaveText(['Close', 'Try again']);
   await expect(sheet.getByTestId('move-step-carry').locator('details')).toHaveCount(0);
 });
 

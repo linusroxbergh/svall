@@ -73,11 +73,32 @@ export const memoByValue = <P extends object>(component: FunctionComponent<P>) =
 
 export const stop = (e: SyntheticEvent): void => e.stopPropagation();
 
-// the page's own Enter and Esc would act on the map behind a dialog; Enter presses what has the focus, Esc closes it
+// the page's own Enter and Esc would act on the map behind a dialog; Enter presses what has the focus, Esc closes it,
+// and Tab goes round the dialog's controls without leaving it
 export const dialogKeys = (close: () => void) => (e: KeyboardEvent): void => {
   if (e.key === 'Enter') e.stopPropagation();
   if (e.key === 'Escape') { e.stopPropagation(); close(); }
+  if (e.key === 'Tab') keepTab(e);
 };
+
+const TABBABLE = 'a[href], button, input, select, textarea, summary, [tabindex]';
+
+/** The controls in `panel` that Tab reaches, in order. */
+export const tabbables = (panel: HTMLElement): HTMLElement[] =>
+  [...panel.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && (el.checkVisibility?.() ?? true));
+
+// a panel with nothing to reach keeps the focus on itself
+function keepTab(e: KeyboardEvent): void {
+  const panel = e.currentTarget as HTMLElement;
+  if (!panel.matches('.modal')) return;
+  const all = tabbables(panel);
+  const [first, last] = [all[0], all.at(-1)];
+  const at = document.activeElement;
+  const wrap = !first || !last ? panel : e.shiftKey ? (at === first || at === panel ? last : undefined) : at === last ? first : undefined;
+  if (!wrap) return;
+  e.preventDefault();
+  wrap.focus();
+}
 
 // whether more of an element's content lies below it, or past its right edge, the read its scroll calls, and whether it is scrolled from the start
 export function useMore(ref: RefObject<HTMLElement | null>, axis: 'x' | 'y'): [boolean, () => void, boolean] {

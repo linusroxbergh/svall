@@ -8,6 +8,8 @@ import type { MenuEntry } from './store/ui.js';
 import { theme } from './theme.js';
 
 const live = (it: MenuEntry): boolean => Boolean(it.run || it.items?.some((x) => x.run));
+// the arrows stop on every row, a greyed one too, so its reason is read
+const any = (): boolean => true;
 
 // the next entry from `from` that can be picked, or `from` when there is none
 export const step = <T,>(items: T[], from: number, by: number, ok: (it: T) => boolean): number => {
@@ -18,11 +20,13 @@ export const step = <T,>(items: T[], from: number, by: number, ok: (it: T) => bo
 function Item({ it, active, onEnter, onLeave, onPick, rowRef }: {
   it: MenuEntry; active: boolean; onEnter(): void; onLeave(): void; onPick(): void; rowRef?: (el: HTMLDivElement | null) => void;
 }) {
+  // a row that cannot run says why in itself, where the keys and a screen reader reach it too
+  const why = !live(it) && it.tip;
   return (
     <div ref={rowRef} role="menuitem" className={`ctx-item menu-item${it.danger ? ' dan' : ''}`} aria-disabled={!live(it) || undefined} aria-haspopup={it.items ? 'menu' : undefined}
-      data-active={active} data-testid={`menu-${it.key ?? it.title.toLowerCase()}`} data-tip={it.tip}
+      data-active={active} data-testid={`menu-${it.key ?? it.title.toLowerCase()}`} data-tip={why ? undefined : it.tip}
       onPointerEnter={onEnter} onPointerLeave={onLeave} onClick={onPick}>
-      {it.title}
+      <span className="ctx-text">{it.title}{why && <small className="ctx-why">{why}</small>}</span>
       {it.items && <span className="ctx-mark"><Caret dir="right" /></span>}
       {it.note && <small className="ctx-mark ctx-note">{it.note}</small>}
       {it.checked && <span className="ctx-mark ctx-check" data-testid="menu-checked"><Check /></span>}
@@ -68,14 +72,17 @@ export function ContextMenu() {
 
   const close = () => app.store.getState().closeMenu();
   const pick = (it: MenuEntry) => { if (!it.run) return; close(); it.run(); };
-  const open = (i: number, keys: boolean) => { setSub(i); setSubActive(keys ? step(items[i]?.items ?? [], -1, 1, live) : -1); };
+  const open = (i: number, keys: boolean) => { setSub(i); setSubActive(keys ? step(items[i]?.items ?? [], -1, 1, any) : -1); };
   const press = (i: number, keys = false) => { const it = items[i]; if (it?.items) open(i, keys); else if (it) pick(it); };
 
   // the menu opens down and right of the pointer, and flips where the window has no room; placed before the cutout measures it
   useLayoutEffect(() => {
     const el = box.current;
     if (!menu || !el) return;
-    const m = theme.menu.margin, w = el.offsetWidth, h = el.offsetHeight;
+    const m = theme.menu.margin;
+    // a menu taller than the window scrolls inside it
+    el.style.maxHeight = `${window.innerHeight - 2 * m}px`;
+    const w = el.offsetWidth, h = el.offsetHeight;
     const left = Math.max(m, Math.min(menu.x, window.innerWidth - w - m)), top = Math.max(m, menu.y + h + m > window.innerHeight ? (menu.up ?? menu.y) - h : menu.y);
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
@@ -102,6 +109,8 @@ export function ContextMenu() {
     };
   }, [menu]);
 
+  useEffect(() => { rows.current[active]?.scrollIntoView?.({ block: 'nearest' }); }, [active]);
+
   // the card and the map read these keys too, so the menu takes them first
   useEffect(() => {
     if (!menu) return;
@@ -109,8 +118,8 @@ export function ContextMenu() {
     const enter = () => (inSub ? subItems[subActive] && pick(subItems[subActive]) : press(active, true));
     const key = (e: KeyboardEvent) => {
       const act = {
-        ArrowDown: () => (inSub ? setSubActive(step(subItems, subActive, 1, live)) : (setSub(-1), setActive(step(items, active, 1, live)))),
-        ArrowUp: () => (inSub ? setSubActive(step(subItems, subActive, -1, live)) : (setSub(-1), setActive(step(items, active < 0 ? items.length : active, -1, live)))),
+        ArrowDown: () => (inSub ? setSubActive(step(subItems, subActive, 1, any)) : (setSub(-1), setActive(step(items, active, 1, any)))),
+        ArrowUp: () => (inSub ? setSubActive(step(subItems, subActive, -1, any)) : (setSub(-1), setActive(step(items, active < 0 ? items.length : active, -1, any)))),
         ArrowRight: () => { if (!inSub && items[active]?.items) open(active, true); },
         ArrowLeft: () => { if (inSub) { setSub(-1); setSubActive(-1); } },
         Enter: enter,

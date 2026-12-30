@@ -1,4 +1,4 @@
-import { archiveProblem, columnOf, type MachineId } from '@svall/protocol';
+import { archiveProblem, columnOf, type MachineId, type Robot } from '@svall/protocol';
 import { deleteEmptyColumn, newIsland, placeNow, placeRobot, releaseRobot, saveRobot, setPlacing, setStar, toggleIsland } from './actions.js';
 import { app, deps } from './boot.js';
 import { openFolder } from './bridge.js';
@@ -9,6 +9,7 @@ import { openFleetPicker } from './keyboard.js';
 import { answers, awayLine, frozenLine, homeName, machineOf, readsOn, robotMachine } from './placement.js';
 import { sourceOfRoot } from './resources/model.js';
 import { islandsSorted, robotsOf, scribePlaces } from './selectors.js';
+import type { AppState } from './store/index.js';
 import type { MenuEntry } from './store/ui.js';
 
 type Press = Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault'>;
@@ -43,14 +44,29 @@ export const openResources = (root: string | undefined, machine?: MachineId): vo
   s.toggleResources(true, { where: (sourceOfRoot(s.resources, root, machine) ?? s.resources[0])?.rootId, what: 'all' });
 };
 
+/** The repository most of an island's robots stand in, with the machine they stand in it on, which its Resources open on. */
+export function islandRepo(crew: Robot[]): { root: string | undefined; machine?: MachineId } {
+  const n = new Map<string, { root: string; machine?: MachineId; n: number }>();
+  for (const c of crew) {
+    const root = c.repo?.mainRoot ?? c.cwd, key = `${c.machine ?? ''}\n${root}`;
+    n.set(key, { root, machine: c.machine, n: (n.get(key)?.n ?? 0) + 1 });
+  }
+  const top = [...n.values()].sort((a, b) => b.n - a.n)[0];
+  return { root: top?.root, ...(top?.machine && { machine: top.machine }) };
+}
+
+/** Why a handover cannot start or finish now: the robot's machine or the home out of reach, or a move under way. */
+export function handoverHeld(s: Pick<AppState, 'fleet' | 'via' | 'home'>, c: Robot): string | undefined {
+  return awayLine(s.fleet, c, s.via, s.home) ?? (s.via && s.via.online !== true ? `${homeName(s.fleet, s.via)} is not reachable`
+    : c.moving ? 'Wait for the move to finish' : undefined);
+}
+
 /** The handover a robot can be asked for, and why not when it cannot; none while one runs. */
 export function handoverEntry(id: string): MenuEntry | undefined {
   const s = app.store.getState();
   const c = s.fleet.robots[id];
   if (!c?.agent || c.handover) return undefined;
-  const away = awayLine(s.fleet, c, s.via, s.home);
-  const tip = away ?? (s.via && s.via.online !== true ? `${homeName(s.fleet, s.via)} is not reachable`
-    : c.moving ? 'Wait for the move to finish' : c.agent.status === 'blocked' ? 'Answer its question first' : undefined);
+  const tip = handoverHeld(s, c) ?? (c.agent.status === 'blocked' ? 'Answer its question first' : undefined);
   return guarded(id, {
     title: 'Hand over to a fresh conversation', key: 'handover',
     tip: tip ?? 'The agent writes a summary, then continues from it in a new conversation in the same folder',
@@ -143,7 +159,7 @@ export function islandActions(id: string, o: { rename?: () => void; card?: boole
   const items: (MenuEntry | false)[] = [
     own && { title: 'Rename', key: 'rename', run: o.rename ?? renameInCard(() => app.store.getState().selectIsland(id), 'side-island-name') },
     { title: i.collapsed ? 'Expand' : 'Collapse', key: 'collapse', run: () => toggleIsland(deps(), id) },
-    !o.card && { title: 'Resources…', key: 'resources', run: () => openResources(crew[0]?.repo?.mainRoot ?? crew[0]?.cwd, crew[0]?.machine) },
+    !o.card && { title: 'Resources…', key: 'resources', run: () => { const r = islandRepo(crew); openResources(r.root, r.machine); } },
     own && { title: 'Delete…', key: 'delete', danger: true, sep: true,
       ...(n ? { tip: `Move or delete its ${n} ${n === 1 ? 'robot' : 'robots'} first` } : { run: () => app.store.getState().setDeletingIsland(id) }) },
   ];

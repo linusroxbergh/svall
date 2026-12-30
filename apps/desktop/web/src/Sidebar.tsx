@@ -89,7 +89,7 @@ const IslandRow = memoByValue(function IslandRow({ i, robots, editing, setEditin
     app.store.getState().selectIsland(i.id);
   };
   // the rename field keeps the text menu
-  const menu = i.kind === 'home' || editing ? undefined : (e: React.MouseEvent) => islandMenu(e, i.id, () => setEditing(i.id));
+  const menu = editing ? undefined : (e: React.MouseEvent) => islandMenu(e, i.id, i.kind === 'home' ? undefined : () => setEditing(i.id));
   return (
     <div className="sb-row list-row sb-isle" data-testid={`sb-island-${i.id}`} data-selected={selected} data-open={open}
       data-drop={`island:${i.id}`} data-drop-hover={hover} {...dropZone({ kind: 'island', id: i.id })}
