@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { FAKE_CLAUDE, expect, test, type Svall } from './fixtures.js';
@@ -555,15 +556,16 @@ test('a banner\'s words can be selected', async ({ page, svall }) => {
 });
 
 test('a refusal from a dialog stands over its scrim, on the board and the map, and a press on it leaves the dialog up', async ({ page, svall }) => {
+  const gone = fs.mkdtempSync(path.join(os.tmpdir(), 'gone-'));
+  fs.rmSync(gone, { recursive: true });
   const island = await svall.api.call('island.create', { name: svall.uniq('scrim') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'a' });
-  // svalld behind the page, but for robot.create, which refuses every folder it is given
+  // a gone folder gives way to the next one the page knows, so every folder it tries is sent to svalld as the gone one
   await page.routeWebSocket((url) => url.port === String(svall.port), (ws) => {
     const server = ws.connectToServer();
     ws.onMessage((raw) => {
-      const m = JSON.parse(String(raw)) as { id?: number; method?: string; params: { cwd?: string } };
-      if (m.method !== 'robot.create') { server.send(raw); return; }
-      ws.send(JSON.stringify({ id: m.id, error: { code: 'not_a_folder', message: `cwd ${m.params.cwd} is not a directory`, data: { kind: 'missing' } } }));
+      const m = JSON.parse(String(raw)) as { method?: string; params: { cwd?: string } };
+      server.send(m.method === 'robot.create' ? JSON.stringify({ ...m, params: { ...m.params, cwd: gone } }) : raw);
     });
   });
   await svall.open();
@@ -573,7 +575,7 @@ test('a refusal from a dialog stands over its scrim, on the board and the map, a
     await page.keyboard.press('Meta+t');
     await page.getByTestId('new-robot-name').fill('refused');
     await page.getByTestId('new-robot-name').press('Enter');
-    await expect(toast).toContainText('is not a directory');
+    await expect(toast).toContainText(`cwd ${gone} is not a directory`);
     // once it has eased in; what is on top at its middle is what the user reads
     await expect.poll(() => toast.evaluate((el) => {
       const r = el.getBoundingClientRect();
