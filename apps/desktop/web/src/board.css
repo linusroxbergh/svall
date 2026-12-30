@@ -1,19 +1,15 @@
-/* the board's bar: the view switch, the island chips, then Needs you and + Column at the end. Its controls share one height and
-   the chips' fill and hairline; the shape says what each is: a mode, a filter, or an action */
+/* the board's bar: the view switch, the filters, then Auto-place and + Column at the end. Its controls share one height and
+   the chips' fill and hairline; the shape says what each is: a mode, a filter (a pill), or a setting and an action (buttons) */
 .kb-bar { flex: none; height: var(--bar-h); box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-lg); padding: 0 var(--sp-2xl); border-bottom: 1px solid var(--line-soft); background: var(--surface-1);
   container-type: inline-size; }
 /* a board narrowed by the side panels keeps every control in the bar: Auto-place and + Column give up their words, their glyphs stay */
 @container (width < 820px) { .kb-wide { display: none; } }
-.kb-bar .btn.sm { border: 1px solid var(--line-soft); background: var(--fill-1); color: var(--ink-2); }
+.kb-bar .btn.sm { flex: none; display: inline-flex; align-items: center; gap: var(--sp-sm); border: 1px solid var(--line-soft); background: var(--fill-1); color: var(--ink-2); }
 .kb-bar .btn.sm:hover { background: var(--fill-2); color: var(--ink); }
 .kb-sep { flex: none; width: 1px; height: 20px; background: var(--line); }
-/* the island chips give way first in a narrow window, and scroll sideways rather than wrap */
-.kb-chips { position: relative; flex: 0 1 auto; min-width: 0; display: flex; gap: var(--sp-lg); overflow-x: auto; scrollbar-width: none; }
-.kb-chips::-webkit-scrollbar { display: none; }
-.kb-chips[data-more="true"] { mask-image: linear-gradient(to right, var(--ink) calc(100% - 40px), transparent); -webkit-mask-image: linear-gradient(to right, var(--ink) calc(100% - 40px), transparent); }
-/* the pager scrolls the chips, so it wears their round dress */
-.kb-page { width: var(--ctl-md); height: var(--ctl-md); border: 1px solid var(--line-soft); border-radius: var(--r-pill); background: var(--fill-1); color: var(--ink-2); }
-.kb-page:disabled { background: var(--fill-1); }
+/* the island filter names its pick, and an island's long name gives way before any other control */
+.kb-island { flex: 0 1 auto; min-width: 0; }
+.kb-island-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kb-gap { flex: 1; }
 .kb-chip[data-busy="true"] svg:first-child { animation: spin var(--pulse-fast) linear infinite; }
 

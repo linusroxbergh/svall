@@ -130,7 +130,8 @@ export type UiActions = {
   setStarredRow(id?: string): void;
   closeCard(): void;
   toggleCardSize(): void;
-  toggleSideCard(open?: boolean): void;
+  // `collapse` false puts the card away for now, and the next robot selected opens it again
+  toggleSideCard(open?: boolean, collapse?: boolean): void;
   setNamingRobot(open: boolean, column?: string): void;
   setNamingIsland(island: UiState['namingIsland']): void;
   setMissionPrompt(open: boolean): void;
@@ -173,7 +174,7 @@ export type UiActions = {
   setNotifyPermission(p: NotifyPermission): void;
   setUpdate(version?: string): void;
   setCapturingKey(id?: ActionId): void;
-  toggleSidebar(open?: boolean): void;
+  toggleSidebar(open?: boolean, persist?: boolean): void;
   toggleSides(): void;
   toggleSettings(open?: boolean, pane?: string, limits?: string): void;
   toggleUsage(open?: boolean, opts?: { keepPageFocus?: boolean }): void;
@@ -307,7 +308,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
       set({ multipleFleets });
     },
     setFleetPicker: (mode) => set({ fleetPicker: mode }),
-    toggleSideCard: (open) => set((s) => { const next = open ?? !s.sideCardOpen; return { sideCardOpen: next, sideCardCollapsed: !next }; }),
+    toggleSideCard: (open, collapse = true) => set((s) => { const next = open ?? !s.sideCardOpen; return { sideCardOpen: next, sideCardCollapsed: collapse ? !next : s.sideCardCollapsed }; }),
     termOpened: (id, rect) => set((s) => ({ terminals: { ...s.terminals, [id]: { id, rect } } })),
     termMoved: (id, rect) => set((s) => (s.terminals[id] && !sameRect(s.terminals[id].rect, rect) ? { terminals: { ...s.terminals, [id]: { ...s.terminals[id], rect } } } : s)),
     termGone: (id) => set((s) => { const terminals = { ...s.terminals }; delete terminals[id]; return { terminals }; }),
@@ -352,7 +353,7 @@ export const createUiSlice = (storage: AppStorage | undefined, view: View): Stat
     }),
     setNotifyPermission: (notifyPermission) => set({ notifyPermission }),
     setUpdate: (update) => set({ update }),
-    toggleSidebar: (open) => set((s) => { const next = open ?? !s.sidebarOpen; storage?.setSidebarOpen(next); return { sidebarOpen: next }; }),
+    toggleSidebar: (open, persist = true) => set((s) => { const next = open ?? !s.sidebarOpen; if (persist) storage?.setSidebarOpen(next); return { sidebarOpen: next }; }),
     toggleSides: () => {
       const s = get();
       const open = { sidebar: s.sidebarOpen, card: s.sideCardOpen };

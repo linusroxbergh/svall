@@ -4,7 +4,7 @@ import { AsksPane } from './AsksPane.js';
 import { app, deps } from './boot.js';
 import { BrowserArea } from './BrowserArea.js';
 import { useApp } from './hooks.js';
-import { Split, Unsplit } from './icons.js';
+import { Bubble, Diff, Folder, Globe, Shell, Split, Unsplit } from './icons.js';
 import { Changes } from './ide/Changes.js';
 import { Glide } from './Glide.js';
 import { FilesArea } from './ide/FilesArea.js';
@@ -16,13 +16,15 @@ import { Away, TerminalThere } from './OnMachine.js';
 import { panesOf, slotStatus } from './selectors.js';
 import { TerminalArea } from './TerminalArea.js';
 
-const KINDS: { kind: Kind; label: string; action: ActionId }[] = [
-  { kind: 'terminal', label: 'Terminal', action: 'paneTerminal' },
-  { kind: 'browser', label: 'Browser', action: 'paneBrowser' },
-  { kind: 'files', label: 'Files', action: 'paneFiles' },
-  { kind: 'changes', label: 'Changes', action: 'paneChanges' },
-  { kind: 'asks', label: 'Asks', action: 'paneAsks' },
+const KINDS: { kind: Kind; label: string; icon: React.ReactNode; action: ActionId }[] = [
+  { kind: 'terminal', label: 'Terminal', icon: <Shell />, action: 'paneTerminal' },
+  { kind: 'browser', label: 'Browser', icon: <Globe />, action: 'paneBrowser' },
+  { kind: 'files', label: 'Files', icon: <Folder />, action: 'paneFiles' },
+  { kind: 'changes', label: 'Changes', icon: <Diff />, action: 'paneChanges' },
+  { kind: 'asks', label: 'Asks', icon: <Bubble />, action: 'paneAsks' },
 ];
+// narrower than this a pane's head and a browser's address no longer read, so a split card grows and the divider stops here
+const MIN_PANE = 320;
 
 type Props = { id: string; opacity?: number; lead?: React.ReactNode; trail?: React.ReactNode };
 
@@ -50,7 +52,13 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
   const dragTo = (e: React.PointerEvent<HTMLElement>) => {
     const box = host.current?.getBoundingClientRect();
     if (!box || e.buttons === 0 || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    app.store.getState().setRatio(id, snapRatio((e.clientX - box.left) / box.width));
+    const edge = Math.min(0.5, MIN_PANE / box.width);
+    app.store.getState().setRatio(id, snapRatio(Math.min(1 - edge, Math.max(edge, (e.clientX - box.left) / box.width))));
+  };
+  const splitIn = () => {
+    const s = app.store.getState();
+    if (s.cardSize === 'half' && (host.current?.offsetWidth ?? 0) < 2 * MIN_PANE) s.toggleCardSize();
+    set(split(panes));
   };
 
   const body = (surface: Surface, side: Side) => {
@@ -71,21 +79,24 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
     <div className="pane" data-testid={`pane-${side}`} style={side === 'left' && two ? { flex: `0 0 ${ratio * 100}%` } : undefined}>
       <div className="phead" onPointerDown={(e) => e.stopPropagation()}>
         {side === 'left' && lead}
-        <span className="seg" role="tablist">
+        <span className="ptabs" role="tablist">
           <Glide at={kindOf(surface)} />
-          {KINDS.map(({ kind, label, action }) => (
-            <button key={kind} role="tab" data-testid={`pane-${side}-${kind}`} data-active={kindOf(surface) === kind}
-              data-tip={side === 'left' ? keyTip(label, action, bindings) : label} onClick={() => set(pick(panes, side, kind))}>
-              {kind === 'terminal' && c.second && isTerminal(surface) && <i className="sdot" data-status={slotStatus(c, surface === 'terminal2' ? 2 : 1)} />}
-              {kind === 'terminal' && surface === 'terminal2' ? 'Terminal 2' : label}
-              {kind === 'asks' && !!c.asks?.open.length && <span className="count quiet tnum" data-testid={`pane-${side}-asks-count`}>{c.asks.open.length}</span>}
-            </button>
-          ))}
+          {KINDS.map(({ kind, label, icon, action }) => {
+            const name = kind === 'terminal' && surface === 'terminal2' ? 'Terminal 2' : label;
+            return (
+              <button key={kind} className="ptab" role="tab" data-testid={`pane-${side}-${kind}`} data-active={kindOf(surface) === kind} aria-selected={kindOf(surface) === kind}
+                aria-label={name} data-tip={side === 'left' ? keyTip(name, action, bindings) : name} onClick={() => set(pick(panes, side, kind))}>
+                {kind === 'terminal' && c.second && isTerminal(surface) && <i className="sdot" data-status={slotStatus(c, surface === 'terminal2' ? 2 : 1)} />}
+                <span className="ptab-i">{icon}</span><span className="ptab-l">{name}</span>
+                {kind === 'asks' && !!c.asks?.open.length && <span className="count quiet tnum" data-testid={`pane-${side}-asks-count`}>{c.asks.open.length}</span>}
+              </button>
+            );
+          })}
         </span>
         <span className="spacer" />
         {two
           ? <button className="ib bar px" data-testid={`pane-${side}-close`} data-tip="Close this pane" aria-label="Close this pane" onClick={() => set(closeSide(panes, side))}><Unsplit side={side} /></button>
-          : <button className="btn sm psplit" data-testid="pane-split" data-tip="Split in two" onClick={() => set(split(panes))}><Split />Split</button>}
+          : <button className="btn sm psplit" data-testid="pane-split" data-tip="Split in two" aria-label="Split in two" onClick={splitIn}><Split /><span className="psplit-l">Split</span></button>}
         {(side === 'right' || !two) && trail}
       </div>
       {on && (
@@ -99,7 +110,7 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
   );
 
   return (
-    <div ref={host} className="panes" data-testid="panes">
+    <div ref={host} className="panes" data-testid="panes" data-two={two}>
       {pane('left', panes.left)}
       {panes.right && (
         // the native surfaces are drawn over the page, so the divider is a strip of its own between them

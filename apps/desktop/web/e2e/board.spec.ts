@@ -190,9 +190,9 @@ test("a card's menu renames it in place and opens its terminal", async ({ page, 
 });
 
 test('beside an open side card the bar keeps every control inside the board, + Column by its glyph', async ({ page, svall }) => {
-  // islands enough that the chips page, the bar at its fullest
+  // an island with a long name picked, the bar at its fullest
   const islands = [];
-  for (let i = 0; i < 6; i++) islands.push(await svall.api.call('island.create', { name: svall.uniq(`bar island ${i}`) }));
+  for (let i = 0; i < 6; i++) islands.push(await svall.api.call('island.create', { name: svall.uniq(`a bar island with a long name ${i}`) }));
   const c = await svall.api.call('robot.create', { islandId: islands[0].id, cwd: '/tmp', name: 'bar' });
   await svall.open();
   // the scribe placing, so the Auto-place chip says its longest
@@ -200,9 +200,10 @@ test('beside an open side card the bar keeps every control inside the board, + C
   await page.getByTestId('chip-placing').click();
   await page.getByTestId('menu-scribe').click();
   await expect(page.getByTestId('chip-placing')).toHaveText('Auto-place: scribe');
+  await page.getByTestId('board-island').click();
+  await page.getByTestId(`menu-${islands[0].name}`).click();
   await page.getByTestId(`sb-robot-${c.id}`).click();
   await expect(page.getByTestId('side-card')).toBeVisible();
-  await expect(page.getByTestId('chips-next')).toBeVisible();
   const board = (await page.getByTestId('board').boundingBox())!;
   const add = (await page.getByTestId('board-add-column').boundingBox())!;
   expect(add.x + add.width).toBeLessThanOrEqual(board.x + board.width);
@@ -247,26 +248,26 @@ test('a double click on a card showing only its top under the fade opens that ca
   await expect(page.getByTestId('terminal-card')).toHaveAttribute('data-robot', ids[6]);
 });
 
-test('the island chips fade at the right while more of them lie past it, and the arrows page through them', async ({ page, svall }) => {
-  for (let i = 0; i < 12; i++) await svall.api.call('island.create', { name: svall.uniq(`a long island name ${i}`) });
+test('the islands are one menu: each with its robots counted, the pick named in the bar, a long name shortened there', async ({ page, svall }) => {
+  const islands = [];
+  for (let i = 0; i < 12; i++) islands.push(await svall.api.call('island.create', { name: svall.uniq(`an island whose name is far longer than the bar can hold ${i}`) }));
+  await svall.api.call('robot.create', { islandId: islands[11].id, cwd: '/tmp', name: 'last' });
   await svall.open();
-  const chips = page.getByTestId('island-chips');
-  const back = page.getByTestId('chips-back'), next = page.getByTestId('chips-next');
-  await expect(chips).toHaveAttribute('data-more', 'true');
-  await expect(back).toBeDisabled();
-  // the chip cut at the right edge comes to the left one, whole
-  const cut = await chips.evaluate((el) => [...el.children].findIndex((c) => c.getBoundingClientRect().right > el.getBoundingClientRect().right));
-  await next.click();
-  await expect(back).toBeEnabled();
-  await expect.poll(() => chips.evaluate((el, i) => Math.abs(el.children[i].getBoundingClientRect().left - el.getBoundingClientRect().left), cut)).toBeLessThan(1);
-  await chips.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
-  await expect(chips).toHaveAttribute('data-more', 'false');
-  await expect(next).toBeDisabled();
-  const end = await chips.evaluate((el) => el.scrollLeft);
-  await back.click();
-  await expect.poll(() => chips.evaluate((el) => el.scrollLeft)).toBeLessThan(end);
-  await chips.evaluate((el) => { el.scrollLeft = 0; });
-  await expect(back).toBeDisabled();
+  const trigger = page.getByTestId('board-island');
+  await trigger.click();
+  const menu = page.getByTestId('context-menu');
+  await expect(menu.getByRole('menuitem').first()).toHaveText(/^All islands/);
+  for (const i of islands) await expect(page.getByTestId(`menu-${i.name}`)).toBeVisible();
+  await expect(page.getByTestId(`menu-${islands[11].name}`)).toContainText('1');
+  await page.getByTestId(`menu-${islands[11].name}`).click();
+  await expect(trigger).toHaveText(`${islands[11].name} 1`);
+  await expect(trigger).toHaveAttribute('data-on', 'true');
+  // the bar never scrolls, and the name gives way inside its button
+  await page.setViewportSize({ width: 900, height: 700 });
+  expect(await page.locator('.kb-bar').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const name = trigger.locator('.kb-island-n');
+  expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect(name).toHaveCSS('text-overflow', 'ellipsis');
 });
 
 test('a column renames in place, a new one comes last with its name ready to type, and its grip moves it', async ({ page, svall }) => {
@@ -364,7 +365,7 @@ test('a collapsed column is a strip that keeps its count, takes a drop, opens on
   await expect(page.getByTestId(`col-${k.Done}`).getByTestId(`kc-${c.id}`)).toBeVisible();
 });
 
-test('the chips show the open islands, one island, or the robots that want the user, and a card names its island until one island shows', async ({ page, svall }) => {
+test('the filters show the open islands, one island, or the robots that want the user, and a card names its island until one island shows', async ({ page, svall }) => {
   const a = await svall.api.call('island.create', { name: svall.uniq('alpha') });
   const b = await svall.api.call('island.create', { name: svall.uniq('beta') });
   const quiet = await svall.api.call('robot.create', { islandId: a.id, cwd: '/tmp', name: 'quiet' });
@@ -377,30 +378,33 @@ test('the chips show the open islands, one island, or the robots that want the u
   await expect(page.getByTestId(`kc-${asking.id}`)).toHaveAttribute('data-status', 'idle', { timeout: 15_000 });
   await svall.api.call('robot.run', { id: asking.id, text: 'block', enter: true });
   await expect(page.getByTestId(`kc-${asking.id}`)).toHaveAttribute('data-need', 'true', { timeout: 15_000 });
-  await expect(page.getByTestId('chip-open')).toHaveText('Open islands 3');
-  await expect(page.getByTestId('chip-open')).toHaveAttribute('aria-pressed', 'true');
+  const islandsOn = page.getByTestId('board-island');
+  const show = async (title: string) => { await islandsOn.click(); await page.getByTestId(`menu-${title.toLowerCase()}`).click(); };
+  await expect(islandsOn).toHaveText('Open islands 3');
   await expect(page.getByTestId(`kc-${folded.id}`)).toHaveCount(0);
-  await expect(page.getByTestId(`chip-${a.id}`)).toContainText('2');
+  await islandsOn.click();
+  await expect(page.getByTestId('menu-open islands').getByTestId('menu-checked')).toHaveCount(1);
+  await expect(page.getByTestId(`menu-${a.name}`)).toContainText('2');
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('chip-needs')).toHaveText('Needs you 1');
   await expect(page.getByTestId(`kc-island-${other.id}`)).toHaveText(b.name);
 
-  await page.getByTestId(`chip-${b.id}`).click();
-  await expect(page.getByTestId(`chip-${b.id}`)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('chip-open')).toHaveAttribute('aria-pressed', 'false');
+  await show(b.name);
+  await expect(islandsOn).toHaveText(`${b.name} 1`);
   await expect(page.locator('.kc')).toHaveCount(1);
   await expect(page.getByTestId(`kc-${other.id}`)).toBeVisible();
   await expect(page.getByTestId(`kc-island-${other.id}`)).toHaveCount(0);
   await expect(page.getByTestId('chip-needs')).toHaveText('Needs you 0');
 
-  await page.getByTestId(`chip-${a.id}`).click();
+  await show(a.name);
   await page.getByTestId('chip-needs').click();
   await expect(page.locator('.kc')).toHaveCount(1);
   await expect(page.getByTestId(`kc-${asking.id}`)).toBeVisible();
   await page.getByTestId('chip-needs').click();
-  await page.getByTestId(`chip-${a.id}`).click();
+  await show('All islands');
   await expect(page.locator('.kc')).toHaveCount(4);
   await expect(page.getByTestId(`kc-${folded.id}`)).toBeVisible();
-  await page.getByTestId('chip-open').click();
+  await show('Open islands');
   await expect(page.locator('.kc')).toHaveCount(3);
   await expect(page.getByTestId(`kc-${quiet.id}`)).toBeVisible();
 });

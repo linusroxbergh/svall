@@ -9,19 +9,19 @@ import { statusOf } from '../selectors.js';
 import { theme } from '../theme.js';
 import { cardRect } from './card.js';
 
-type Props = { id: string; host: { w: number; h: number } };
+type Props = { id: string; host: { w: number; h: number }; top?: number };
 
-export function TerminalCard({ id, host }: Props) {
+export function TerminalCard({ id, host, top = 0 }: Props) {
   const c = useApp((s) => s.fleet.robots[id]);
   const machines = useApp((s) => s.fleet.machines);
   const via = useApp((s) => s.via);
   const size = useApp((s) => s.cardSize);
   const half = useApp((s) => s.halfCard);
   const opacity = useApp((s) => (size === 'full' ? s.settings.fullOpacity : s.settings.cardOpacity));
-  const rect = cardRect({ size, win: host, half });
+  const rect = cardRect({ size, win: host, half, top });
   const ref = useRef<HTMLDivElement>(null);
   const [settled, setSettled] = useState(true);
-  const { resizing, grip } = useHalfGrip(() => app.store.getState().halfCard, (v, persist) => app.store.getState().setHalfCard(v, persist), () => host);
+  const { resizing, grip } = useHalfGrip(() => app.store.getState().halfCard, (v, persist) => app.store.getState().setHalfCard(v, persist), () => ({ w: host.w, h: host.h - top }));
 
   // the card eases to a new size in CSS; the surface follows the body per frame until the transition ends
   useEffect(() => {
