@@ -121,7 +121,7 @@ test('robot messages held for the user show as blocked, let in or dropped from t
   const f = store.getState().fleet;
   store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: { kind: 'claude', sessionId: 's', status: 'idle', lastActivityAt: 0 }, relayed: { n: 200, held: 'h1' } } } });
   render(<Side />);
-  expect(screen.getByTestId('side-card').querySelector('.kicker')!.textContent).toBe('blocked');
+  expect(screen.getByTestId('side-card').querySelector('.side-state')!.textContent).toBe('Blocked');
   expect(screen.getByTestId('side-held').textContent).toContain('200 robot messages since your last prompt; the next waits on you');
   await act(async () => { fireEvent.click(screen.getByTestId('side-held-let')); });
   await act(async () => { fireEvent.click(screen.getByTestId('side-held-drop')); });
@@ -634,7 +634,7 @@ test('a robot on a worker this Mac cannot reach says so under its machine line, 
   withVault(false, { machine: VAULT, cwd: '/home/ada/svall' });
   render(<Side />);
   // the robot's status in the words its machine's line says, and why under it
-  expect(document.querySelector('.side > .kicker')?.textContent).toBe('not reachable');
+  expect(document.querySelector('.side-state')?.textContent).toBe('Not reachable');
   expect(screen.getByTestId('side-away').textContent).toBe('linus-vault is not reachable');
   // the card's first button checks the machine in place of a terminal that would open onto nothing
   expect(foot()).toEqual(['Check linus-vault', 'Resources', '']);
@@ -978,6 +978,45 @@ test('the fleet summary ends in New robot, New island and ⋯, and its rows sele
   expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Arrange islands', 'Ask mission control…', 'Open archive', 'Machines…', 'Open a fleet…']);
 });
 
+test('the state reads under the name with how long ago, a PR in review and open asks, and a blocked robot says why', () => {
+  const f = store.getState().fleet;
+  const pr = { kind: 'pr' as const, ref: 'https://github.com/o/r/pull/41', label: '#41', source: 'auto' as const, prState: 'open' as const };
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, context: [pr],
+    agent: { kind: 'claude', sessionId: 's', status: 'blocked', lastActivityAt: Date.now() - 5 * 60_000 },
+    asks: { open: [{ id: 'a1', text: 'which?', at: 0 }, { id: 'a2', text: 'and?', at: 0 }] } as never } } }));
+  render(<Side />);
+  const line = screen.getByTestId('side-status');
+  expect(line.querySelector('.side-state')!.textContent).toBe('Blocked');
+  expect(line.querySelector('.side-ago')!.textContent).toBe('5m ago');
+  expect(screen.getByTestId('side-pr').textContent).toBe('PR #41 in review');
+  expect(screen.getByTestId('side-asks').textContent).toBe('2 asks');
+  expect(screen.getByTestId('side-hint').textContent).toBe('Waiting on you in its terminal');
+  // the name, then the state, as the card is read
+  expect(screen.getByTestId('side-name').compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('Details names the column, moves the robot to another, and holds the Leader switch', () => {
+  const f = store.getState().fleet;
+  const [first, second] = f.columns;
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, column: second!.id, columnSource: 'manual' } } }));
+  render(<Side />);
+  const column = screen.getByTestId('side-column') as HTMLSelectElement;
+  expect(column.value).toBe(second!.id);
+  expect(screen.getByTestId('side-hand').textContent).toBe('by hand');
+  fireEvent.change(column, { target: { value: first!.id } });
+  expect(calls()).toContainEqual(['robot.place', { id: 'c0', columnId: first!.id }]);
+  expect(screen.getByRole('switch', { name: 'Leader' }).closest('[data-section="robot.details"]')).toBeTruthy();
+});
+
+test('the robots a leader started list the one that needs the user first', () => {
+  const f = store.getState().fleet;
+  const agent = (status: 'working' | 'blocked') => ({ kind: 'claude' as const, sessionId: 's', status, lastActivityAt: 0 });
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots,
+    c1: { ...f.robots.c1!, startedBy: 'c0', agent: agent('working') }, c2: { ...f.robots.c2!, startedBy: 'c0', agent: agent('blocked') } } }));
+  render(<Side />);
+  expect([...screen.getByTestId('side-started').querySelectorAll('.row b')].map((b) => b.textContent)).toEqual(['c2', 'c1']);
+});
+
 test('a stopped handover stays in sight while its machine is out of reach, and is finished only once it answers', async () => {
   const agent = { kind: 'claude' as const, sessionId: 'new', status: 'idle' as const, lastActivityAt: 0 };
   const stopped = { machine: VAULT, cwd: '/home/ada/svall', agent, handoverError: 'Interrupted',
@@ -1030,4 +1069,30 @@ test('Archive from the card\'s ⋯ asks in its dialog and archives, and waits wi
   pick('archive');
   fireEvent.click(screen.getByTestId('confirm-archive-archive'));
   expect(calls()).toContainEqual(['robot.archive', { id: 'c0' }]);
+});
+
+test('the time on the state line is the terminal\'s that gives the state, said when that is the second one', () => {
+  const f = store.getState().fleet;
+  const agent = (status: 'idle' | 'blocked', mins: number) => ({ kind: 'claude' as const, sessionId: 's', status, lastActivityAt: Date.now() - mins * 60_000 });
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: agent('idle', 1), tmux: { windowId: '@1', paneId: '%1' },
+    second: { cwd: '/tmp', unread: false, agent: agent('blocked', 7), tmux: { windowId: '@2', paneId: '%2' } } } } }));
+  render(<Side />);
+  expect(screen.getByTestId('side-status').querySelector('.side-state')!.textContent).toBe('Blocked');
+  expect(screen.getByTestId('side-status').querySelector('.side-ago')!.textContent).toBe('7m ago · second terminal');
+});
+
+test('a finished turn not yet read says so under the name', () => {
+  const f = store.getState().fleet;
+  act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, unread: true, agent: { kind: 'claude', sessionId: 's', status: 'done', lastActivityAt: 0 } } } }));
+  render(<Side />);
+  expect(screen.getByTestId('side-hint').textContent).toBe('Finished a turn you have not read');
+});
+
+test('the pickers carry their whole value in a tip, and the machine check its whole name for a screen reader', () => {
+  withVault(false, { machine: VAULT, cwd: '/home/ada/svall' });
+  render(<Side />);
+  const f = store.getState().fleet;
+  expect((screen.getByTestId('side-island') as HTMLSelectElement).title).toBe(f.islands[f.robots.c0!.islandId]!.name);
+  expect((screen.getByTestId('side-column') as HTMLSelectElement).title).toBe(f.columns[0]!.name);
+  expect(screen.getByTestId('side-away-run').getAttribute('aria-label')).toBe('Check linus-vault');
 });
