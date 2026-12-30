@@ -201,6 +201,12 @@ test('the shell is told the opacity, the zoom and which config to open', async (
   await expect(page.getByTestId('set-1password')).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('settings-close').click();
   await chord('cmd+b');
+  // the pane opens on the start page; with that tab closed the button has nothing to fill
+  await expect.poll(async () => (await svall.api.call('state.get', {})).robots[c.id].browser?.tabs.length).toBe(1);
+  const start = (await svall.api.call('state.get', {})).robots[c.id].browser!.tabs[0];
+  await expect(page.getByTestId('browser-fill')).toBeEnabled();
+  await page.getByTestId(`btab-close-${start.id}`).click();
+  await expect(page.getByTestId('browser-empty')).toBeVisible();
   await expect(page.getByTestId('browser-fill')).toBeDisabled();
   // with a tab under it the button asks the shell to fill that tab
   await chord('cmd+l');
