@@ -66,7 +66,7 @@ test('a window on a far home starts a robot in one of the home\'s folders, its l
     await open(page, local.port);
     await expect.poll(() => home.calls.some((c) => c.method === 'state.get')).toBe(true);
     await page.keyboard.press('Meta+t');
-    await expect(page.getByTestId('new-robot-where')).toHaveText('folder on studio');
+    await expect(page.getByTestId('new-robot-where')).toHaveText('Folder on studio');
     // one line stands where the folder will while the list is read, so the buttons under it stay where they are
     await expect(page.getByTestId('new-robot-reading')).toHaveText('Reading studio\'s folders…');
     // measured once the dialog has risen into place
@@ -119,7 +119,7 @@ test('the + beside an island with no robot there asks for the folder when the ho
     await expect.poll(() => home.calls.some((c) => c.method === 'state.get')).toBe(true);
     const column = fleet.columns[1]!.id;
     await page.getByTestId(`col-new-${column}`).click();
-    await expect(page.getByTestId('new-robot-where')).toHaveText('folder on studio');
+    await expect(page.getByTestId('new-robot-where')).toHaveText('Folder on studio');
     expect(home.made()).toEqual(['/home/linus/x']);
     await openList(page);
     await page.getByTestId('new-robot-pick-/home/linus/code/a-rather-long-clone-name-1').click();
@@ -140,9 +140,9 @@ test('when the home goes the open dialog lists this Mac\'s clones, and says whos
     await open(page, local.port);
     await expect.poll(() => home.calls.some((c) => c.method === 'state.get')).toBe(true);
     await page.keyboard.press('Meta+t');
-    await expect(page.getByTestId('new-robot-where')).toHaveText('folder on studio');
+    await expect(page.getByTestId('new-robot-where')).toHaveText('Folder on studio');
     await home.close();
-    await expect(page.getByTestId('new-robot-where')).toHaveText('folder on this Mac');
+    await expect(page.getByTestId('new-robot-where')).toHaveText('Folder on this Mac');
     await expect(page.getByTestId('new-robot-away')).toHaveText('studio is not reachableThis robot starts on this Mac.');
     await openList(page);
     await expect(picks(page)).toHaveText(['/Users/ada/app'].map((p) => p.replace('/Users/ada', '~')));
@@ -193,7 +193,7 @@ test('a Mac home with a worker that answers asks which machine, keeps its size b
     await page.keyboard.type('far');
     await page.keyboard.press('ArrowDown');
     await expect(page.getByTestId(`new-robot-machine-${VAULT}`)).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('new-robot-where')).toHaveText('folder on linus-vault');
+    await expect(page.getByTestId('new-robot-where')).toHaveText('Folder on linus-vault');
     await expect(page.getByTestId('new-robot-at')).toHaveText('~/app will clone (first time)');
     expect(await size()).toBe(before);
     // a machine's name and the folder under it start on one edge
