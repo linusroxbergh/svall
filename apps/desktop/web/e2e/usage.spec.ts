@@ -55,20 +55,20 @@ test('the panel takes a hole in the terminal rather than the whole of it', async
     return all.filter((m) => m.type === 'shell.cutout').at(-1) as Extract<ToShell, { type: 'shell.cutout' }> | undefined;
   };
   await expect.poll(async () => (await sent()).some((m) => m.type === 'term.show' && m.id === c.id)).toBe(true);
+  // the panel grows as its readings land, and the hole follows it a frame later
+  const panel = page.getByTestId('usage-panel');
+  const holeFits = async (i: number) => {
+    const box = (await panel.boundingBox())!, r = (await cutout())?.rects[i];
+    return !!r && [r.x - box.x, r.y - box.y, r.width - box.width, r.height - box.height].every((d) => Math.abs(d) < 0.5);
+  };
 
   const opened = await mark();
   const tab = page.getByTestId('usage-tab');
   await tab.click();
-  const panel = page.getByTestId('usage-panel');
   await expect(panel).toBeVisible();
   // the shell draws the terminal above the page: the panel is on top of the rect the terminal gives up
   await expect.poll(async () => (await cutout())?.rects.length).toBe(1);
-  const box = (await panel.boundingBox())!;
-  const [rect] = (await cutout())!.rects;
-  expect(rect.width).toBeCloseTo(box.width, 0);
-  expect(rect.height).toBeCloseTo(box.height, 0);
-  expect(rect.x).toBeCloseTo(box.x, 0);
-  expect(rect.y).toBeCloseTo(box.y, 0);
+  await expect.poll(() => holeFits(0)).toBe(true);
   // the rest of the terminal stays where it was, and so does the browser tab beside it
   expect(await since(opened)).not.toContain('term.hide');
   // the keys leave the terminal, or the panel could not be answered at all
@@ -127,9 +127,7 @@ test('the panel takes a hole in the terminal rather than the whole of it', async
   await tab.click();
   await expect(panel).toBeVisible();
   await expect.poll(async () => (await cutout())?.rects.length).toBe(2);
-  const beside = (await panel.boundingBox())!;
-  const [railHole, panelHole] = (await cutout())!.rects;
+  await expect.poll(() => holeFits(1)).toBe(true);
+  const [railHole] = (await cutout())!.rects;
   expect(railHole.height).toBeCloseTo(rail.height, 0);
-  expect(panelHole.x).toBeCloseTo(beside.x, 0);
-  expect(panelHole.height).toBeCloseTo(beside.height, 0);
 });
