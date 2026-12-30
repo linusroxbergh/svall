@@ -6,18 +6,21 @@ import { ago, linkText } from './tokenText.js';
 
 const accent = (status: string): string => `var(--${status})`;
 
-type Props = { c: Robot; x: number; y: number; flip: boolean };
+// compact: the board's, beside a card that already shows the name, status and island
+type Props = { c: Robot; x: number; y: number; flip: boolean; compact?: boolean };
 
-export function HoverCard({ c, x, y, flip }: Props) {
+const LINKS = 3;
+
+export function HoverCard({ c, x, y, flip, compact = false }: Props) {
   const status = useApp((s) => statusOf(c, s.fleet, s.via));
   const pct = contextPctOf(c);
   const at = c.agent ? lastActive(c.agent) : c.shell.lastOutputAt;
   return (
-    <div className="hover-card panel" data-testid="hover-card" data-status={status} data-flip={flip}
-      style={{ left: x, top: y, width: theme.hoverCardWidth }}>
+    <div className="hover-card panel" data-testid="hover-card" data-status={status} data-flip={flip} data-compact={compact || undefined}
+      style={{ left: x, top: y, width: theme.hoverCardWidth, ...(compact && { maxHeight: theme.hoverCardMaxH }) }}>
       <div className="top">
         <span className="hname">{c.name}</span>
-        <span className="hst" style={{ color: accent(status) }}>{statusName(status)}{isUnread(c) ? ' · unread' : ''}</span>
+        {!compact && <span className="hst" style={{ color: accent(status) }}>{statusName(status)}{isUnread(c) ? ' · unread' : ''}</span>}
       </div>
       {c.note && <div className="task">{c.note}</div>}
       {pct !== undefined && (
@@ -28,8 +31,13 @@ export function HoverCard({ c, x, y, flip }: Props) {
         <div className="row">branch<b>{c.repo ? <><span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">wt</span>}</> : '—'}</b></div>
         <div className="row">last activity<b className="tnum">{ago(at)} ago</b></div>
       </div>
-      {c.context.length > 0 && <div className="pills">{c.context.map((l, i) => <span key={`${l.ref}-${i}`} className="pill xs lp"><span className="clip-head">{linkText(l)}</span></span>)}</div>}
-      <div className="hint">Double-click to open</div>
+      {c.context.length > 0 && (
+        <div className="pills">
+          {(compact ? c.context.slice(0, LINKS) : c.context).map((l, i) => <span key={`${l.ref}-${i}`} className="pill xs lp"><span className="clip-head">{linkText(l)}</span></span>)}
+          {compact && c.context.length > LINKS && <span className="pill xs" data-testid="hover-card-more">+{c.context.length - LINKS}</span>}
+        </div>
+      )}
+      {!compact && <div className="hint">Double-click to open</div>}
     </div>
   );
 }

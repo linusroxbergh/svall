@@ -77,6 +77,50 @@ test('draws the fleet in its columns, follows agent status, and a click selects 
   await expect(page.getByTestId(`kc-hand-${shell.id}`)).toHaveCount(0);
 });
 
+test('a card\'s hover card waits, stands beside it, and gives way to a tip on the card', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('hover') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'hovered' });
+  await svall.open();
+  const card = page.getByTestId(`kc-${c.id}`);
+  await card.hover();
+  const hover = page.getByTestId('hover-card');
+  await expect(hover).toBeVisible();
+  const [k, h] = [(await card.boundingBox())!, (await hover.boundingBox())!];
+  expect(h.x).toBeGreaterThanOrEqual(k.x + k.width);
+  await page.getByTestId(`kc-island-${c.id}`).hover();
+  await expect(hover).toHaveCount(0);
+});
+
+test('a hover card at the board\'s right edge stands to the card\'s left', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('edge') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'edge' });
+  await svall.api.call('robot.place', { id: c.id, columnId: (await columns(svall)).Done });
+  await svall.open();
+  const card = page.getByTestId(`kc-${c.id}`);
+  const box = (await card.boundingBox())!;
+  // the window ends a little past the card, so only its left has room
+  await page.setViewportSize({ width: Math.round(box.x + box.width + 40), height: 800 });
+  await card.hover();
+  const hover = page.getByTestId('hover-card');
+  await expect(hover).toBeVisible();
+  const [k, h] = [(await card.boundingBox())!, (await hover.boundingBox())!];
+  expect(h.x + h.width).toBeLessThanOrEqual(k.x);
+});
+
+test('no hover card stands over its card on a board too narrow for one beside it', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('narrow') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'narrow' });
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await svall.open();
+  const card = page.getByTestId(`kc-${c.id}`);
+  await card.click();
+  await expect(page.getByTestId('side-card')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await card.hover();
+  await page.waitForTimeout(theme.boardHoverDelayMs + 400);
+  await expect(page.getByTestId('hover-card')).toHaveCount(0);
+});
+
 test('the view switch stands in one place over the map and the board, and switches them', async ({ page, svall }) => {
   await svall.open('map');
   const at = async () => (await page.getByTestId('view-board').boundingBox())!;
