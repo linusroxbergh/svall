@@ -3,6 +3,7 @@ import { openSecondTerminal } from './actions.js';
 import { AsksPane } from './AsksPane.js';
 import { app, deps } from './boot.js';
 import { BrowserArea } from './BrowserArea.js';
+import { walkTabs } from './DocTabs.js';
 import { useApp } from './hooks.js';
 import { Split, Unsplit } from './icons.js';
 import { Changes } from './ide/Changes.js';
@@ -71,10 +72,10 @@ export function RobotPanes({ id, opacity, lead, trail }: Props) {
     <div className="pane" data-testid={`pane-${side}`} style={side === 'left' && two ? { flex: `0 0 ${ratio * 100}%` } : undefined}>
       <div className="phead" onPointerDown={(e) => e.stopPropagation()}>
         {side === 'left' && lead}
-        <span className="seg" role="tablist">
+        <span className="seg" role="tablist" aria-label="Panes" onKeyDown={walkTabs}>
           <Glide at={kindOf(surface)} />
           {KINDS.map(({ kind, label, action }) => (
-            <button key={kind} role="tab" data-testid={`pane-${side}-${kind}`} data-active={kindOf(surface) === kind}
+            <button key={kind} role="tab" aria-selected={kindOf(surface) === kind} tabIndex={kindOf(surface) === kind ? 0 : -1} data-testid={`pane-${side}-${kind}`} data-active={kindOf(surface) === kind}
               data-tip={side === 'left' ? keyTip(label, action, bindings) : label} onClick={() => set(pick(panes, side, kind))}>
               {kind === 'terminal' && c.second && isTerminal(surface) && <i className="sdot" data-status={slotStatus(c, surface === 'terminal2' ? 2 : 1)} />}
               {kind === 'terminal' && surface === 'terminal2' ? 'Terminal 2' : label}
