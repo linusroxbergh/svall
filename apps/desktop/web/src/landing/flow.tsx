@@ -192,7 +192,7 @@ function FlowScene() {
       </div>
       <Home island={HOME} crew={s.mc ? [robot(s.mc, 'home', { x: 1, y: 1 })] : []} config={HOME_CONFIG} collapsed={false} selected={false}
         status={(c) => c.agent!.status} shift={place.homeShift} rowShift={place.homeShift} mapW={SIZE.w} scale={place.homeScale}
-        onToggle={none} onAction={asyncNone} onArrange={none} onNewIsland={none} onNew={none} label={pointer}
+        onToggle={none} onAction={asyncNone} onNewIsland={none} onNew={none} label={pointer}
         tokenPointer={() => pointer} onHoverStart={none} onHoverEnd={none} onOpen={none} onLink={none} onMenu={none} />
       <Islet place={place} count={31} />
       {s.modal && <Prompt typed={s.typed} send={s.send} />}

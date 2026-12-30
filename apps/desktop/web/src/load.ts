@@ -15,11 +15,11 @@ export function useLoad(enabled: boolean): { load?: Result<'load.get'>; error?: 
     let next: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
       app.api().call('load.get', {})
-        .then((s) => { if (live) { setLoad(s); setError(undefined); } }, (e: Error) => { if (live) setError(e.message); })
+        .then((s) => { if (live) { setLoad(s); setError(undefined); app.store.getState().setLoadSample(s); } }, (e: Error) => { if (live) setError(e.message); })
         .finally(() => { if (live) next = setTimeout(read, POLL_MS); });
     };
     read();
-    return () => { live = false; clearTimeout(next); setLoad(undefined); setError(undefined); };
+    return () => { live = false; clearTimeout(next); setLoad(undefined); setError(undefined); app.store.getState().setLoadSample(undefined); };
   }, [enabled]);
   return enabled ? { load, error } : {};
 }

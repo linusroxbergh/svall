@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import type { Robot, LoadRobot, LoadSnapshot, LoadUsage, MachineId } from '@svall/protocol';
-import { sleepRobot } from './actions.js';
-import { app, deps } from './boot.js';
+import { app } from './boot.js';
 import { useApp } from './hooks.js';
 import { Moon, Trash } from './icons.js';
 import { useLoad } from './load.js';
 import { coresText, memText } from './loadText.js';
+import { askSleep } from './menus.js';
 import { destinationName, myMachine } from './placement.js';
-import { slotStatus } from './selectors.js';
 
 // a row of the one table; a bar in the cpu cell, while the row uses any, is its share of all the cpu the machine counts
 function Row({ testid, name, use, of, appRow, children }: { testid: string; name: ReactNode; use: LoadUsage; of: number; appRow?: boolean; children?: ReactNode }) {
@@ -27,15 +26,10 @@ function Row({ testid, name, use, of, appRow, children }: { testid: string; name
 
 function RobotRow({ c, use, of }: { c: Robot; use: LoadRobot; of: number }) {
   const open = () => { app.store.getState().focus(c.id); app.store.getState().toggleLoad(false); };
-  // a robot mid-turn in either terminal, working or waiting on the user, would lose that turn, so its sleep asks first
-  const sleep = () => {
-    if (([1, 2] as const).some((t) => ['working', 'blocked'].includes(slotStatus(c, t)))) app.store.getState().setSleepingRobot(c.id);
-    else void sleepRobot(deps(), c.id);
-  };
   return (
     <Row testid={`load-row-${c.id}`} use={use} of={of}
       name={<button className="load-nm" onClick={open}>{c.name}{!c.tmux && <small>asleep</small>}</button>}>
-      {c.tmux && use.sleepable && <button className="ib xs load-ib" data-testid={`load-sleep-${c.id}`} data-tip={"Sleep\nEnds its terminal to free memory; opening it resumes the session"} aria-label="Sleep" onClick={sleep}><Moon /></button>}
+      {c.tmux && use.sleepable && <button className="ib xs load-ib" data-testid={`load-sleep-${c.id}`} data-tip={"Sleep\nEnds its terminal to free memory; opening it resumes the session"} aria-label="Sleep" onClick={() => askSleep(c.id)}><Moon /></button>}
       <button className="ib xs load-ib dan" data-testid={`load-delete-${c.id}`} data-tip="Delete" aria-label="Delete" onClick={() => app.store.getState().setClosingRobot(c.id)}><Trash /></button>
     </Row>
   );

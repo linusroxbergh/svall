@@ -19,6 +19,7 @@ const { ContextMenu } = await import('../../src/ContextMenu.js');
 const { TerminalArea } = await import('../../src/TerminalArea.js');
 const { HoverCard } = await import('../../src/map/HoverCard.js');
 const { Tips } = await import('../../src/Tips.js');
+const { IslandCard } = await import('../../src/IslandCard.js');
 
 const MAC = 'a1b2c3d4-0000-4000-8000-000000000001' as MachineId;
 const HOME = 'a1b2c3d4-0000-4000-8000-000000000002' as MachineId;
@@ -175,6 +176,7 @@ test('while a move of the home stands, a robot\'s card takes no change, its fiel
   const { unmount } = render(<SideCard id="c0" />);
   await act(async () => {});
   const why = 'c0 takes no changes until the move to gpu-box ends.';
+  expect(screen.getByTestId('side-read-only').textContent).toBe('Read-only while the fleet moves to gpu-box.');
   // its fields read-only, saying why in their tip, with no toast at a try
   for (const t of ['side-note']) expect([box(t).readOnly, box(t).dataset.tip]).toEqual([true, why]);
   fireEvent.keyDown(box('side-note'), { key: 'a' });
@@ -304,4 +306,17 @@ test('the close key says why for a far robot on the Mac\'s copy, and asks for on
   act(() => store.getState().select('c1'));
   await act(() => dispatchKey({ type: 'closeRobot' }, ctx));
   expect(store.getState().closingRobot).toBe('c1');
+});
+
+test('while a move of the home stands, an island\'s card says it is read-only, its fields say why and New robot says it again at a press', async () => {
+  act(() => store.getState().setHomeMove({ id: 'hm_0123456789', to: GPU, name: 'gpu-box', asks: true } as never));
+  render(<IslandCard id="i_a" />);
+  await act(async () => {});
+  const line = 'Read-only while the fleet moves to gpu-box.';
+  expect(screen.getByTestId('side-read-only').textContent).toBe(line);
+  for (const t of ['side-island-name', 'side-island-description', 'side-island-instructions']) expect([box(t).readOnly, box(t).dataset.tip]).toEqual([true, line]);
+  expect(screen.queryByTestId('island-context-ref')).toBeNull();
+  fireEvent.click(screen.getByTestId('side-island-new'));
+  expect(store.getState().toast).toEqual({ text: line, tone: 'info' });
+  expect(call.mock.calls.filter(([m]) => m === 'robot.create')).toEqual([]);
 });

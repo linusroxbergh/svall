@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { bridge, call, freshStore, store } from './harness.js';
 
@@ -142,4 +142,24 @@ test.each([['a long list', ''], ['one result', 'pane files']])('Tab and Shift+Ta
   await new Promise((r) => setTimeout(r));
   expect(document.activeElement).toBe(opener);
   opener.remove();
+});
+
+test('a robot or an island typed by name is listed above the commands, with its status, and Enter goes to it', () => {
+  store.getState().setPalette(true);
+  render(<CommandPalette />);
+  expect(screen.queryAllByTestId('palette-place')).toEqual([]);
+  fireEvent.change(query(), { target: { value: 'c1' } });
+  const [robot] = screen.getAllByTestId('palette-place');
+  expect(robot!.textContent).toBe('c1beta');
+  expect(robot!.querySelector('.sdot')).toBeTruthy();
+  fireEvent.keyDown(query(), { key: 'Enter' });
+  expect(store.getState().palette).toBe(false);
+  expect(store.getState().selectedId).toBe('c1');
+
+  act(() => store.getState().setPalette(true));
+  fireEvent.change(query(), { target: { value: 'alpha' } });
+  expect(screen.getAllByTestId('palette-place').map((r) => r.textContent)).toEqual(['alpha1']);
+  expect(screen.getByText('Islands')).toBeTruthy();
+  fireEvent.keyDown(query(), { key: 'Enter' });
+  expect(store.getState().selectedIslandId).toBe('i_a');
 });

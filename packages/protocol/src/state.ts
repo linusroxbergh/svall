@@ -35,6 +35,10 @@ export type ContextItem = z.infer<typeof ContextItem>;
 export const isSessionId = (v: string): boolean =>
   /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9a-f]{12}[0-9A-Za-z]{14})$/i.test(v);
 
+/** Whether an agent's record lets it sleep and resume: a session to resume and the transcript it resumes from. The machine
+ *  it runs on still checks the agent's process and that the transcript is there. */
+export const resumable = (a?: { sessionId: string; transcriptPath?: string }): boolean => !!a && isSessionId(a.sessionId) && !!a.transcriptPath;
+
 export const AgentKind = z.enum(['claude', 'codex', 'opencode']);
 export type AgentKind = z.infer<typeof AgentKind>;
 

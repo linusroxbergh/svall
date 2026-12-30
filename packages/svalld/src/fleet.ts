@@ -998,7 +998,8 @@ export class Fleet extends EventEmitter<Events> {
     const procs = await this.readLive();
     const flags = c.tmux && sleepFlags(c, procs);
     // an archive also closes a second terminal left open beside a dormant main one
-    if (c.tmux ? !flags : !(archiving && c.second?.tmux)) throw new Invalid(`${c.name} can't be put to sleep`);
+    if (c.tmux && !flags) throw new Invalid(`${c.name} can't be put to sleep: its agent is not running or its session can't resume`);
+    if (!c.tmux && !(archiving && c.second?.tmux)) throw new Invalid(`${c.name} can't be put to sleep`);
     const victims = await this.owned(c, procs);
     // only a process still running its agent is waited on, and killed if it outstays the wait; a dormant second's is stale
     const second = c.second?.tmux ? agentProc(c.second.agent, procs) : undefined;
