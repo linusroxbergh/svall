@@ -20,6 +20,7 @@ describe('settings', () => {
     expect(zoomBy(1, 2)).toBe(1.25);
     expect(zoomBy(ZOOMS[ZOOMS.length - 1], 1)).toBe(ZOOMS[ZOOMS.length - 1]);
     expect(zoomBy(ZOOMS[0], -1)).toBe(ZOOMS[0]);
+    expect(zoomBy(0.8, -1)).toBe(0.7);
   });
   it('steps from the nearest rung when the zoom is off the ladder', () => {
     expect(zoomBy(1.07, 1)).toBe(1.25);
@@ -29,6 +30,7 @@ describe('settings', () => {
     expect(fontDelta(1)).toBe(0);
     expect(fontDelta(1.25)).toBe(3.5);
     expect(fontDelta(0.8)).toBe(-2.5);
+    expect(fontDelta(0.7)).toBe(-4);
   });
   it('reads stored settings back, and falls back to the defaults', () => {
     expect(readSettings(undefined)).toEqual(DEFAULT_SETTINGS);
@@ -41,6 +43,8 @@ describe('settings', () => {
   it('starts a fresh install at 90% and keeps a stored zoom of 100%', () => {
     expect(readSettings(undefined).zoom).toBe(0.9);
     expect(readSettings({ zoom: 1 }).zoom).toBe(1);
+    expect(readSettings({ zoom: 0.7 }).zoom).toBe(0.7);
+    expect(readSettings({ zoom: 0.2 }).zoom).toBe(0.7);
   });
   it('arranges on its own until the machine says otherwise', () => {
     expect(DEFAULT_SETTINGS.autoArrange).toBe(true);

@@ -17,8 +17,8 @@ export function CloseConfirm({ c, onClosed }: { c: Robot; onClosed(): void }): J
 
   return (
     <>
-      <p className="sheet-note">Closing kills its terminal and deletes its docs.</p>
-      <button type="button" className="dan" disabled={busy} onClick={() => void close()}>Close {c.name}</button>
+      <p className="sheet-note">This ends its terminal and deletes its note and docs. It can't be undone.</p>
+      <button type="button" className="dan" disabled={busy} onClick={() => void close()}>Delete {c.name}</button>
       {error && <p className="sheet-error">{error}</p>}
     </>
   );

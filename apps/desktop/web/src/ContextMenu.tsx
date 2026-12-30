@@ -7,8 +7,6 @@ import { refocusSurface } from './keyboard.js';
 import type { MenuEntry } from './store/ui.js';
 import { theme } from './theme.js';
 
-const RELOAD: MenuEntry = { title: 'Reload', sep: true, run: () => window.location.reload() };
-
 const live = (it: MenuEntry): boolean => Boolean(it.run || it.items?.some((x) => x.run));
 
 // the next entry from `from` that can be picked, or `from` when there is none
@@ -56,7 +54,7 @@ function SubMenu({ items, anchor, active, setActive, pick }: {
   );
 }
 
-/** A right-click's menu by the pointer, with the page's Reload under the caller's entries unless the menu is bare. */
+/** A right-click's menu by the pointer. */
 export function ContextMenu() {
   const menu = useApp((s) => s.menu);
   const box = useRef<HTMLDivElement>(null);
@@ -65,7 +63,7 @@ export function ContextMenu() {
   // the entry whose items stand open beside it, and the one among them the keys are on
   const [sub, setSub] = useState(-1);
   const [subActive, setSubActive] = useState(-1);
-  const items = menu ? (menu.bare ? menu.items : [...menu.items, RELOAD]) : [];
+  const items = menu?.items ?? [];
   const subItems = items[sub]?.items ?? [];
 
   const close = () => app.store.getState().closeMenu();
@@ -135,7 +133,7 @@ export function ContextMenu() {
       onContextMenu={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
       {items.map((it, i) => (
         <Fragment key={i}>
-          {it.sep && <div className="menu-sep" role="separator" />}
+          {it.sep && i > 0 && <div className="menu-sep" role="separator" />}
           <Item it={it} active={i === active} rowRef={(el) => { rows.current[i] = el; }}
             onEnter={() => { setActive(live(it) ? i : -1); if (it.items && live(it)) open(i, false); else setSub(-1); }}
             onLeave={() => setActive(-1)} onPick={() => press(i)} />

@@ -145,7 +145,7 @@ export function SideCard({ id }: { id: string }) {
       <LeaderPick key={id} robot={c} refuse={refuse} />
       <div className="side-secs">
         <Section name="robot.note" title="Note" head={<Info id="robot-note">Sent to the agent when it starts; your change mid-session reaches it with your next prompt. The scribe fills it in until you write one.</Info>}>
-          <FollowTextarea className="fld desc" rows={6} placeholder="What this robot is doing" key={`note-${id}`} value={c.note} {...fieldTry(refuse, whyId)} maxLength={ROBOT_NOTE_MAX} data-testid="side-note"
+          <FollowTextarea className="fld desc" rows={2} placeholder="What this robot is doing" key={`note-${id}`} value={c.note} {...fieldTry(refuse, whyId)} maxLength={ROBOT_NOTE_MAX} data-testid="side-note"
             onSave={(v) => (v !== c.note ? save({ note: v }) : undefined)} />
         </Section>
         <Section name="robot.context" title="Context" head={<Info id="robot-context">Listed for the agent when it starts, pinned items to read first; your change mid-session reaches it with your next prompt.</Info>}>
@@ -219,7 +219,7 @@ export function SideCard({ id }: { id: string }) {
         </button>}
         {c.agent?.transcriptPath && <button className="btn sm" data-testid="side-archive" disabled={!!archiveTip} data-tip={archiveTip ?? 'Keep this conversation in the archive'} {...buttonTry(refuse)}
           onClick={() => app.store.getState().setArchivingRobot(id)}>Archive robot</button>}
-        <button className="btn sm dan" data-testid="side-close" data-tip="Deletes the robot and kills its terminal" {...buttonTry(refuse)}
+        <button className="btn sm dan" data-testid="side-close" data-tip="Ends its terminal and deletes its note and docs" {...buttonTry(refuse)}
           onClick={() => app.store.getState().setClosingRobot(id)}>Delete robot</button>
       </div>
     </aside>

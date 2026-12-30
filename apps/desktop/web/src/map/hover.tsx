@@ -33,7 +33,10 @@ export function useHover() {
     hoverTimer.current = setTimeout(() => setHover(id), theme.hoverDelayMs);
   };
   const end = () => { clearTimeout(hoverTimer.current); setHover(undefined); };
-  return { hover, hotIsland, hotRef, holdIsland, releaseIsland, start, end };
+  // one overlay at a time: a menu sends the hover card away and keeps it away while it stands
+  const menu = useApp((s) => s.menu !== undefined);
+  useEffect(() => { if (menu) end(); }, [menu]);
+  return { hover: menu ? undefined : hover, hotIsland, hotRef, holdIsland, releaseIsland, start, end };
 }
 
 export function HoverLayer({ c, island, layout, place, host }: { c: Robot; island: Island; layout: Layout; place: Placement; host: { w: number; h: number } }) {

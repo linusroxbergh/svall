@@ -14,7 +14,7 @@ export function ContextPills({ items, ids, robotId, onChange }: { items: Context
           <i className="lg"><LinkIcon item={it} /></i>
           <a className="clip-head" href={/^(https?|mailto):/i.test(it.ref) ? it.ref : undefined} data-tip={it.ref}
             onClick={(e) => { e.preventDefault(); followLink(it, robotId, { x: e.clientX, y: e.clientY }); }}>{linkText(it)}</a>
-          {onChange && <button className="ib xs" data-testid={ids.remove} onClick={() => onChange(items.filter((_, j) => j !== i), it.ref)}><Close size="xs" /></button>}
+          {onChange && <button className="ib xs" data-testid={ids.remove} aria-label={`Remove ${linkText(it)}`} data-tip="Remove" onClick={() => onChange(items.filter((_, j) => j !== i), it.ref)}><Close size="xs" /></button>}
         </span>
       ))}
     </div>

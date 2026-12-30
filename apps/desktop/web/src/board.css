@@ -33,11 +33,13 @@
 :is(.kb-col, .kb-strip)[data-reorder="before"]::after { left: calc(-1 * var(--sp-sm)); }
 :is(.kb-col, .kb-strip)[data-reorder="after"]::after { right: calc(-1 * var(--sp-sm)); }
 
-.kb-col-h { flex: none; display: flex; align-items: center; gap: var(--sp-md); height: 34px; padding: 0 var(--sp-sm) 0 var(--sp-lg); min-width: 0; }
+.kb-col-h { position: relative; flex: none; display: flex; align-items: center; gap: var(--sp-md); height: 34px; padding: 0 var(--sp-sm) 0 var(--sp-lg); min-width: 0; }
 .kb-col-n { min-width: 0; font-size: var(--text-md); font-weight: var(--w-semibold); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* the name's size, so the two share a baseline */
 .kb-col-ct { flex: none; font-size: var(--text-md); color: var(--ink-3); }
-.kb-col-act { margin-left: auto; flex: none; display: flex; gap: var(--sp-2xs); opacity: 0; transition: opacity var(--dur) var(--ease); }
+/* out of flow, so the name keeps the room until the pointer or the keys come to the column */
+.kb-col-act { position: absolute; right: var(--sp-xs); display: flex; gap: var(--sp-2xs); padding: var(--sp-2xs); border-radius: var(--r-md); background: var(--surface-2);
+  opacity: 0; transition: opacity var(--dur) var(--ease); }
 .kb-col:is(:hover, :focus-within) .kb-col-act { opacity: 1; }
 .kb-grip { cursor: grab; }
 .kb-ren { flex: 1; min-width: 0; height: 26px; box-sizing: border-box; padding: 0 var(--sp-md); border-radius: var(--r-sm); background: var(--fill-2); border: 1px solid var(--sand);

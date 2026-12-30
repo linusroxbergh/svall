@@ -29,7 +29,7 @@ beforeEach(async () => {
 const rightClick = (testid: string): boolean => !fireEvent.contextMenu(screen.getByTestId(testid), { clientX: 40, clientY: 90 });
 const pick = () => fireEvent.click(screen.getByTestId('menu-delete'));
 const entries = () => screen.getAllByRole('menuitem').map((el) => [el.textContent, el.getAttribute('aria-disabled') !== 'true']);
-const menu = (deletable: boolean) => [['Delete', deletable], ['Reload', true]];
+const menu = (deletable: boolean) => [['Delete', deletable]];
 
 test('a robot on the map offers Open terminal, Star and Delete, which opens the delete confirmation', () => {
   expect(rightClick('token-c0')).toBe(true);

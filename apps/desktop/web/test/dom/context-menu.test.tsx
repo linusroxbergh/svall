@@ -24,15 +24,15 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); });
 
 const open = (x = 40, y = 90, deletable = true) =>
-  act(() => store.getState().openMenu({ x, y, items: [{ title: 'Rename', run: rename }, { title: 'Delete', danger: true, run: deletable ? remove : undefined }] }));
+  act(() => store.getState().openMenu({ x, y, items: [{ title: 'Rename', run: rename }, { title: 'Delete', danger: true, sep: true, run: deletable ? remove : undefined }] }));
 const key = (k: string) => act(() => { fireEvent.keyDown(window, { key: k }); });
 const shown = () => screen.queryByTestId('context-menu');
 const cutouts = () => sent.filter((m) => m.type === 'shell.cutout');
 
-test('the menu lists the entries with Reload under a separator, and a pick closes it before it runs', () => {
+test('the menu lists the entries with Delete under a separator, and a pick closes it before it runs', () => {
   open();
-  expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Rename', 'Delete', 'Reload']);
-  expect(screen.getByRole('separator').nextElementSibling).toBe(screen.getByTestId('menu-reload'));
+  expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Rename', 'Delete']);
+  expect(screen.getByRole('separator').nextElementSibling).toBe(screen.getByTestId('menu-delete'));
   expect(screen.getByTestId('menu-delete').classList.contains('dan')).toBe(true);
   remove.mockImplementation(() => expect(store.getState().menu).toBeUndefined());
   fireEvent.click(screen.getByTestId('menu-delete'));
@@ -65,12 +65,9 @@ test('the arrows walk past a greyed entry and Enter picks, while the keys reach 
     key('Enter');
     expect(shown()).not.toBeNull();
     key('ArrowUp');
-    expect(screen.getByTestId('menu-reload').dataset.active).toBe('true');
-    key('ArrowUp');
     expect(screen.getByTestId('menu-rename').dataset.active).toBe('true');
     key('ArrowDown');
-    expect(screen.getByTestId('menu-reload').dataset.active).toBe('true');
-    key('ArrowUp');
+    expect(screen.getByTestId('menu-rename').dataset.active).toBe('true');
     key('Enter');
     expect(rename).toHaveBeenCalledOnce();
     expect(shown()).toBeNull();

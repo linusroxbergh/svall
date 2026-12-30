@@ -370,7 +370,7 @@ test('a text section is as tall as its text', async ({ page, svall }) => {
   expect(await note.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
 });
 
-test('an empty note or description opens six lines tall, and instructions three', async ({ page, svall }) => {
+test('an empty note or description opens two lines tall, and instructions three', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('rows'), position: { x: 0, y: 100 } });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'rows' });
   await page.setViewportSize({ width: 1280, height: 1200 });
@@ -380,9 +380,9 @@ test('an empty note or description opens six lines tall, and instructions three'
   });
   await svall.open();
   await page.getByTestId(`sb-robot-${c.id}`).click();
-  expect(await lines('side-note')).toBe(6);
+  expect(await lines('side-note')).toBe(2);
   await svall.open('map');
   await page.getByTestId(`island-label-${island.id}`).click();
-  expect(await lines('side-island-description')).toBe(6);
+  expect(await lines('side-island-description')).toBe(2);
   expect(await lines('side-island-instructions')).toBe(3);
 });

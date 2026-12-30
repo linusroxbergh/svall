@@ -33,6 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
                           styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         window.delegate = self
+        // below this the board, the map and the side panels no longer fit beside each other
+        window.contentMinSize = NSSize(width: 900, height: 560)
         window.title = SvallHome.displayName
         // the titlebar carries the page's own panel colour, tokens.css --sea-0, instead of the system chrome
         window.titlebarAppearsTransparent = true
