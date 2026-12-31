@@ -1,0 +1,2 @@
+- If this Mac has more than one copy of Svall, opening the wrong one now opens the copy that runs that fleet's background service and quits. Windows and the service then always run the same release. If that copy is older, Svall says so.
+- If you run robots on another machine, update both machines.
