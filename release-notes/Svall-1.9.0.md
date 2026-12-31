@@ -1,0 +1,8 @@
+- Svall says when your machines run different releases. A banner in the window names the machine and both releases, and its row in Settings → Machines is marked, with an Upgrade button where an upgrade from this Mac reaches it. A machine that connects to the fleet by itself is updated on that machine.
+- When more than one machine is behind, Upgrade all… upgrades them one at a time, the home first. Robots keep running. If a machine's upgrade does not go through, Svall tries to put its old release back and stops there.
+- `svall host list` shows the release each machine runs and marks an older or newer one. `svall doctor` checks that the fleet's machines agree.
+- A machine that is gone can be forgotten: from its row in Settings → Machines, or with `svall host remove`, also when this Mac has no route to it any more. Forget waits while robots are recorded on that machine or moving to it.
+- A selected row shows by its fill alone; the blue bar at its edge is gone. Banners carry a quiet tint in place of a stripe.
+- Section labels and badges read in sentence case, without letter-spacing.
+- The selected card on the map and a card arriving on the board keep their ring and lose their glow.
+- If you run robots on another machine, update both machines.
