@@ -222,7 +222,7 @@ describe('the end of a run', () => {
 describe('a step by name', () => {
   it('reads as plain words, and a step it does not know as itself', () => {
     expect(['ssh', 'master', 'identity', 'enrol', 'registry', 'keys', 'mark'].map((s) => stepLabel(s)))
-      .toEqual(['Login', 'Connection', 'Release there', 'Worker', 'Listed here', 'Keys', 'Hand over']);
+      .toEqual(['Login', 'Connection', 'Release there', 'Worker', 'Listed here', 'Keys', 'Move the home']);
     // the checks a machine's own doctor reports, its service by no unit or label, and the port it answers on apart from it
     expect(['systemd', 'launchd', 'svalld', 'daemon env', 'daemon path', 'daemon node', 'gh', 'path', 'codex sandbox', 'opencode plugin', 'linger', 'doctor'].map((s) => stepLabel(s)))
       .toEqual(['Background service', 'Background service', 'Service port', 'Service environment', 'Service path', "Service's Node", 'GitHub CLI', 'PATH', 'Codex sandbox',
@@ -233,7 +233,7 @@ describe('a step by name', () => {
   it('names the steps of a join and a home move', () => {
     expect(['fleet', 'tailscale', 'snapshot', 'seed', 'join', 'adopt', 'pause', 'copy', 'mission', 'phone', 'workers', 'abort', 'check'].map((s) => stepLabel(s))).toEqual([
       'This fleet', 'Tailscale', 'First copy of the fleet', 'Your agent setup', 'This Mac joins', 'Takes over', 'Pause', 'Copy the fleet', 'Mission control',
-      'Phone link', 'Other workers', 'Call off', 'Check',
+      'Phone link', 'Other workers', 'Cancel the move', 'Check',
     ]);
   });
 

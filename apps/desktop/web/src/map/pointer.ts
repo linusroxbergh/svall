@@ -122,7 +122,7 @@ export function useMapPointer({ host, camera, hover, place, lastPressAt, islands
       const island = st.fleet.islands[intent.id], below = host.current && camera.belowOf(host.current);
       const next = island && (intent.type === 'moveIsland' ? { ...island, position: intent.position } : { ...island, size: intent.size });
       if (next && below && onBlocks(next, l, below)) {
-        st.showToast(`${island.name} would stand on mission control`);
+        st.showToast(`Islands can't overlap mission control. Drop ${island.name} higher.`);
         intent = undefined;
       }
     }

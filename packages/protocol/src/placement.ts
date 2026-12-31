@@ -59,10 +59,10 @@ export function moveRows(s: MoveSheet, repo: string | undefined, machine: string
   // each of the check's sentences of what stays, by what it names
   const left = s.stays.map((x) => x.replace(/ (stays here|is not carried)$/, '').replace(/ stays in (.+)$/, ', in $1'));
   return [
-    ...(s.sessionBytes ? [['session', size(s.sessionBytes)] as [string, string]] : []),
-    s.notInRepo ? ['repository', 'none: it moves with its session only'] : ['branch', [s.branch, carried.join(', ')].filter(Boolean).join(' · ')],
-    ...(repo && !s.notInRepo ? [['clone', `${repo} on ${machine} · ${s.clone === 'clone' ? 'made on this first move' : 'there already'}`] as [string, string]] : []),
-    ...(left.length ? [['not carried', left.join(' · ')] as [string, string]] : []),
+    ...(s.sessionBytes ? [['Conversation', size(s.sessionBytes)] as [string, string]] : []),
+    s.notInRepo ? ['Repository', 'none: it moves with its conversation only'] : ['Branch', [s.branch, carried.join(', ')].filter(Boolean).join(' · ')],
+    ...(repo && !s.notInRepo ? [['Clone', `${repo} on ${machine} · ${s.clone === 'clone' ? 'made on this first move' : 'there already'}`] as [string, string]] : []),
+    ...(left.length ? [['Not carried', left.join(' · ')] as [string, string]] : []),
   ];
 }
 

@@ -34,7 +34,7 @@ test('a placed robot names its machine on its card, row, panes and token, offers
   // a shell there and the move, in the menu and on the pane strip, open onto nothing while the machine is out of reach
   await card.getByTestId('side-more').click();
   await expect(page.getByTestId('menu-move-home')).toHaveText('Move to this Mac…linus-vault is not reachable');
-  await expect(page.getByTestId('menu-folder')).toHaveText('Shell on linus-vaultlinus-vault is not reachable');
+  await expect(page.getByTestId('menu-folder')).toHaveText('Terminal on linus-vaultlinus-vault is not reachable');
   for (const row of [page.getByTestId('menu-folder'), page.getByTestId('menu-move-home')]) {
     await expect(row).toHaveAttribute('aria-disabled', 'true');
     await expect(row.locator('.ctx-why')).toHaveText('linus-vault is not reachable');
@@ -179,8 +179,8 @@ test('a move runs in its sheet, one line per step as it gets there, and a failur
 
   mark('rest');
   mark('bundle');
-  await expect(sheet.getByTestId('move-step-pack')).toHaveText('Packing session…');
-  await expect(sheet.getByTestId('move-step-rest')).toHaveText('Rested ada');
+  await expect(sheet.getByTestId('move-step-pack')).toHaveText('Bundling conversation…');
+  await expect(sheet.getByTestId('move-step-rest')).toHaveText('Put ada to sleep');
   await expect(sheet.getByTestId('move-step-rest')).toHaveAttribute('data-state', 'done');
   await expect(sheet.getByTestId('move-bar').locator('i')).toHaveCount(6);
 

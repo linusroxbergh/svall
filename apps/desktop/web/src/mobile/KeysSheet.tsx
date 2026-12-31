@@ -25,7 +25,7 @@ export function KeysSheet({ kind, fontSize, onKey, onSize, onClose }: Props): JS
         <h4>Text</h4>
         <div className="m-rows">
           <div>
-            <span>size</span>
+            <span>Size</span>
             <span className="m-nav">
               <button type="button" aria-label="Smaller text" onMouseDown={keepFocus} onClick={() => onSize(-1)}><Minus /></button>
               <b>{fontSize}</b>

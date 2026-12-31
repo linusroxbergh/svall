@@ -33,7 +33,7 @@ const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 // a server or watcher may run for days, so it holds only for the window, as what waits on the user does
 function windowReason(need: Need, mode: KeepAwake): string | undefined {
-  if (mode === 'needs' && need.waiting) return `${count(need.waiting, 'robot')} waiting on you`;
+  if (mode === 'needs' && need.waiting) return `${count(need.waiting, 'robot')} ${need.waiting === 1 ? 'needs' : 'need'} you`;
   if (need.shells) return `${count(need.shells, 'agent')} with a shell running`;
   if (mode === 'needs' && need.phones) return `${count(need.phones, 'phone')} connected`;
   return undefined;

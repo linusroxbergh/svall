@@ -91,8 +91,8 @@ export function LinkAsk() {
         <span className="linkask-ref mono">{page ? shortPath(page) : ask.url.replace(/^https?:\/\//, '')}</span>
         <CloseX onClose={() => { app.store.getState().closeLinkAsk(); giveBack(ask.surface); }} testid="link-ask-close" />
       </div>
-      <button className="btn sm pri" data-testid="link-ask-here" onClick={here}>Open here</button>
-      <button className="btn sm" data-testid="link-ask-outside" onClick={outside}>Open outside</button>
+      <button className="btn sm pri" data-testid="link-ask-here" onClick={here}>Open in Svall's browser</button>
+      <button className="btn sm" data-testid="link-ask-outside" onClick={outside}>Open in your browser</button>
       {page
         ? <button className="btn sm" data-testid="link-ask-edit" onClick={() => edit(page)}>Open in editor</button>
         : <button className="btn sm" data-testid="link-ask-copy" onClick={copy}>Copy link</button>}

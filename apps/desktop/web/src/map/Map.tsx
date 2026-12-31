@@ -147,7 +147,7 @@ export function Map() {
         <div className="map-view">
           <ViewSwitch />
           <button type="button" className="ib map-arrange" data-testid="map-arrange" aria-label="Arrange islands"
-            data-tip={"Arrange islands\nFits islands to their crews and packs them together"} onClick={() => arrange()}><Arrange size="sm" /></button>
+            data-tip={"Arrange islands\nFits islands to their robots and packs them together"} onClick={() => arrange()}><Arrange size="sm" /></button>
         </div>
         {hi && (
           <Home island={hi} crew={crew} config={fleet.home} collapsed={Boolean(hi.collapsed)}

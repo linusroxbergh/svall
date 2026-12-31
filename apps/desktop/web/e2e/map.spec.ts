@@ -58,7 +58,7 @@ test('renders the fleet and follows agent status', async ({ page, svall }) => {
 
   await svall.api.call('robot.run', { id: agent.id, text: 'block', enter: true });
   await expect(agentTok).toHaveAttribute('data-status', 'blocked', { timeout: 15_000 });
-  await expect(agentTok.locator('.foot .sw')).toHaveText('blocked');
+  await expect(agentTok.locator('.foot .sw')).toHaveText('needs you');
 
   await svall.api.call('robot.answer', { id: agent.id, answer: 'approve' });
   await expect(agentTok).toHaveAttribute('data-status', 'done', { timeout: 15_000 });
@@ -82,7 +82,7 @@ test('a card stands its robot under the name and its foot alone says the status'
   await expect(tok.locator('.edge i')).toHaveCount(0);
 
   await svall.api.call('robot.run', { id: agent.id, text: 'block', enter: true });
-  await expect(tok.locator('.foot .sw')).toHaveText('blocked', { timeout: 15_000 });
+  await expect(tok.locator('.foot .sw')).toHaveText('needs you', { timeout: 15_000 });
 });
 
 test('a map hover card with a long note and every link shows its hint whole', async ({ page, svall }) => {

@@ -26,7 +26,7 @@ const STEPS = (name: string, back: boolean): [string, Words][] => {
     ['mission', words(`Move mission control's robots to ${there}`, `Moving mission control's robots to ${there}`, `Moved mission control's robots to ${there}`)],
     ['pause', words(`Pause ${here}`, `Pausing ${here}`, `Paused ${here}`)],
     ['copy', words('Copy the fleet', 'Copying the fleet', 'Copied the fleet')],
-    ['adopt', words(`Hand the fleet to ${there}`, `Handing the fleet to ${there}`, `Handed the fleet to ${there}`)],
+    ['adopt', words(`Move the fleet's home to ${there}`, `Moving the fleet's home to ${there}`, `Moved the fleet's home to ${there}`)],
     ['join', words(`Make ${here} a worker`, `Making ${here} a worker`, `Made ${here} a worker`)],
     ['probe', words('Reconnect', 'Reconnecting', 'Reconnected')],
     ['workers', words(`Join the other workers to ${there}`, `Joining the other workers to ${there}`, `Joined the other workers to ${there}`)],
@@ -204,20 +204,20 @@ export function HomeSheet() {
       {!run && check && 'error' in check && <div data-testid="home-error"><Said {...splitRaw(check.error)} /></div>}
       {!run && (sheet || checking) && (
         <div className="rows" data-testid={sheet ? 'home-summary' : undefined}>
-          <div className="row"><span>moves<Info id="home-moves">Push keys and phone pairing move too, so paired phones stay paired. Open the phone once from the new QR code.</Info></span><b>islands, notes, settings, phone link</b></div>
+          <div className="row"><span>Moves<Info id="home-moves">Push keys and phone pairing move too, so paired phones stay paired. Open the phone once from the new QR code.</Info></span><b>islands, notes, settings, phone link</b></div>
           {/* while the check runs, the row it counts holds its place */}
-          <div className="row"><span>robots</span><b>{!sheet ? '…' : `stay where they run · ${back ? `${sheet.there} here, ${sheet.here}` : `${sheet.here} here, ${sheet.there}`} on ${name}`}</b></div>
-          {sheet && sheet.mission.length > 0 && <div className="row"><span>mission control</span><b data-testid="home-mission">{sheet.mission.length === 1 ? '1 robot moves' : `${sheet.mission.length} robots move`} to {dest} first</b></div>}
+          <div className="row"><span>Robots</span><b>{!sheet ? '…' : `stay where they run · ${back ? `${sheet.there} here, ${sheet.here}` : `${sheet.here} here, ${sheet.there}`} on ${name}`}</b></div>
+          {sheet && sheet.mission.length > 0 && <div className="row"><span>Mission control</span><b data-testid="home-mission">{sheet.mission.length === 1 ? '1 robot moves' : `${sheet.mission.length} robots move`} to {dest} first</b></div>}
           {sheet?.rewrites.map((r) => (
             <div key={r.key} className="row" data-testid="home-rewrite">
-              <span>{CONFIG_WORD[r.key] ?? r.key}</span>
+              <span>{(CONFIG_WORD[r.key] ?? r.key).replace(/^./, (ch) => ch.toUpperCase())}</span>
               {r.lacks && made(r.key) ? <b data-tip={r.to}>made on {dest} during the move</b> : <b>{r.to}{r.lacks && ` · not on ${dest} yet`}</b>}
             </div>
           ))}
         </div>
       )}
       {blocked && blockers}
-      {!run && sheet?.waits?.map((w) => <div key={w.id} data-testid="home-waits"><Said line={`${w.name} is not answering`} fix={`It joins ${dest} when it does`} mark="warn" /></div>)}
+      {!run && sheet?.waits?.map((w) => <div key={w.id} data-testid="home-waits"><Said line={`${w.name} is not reachable`} fix={`It joins ${dest} when it does`} mark="warn" /></div>)}
       {!run && interrupt && (
         <label className="move-pick" data-testid="home-interrupt"><input type="checkbox" checked onChange={() => setInterrupt(false)} /><span>{KEPT[interrupt]}{working && <span className="modal-sub">{working}</span>}</span></label>
       )}
@@ -225,7 +225,7 @@ export function HomeSheet() {
         <div className="acts">
           <button className="btn" data-testid="home-cancel" onClick={close}>Cancel</button>
           {ready || checking ? (
-            <button className="btn pri" data-testid={checking ? 'home-go-checking' : 'home-go'} disabled={checking || !!busy} data-tip={checking ? 'Waits for the check' : busy} onClick={go}>
+            <button className="btn pri" data-testid={checking ? 'home-go-checking' : 'home-go'} disabled={checking || !!busy} data-tip={checking ? 'Checking…' : busy} onClick={go}>
               {back ? 'Bring it back' : 'Make it the home'}
             </button>
           ) : <button className="btn pri" data-testid="home-again" onClick={look}>Check again</button>}
@@ -255,7 +255,7 @@ export function HomeSheet() {
           <div className="acts"><button className="btn pri" data-testid="home-finish" autoFocus onClick={close}>Done</button></div>
         </div>
       )}
-      {ended && !done && !failed && <div data-testid="home-ended"><Said line="The move stopped without saying why" raw={`exit ${run.code}`} /></div>}
+      {ended && !done && !failed && <div data-testid="home-ended"><Said line="The move stopped. Try again, or copy the details for a report." raw={`exit ${run.code}`} /></div>}
       {ended && !done && typeof told === 'string' && <div data-testid="home-move-unread"><Said line="This Mac could not tell whether the move still stands" raw={told} /></div>}
       {ended && !done && told !== false && (
         <div className="acts">
@@ -266,7 +266,7 @@ export function HomeSheet() {
             </>
           ) : stands ? (
             <>
-              <button className="btn" data-testid="home-abort" onClick={then('home-abort')}>Call it off</button>
+              <button className="btn" data-testid="home-abort" onClick={then('home-abort')}>Cancel the move</button>
               <button className="btn pri" data-testid="home-retry" onClick={then('home-retry')}>Finish the move</button>
             </>
           ) : (

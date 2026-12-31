@@ -6,7 +6,7 @@ import { Caret, Gear, Mac, More, Plus } from '../icons.js';
 import { MachineLine } from '../indicators.js';
 import { elsewhere, homeName, machineName, machineOf } from '../placement.js';
 import { figureOf, figureUrl } from '../portraits.js';
-import { islandCwd, startCwds, startOf, statusOf, waitsOnPhone } from '../selectors.js';
+import { islandCwd, needYou, startCwds, startOf, statusOf, waitsOnPhone } from '../selectors.js';
 import { phone } from './boot.js';
 import { CloseRobot } from './CloseRobot.js';
 import { movedTo, sections, statusLabel, subtitle, waiting } from './list.js';
@@ -75,8 +75,8 @@ export const Row = memoByValue(function Row({ c, revealed, onOpen, onReveal, onC
           : <span className="row-status state" data-status={status}><i />{statusLabel(status)}</span>}
       </div>
       {here && (
-        <button type="button" className="row-close" style={{ width: REVEAL }} aria-label={`Close ${c.name}`} tabIndex={revealed ? 0 : -1} aria-hidden={!revealed}
-          onClick={() => onClose(c.id)}>Close</button>
+        <button type="button" className="row-close" style={{ width: REVEAL }} aria-label={`Delete ${c.name}`} tabIndex={revealed ? 0 : -1} aria-hidden={!revealed}
+          onClick={() => onClose(c.id)}>Delete</button>
       )}
     </div>
   );
@@ -134,7 +134,7 @@ export function Fleet({ onOpen, onWaiting }: { onOpen(id: string): void; onWaiti
       <header className="top">
         <h1>{document.title}</h1>
         {conn && <span className="conn" data-status={status}>{conn}</span>}
-        {queue && <button type="button" className="conn waiting-open" onClick={onWaiting}>{need} waiting<Caret dir="right" size="sm" /></button>}
+        {queue && <button type="button" className="conn waiting-open" onClick={onWaiting}>{needYou(need)}<Caret dir="right" size="sm" /></button>}
         {!via && <button type="button" className="ib touch" aria-label="Settings" onClick={() => setSheet({ kind: 'settings' })}><Gear /></button>}
       </header>
       {offline && (

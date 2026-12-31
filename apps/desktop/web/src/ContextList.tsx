@@ -32,7 +32,7 @@ export function AddLink({ id, ids, onAdd }: { id: string; ids: { ref: string; ad
   };
   return (
     <div className="addlink">
-      <input className="fld" placeholder="Add a url or path" value={ref} data-testid={ids.ref} {...AS_TYPED} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} onChange={(e) => setRef(e.target.value)} />
+      <input className="fld" placeholder="Add a URL or path" value={ref} data-testid={ids.ref} {...AS_TYPED} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} onChange={(e) => setRef(e.target.value)} />
       <button className="btn sm" data-testid={ids.add} onClick={add}>Add</button>
     </div>
   );

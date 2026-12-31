@@ -58,9 +58,9 @@ export function TerminalCard({ id, host, top = 0 }: Props) {
           lead={<span className="tname-row"><i className="sdot" data-status={status} /><span className="tname">{c.leader && <Crown />}{c.name}</span></span>}
           trail={
             <span className="tctl">
-              <button className="ib bar ticon" data-testid="card-size" data-tip={size === 'half' ? 'Fill the window' : 'Back to the card'}
-                aria-label={size === 'half' ? 'Fill the window' : 'Back to the card'} onClick={() => app.store.getState().toggleCardSize()}>{size === 'half' ? <Expand size="lg" /> : <Shrink size="lg" />}</button>
-              <button className="ib bar tx" data-testid="card-close" data-tip="Close" aria-label="Close the card"
+              <button className="ib bar ticon" data-testid="card-size" data-tip={size === 'half' ? 'Fill the window' : 'Back to half size'}
+                aria-label={size === 'half' ? 'Fill the window' : 'Back to half size'} onClick={() => app.store.getState().toggleCardSize()}>{size === 'half' ? <Expand size="lg" /> : <Shrink size="lg" />}</button>
+              <button className="ib bar tx" data-testid="card-close" data-tip="Close terminal" aria-label="Close terminal"
                 onClick={() => app.store.getState().closeCard()}><Close size="lg" /></button>
             </span>
           } />

@@ -41,14 +41,14 @@ function LastCommand({ id, agent }: { id: string; agent: Robot['agent'] }) {
   const { list, at, step } = usePromptHistory(app.api, id, agent);
   if (!agent) return null;
   return (
-    <Section name="robot.command" title="Last command" testid="side-prompt" head={list.length > 1 && (
+    <Section name="robot.command" title="Last prompt" testid="side-prompt" head={list.length > 1 && (
       <span className="cmd-nav">
-        <button className="ib xs" data-testid="side-prompt-prev" aria-label="Earlier command" disabled={at >= list.length - 1} onClick={() => step(1)}><Caret dir="left" /></button>
+        <button className="ib xs" data-testid="side-prompt-prev" aria-label="Earlier prompt" disabled={at >= list.length - 1} onClick={() => step(1)}><Caret dir="left" /></button>
         <b className="tnum" data-testid="side-prompt-pos">{at + 1}/{list.length}</b>
-        <button className="ib xs" data-testid="side-prompt-next" aria-label="Later command" disabled={at === 0} onClick={() => step(-1)}><Caret dir="right" /></button>
+        <button className="ib xs" data-testid="side-prompt-next" aria-label="Later prompt" disabled={at === 0} onClick={() => step(-1)}><Caret dir="right" /></button>
       </span>
     )}>
-      <p className="cmd-text" data-testid="side-prompt-text">{list[at]?.trim().replace(/\n{3,}/g, '\n\n') ?? 'nothing sent yet'}</p>
+      <p className="cmd-text" data-testid="side-prompt-text">{list[at]?.trim().replace(/\n{3,}/g, '\n\n') ?? 'No prompt sent yet'}</p>
     </Section>
   );
 }
@@ -81,7 +81,7 @@ function StatusLine({ c, status, word }: { c: Robot; status: DisplayStatus; word
       <span className="side-state" style={{ color: `var(--${status})` }}><i className="sdot" data-status={status} />{sentence(word)}</span>
       <span className="side-ago tnum">{ago(at)} ago{second && ' · second terminal'}</span>
       {pr && <span className="pill xs" data-testid="side-pr">{reviewText(pr)}</span>}
-      {asks > 0 && <span className="pill xs" data-testid="side-asks">{asks} {asks === 1 ? 'ask' : 'asks'}</span>}
+      {asks > 0 && <span className="pill xs" data-testid="side-asks">{asks} {asks === 1 ? 'question' : 'questions'}</span>}
     </div>
   );
 }
@@ -150,22 +150,22 @@ export function SideCard({ id }: { id: string }) {
         {c.handover && <HandoverLine c={{ ...c, handover: c.handover }} refuse={refuse} />}
         {c.repo && (
           <div className="side-branch" data-testid="side-branch">
-            <button className="copy mono" data-testid="side-branch-copy" data-tip={`Copy ${c.repo.branch}`} onClick={() => void copyAndSay(deps(), c.repo!.branch)}>{c.repo.branch}</button>{c.repo.isWorktree && <span className="badge">wt</span>}
+            <button className="copy mono" data-testid="side-branch-copy" data-tip={`Copy ${c.repo.branch}`} onClick={() => void copyAndSay(deps(), c.repo!.branch)}>{c.repo.branch}</button>{c.repo.isWorktree && <span className="badge">worktree</span>}
           </div>
         )}
         {(c.hint || status === 'blocked' || isUnread(c)) && <div className="side-hint" data-testid="side-hint" data-unread={!c.hint && status !== 'blocked' || undefined}>
-          {c.hint ? hintText(c) : status === 'blocked' ? 'Waiting on you in its terminal' : 'Finished a turn you have not read'}</div>}
-        {by && <div className="side-by" data-testid="side-started-by">started by <RobotLink c={{ id: c.startedBy!, name: by }} /></div>}
+          {c.hint ? hintText(c) : status === 'blocked' ? 'Answer it in its terminal' : 'Finished a turn you have not read'}</div>}
+        {by && <div className="side-by" data-testid="side-started-by">Started by <RobotLink c={{ id: c.startedBy!, name: by }} /></div>}
         {c.relayed?.held && <Held id={id} n={c.relayed.n} promptId={c.relayed.held} refuse={refuse} />}
         {refuse && <span id={whyId} hidden>{refuse.why}</span>}
       </div>
       <div className="side-secs">
-        <Section name="robot.note" title="Note" head={<Info id="robot-note">Sent to the agent when it starts; your change mid-session reaches it with your next prompt. The scribe fills it in until you write one.</Info>}>
+        <Section name="robot.note" title="Note" head={<Info id="robot-note">The agent gets this when it starts. Later edits arrive with your next prompt. The scribe fills it in until you do.</Info>}>
           <FollowTextarea className="fld desc" rows={2} placeholder="What this robot is doing" key={`note-${id}`} value={c.note} {...fieldTry(refuse, whyId)} maxLength={ROBOT_NOTE_MAX} data-testid="side-note"
             onSave={(v) => (v !== c.note ? save({ note: v }) : undefined)} />
         </Section>
-        <Section name="robot.context" title="Context" head={<Info id="robot-context">Listed for the agent when it starts, pinned items to read first; your change mid-session reaches it with your next prompt.</Info>}>
-          {refuse && !c.context.length ? <div className="set-note" data-testid="side-context-empty">nothing listed</div> : (
+        <Section name="robot.context" title="Links and files" head={<Info id="robot-context">The agent gets this list when it starts. Later edits arrive with your next prompt.</Info>}>
+          {refuse && !c.context.length ? <div className="set-note" data-testid="side-context-empty">No links or files yet.</div> : (
             <ContextPills items={c.context} ids={{ list: 'side-context', remove: 'context-remove' }} robotId={id} onChange={refuse ? undefined : saveContext} />
           )}
           {!refuse && <AddLink id={id} ids={{ ref: 'context-ref', add: 'context-add' }} onAdd={(item) => saveContext([...c.context, item])} />}
@@ -181,13 +181,13 @@ export function SideCard({ id }: { id: string }) {
         <LastCommand key={id} id={id} agent={c.agent} />
         <Section name="robot.details" title="Details">
           <div className="rows">
-            <div className="row"><span>island</span>
+            <div className="row"><span>Island</span>
               <b><select className="fld inline" aria-label="Island" value={c.islandId} title={islands[c.islandId]?.name} data-testid="side-island" aria-disabled={refuse && true}
                 onMouseDownCapture={refuse && ((e) => { e.preventDefault(); refuse(); })} onChange={(e) => (refuse ? refuse() : save({ islandId: e.target.value }))}>
                 {islandsSorted(fleet).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </select></b>
             </div>
-            <div className="row"><span>column</span>
+            <div className="row"><span>Column</span>
               <b>{c.columnSource === 'manual' && <small className="side-hand" data-testid="side-hand" data-tip="The scribe leaves it in this column">by hand</small>}
                 <select className="fld inline" aria-label="Column" value={column} title={columnOf({ columns }, c).name} data-testid="side-column" aria-disabled={refuse && true}
                   onMouseDownCapture={refuse && ((e) => { e.preventDefault(); refuse(); })}
@@ -196,15 +196,15 @@ export function SideCard({ id }: { id: string }) {
                 </select></b>
             </div>
             <LeaderPick key={id} robot={c} refuse={refuse} />
-            <div className="row"><span>model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model
+            <div className="row"><span>Model</span><b className={c.agent?.model ? 'side-model mono' : 'side-model'}>{c.agent?.model
               ? <button className="copy" data-testid="side-model-copy" data-tip={`Copy ${c.agent.model}`} onClick={() => void copyAndSay(deps(), c.agent!.model!)}>{c.agent.model}</button>
               : 'no agent'}</b></div>
-            <div className="row"><span>cwd</span><b className="mono">
+            <div className="row"><span>Folder</span><b className="mono">
               <button className="copy clip-head" data-tip={`Copy ${cwd}`} data-testid="side-cwd"
                 onClick={() => void copyAndSay(deps(), cwd)}><bdi>{c.cwd}</bdi></button>
             </b></div>
             {pct !== undefined && (
-              <div className="row"><span>context</span>
+              <div className="row"><span>Context used</span>
                 <div className="meter" data-testid="side-meter">
                   <span><i style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: accent }} /></span>
                   <b className="tnum">{Math.round(pct)}%</b>
@@ -212,7 +212,7 @@ export function SideCard({ id }: { id: string }) {
               </div>
             )}
             {c.handoverError && <div className="row" data-testid="side-handover-error"><span>Handover stopped</span><div className="set-said" data-error><Said {...splitRaw(c.handoverError)} /></div></div>}
-            {failed && <div className="row" data-testid="side-resume-error"><span>resume failed</span><div className="set-said" data-error><Said {...splitRaw(failed)} /></div></div>}
+            {failed && <div className="row" data-testid="side-resume-error"><span>Resume failed</span><div className="set-said" data-error><Said {...splitRaw(failed)} /></div></div>}
           </div>
         </Section>
       </div>
@@ -248,10 +248,10 @@ function Held({ id, n, promptId, refuse }: { id: string; n: number; promptId: st
     .catch((e: Error) => app.store.getState().showToast(e, 'error'));
   return (
     <div className="side-away" data-testid="side-held">
-      <span>{n} robot messages since your last prompt; the next waits on you</span>
+      <span>{n} messages from other robots since your last prompt. The next one waits for you.</span>
       <span className="side-held-acts">
-        <button className="btn sm" data-testid="side-held-let" {...buttonTry(refuse)} onClick={() => void answer('approve')}>Let in</button>
-        <button className="btn sm" data-testid="side-held-drop" {...buttonTry(refuse)} onClick={() => void answer('deny')}>Drop</button>
+        <button className="btn sm" data-testid="side-held-let" {...buttonTry(refuse)} onClick={() => void answer('approve')}>Deliver</button>
+        <button className="btn sm" data-testid="side-held-drop" {...buttonTry(refuse)} onClick={() => void answer('deny')}>Discard</button>
       </span>
     </div>
   );
@@ -273,7 +273,7 @@ function AwayAction({ name, id, running }: { name: string; id?: MachineId; runni
   const copy = useApp((s) => !!s.via && !s.via.online);
   return copy ? <button className="btn sm pri" data-testid="side-away-retry" onClick={() => app.api().retryHome()}>Try again</button>
     : <button className="btn sm pri" data-testid="side-away-run" disabled={running} aria-label={`Check ${name}`}
-      data-tip={`Check ${name}\nWhat is wrong on the machine, checked now`} onClick={run}><span className="btn-label">Check {name}</span></button>;
+      data-tip={`Check ${name}\nRuns the checks on ${name} now`} onClick={run}><span className="btn-label">Check {name}</span></button>;
 }
 
 // a handover under way is a state of the robot, said under its name; one stopped after the new conversation began is finished from here

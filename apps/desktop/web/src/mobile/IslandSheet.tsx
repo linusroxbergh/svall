@@ -45,11 +45,11 @@ export function IslandSheet({ islandId, onClose, onNewRobot, onOpen }: Props): J
       )}
       <DocsList tier="island" id={islandId} />
       <div className="sheet-form">
-        <button type="button" className="pri" onClick={onNewRobot}>New robot in another directory</button>
+        <button type="button" className="pri" onClick={onNewRobot}>New robot in another folder</button>
       </div>
       {island.kind !== 'home' && (
         <div className="sheet-form">
-          {!deletable && <p className="sheet-note">Move its crew away before deleting it.</p>}
+          {!deletable && <p className="sheet-note">{`Move or delete its ${crew} ${crew === 1 ? 'robot' : 'robots'} first.`}</p>}
           {!confirm && <button type="button" className="dan" disabled={!deletable || busy} onClick={() => setConfirm(true)}>Delete island</button>}
           {confirm && <button type="button" className="dan" disabled={busy} onClick={() => void remove()}>Delete {island.name} and its docs?</button>}
         </div>

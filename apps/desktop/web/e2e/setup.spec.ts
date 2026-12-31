@@ -58,7 +58,7 @@ test('collects choices over three screens and writes only at the end', async ({ 
   await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
   await field.fill(' ~/work ');
   await next(page);
-  await expect(page.getByRole('checkbox', { name: 'Automatically update robot notes', exact: true })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Let the scribe keep robot names and notes up to date', exact: true })).toBeChecked();
   await page.screenshot({ path: test.info().outputPath('setup-preferences.png'), fullPage: true });
   await page.getByText('Review changes').click();
   await expect(page.getByText('/u/.claude/settings.json')).toBeVisible();

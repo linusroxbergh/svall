@@ -40,7 +40,7 @@ export function NewRobot({ islandId, onClose, onCreated }: { islandId: string; o
     <Sheet title={`New robot on ${island?.name ?? 'island'}`} onClose={onClose}>
       <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <input value={name} placeholder="Name (optional)" aria-label="Name" enterKeyHint="done" autoCapitalize="off" onChange={(e) => setName(e.target.value)} />
-        <div className="choices" role="radiogroup" aria-label="Directory">
+        <div className="choices" role="radiogroup" aria-label="Folder">
           {choices.map((c) => (
             <label key={c.path} className="choice">
               <input type="radio" name="cwd" value={c.path} checked={cwd === c.path} onChange={() => setPicked(c.path)} />

@@ -5,7 +5,7 @@ import type { HostArgs, HostOp, HostStep } from './bridge.js';
 import { Dialog, useFocusBack } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
 import {
-  addedBy, asideStep, busyLine, cdDir, copiesKey, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, PHONE, plainStep, planOf, plural, rowControl, rowToStep,
+  addedBy, asideStep, busyLine, copiesKey, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, PHONE, plainStep, planOf, plural, rowControl, rowToStep,
   removedBy, runningLine, splitRaw, type RunOutcome, sshDestination, stepLabel, stepSaid, stepTier, type HostRun, type RowControl,
 } from './host.js';
 import { dialogKeys, useApp, useMeasure } from './hooks.js';
@@ -125,7 +125,7 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
           {!current && !unremoved && <button role="menuitem" className="menu-item" data-testid="machine-upgrade" disabled={running} data-tip={busy ?? `Install ${release} release there`} onClick={item(() => run('upgrade'))}>Upgrade to {release} release</button>}
           <button role="menuitem" className="menu-item" data-testid="machine-terminal" disabled={running || !reachable}
             data-tip={reachable ? 'A terminal on this machine, for what Svall leaves to you there' : `This Mac has no ssh route to ${name}`}
-            onClick={item(() => store().openHostTerminal(name))}>Open terminal</button>
+            onClick={item(() => store().openHostTerminal(name))}>Terminal on {name}</button>
           {worker && id && !unremoved && (
             <button role="menuitem" className="menu-item" data-testid="machine-make-home" disabled={running} data-tip={`The fleet's islands, notes, settings and phone pairing move to ${name}; robots stay where they run`}
               onClick={item(() => { store().toggleHost(false); store().setHomeSheet({ to: id as MachineId, name, back: false }); })}>Make {name} this fleet's home…</button>
@@ -136,11 +136,11 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
           )}
           {!home && <div className="menu-sep" role="separator" />}
           {!home && !unremoved && <button role="menuitem" className="menu-item dan" data-testid="machine-remove" disabled={running || placed > 0 || !!stays}
-            data-tip={stays || (placed ? `${placed === 1 ? '1 robot is' : `${placed} robots are`} placed there; move ${placed === 1 ? 'it' : 'them'} back first` : `Uninstall Svall on ${name} and take it off this list`)}
-            onClick={item(() => ask(false))}>Remove</button>}
+            data-tip={stays || (placed ? `${placed === 1 ? '1 robot runs' : `${placed} robots run`} there; move ${placed === 1 ? 'it' : 'them'} back first` : `Uninstall Svall on ${name} and take it off this list`)}
+            onClick={item(() => ask(false))}>Remove…</button>}
           {!home && (!up || unremoved) && (
             <button role="menuitem" className="menu-item dan" data-testid="machine-forget" disabled={running || !!stays}
-              data-tip={stays || 'Take a machine that cannot be reached off this list; nothing on it changes'} onClick={item(() => ask(true))}>Forget</button>
+              data-tip={stays || 'Take a machine that cannot be reached off this list; nothing on it changes'} onClick={item(() => ask(true))}>Forget…</button>
           )}
         </div>
       )}
@@ -304,8 +304,8 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
   // what the command a terminal types is for, where the row's state says it; a server's login takes /mcp after it, which its command says
   const purpose = row.step.startsWith('mirror:oauth:') ? undefined
     : /\bnot logged in\b/.test(said ?? '') ? `log in to ${label}` : /\bnot installed\b/.test(said ?? '') ? `install ${label}` : undefined;
-  // the button names what its terminal is for where that is sure: a login, or linger; otherwise what it opens
-  const named = row.step === 'linger' ? 'Enable linger' : purpose?.startsWith('log in') ? `Log in to ${label}` : 'Open terminal';
+  // the button names what its terminal is for where that is sure: a login, or linger; otherwise where it opens
+  const named = row.step === 'linger' ? 'Enable linger' : purpose?.startsWith('log in') ? `Log in to ${label}` : `Terminal on ${name}`;
   const open = (
     <button className="btn sm" data-testid={`host-terminal-${row.step}`} data-tip={`Opens a terminal on ${name} with ${row.run} typed, for you to run`}
       onClick={() => terminal!(row.run!, row.forward, row.step, purpose)}>{named}</button>
@@ -713,7 +713,7 @@ function HostPanel({ embedded }: { embedded: boolean }) {
   // the fix of a home that cannot log in is that home's own
   const opens: Terminal | undefined = machine && ssh ? (line, port, step, why) => app.store.getState().openHostTerminal(machine, line, port, step === 'ssh' || step === 'master', why) : undefined;
   const name = shown?.args.name ?? machine;
-  const title = term ? `${terminal.run !== undefined && cdDir(terminal.run) !== undefined ? 'Shell' : 'Terminal'} on ${at}`
+  const title = term ? `Terminal on ${at}`
     : form ? 'Add a machine'
     : confirm ? `${confirm.forget ? 'Forget' : 'Remove'} ${confirm.name}`
     : !shown ? machine

@@ -249,7 +249,7 @@ test('another refusal is the home\'s own words, on the toast', async () => {
 test('with no folder there is nothing to create until one is typed, and the list says why it is empty', async () => {
   answers(STUDIO, []);
   await open(far);
-  expect(screen.getByTestId('new-robot-none').textContent).toBe('No clone or robot folder on studio yet.');
+  expect(screen.getByTestId('new-robot-none').textContent).toBe('No repository or robot folder on studio yet.');
   expect(screen.queryByTestId('new-robot-folders')).toBeNull();
   expect(screen.queryByTestId('new-robot-other')).toBeNull();
   expect(off('new-robot-create')).toBe(true);
@@ -286,7 +286,7 @@ test('in fallback the list is this Mac\'s, its clones alone, and the worker\'s a
 test('in fallback with no clone it says so', async () => {
   answers(MAC, [{ path: '/Users/ada/notes', clone: false }]);
   await open(apart);
-  expect(screen.getByTestId('new-robot-none').textContent).toBe('No clone listed here; type a path inside one.');
+  expect(screen.getByTestId('new-robot-none').textContent).toBe('No repository listed here; type a path inside one.');
 });
 
 test('a refusal in fallback that names no folder there says this Mac, never the home', async () => {
@@ -684,7 +684,7 @@ describe('a fleet with a worker that answers', () => {
     workers({ [VAULT]: link('linus-vault') });
     await open();
     await act(async () => { fireEvent.click(screen.getByTestId(`new-robot-machine-${VAULT}`)); });
-    expect(screen.getByTestId('new-robot-none').textContent).toBe('No clone or robot folder on linus-vault yet.');
+    expect(screen.getByTestId('new-robot-none').textContent).toBe('No repository or robot folder on linus-vault yet.');
     expect([off('new-robot-create'), screen.getByTestId('new-robot-create').dataset.tip]).toEqual([true, 'Choose a folder on linus-vault']);
   });
 

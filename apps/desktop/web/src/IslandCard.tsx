@@ -51,7 +51,7 @@ export function IslandCard({ id }: { id: string }) {
           <FollowTextarea className="fld desc" rows={3} placeholder="How agents on this island should work" key={`instructions-${id}`} value={i.instructions} data-testid="side-island-instructions" {...fieldTry(refuse)}
             onSave={(v) => (v !== i.instructions ? save({ instructions: v }) : undefined)} />
         </Section>
-        <Section name="island.context" title="Context">
+        <Section name="island.context" title="Links and files">
           <ContextPills items={i.context} ids={{ list: 'side-island-context', remove: 'island-context-remove' }}
             robotId={robots[0]?.id} onChange={refuse ? undefined : saveContext} />
           {!refuse && <AddLink id={id} ids={{ ref: 'island-context-ref', add: 'island-context-add' }} onAdd={(item) => saveContext([...i.context, item])} />}

@@ -30,7 +30,7 @@ const menuState = (s: AppState): MenuState => ({
 async function menuFleets({ store, api }: Pick<KeyDeps, 'store' | 'api'>): Promise<Extract<ToShell, { type: 'menu.fleets' }>> {
   const s = store.getState();
   if (s.status !== 'online') return { type: 'menu.fleets', fleets: [], note: NOT_CONNECTED };
-  return listFleets({ api, store }).then((fleets) => ({ type: 'menu.fleets' as const, fleets }), () => ({ type: 'menu.fleets' as const, fleets: [], note: 'Fleets could not be listed' }));
+  return listFleets({ api, store }).then((fleets) => ({ type: 'menu.fleets' as const, fleets }), () => ({ type: 'menu.fleets' as const, fleets: [], note: 'Fleets could not be listed. Quit and reopen Svall.' }));
 }
 
 /** Tells the Mac menu bar what to show, and runs what is clicked there. */

@@ -34,7 +34,7 @@ test('the islet stands right of mission control and the lighthouse on it opens t
   expect(Math.abs(land!.x - (home!.x + home!.width - 2 * 132 * theme.home.max + 44))).toBeLessThan(2);
   const tower = (await page.getByTestId('resources-lighthouse').boundingBox())!;
   expect(Math.abs(tower.x + tower.width / 2 - (land!.x + land!.width / 2))).toBeLessThan(2);
-  await expect(page.getByTestId('resources-pill')).toContainText('resources');
+  await expect(page.getByTestId('resources-pill')).toContainText('Resources');
 
   await page.getByTestId('resources-lighthouse').click();
   await expect(page.getByTestId('resources-shelf')).toBeVisible();

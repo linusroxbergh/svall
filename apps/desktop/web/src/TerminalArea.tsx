@@ -100,7 +100,7 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   const [retrying, setRetrying] = useState(false);
 
   if (!c) return null;
-  if (switching) return <div className="revive" data-testid="terminal-handover"><State title="Starting a fresh session…" /></div>;
+  if (switching) return <div className="revive" data-testid="terminal-handover"><State title="Starting a fresh conversation…" /></div>;
   if (movingTo) {
     const stopped = retrying ? undefined : c.moving?.error;
     return (
@@ -123,7 +123,7 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
   if (error) {
     return (
       <div className="revive" data-testid="terminal-error">
-        <State title={error} actions={<button className="btn sm pri" data-testid="retry" onClick={() => app.store.getState().termRetry(key)}>Retry</button>} />
+        <State title={error} actions={<button className="btn sm pri" data-testid="retry" onClick={() => app.store.getState().termRetry(key)}>Try again</button>} />
       </div>
     );
   }
@@ -141,17 +141,17 @@ export function TerminalArea({ id, opacity, second, aside }: { id: string; opaci
             </>
           ) : (
             <>
-              <button className="btn sm pri" data-testid="revive" onClick={() => (second ? openSecondTerminal(deps(), id) : void reviveRobot(deps(), id))}>Revive {c.name}</button>
+              <button className="btn sm pri" data-testid="revive" onClick={() => (second ? openSecondTerminal(deps(), id) : void reviveRobot(deps(), id))}>Wake {c.name}</button>
               {old && <button className="btn sm" data-testid="fresh" onClick={() => setAsked(true)}>Start fresh from summary</button>}
             </>
           )}>
             {failed && <div data-testid="resume-error"><Said {...splitRaw(failed)} /></div>}
-            {old && asked && <p data-testid="fresh-ask">Start a new {AGENT_LABEL[old.kind]} session here from a summary of {old.sessionId}? The old session stays where it is.</p>}
+            {old && asked && <p data-testid="fresh-ask">Start a new {AGENT_LABEL[old.kind]} conversation here from a summary of session {old.sessionId}? The old conversation stays where it is.</p>}
           </State>
         </div>
       );
     }
-    return <div className="revive" data-testid="resuming"><State title={c.revive?.command ? 'Resuming the session…' : 'Starting the terminal…'} /></div>;
+    return <div className="revive" data-testid="resuming"><State title={c.revive?.command ? 'Resuming the conversation…' : 'Starting the terminal…'} /></div>;
   }
   return (
     <div ref={ref} className="surface" data-testid="surface" data-robot={id} data-term={key}>

@@ -38,7 +38,7 @@ function Context({ c, editable }: { c: Robot; editable: boolean }) {
   };
   return (
     <div className="m-sec">
-      <h4>Context</h4>
+      <h4>Links and files</h4>
       {c.context.map((it, i) => {
         const name = linkText(it);
         // the phone opens only links; a path names a file on the Mac
@@ -53,7 +53,7 @@ function Context({ c, editable }: { c: Robot; editable: boolean }) {
       })}
       {editable && (
         <form className="m-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <input value={ref} placeholder="Add a url or path" aria-label="Add a url or path" enterKeyHint="done" {...AS_TYPED}
+          <input value={ref} placeholder="Add a URL or path" aria-label="Add a URL or path" enterKeyHint="done" {...AS_TYPED}
             onChange={(e) => setRef(e.target.value)} />
           <button type="submit" disabled={!ref.trim()}>Add</button>
         </form>
@@ -83,16 +83,16 @@ function LastCommand({ c }: { c: Robot }) {
   return (
     <div className="m-sec">
       <h4>
-        Last command
+        Last prompt
         {list.length > 0 && (
           <span className="m-nav">
-            <button type="button" aria-label="Earlier command" disabled={at >= list.length - 1} onClick={() => step(1)}><Caret dir="left" /></button>
+            <button type="button" aria-label="Earlier prompt" disabled={at >= list.length - 1} onClick={() => step(1)}><Caret dir="left" /></button>
             <b>{at + 1}/{list.length}</b>
-            <button type="button" aria-label="Later command" disabled={at === 0} onClick={() => step(-1)}><Caret dir="right" /></button>
+            <button type="button" aria-label="Later prompt" disabled={at === 0} onClick={() => step(-1)}><Caret dir="right" /></button>
           </span>
         )}
       </h4>
-      <p className="m-text">{list[at] ?? 'nothing sent yet'}</p>
+      <p className="m-text">{list[at] ?? 'No prompt sent yet'}</p>
     </div>
   );
 }
@@ -105,12 +105,12 @@ function Details({ c }: { c: Robot }) {
     <div className="m-sec">
       <h4>Details</h4>
       <div className="m-rows">
-        {c.repo && <div><span>branch</span><b className="mono">{c.repo.branch}{c.repo.isWorktree ? ' · worktree' : ''}</b></div>}
-        <div><span>model</span><b className="mono">{c.agent?.model ?? 'no agent'}</b></div>
-        {pct !== undefined && <div><span>context</span><b>{Math.round(pct)}%</b></div>}
+        {c.repo && <div><span>Branch</span><b className="mono">{c.repo.branch}{c.repo.isWorktree ? ' · worktree' : ''}</b></div>}
+        <div><span>Model</span><b className="mono">{c.agent?.model ?? 'no agent'}</b></div>
+        {pct !== undefined && <div><span>Context used</span><b>{Math.round(pct)}%</b></div>}
         {/* a path wraps at its slashes */}
-        <div><span>cwd</span><b className="mono">{c.cwd.split(/(?<=\/)/).map((part, i) => <Fragment key={i}><span className="seg">{part}</span><wbr /></Fragment>)}</b></div>
-        <div><span>last activity</span><b>{ago(c.agent ? lastActive(c.agent) : c.shell.lastOutputAt)} ago</b></div>
+        <div><span>Folder</span><b className="mono">{c.cwd.split(/(?<=\/)/).map((part, i) => <Fragment key={i}><span className="seg">{part}</span><wbr /></Fragment>)}</b></div>
+        <div><span>Last activity</span><b>{ago(c.agent ? lastActive(c.agent) : c.shell.lastOutputAt)} ago</b></div>
       </div>
     </div>
   );

@@ -146,7 +146,7 @@ function Screen() {
           {sidebarOpen && <Sidebar />}
           {sidebarOpen && <SideGrip side="sidebar" />}
           {!sidebarOpen && (
-            <EdgeTab className="sb-show" testid="sidebar-show" tip="Show the islands" label="Show the islands" dir="right"
+            <EdgeTab className="sb-show" testid="sidebar-show" tip="Show sidebar" label="Show sidebar" dir="right"
               onClick={() => app.store.getState().toggleSidebar(true)} />
           )}
           {view === 'map' ? <Map /> : <Board />}

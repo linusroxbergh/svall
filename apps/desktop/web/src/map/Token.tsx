@@ -8,7 +8,7 @@ import { Figure } from './Figure.js';
 import { figureOf } from '../portraits.js';
 import { theme, tokenPx } from '../theme.js';
 import { seedNum } from './coast.js';
-import { hintLabel, hintText, statusWord } from './tokenText.js';
+import { HINT_LABEL, hintText, statusWord } from './tokenText.js';
 import type { PointerHandlers } from './types.js';
 
 const RAIL_MAX = 3;
@@ -18,7 +18,7 @@ function footInner(c: Robot, status: DisplayStatus, word: string | undefined, fa
     <>
       {word && <span className="sw" data-status={status}>{word}</span>}
       {failed && <span className="sw" data-testid={`token-resume-error-${c.id}`} data-tip={failed} style={{ background: 'var(--blocked)', color: 'var(--ink-on-blocked)' }}>resume failed</span>}
-      {c.hint && <span className="sw" data-testid={`token-hint-${c.id}`} data-tip={hintText(c)} style={{ background: 'var(--blocked)', color: 'var(--ink-on-blocked)' }}>{hintLabel(c)}</span>}
+      {c.hint && <span className="sw" data-testid={`token-hint-${c.id}`} data-tip={hintText(c)} style={{ background: 'var(--blocked)', color: 'var(--ink-on-blocked)' }}>{HINT_LABEL}</span>}
     </>
   );
 }

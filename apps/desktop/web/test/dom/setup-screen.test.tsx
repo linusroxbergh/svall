@@ -146,7 +146,7 @@ test('running setup communicates progress and locks configuration', () => {
   expect(s.sent.at(-1)).toMatchObject({ type: 'setup.run', agents: ['claude', 'codex'], found: ['claude', 'codex'], projects: '~/Developer' });
   expect((screen.getByRole('button', { name: 'Setting up…' }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByRole('status').textContent).toMatch(/Connecting your agents/);
-  expect(screen.getByLabelText('Automatically update robot notes').closest('fieldset')!.disabled).toBe(true);
+  expect(screen.getByLabelText('Let the scribe keep robot names and notes up to date').closest('fieldset')!.disabled).toBe(true);
   s.receive({ type: 'folder.picked', path: '/unexpected' });
   s.receive({ type: 'setup.result', step: 'run', ok: false, json: 'Could not write hooks. Try again.' });
   expect(screen.getByRole('alert').textContent).toMatch(/Could not write hooks/);
@@ -235,7 +235,7 @@ test('collects main agent, project and preferences without writing until the las
   s.receive({ type: 'folder.picked', path: '~/Developer/storefront' });
   expect(screen.getByText('storefront')).toBeTruthy();
   next();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Automatically update robot notes' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Let the scribe keep robot names and notes up to date' }));
   expect(s.sent.filter((m) => m.type === 'setup.run')).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Set up Svall' }));
   expect(s.sent.at(-1)).toMatchObject({ type: 'setup.run', mainAgent: 'codex', firstProject: '~/Developer/storefront', scribe: false, svallPermissions: true, newRobotStart: 'agent' });
@@ -275,7 +275,7 @@ describe('the first run forks three ways', () => {
     const { sent } = shell(ready, { fork: false });
     expect(screen.getByRole('heading', { name: 'Where should your fleet run?' })).toBeTruthy();
     expect(screen.getByText('The machine that runs the fleet is its home. You can change it later in Settings → Machines.')).toBeTruthy();
-    expect(screen.getByTestId('fork-here').textContent).toBe('This MacRobots run here and rest while this Mac sleeps.');
+    expect(screen.getByTestId('fork-here').textContent).toBe('This MacRobots run here and pause while this Mac sleeps.');
     expect(screen.getByTestId('fork-server').textContent).toBe('A server, set up nowrecommendedSvall installs itself on a Linux server over ssh. The fleet runs all day; this Mac connects to it.');
     expect(screen.getByTestId('fork-server').querySelector('.badge')?.textContent).toBe('recommended');
     expect(screen.getByTestId('fork-join').textContent).toBe('A server that already runs your fleetThis Mac joins it.');
@@ -287,11 +287,11 @@ describe('the first run forks three ways', () => {
     fireEvent.click(screen.getByTestId('fork-server'));
     expect(screen.getByRole('heading', { name: 'Set up a server' })).toBeTruthy();
     expect(screen.getByText('Needs Tailscale on this Mac and on the server.')).toBeTruthy();
-    const field = screen.getByLabelText(/^server/);
+    const field = screen.getByLabelText(/^Server/);
     expect(field).toBe(screen.getByTestId('fork-ssh'));
     expect(field.className).toBe('fld mono');
     expect(field.closest('label')!.textContent).toContain('What you type after ssh, such as you@studio.');
-    expect(screen.getByRole('checkbox', { name: 'Notify me when an agent needs me' }).closest('.setup-list')).toBe(screen.getByRole('checkbox', { name: 'Let robots run svall without asking' }).closest('.setup-list'));
+    expect(screen.getByRole('checkbox', { name: 'Notify me when a robot needs me' }).closest('.setup-list')).toBe(screen.getByRole('checkbox', { name: 'Let robots run svall without asking' }).closest('.setup-list'));
     expect(screen.getByTestId('fork-go').textContent).toBe('Set up and connect');
     fireEvent.click(screen.getByTestId('fork-back'));
     fireEvent.click(screen.getByTestId('fork-join'));
@@ -350,8 +350,8 @@ describe('the first run forks three ways', () => {
   test('a server path keeps the notification ask, and shows Setup\'s warnings once the join lands', () => {
     const { sent, receive } = shell(ready, { fork: false });
     fireEvent.click(screen.getByTestId('fork-join'));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Notify me when an agent needs me' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Notify me when an agent needs me' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Notify me when a robot needs me' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Notify me when a robot needs me' }));
     toSsh('ada@studio');
     fireEvent.click(screen.getByTestId('fork-go'));
     receive({ type: 'setup.result', step: 'run', ok: true, json: JSON.stringify({ done: [], warnings: ['Trust the Codex hooks once.'] }) });
