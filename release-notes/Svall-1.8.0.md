@@ -3,13 +3,13 @@
 - Dialogs share one layout: a title, then Cancel and the main button at the right, and a red button named for what it deletes. Focus stays inside a dialog and returns to where it was.
 - Settings opens as a sheet over the app. General replaces This machine and holds Notifications and Update. Keyboard is now Keyboard shortcuts, and The fleet is Fleet. Machine setup opens as a page inside Settings.
 - In a narrow window the side card lies over the work area and the sidebar folds to its rail. Pane tabs fold into icons or a menu, and a split keeps both panes readable or shows one.
-- In the sidebar, a click selects a robot and a double click or Enter opens it, as on the map and the board.
+- In the sidebar, a click selects a robot and a double click or Enter opens it, as on the map and the board. F2 renames the robot or island that has focus there.
 - Robots that need you carry a mark with their open questions on the board, the map and the sidebar. The fleet card lists them and says why.
 - On the board, one island menu replaces the paged chips. Drag a column by its header to reorder it. The + in a column's header moved into its ⋯ menu as New robot here, and + Column in the top bar adds a column.
 - Import cookies from Chrome moved to the ⋯ menu beside the browser tabs. Arrange islands sits beside the map's view switch.
 - Type a robot's or island's name in the palette to go to it. Sleep and Wake are in the robot menu.
 - On the map, a long hover card scrolls. It hides when you move onto a robot's link or terminal button.
-- Shift+F10 or the menu key opens the menu of whatever has focus. Menus offer Move up and Move down for robots and islands, and Move left and Move right for columns, in place of a drag. ⌘⇧I opens the island card of what you have selected.
+- Shift+F10 or the menu key opens the focused object's right-click menu. Menus offer Move up and Move down for robots and islands, and Move left and Move right for columns, in place of a drag. ⌘⇧I opens the island card of what you have selected.
 - Switches, checkboxes, selects and focus rings look the same everywhere. A trash icon deletes and × closes.
 - The app uses one name per thing, in sentence case: a robot needs you, sleeps and wakes, and a home move is cancelled. Errors say what to do next.
 - Empty, waiting and failed states share one layout. Copied shows only once the clipboard has the text.
