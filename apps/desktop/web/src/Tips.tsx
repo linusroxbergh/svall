@@ -2,13 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { app } from './boot.js';
 import type { Bridge } from './bridge.js';
 import { holdCutout } from './cutout.js';
+import { TIPPED } from './tipped.js';
 
 // a tip opens after this pause, and at once while another is open or has just closed
 const DELAY = 300;
 const WARM = 500;
 const GAP = 6;
 const EDGE = 8;
-export const TIPPED = '[data-tip]:not([data-tip=""])';
 
 // one tip for the window, said by whatever the pointer rests on with a data-tip; a line starting `• ` is a bullet.
 // `bridge`: the page's own, where it has no app

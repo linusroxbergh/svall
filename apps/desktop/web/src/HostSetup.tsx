@@ -148,11 +148,16 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
   );
 }
 
+// the step a running run is on, as the checklist lists it
+const stepNow = (run: HostRun) => (run.running ? run.steps.filter((s) => !isSetup(s) && !s.offer && s.status === 'start').at(-1) : undefined);
+
 /** How a run stands, told once at the top of the dialog in the colour of its state: under way, done, with things to fix, or stopped short. */
 function Verdict({ run, asking }: { run: HostRun; asking?: boolean }) {
   const fleet = useApp((s) => s.fleet);
   if (run.running) {
-    return <div className="host-verdict" data-testid="host-running"><span className="host-verdict-mark"><span className="move-spin" /></span><span>{runningLine(run)}</span></div>;
+    // the part or step under way spins in the list below, so the line spins only while the list has none
+    const below = stepNow(run) || planOf(run, run.args.name).some((p) => p.state === 'now');
+    return <div className="host-verdict" data-testid="host-running">{!below && <span className="host-verdict-mark"><span className="move-spin" /></span>}<span>{runningLine(run)}</span></div>;
   }
   // an agent setup read with no check has no verdict
   if (run.setup) return null;
@@ -425,7 +430,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   const name = run.args.name;
   // the limits a machine was offered are asked under the list, not listed
   const steps = run.steps.filter((s) => !isSetup(s) && !s.offer);
-  const now = run.running ? steps.filter((s) => s.status === 'start').at(-1) : undefined;
+  const now = stepNow(run);
   const plan = planOf(run, name);
   // a step still under way when the run ended is where it stopped; while the service is said not to run, its port's missing file
   // (svalld's one warn) only says so again, and any other port row stands

@@ -235,12 +235,13 @@ export const archiveMenu = (e: Press, remove: () => void): void =>
 export const newIslandEntry: MenuEntry = { title: 'New island…', run: () => newIsland(deps()) };
 
 // a column with robots asks where they go before it is deleted; the board keeps its last column
-export const columnMenu = (e: Press, id: string, o: { rename(): void; collapse(): void }): void => {
+export const columnMenu = (e: Press, id: string, o: { add(): void; rename(): void; collapse(): void }): void => {
   const f = app.store.getState().fleet;
   const crowded = Object.values(f.robots).some((c) => columnOf(f, c).id === id);
   const remove = () => (crowded ? app.store.getState().setDeletingColumn(id) : void deleteEmptyColumn(deps(), id));
   showMenu(e, [
-    { title: 'Rename', run: o.rename },
+    { title: 'New robot here', run: o.add },
+    { title: 'Rename', run: o.rename, sep: true },
     { title: 'Collapse', run: o.collapse },
     ...steps(f.columns.map((k) => k.id), id, ['Move left', 'Move right'], (to, after) => reorderColumn(deps(), id, to, after)),
     { title: 'Delete…', key: 'delete', danger: true, sep: true, ...(f.columns.length > 1 ? { run: remove } : { tip: 'A board keeps at least one column' }) },

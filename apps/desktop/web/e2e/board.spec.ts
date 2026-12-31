@@ -321,7 +321,7 @@ test('the islands are one menu: each with its robots counted, the pick named in 
   await expect(name).toHaveCSS('text-overflow', 'ellipsis');
 });
 
-test('a column renames in place, a new one comes last with its name ready to type, and its grip moves it', async ({ page, svall }) => {
+test('a column renames in place, a new one comes last with its name ready to type, and its header drags it', async ({ page, svall }) => {
   const k = await columns(svall);
   await svall.open();
   await page.getByTestId(`col-name-${k['In review']}`).dblclick();
@@ -345,18 +345,49 @@ test('a column renames in place, a new one comes last with its name ready to typ
   await expect(page.getByTestId(`col-empty-${blocked}`)).toBeVisible();
 
   await page.getByTestId(`col-menu-${blocked}`).click();
-  // the last column steps left only, as its grip would drag it
-  await expect(page.getByTestId('context-menu').getByRole('menuitem')).toHaveText(['Rename', 'Collapse', 'Move left', 'Delete…']);
+  // the last column steps left only, as its header would drag it
+  await expect(page.getByTestId('context-menu').getByRole('menuitem')).toHaveText(['New robot here', 'Rename', 'Collapse', 'Move left', 'Delete…']);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('context-menu')).toHaveCount(0);
-  // the grip drags it to the side of the column it lands on
-  const grip = (await page.getByTestId(`col-grip-${blocked}`).boundingBox())!, done = (await page.getByTestId(`col-${k.Done}`).boundingBox())!;
+  // the header drags it to the side of the column it lands on
+  const grip = (await page.getByTestId(`col-name-${blocked}`).boundingBox())!, done = (await page.getByTestId(`col-${k.Done}`).boundingBox())!;
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
   await page.mouse.move(done.x + done.width / 4, done.y + 120, { steps: 8 });
   await expect(page.getByTestId(`col-${k.Done}`)).toHaveAttribute('data-reorder', 'before');
   await page.mouse.up();
   await expect.poll(() => names(svall)).toEqual(['To do', 'In progress', 'Waiting on me', 'Blocked on design', 'Done']);
+});
+
+test('a column\'s ⋯ comes with the pointer and moves nothing in its header: the name keeps its width and the needs-you badge stays in sight', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('head') });
+  const agent = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'agent', command: FAKE_CLAUDE });
+  const id = (await columns(svall))['In progress']!;
+  await svall.api.call('robot.place', { id: agent.id, columnId: id });
+  await svall.open('board');
+  await expect(page.getByTestId(`kc-${agent.id}`)).toHaveAttribute('data-status', 'idle', { timeout: 15_000 });
+  await svall.api.call('robot.run', { id: agent.id, text: 'block', enter: true });
+  const head = page.getByTestId(`col-${id}`).locator('.kb-col-h'), name = page.getByTestId(`col-name-${id}`), more = page.getByTestId(`col-menu-${id}`);
+  await expect(head.locator('.count')).toHaveText('1', { timeout: 15_000 });
+  const look = async () => ({
+    name: await name.evaluate((el) => [Math.round(el.getBoundingClientRect().width), el.scrollWidth > el.clientWidth]),
+    clear: (await head.locator('.count').boundingBox())!.x + (await head.locator('.count').boundingBox())!.width <= (await more.boundingBox())!.x,
+  });
+  for (const title of ['In progress', 'Waiting on a design review']) {
+    await svall.api.call('column.rename', { id, name: title });
+    await expect(name).toHaveText(title);
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.mouse.move(2, 790);
+      await expect(more).toHaveCSS('opacity', '0');
+      const rest = await look();
+      await head.hover();
+      await expect(more).toHaveCSS('opacity', '1');
+      expect(await look(), `${title} at ${width}`).toEqual(rest);
+      expect(rest.clear).toBe(true);
+      if (title === 'In progress') expect(rest.name[1], `${title} at ${width}`).toBe(false);
+    }
+  }
 });
 
 test('a column with robots asks where they go before it is deleted; an empty one goes at once and Undo brings it back', async ({ page, svall }) => {

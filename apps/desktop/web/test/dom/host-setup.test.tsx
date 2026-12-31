@@ -47,6 +47,29 @@ test('opened to add a machine, the panel asks its name and ssh under their label
   expect(screen.getByTestId('host-running').textContent).toBe('Adding studio…');
 });
 
+test('a run under way spins once: on its line only while its list has no part or step under way', () => {
+  render(<HostSetup />);
+  const spins = () => [...document.querySelectorAll('.move-spin')].map((e) => (e.closest('[data-testid="host-running"]') ? 'line' : 'list'));
+  act(() => {
+    store.getState().toggleHost(true);
+    store.getState().hostStarted('add', { name: 'studio', ssh: 'ada@studio' });
+  });
+  // an add lists its parts from the start, the first one under way
+  expect(spins()).toEqual(['list']);
+  expect(screen.getByTestId('host-running').textContent).toBe('Adding studio…');
+  act(() => store.getState().hostStep('add', { step: 'install', status: 'start' }));
+  expect(spins()).toEqual(['list']);
+  act(() => {
+    store.getState().hostDone('add', 0);
+    store.getState().setMachines([{ name: 'trift', id: 'm1', ssh: 'ada@trift', platform: 'linux-x64' }]);
+    store.getState().toggleHost(true, 'trift');
+    store.getState().hostStarted('upgrade', { name: 'trift' });
+  });
+  expect(spins()).toEqual(['line']);
+  act(() => store.getState().hostStep('upgrade', { step: 'upload', status: 'start' }));
+  expect(spins()).toEqual(['list']);
+});
+
 test('on a far home the add says that home installs Svall, over an account it reaches', () => {
   act(() => store.getState().setVia({ machine: 'aaaaaaaa-0000-4000-8000-000000000000' as never, home: 'bbbbbbbb-0000-4000-8000-000000000000' as never, name: 'studio', online: true }));
   render(<HostSetup />);

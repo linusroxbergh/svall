@@ -7,6 +7,7 @@ import { LinkIcon } from './LinkIcon.js';
 import { Figure } from './Figure.js';
 import { figureOf } from '../portraits.js';
 import { theme, tokenPx } from '../theme.js';
+import { TIPPED } from '../tipped.js';
 import { seedNum } from './coast.js';
 import { HINT_LABEL, hintText, statusWord } from './tokenText.js';
 import type { PointerHandlers } from './types.js';
@@ -80,7 +81,9 @@ export const Token = memoByValue(function Token({
         ['--grain' as string]: `${Math.round(seedNum(c.id) * 96)}px ${Math.round(seedNum(c.id + '~') * 96)}px`,
       }}
       {...pointer}
-      onPointerEnter={onHoverStart}
+      // a control with a tip of its own shows the tip alone
+      onPointerEnter={(e) => { if (!(e.target as Element).closest(TIPPED)) onHoverStart(); }}
+      onPointerOver={(e) => { if ((e.target as Element).closest(TIPPED)) onHoverEnd(); }}
       onPointerLeave={onHoverEnd}
       onContextMenu={onMenu}
     >

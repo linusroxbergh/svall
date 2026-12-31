@@ -27,10 +27,10 @@ function followPath(item: ContextItem, robotId: string | undefined): void {
   } else terminalOn(name, dir.startsWith('/') ? cdLine(dir) : undefined);
 }
 
-export function followLink(item: ContextItem, robotId: string | undefined, at: { x: number; y: number }): void {
+export function followLink(item: ContextItem, robotId: string | undefined, at: { x: number; y: number; beside?: boolean }): void {
   if (item.kind === 'file' || item.kind === 'folder') { followPath(item, robotId); return; }
   if (!robotId || !opensInside(item)) { openItem(app.bridge, item, undefined); return; }
-  app.store.getState().askLink({ url: item.ref, robotId, x: at.x, y: at.y });
+  app.store.getState().askLink({ url: item.ref, robotId, ...at });
 }
 
 // a link from a terminal took its keys, and they go back once the link is answered
@@ -83,8 +83,8 @@ export function LinkAsk() {
     <div className="linkask panel" ref={box} data-testid="link-ask" role="dialog" aria-label="What to do with this link"
       onPointerDown={(e) => e.stopPropagation()}
       style={{
-        left: Math.min(ask.x, window.innerWidth - theme.linkAsk.width - theme.linkAsk.margin),
-        top: Math.min(ask.y + theme.linkAsk.gap, window.innerHeight - theme.linkAsk.height - theme.linkAsk.margin),
+        left: ask.beside ? Math.max(theme.linkAsk.margin, ask.x - theme.linkAsk.gap - theme.linkAsk.width) : Math.min(ask.x, window.innerWidth - theme.linkAsk.width - theme.linkAsk.margin),
+        top: Math.min(ask.beside ? ask.y : ask.y + theme.linkAsk.gap, window.innerHeight - theme.linkAsk.height - theme.linkAsk.margin),
         width: theme.linkAsk.width,
       }}>
       <div className="linkask-head">

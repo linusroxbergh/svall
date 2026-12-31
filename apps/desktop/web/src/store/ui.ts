@@ -18,8 +18,8 @@ export type Webview = { tab: string; rect: Rect; url: string; title: string; loa
 export type Toast = { text: string; tone: 'error' | 'ok' | 'info'; fix?: string; run?: string; raw?: string; action?: { label: string; run(): void }; dismiss?: boolean };
 export type ToastSaid = Pick<Toast, 'text' | 'fix' | 'run' | 'raw'>;
 // a link waiting by the pointer for the user to say where it should open; one from a terminal names the surface the keys go back to,
-// and an html page on this Mac its path, which the editor can open too
-export type LinkAsk = { url: string; robotId: string; x: number; y: number; surface?: string; page?: string };
+// and an html page on this Mac its path, which the editor can open too; `beside`: the prompt opens left of x
+export type LinkAsk = { url: string; robotId: string; x: number; y: number; beside?: boolean; surface?: string; page?: string };
 // an entry with items opens them beside it, one with neither run nor items shows greyed out, and sep rules it off from those above;
 // key names it for tests where the title carries a name or an ellipsis
 export type MenuEntry = { title: string; key?: string; run?: () => void; danger?: boolean; items?: MenuEntry[]; checked?: boolean; note?: string; sep?: boolean; tip?: string };

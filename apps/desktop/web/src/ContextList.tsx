@@ -6,6 +6,12 @@ import { followLink } from './LinkAsk.js';
 import { LinkIcon } from './map/LinkIcon.js';
 import { linkText } from './map/tokenText.js';
 
+// a link's prompt in a side card opens beside the card, level with the link, clear of the list and its Add field
+const at = (link: Element) => {
+  const side = link.closest('.side')?.getBoundingClientRect();
+  return side && { x: side.left, y: link.getBoundingClientRect().top, beside: true };
+};
+
 export function ContextPills({ items, ids, robotId, onChange }: { items: ContextItem[]; ids: { list: string; remove: string }; robotId?: string; onChange?(next: ContextItem[], removed?: string): void }) {
   return (
     <div className="pills" data-testid={ids.list}>
@@ -13,7 +19,7 @@ export function ContextPills({ items, ids, robotId, onChange }: { items: Context
         <span key={`${it.ref}-${i}`} className="pill xs lp" data-pinned={Boolean(it.pinned)}>
           <i className="lg"><LinkIcon item={it} /></i>
           <a className="clip-head" href={/^(https?|mailto):/i.test(it.ref) ? it.ref : undefined} data-tip={it.ref}
-            onClick={(e) => { e.preventDefault(); followLink(it, robotId, { x: e.clientX, y: e.clientY }); }}>{linkText(it)}</a>
+            onClick={(e) => { e.preventDefault(); followLink(it, robotId, at(e.currentTarget) ?? { x: e.clientX, y: e.clientY }); }}>{linkText(it)}</a>
           {onChange && <button className="ib xs" data-testid={ids.remove} aria-label={`Remove ${linkText(it)}`} data-tip="Remove" onClick={() => onChange(items.filter((_, j) => j !== i), it.ref)}><Close size="xs" /></button>}
         </span>
       ))}

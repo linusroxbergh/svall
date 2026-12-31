@@ -10,7 +10,7 @@ beforeEach(() => freshStore());
 
 const press = { clientX: 0, clientY: 0, preventDefault() {} };
 const steps = (id: string) => {
-  columnMenu(press, id, { rename() {}, collapse() {} });
+  columnMenu(press, id, { add() {}, rename() {}, collapse() {} });
   return store.getState().menu!.items.filter((i) => i.title.startsWith('Move'));
 };
 
