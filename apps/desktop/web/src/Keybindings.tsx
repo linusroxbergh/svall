@@ -21,6 +21,9 @@ const GROUPS: [string, ActionId[]][] = [
   ['Window', ['toggleSettings', 'toggleResources', 'zoomIn', 'zoomOut', 'zoomReset', 'quit']],
 ];
 
+// unbind and reset go once pressed, so the keys stay on their row's chord rather than drop to the page
+const keepRow = (e: React.MouseEvent<HTMLElement>) => e.currentTarget.closest('.row')?.querySelector<HTMLElement>('.key-chord')?.focus();
+
 /** A chord as keycaps: ⌘, ⇧ and the key each on a cap of its own. */
 function Caps({ chord }: { chord: Chord | null }) {
   const label = chordLabel(chord);
@@ -107,9 +110,9 @@ export function Keybindings() {
             </button>
             <span className="key-acts">
               {chord && <button className="ib filled" data-testid={`key-clear-${id}`} data-tip="No key" aria-label={`Unbind ${ACTIONS[id].label}`}
-                onClick={() => put(id, null)}><Close size="xs" /></button>}
+                onClick={(e) => { keepRow(e); put(id, null); }}><Close size="xs" /></button>}
               {id in bindings && <button className="ib filled" data-testid={`key-reset-${id}`} data-tip={`Back to ${chordLabel(shipped)}`}
-                aria-label={`Reset ${ACTIONS[id].label}`} onClick={() => reset(id)}><Reset size="xs" /></button>}
+                aria-label={`Reset ${ACTIONS[id].label}`} onClick={(e) => { keepRow(e); reset(id); }}><Reset size="xs" /></button>}
             </span>
           </b>
         </div>

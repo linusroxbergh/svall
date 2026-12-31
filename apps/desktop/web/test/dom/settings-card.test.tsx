@@ -1088,6 +1088,14 @@ describe('Machines', () => {
     expect(said('vault')).toBe('needs an upgrade');
   });
 
+  test('Forget on a machine that does not answer keeps the refusals of the ⋯ menu, saying why', async () => {
+    await open([{ id: W, name: 'vault', role: 'worker', reachable: false, robots: 0 }], [{ name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64', unreadWorker: 'worker.json' }]);
+    const forget = screen.getByTestId('machine-forget-vault') as HTMLButtonElement;
+    expect([forget.disabled, forget.dataset.tip]).toEqual([true, 'Cannot read worker.json, which may name this machine; fix it']);
+    fireEvent.click(forget);
+    expect(store.getState().hostConfirm).toBeUndefined();
+  });
+
   test('a token in what a worker\'s join try said is masked behind details', async () => {
     await open([
       { id: HOME, name: 'mac', role: 'home', reachable: true, robots: 2 },
@@ -1714,4 +1722,14 @@ test('the sheet takes the keys as it opens, on the tab of the pane it shows', ()
   act(() => store.getState().setSettingsPane('fleet'));
   render(<SettingsCard />);
   expect(document.activeElement).toBe(screen.getByTestId('settings-tab-fleet'));
+});
+
+test('after an unbind or a reset the keys stay on the row\'s chord, so the next key reaches it', () => {
+  render(<SettingsCard />);
+  show('keyboard');
+  const chord = screen.getByTestId('key-toggleSideCard');
+  fireEvent.click(screen.getByTestId('key-clear-toggleSideCard'));
+  expect(document.activeElement).toBe(chord);
+  fireEvent.click(screen.getByTestId('key-reset-toggleSideCard'));
+  expect(document.activeElement).toBe(chord);
 });

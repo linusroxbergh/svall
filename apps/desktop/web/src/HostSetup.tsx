@@ -1,7 +1,7 @@
 import { AGENT_LABEL, AGENT_UPDATE, notNeeded, updatesHere, updatesIn, type AgentKind, type LimitsReport, type MachineId, type SetupRow } from '@svall/protocol';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { app, deps } from './boot.js';
-import type { HostArgs, HostOp, HostStep } from './bridge.js';
+import type { HostArgs, HostOp, HostStep, MachineRow } from './bridge.js';
 import { Dialog, useFocusBack } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
 import {
@@ -35,6 +35,10 @@ const SEE_WHY = /^see why: .*\bhost doctor \S+$/;
 const farId = (args: HostArgs): { id?: string } => (args.id ? { id: args.id } : {});
 const homeOf = (s: App): string | undefined => (s.via ? homeName(s.fleet, s.via) : undefined);
 
+/** Why neither Remove nor Forget goes for a machine of this Mac's list, and what clears it; nothing when either may. */
+export const staysWhy = (row?: MachineRow): string | undefined => (row?.dialedBy ? 'It is the home of another fleet on this Mac; bring that fleet back first.'
+  : row?.unreadWorker ? `Cannot read ${row.unreadWorker}, which may name this machine; fix it` : undefined);
+
 /** What can be done to a machine in the registry, each on that machine and in the panel that follows it. `id`: the machine's,
  * where the row knows it, as a far home names itself otherwise than the registry; the registry's name is what svall takes.
  * `urgent`: the machine does not answer, so Check is the row's way on. */
@@ -47,11 +51,7 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
   // a terminal needs the destination the registry has for it, which the page may not have read yet
   const reachable = !!row?.ssh;
   const id = row?.id;
-  const dialedBy = row?.dialedBy;
-  const unread = row?.unreadWorker;
-  // why neither Remove nor Forget goes, and what clears it
-  const stays = dialedBy ? 'It is the home of another fleet on this Mac; bring that fleet back first.'
-    : unread && `Cannot read ${unread}, which may name this machine; fix it`;
+  const stays = staysWhy(row);
   const placed = useApp((s) => Object.values(s.fleet.robots).filter((r) => id && (r.machine === id || r.moving?.to === id)).length);
   const up = useApp((s) => !!id && answers(s.fleet.machines?.[id as MachineId]));
   // a remove of it that did not finish leaves Forget the way to drop it, as its row's action says
@@ -525,7 +525,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
       {unlisted && <span className="modal-sub" data-testid="host-unlisted">Check again to list {name} here; Update and the copy boxes work after that.</span>}
       {plan.length > 0 && (
         <ol className="host-plan" data-testid="host-plan">
-          {plan.map((p) => <li key={p.phase} data-state={p.state}><span className="host-mark">{p.state === 'now' ? <span className="move-spin" /> : <Mark status={p.state === 'done' ? 'ok' : 'todo'} />}</span>{p.label}</li>)}
+          {plan.map((p) => <li key={p.label} data-state={p.state}><span className="host-mark">{p.state === 'now' ? <span className="move-spin" /> : <Mark status={p.state === 'done' ? 'ok' : p.state === 'fail' ? 'fail' : 'todo'} />}</span>{p.label}</li>)}
         </ol>
       )}
       {todo.length > 0 && <div className="host-phase">{!flow && <div className="kicker" data-testid="host-todo">To fix</div>}{todo.map(row)}</div>}

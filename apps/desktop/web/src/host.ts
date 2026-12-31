@@ -107,19 +107,41 @@ const OTHER = { phase: 'other' as const, label: 'Other checks' };
 const MIRROR = 'mirror:';
 const phaseOf = (step: string): Phase => (step.startsWith(MIRROR) ? 'mirror' : PHASES.find((p) => (p.steps as readonly string[]).includes(step))?.phase ?? 'other');
 
-// the phases a check or an add goes through, in order; the agent setup comes after them, on rows of its own
-const PLAN: Partial<Record<HostOp, Phase[]>> = { doctor: ['connect', 'prerequisites', 'svall', 'agents'], add: ['connect', 'prerequisites', 'svall', 'agents', 'probe'] };
-export type PlanStep = { phase: Phase; label: string; state: 'done' | 'now' | 'next' };
+// the parts of a check or an add in the order svall runs them, each by the steps it reports; a check reads the machine's own
+// doctor before its release, agents and system, which an add sets up in that order. `lead`: the part begins with its first step,
+// as the machine's own doctor may report a row of a later part, as linger, while it runs
+type PlanPart = { label: string; on?: true; lead?: true; steps: readonly string[] };
+const stepsOf = (phase: Phase) => PHASES.find((p) => p.phase === phase)!.steps;
+const PLAN: Partial<Record<HostOp, PlanPart[]>> = {
+  doctor: [
+    { label: 'Connection', lead: true, steps: ['master'] },
+    { label: 'Svall', on: true, lead: true, steps: ['doctor', 'release', 'worker'] },
+    { label: 'Agents', on: true, lead: true, steps: ['versions'] },
+    { label: 'System', lead: true, steps: ['space', 'home', 'linger'] },
+  ],
+  add: [
+    { label: 'Connection', steps: stepsOf('connect') }, { label: 'System', steps: stepsOf('prerequisites') }, { label: 'Svall', on: true, steps: stepsOf('svall') },
+    { label: 'Agents', on: true, steps: stepsOf('agents') }, { label: 'Final check', steps: stepsOf('probe') },
+  ],
+};
+export type PlanStep = { label: string; state: 'done' | 'fail' | 'now' | 'next' };
 
-/** A running check's or add's phases from the start, each done, under way, or still to come, as far as its steps have got; none for any other run. */
+/** A running check's or add's parts from the start: one is done, or failed, only once svall has reported it and a later part has
+ * begun; until then the part with a step under way, or the last one reported, is under way. None for any other run. */
 export function planOf(run: HostRun, machine: string): PlanStep[] {
-  const phases = PLAN[run.op];
-  if (!phases || !run.running) return [];
-  const seen = run.steps.map((s) => phases.indexOf(phaseOf(s.step))).filter((i) => i >= 0);
-  const at = seen.length ? Math.max(...seen) : 0;
-  return phases.map((phase, i) => {
-    const p = PHASES.find((x) => x.phase === phase)!;
-    return { phase, label: 'on' in p ? `${p.label} on ${machine}` : p.label, state: i < at ? 'done' : i === at ? 'now' : 'next' };
+  const parts = PLAN[run.op];
+  if (!parts || !run.running) return [];
+  const rows = parts.map((p) => {
+    const from = p.lead ? run.steps.findIndex((s) => s.step === p.steps[0]) : 0;
+    return from < 0 ? [] : run.steps.slice(from).filter((s) => p.steps.includes(s.step));
+  });
+  return parts.map((p, i) => {
+    const label = p.on ? `${p.label} on ${machine}` : p.label;
+    const later = rows.slice(i + 1).some((r) => r.length > 0);
+    const mine = rows[i];
+    if (mine.some((s) => s.status === 'start') || (mine.length > 0 && !later)) return { label, state: 'now' };
+    if (mine.length > 0) return { label, state: mine.some((s) => s.status === 'fail') ? 'fail' : 'done' };
+    return { label, state: i === 0 && !rows.some((r) => r.length) ? 'now' : 'next' };
   });
 }
 

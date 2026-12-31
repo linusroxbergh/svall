@@ -417,11 +417,22 @@ describe('a sentence and what a tool said after it', () => {
 });
 
 describe('planOf', () => {
-  it('lists a running check\'s phases from the start, each done, under way or to come, and nothing for another run or one that ended', () => {
-    const run = { ...beginRun('doctor', { name: 'trift' }), steps: [{ step: 'ssh', status: 'ok' }, { step: 'linger', status: 'start' }] as HostStep[] };
-    expect(planOf(run, 'trift').map((p) => [p.label, p.state])).toEqual([['Connection', 'done'], ['System', 'now'], ['Svall on trift', 'next'], ['Agents on trift', 'next']]);
-    expect(planOf(beginRun('add', { name: 'trift' }), 'trift').map((p) => p.state)).toEqual(['now', 'next', 'next', 'next', 'next']);
+  const at = (steps: HostStep[]) => planOf({ ...beginRun('doctor', { name: 'trift' }), steps }, 'trift').map((p) => `${p.label}:${p.state}`);
+  it('follows a check in the order svall runs it, a part done only once reported and a later one has begun', () => {
+    expect(at([])).toEqual(['Connection:now', 'Svall on trift:next', 'Agents on trift:next', 'System:next']);
+    expect(at([{ step: 'master', status: 'ok' }, { step: 'doctor', status: 'start' }])).toEqual(['Connection:done', 'Svall on trift:now', 'Agents on trift:next', 'System:next']);
+    // a failed doctor leaves its part under way while release runs, and failed once the agents begin
+    const failed: HostStep[] = [{ step: 'master', status: 'ok' }, { step: 'doctor', status: 'fail' }, { step: 'release', status: 'start' }];
+    expect(at(failed)).toEqual(['Connection:done', 'Svall on trift:now', 'Agents on trift:next', 'System:next']);
+    const later: HostStep[] = [...failed.slice(0, 2), { step: 'release', status: 'ok' }, { step: 'versions', status: 'ok' }, { step: 'space', status: 'start' }];
+    expect(at(later)).toEqual(['Connection:done', 'Svall on trift:fail', 'Agents on trift:done', 'System:now']);
+  });
+  it('waits for a part\'s own first step, though the machine\'s doctor reports one of its rows early', () => {
+    expect(at([{ step: 'master', status: 'ok' }, { step: 'doctor', status: 'start' }, { step: 'linger', status: 'warn' }])).toEqual(['Connection:done', 'Svall on trift:now', 'Agents on trift:next', 'System:next']);
+  });
+  it('has nothing for another run or one that ended', () => {
     expect(planOf(beginRun('upgrade', { name: 'trift' }), 'trift')).toEqual([]);
-    expect(planOf({ ...run, running: false }, 'trift')).toEqual([]);
+    expect(planOf({ ...beginRun('doctor', { name: 'trift' }), running: false }, 'trift')).toEqual([]);
+    expect(planOf(beginRun('add', { name: 'trift' }), 'trift').map((p) => p.state)).toEqual(['now', 'next', 'next', 'next', 'next']);
   });
 });

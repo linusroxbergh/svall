@@ -11,7 +11,7 @@ import { AS_TYPED } from './Field.js';
 import { dialogKeys, useApp, useMore } from './hooks.js';
 import { busyLine, plural, runningLine, splitRaw, splitSaid, withoutTokens, type HostRun } from './host.js';
 import { startHost } from './hostRun.js';
-import { HostSetup, MachineActions } from './HostSetup.js';
+import { HostSetup, MachineActions, staysWhy } from './HostSetup.js';
 import { CloseX } from './CloseX.js';
 import { Copy, Minus, Plus } from './icons.js';
 import { Group, Info } from './Info.js';
@@ -395,7 +395,8 @@ function Machines() {
                   <span>{m.since ? `not reachable since ${when(m.since)}` : 'not reachable'}</span>
                   {acts && m.role === 'worker' && (
                     <span className="machine-gone">Removed it by hand?
-                      <button className="btn sm" data-testid={`machine-forget-${m.name}`} disabled={!!busy} data-tip={busy ?? 'Take it off this list; nothing on it changes'}
+                      <button className="btn sm" data-testid={`machine-forget-${m.name}`} disabled={!!busy || !!staysWhy(registered.get(m.id))}
+                        data-tip={busy ?? staysWhy(registered.get(m.id)) ?? 'Take it off this list; nothing on it changes'}
                         onClick={() => { const s = app.store.getState(); s.toggleHost(true, m.name); s.confirmHost({ name: m.name, forget: true, ...(registered.get(m.id)?.far && { id: m.id }) }); }}>Forget</button>
                     </span>
                   )}
