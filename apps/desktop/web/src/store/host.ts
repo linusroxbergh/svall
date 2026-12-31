@@ -43,12 +43,14 @@ export type HostState = {
 
 export type HomeSheetAsk = { to: MachineId; name: string; back: boolean };
 
-/** One upgrade of the fleet's machines to `release`, home first, one at a time: asked; running at `at`; waiting for the machine
- *  before `at` to answer on it; stopped at `at` with why; or interrupted there, as the window that ran it went. `done`: the
- *  machines on `release` so far; `owner`: the window running it, which marks `beat` while it lives. */
+/** One upgrade of the fleet's machines to `release`, home first, one at a time. `at` always names one of `machines`: the one
+ *  being asked about first, upgraded, waited on to answer on `release`, or the one the run stopped or was cut short at; `was`,
+ *  what that cut-short run was doing there. `done`: the machines on `release` so far. `owner`: the window that runs it, which
+ *  holds the fleet's lock on it while it does; `changed`: the fleet moved on while the ask was open, which asks again. */
 export type FleetUpgrade = {
-  release: string; machines: { id: string; name: string; home: boolean }[]; at: number; state: 'asking' | 'running' | 'waiting' | 'stopped' | 'interrupted';
-  why?: string; done?: string[]; owner?: string; beat?: number; since?: number;
+  id: string; release: string; machines: { id: string; name: string; home: boolean }[]; at: number;
+  state: 'asking' | 'running' | 'waiting' | 'stopped' | 'interrupted'; was?: 'running' | 'waiting';
+  why?: string; done?: string[]; owner?: string; since?: number; changed?: true;
 };
 
 export type HostActions = {

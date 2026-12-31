@@ -8,7 +8,7 @@ import { useApp, useCopied } from './hooks.js';
 import { startHost } from './hostRun.js';
 import { machineNames, onThisMac, plainStep, splitRaw } from './host.js';
 import { copiedAt, machineOf, myMachine } from './placement.js';
-import { askFleetUpgrade, elsewhere, upgradable } from './fleetUpgrade.js';
+import { askFleetUpgrade, dismissFleetUpgrade, elsewhere, upgradable } from './fleetUpgrade.js';
 import { fleetAdvice, fleetGaps } from './releases.js';
 import { Fix } from './Said.js';
 
@@ -244,26 +244,28 @@ export function ReleaseBanner() {
 export function FleetUpgradeBanner() {
   const u = useApp((s) => (s.fleetUpgrade?.state !== 'asking' ? s.fleetUpgrade : undefined));
   const again = useApp((s) => upgradable(s).length > 0 && !s.host?.running);
-  if (!u) return null;
+  // a record another window wrote may hold anything: one that names no machine shows nothing
+  const at = u?.machines[u.at];
+  if (!u || !at) return null;
   const list = (ns: string[]) => new Intl.ListFormat('en').format(ns);
-  const at = u.machines[u.at];
-  const prev = u.machines[u.at - 1];
   const left = u.machines.slice(u.at + 1).map((m) => m.name);
   const done = u.done ?? [];
   const going = u.state === 'running' || u.state === 'waiting';
-  const fact = elsewhere(u) ? `Another window is upgrading the fleet to ${u.release}.`
-    : going ? `Upgrading the fleet to ${u.release}.`
-      : u.state === 'interrupted' ? `The fleet's upgrade was cut short at ${at.name}.` : `The fleet's upgrade stopped at ${at.name}.`;
-  const sub = going ? (u.state === 'waiting' && prev ? `${prev.name} is upgraded; waiting for it to answer on ${u.release} before ${at.name}.` : `${at.name}, ${u.at + 1} of ${u.machines.length}.`)
-    : [u.state === 'interrupted' ? `The window running it closed or reloaded while ${at.name} was upgrading, which may still be finishing.` : `${u.why?.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}.`,
-      done.length ? `${list(done)} ${done.length === 1 ? 'runs' : 'run'} ${u.release}.` : '',
-      left.length ? `${list(left)} ${left.length === 1 ? 'was' : 'were'} not started.` : ''].filter(Boolean).join(' ');
-  const dismiss = () => app.store.getState().setFleetUpgrade(undefined);
+  const other = elsewhere(app.store, u);
+  const fact = other ? `Another window is upgrading the fleet to ${u.release}.` : going ? `Upgrading the fleet to ${u.release}.`
+    : u.state === 'interrupted' ? `The fleet's upgrade was cut short at ${at.name}.` : `The fleet's upgrade stopped at ${at.name}.`;
+  const how = u.state === 'waiting' ? `${at.name} is upgraded; waiting for it to answer on ${u.release}${left.length ? ` before ${left[0]}` : ''}.`
+    : `${at.name}, ${u.at + 1} of ${u.machines.length}.`;
+  const sub = going ? how
+    : [u.state === 'interrupted' ? `The window running it closed or reloaded ${u.was === 'waiting' ? `while waiting for ${at.name} to answer on ${u.release}` : `while ${at.name} was upgrading, which may still be finishing`}.`
+      : `${(u.why ?? 'it stopped').replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}.`,
+    done.length ? `${list(done)} ${done.length === 1 ? 'runs' : 'run'} ${u.release}.` : '',
+    left.length ? `${list(left)} ${left.length === 1 ? 'was' : 'were'} not started.` : ''].filter(Boolean).join(' ');
   return (
-    <Banner tone={going ? 'info' : 'warn'} busy={going} testid="fleet-upgrade-banner" state={elsewhere(u) ? 'elsewhere' : u.state}>
+    <Banner tone={going ? 'info' : 'warn'} busy={going} testid="fleet-upgrade-banner" state={other ? 'elsewhere' : u.state}>
       <span><b>{fact}</b>{' '}<span className="banner-sub" data-testid="fleet-upgrade-said">{sub}</span></span>
       {!going && again && <button className="btn sm pri" data-testid="fleet-upgrade-again" onClick={() => askFleetUpgrade(app.store)}>Upgrade all…</button>}
-      {!going && <button className="btn sm" data-testid="fleet-upgrade-dismiss" onClick={dismiss}>Dismiss</button>}
+      {!going && <button className="btn sm" data-testid="fleet-upgrade-dismiss" onClick={() => void dismissFleetUpgrade(app.store)}>Dismiss</button>}
     </Banner>
   );
 }

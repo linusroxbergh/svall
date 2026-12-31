@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { WebSocketServer } from 'ws';
 import { emptyState, PROTOCOL_VERSION } from '@svall/protocol';
 import { expect, nativeShell, receive, sent, test } from './fixtures.js';
@@ -65,54 +66,113 @@ test('a far home on an older release than this Mac is named in a banner with bot
   }
 });
 
-test('Upgrade all asks first, saying robots keep running, upgrades each worker once the one before answers, stops at one that does not go through, and a reload says where it was cut short', async ({ page }) => {
-  const BOX = '44444444-4444-4444-8444-444444444444';
+const BOX = '44444444-4444-4444-8444-444444444444';
+const ROWS = { type: 'host.machines' as const, machines: [{ name: 'vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }, { name: 'box', id: BOX, ssh: 'linus@box', platform: 'linux-x64' }] };
+
+// this Mac as the home of two workers behind it, so each worker's release reaches the window as a patch of the fleet
+async function macHome() {
   const state = { ...emptyState(), scribeAsk: undefined, placingAsk: undefined, machines: {
     [VAULT]: { name: 'vault', reachable: true, since: 0, release: 'v1.7.0' }, [BOX]: { name: 'box', reachable: true, since: 0, release: 'v1.6.0' },
   } };
-  // this Mac is the home, so each worker's release reaches the window as a patch of the fleet
   const home = await daemon((m) => (m === 'state.get' ? state : m === 'fleet.home' ? { machine: ME, name: 'mac', mine: true, me: ME } : m === 'system.info' ? { release: 'v1.8.0' } : undefined));
-  try {
-    await nativeShell(page, { port: home.port, token: 't', info: { type: 'shell.info', home: '/tmp/fleet-x', log: [], op: false } });
-    await page.addInitScript(({ key, value }) => {
-      try { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); } catch { /* seeded where there is a store */ }
-    }, { key: SETTINGS_KEY, value: JSON.stringify(DEFAULT_SETTINGS) });
-    await page.goto(`/?port=${home.port}&token=t&view=board`);
-    const rows = { type: 'host.machines' as const, machines: [{ name: 'vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }, { name: 'box', id: BOX, ssh: 'linus@box', platform: 'linux-x64' }] };
-    await receive(page, rows);
-    const starts = async () => (await sent(page)).filter((m) => m.type === 'host.start').map((m) => (m as { args: { name: string } }).args.name);
-    const probe = (status: 'ok' | 'warn', detail: string) => receive(page, { type: 'host.step', op: 'upgrade', event: { step: 'probe', status, detail } });
+  const answers = (id: string, release: string) => {
+    (state.machines as Record<string, { release: string }>)[id].release = release;
+    home.event('state.patch', { ops: [{ op: 'replace', path: `/machines/${id}/release`, value: release }] });
+  };
+  return { ...home, answers };
+}
 
+async function openOn(page: Page, port: number): Promise<void> {
+  await nativeShell(page, { port, token: 't', info: { type: 'shell.info', home: '/tmp/fleet-x', log: [], op: false } });
+  await page.addInitScript(({ key, value }) => {
+    try { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); } catch { /* seeded where there is a store */ }
+  }, { key: SETTINGS_KEY, value: JSON.stringify(DEFAULT_SETTINGS) });
+  await page.goto(`/?port=${port}&token=t&view=board`);
+  await receive(page, ROWS);
+}
+
+const starts = async (page: Page) => (await sent(page)).filter((m) => m.type === 'host.start').map((m) => (m as { args: { name: string } }).args.name);
+const probe = (page: Page, status: 'ok' | 'warn', detail: string) => receive(page, { type: 'host.step', op: 'upgrade', event: { step: 'probe', status, detail } });
+
+test('Upgrade all asks first, saying robots keep running, upgrades each worker once the one before answers, and stops at one that does not go through', async ({ page }) => {
+  const home = await macHome();
+  try {
+    await openOn(page, home.port);
     await page.getByTestId('release-upgrade-all').click();
     await expect(page.getByTestId('fleet-upgrade-order')).toHaveText("vault and box get this Mac's release, one at a time. Robots keep running through each upgrade.");
-    expect(await starts()).toEqual([]);
+    expect(await starts(page)).toEqual([]);
     await page.getByTestId('fleet-upgrade-go').click();
     await expect(page.getByTestId('fleet-upgrade')).toHaveCount(0);
-    expect(await starts()).toEqual([VAULT]);
+    await expect.poll(() => starts(page)).toEqual([VAULT]);
     await expect(page.getByTestId('fleet-upgrade-banner')).toHaveText('Upgrading the fleet to v1.8.0. vault, 1 of 2.');
 
-    await probe('ok', 'answers');
+    await probe(page, 'ok', 'answers');
     await receive(page, { type: 'host.done', op: 'upgrade', code: 0 });
     await expect(page.getByTestId('fleet-upgrade-said')).toHaveText('vault is upgraded; waiting for it to answer on v1.8.0 before box.');
-    expect(await starts()).toEqual([VAULT]);
-    home.event('state.patch', { ops: [{ op: 'replace', path: `/machines/${VAULT}/release`, value: 'v1.8.0' }] });
-    await expect.poll(starts).toEqual([VAULT, BOX]);
-    await probe('warn', 'does not answer');
+    expect(await starts(page)).toEqual([VAULT]);
+    home.answers(VAULT, 'v1.8.0');
+    await expect.poll(() => starts(page)).toEqual([VAULT, BOX]);
+    await probe(page, 'warn', 'does not answer');
     await receive(page, { type: 'host.step', op: 'upgrade', event: { step: 'rollback', status: 'ok', detail: 'back on v1.6.0' } });
     await receive(page, { type: 'host.done', op: 'upgrade', code: 1 });
     await expect(page.getByTestId('fleet-upgrade-banner')).toHaveText("The fleet's upgrade stopped at box. Does not answer; back on v1.6.0. vault runs v1.8.0.Upgrade all…Dismiss");
-    expect(await starts()).toEqual([VAULT, BOX]);
+    expect(await starts(page)).toEqual([VAULT, BOX]);
+  } finally {
+    await home.close();
+  }
+});
 
-    // a run the window reloads in the middle of is cut short where it was, and nothing starts by itself
-    await page.getByTestId('host-close').click();
+test('the last machine is waited on to answer: a reload meanwhile says the run was cut short there, and a run left alone ends once it answers', async ({ page }) => {
+  const home = await macHome();
+  try {
+    await openOn(page, home.port);
+    // vault is upgraded elsewhere while the ask is open: the chain then takes box alone, as the fleet now needs
+    await page.getByTestId('release-upgrade-all').click();
+    home.answers(VAULT, 'v1.8.0');
+    await page.getByTestId('fleet-upgrade-go').click();
+    await expect(page.getByTestId('fleet-upgrade-changed')).toHaveText('The fleet moved on while this was open; this is what it needs now.');
+    await expect(page.getByTestId('fleet-upgrade-go')).toHaveText('Upgrade box');
+    await page.getByTestId('fleet-upgrade-go').click();
+    await expect.poll(() => starts(page)).toEqual([BOX]);
+    await probe(page, 'ok', 'answers');
+    await receive(page, { type: 'host.done', op: 'upgrade', code: 0 });
+    await expect(page.getByTestId('fleet-upgrade-said')).toHaveText('box is upgraded; waiting for it to answer on v1.8.0.');
+
+    await page.reload();
+    await receive(page, ROWS);
+    await expect(page.getByTestId('fleet-upgrade-banner')).toHaveText("The fleet's upgrade was cut short at box. The window running it closed or reloaded while waiting for box to answer on v1.8.0.Upgrade all…Dismiss");
+    expect(await starts(page)).toEqual([]);
+
     await page.getByTestId('fleet-upgrade-again').click();
     await page.getByTestId('fleet-upgrade-go').click();
-    await expect.poll(starts).toEqual([VAULT, BOX, BOX]);
-    await page.reload();
-    await receive(page, rows);
-    await expect(page.getByTestId('fleet-upgrade-banner')).toHaveText("The fleet's upgrade was cut short at box. The window running it closed or reloaded while box was upgrading, which may still be finishing.Upgrade all…Dismiss");
-    expect(await starts()).toEqual([]);
+    await expect.poll(() => starts(page)).toEqual([BOX]);
+    await probe(page, 'ok', 'answers');
+    await receive(page, { type: 'host.done', op: 'upgrade', code: 0 });
+    await expect(page.getByTestId('fleet-upgrade-said')).toHaveText('box is upgraded; waiting for it to answer on v1.8.0.');
+    home.answers(BOX, 'v1.8.0');
+    await expect(page.getByTestId('fleet-upgrade-banner')).toHaveCount(0);
+    await expect(page.getByTestId('toast-text')).toHaveText('The fleet runs v1.8.0');
   } finally {
+    await home.close();
+  }
+});
+
+test('two windows of the fleet, both open before it starts, cannot both run its upgrade: the second shows the first one\'s', async ({ page }) => {
+  const home = await macHome();
+  const other = await page.context().newPage();
+  try {
+    await openOn(page, home.port);
+    await openOn(other, home.port);
+    await page.getByTestId('release-upgrade-all').click();
+    await other.getByTestId('release-upgrade-all').click();
+    await page.getByTestId('fleet-upgrade-go').click();
+    await expect.poll(() => starts(page)).toEqual([VAULT]);
+    await other.getByTestId('fleet-upgrade-go').click();
+    await expect(other.getByTestId('fleet-upgrade-banner')).toHaveText('Another window is upgrading the fleet to v1.8.0. vault, 1 of 2.');
+    expect(await starts(other)).toEqual([]);
+    await expect(page.getByTestId('fleet-upgrade-banner')).toHaveText('Upgrading the fleet to v1.8.0. vault, 1 of 2.');
+  } finally {
+    await other.close();
     await home.close();
   }
 });
