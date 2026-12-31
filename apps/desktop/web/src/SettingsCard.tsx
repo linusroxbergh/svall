@@ -365,13 +365,20 @@ function Machines() {
         )}
         {/* a worker takes its home's release, so while the home is behind this Mac it upgrades first */}
         {!reading && shown.map((m, _i, all) => {
-          const homeFirst = m.role === 'worker' ? all.find((h) => h.role === 'home' && releaseGap(h.release, mine) === 'older') : undefined;
+          // a worker takes its home's release: it waits while the home is behind this Mac, and is held to the home's where the home is ahead
+          const homeRow = m.role === 'worker' ? all.find((h) => h.role === 'home') : undefined;
+          const homeGap = releaseGap(homeRow?.release, mine);
+          const target = homeGap === 'newer' ? homeRow!.release! : mine;
+          const targetOf = target === mine ? "this Mac's" : `${homeRow!.name}'s`;
           const label = m.id === via?.machine || (m.role === 'home' && !via) ? 'this Mac' : m.name;
           const acts = !!m.ssh && (via ? m.role === 'home' || !!registered.get(m.id)?.far : m.role !== 'home');
           const mismatch = !!links?.[m.id as MachineId]?.mismatch;
           // a machine not in this fleet, or not joined yet, has no link to say anything of
-          const gap = releaseGap(m.release, mine);
-          const dot = m.role === undefined || m.joining !== undefined ? undefined : mismatch ? 'upgrade' : !m.reachable ? 'off' : gap === 'older' ? 'upgrade' : gap ?? 'ok';
+          const gap = releaseGap(m.release, target);
+          const homeFirst = homeGap === 'older' && gap === 'older' ? homeRow : undefined;
+          // a newer release it reports is never fixed by an upgrade from here, which refuses to take a machine back
+          const dot = m.role === undefined || m.joining !== undefined ? undefined : mismatch && gap === 'newer' ? 'newer' : mismatch ? 'upgrade' : !m.reachable ? 'off'
+            : gap === 'older' ? 'upgrade' : gap ?? 'ok';
           const robots = m.robots ? plural(m.robots, 'robot') : '';
           const release = m.release && `release ${m.release}`;
           const meta = (m.dialsIn ? [`connects out to ${home}`, robots, release] : [m.ssh, robots, release]).filter(Boolean).join(' · ');
@@ -410,8 +417,8 @@ function Machines() {
                     </span>
                   )}
                 </div>
-              ) : dot === 'upgrade' ? <div className="machine-said" data-testid={`machine-release-${m.name}`}>{homeFirst ? `needs an upgrade, once ${homeFirst.name} has one` : gap === 'older' && mine ? `needs an upgrade to ${mine}, this Mac's release` : 'needs an upgrade'}</div>
-                : dot === 'newer' ? <div className="machine-said" data-testid={`machine-release-${m.name}`}>runs a newer release than this Mac&apos;s {mine}; update Svall here</div>
+              ) : dot === 'upgrade' ? <div className="machine-said" data-testid={`machine-release-${m.name}`}>{homeFirst ? `needs an upgrade, once ${homeFirst.name} has one` : gap === 'older' && target ? `needs an upgrade to ${target}, ${targetOf} release` : 'needs an upgrade'}</div>
+                : dot === 'newer' ? <div className="machine-said" data-testid={`machine-release-${m.name}`}>runs a newer release than {targetOf} {target}{target === mine ? '; update Svall here' : `; upgrade ${homeRow!.name}`}</div>
                 : m.check && (told || m.role !== 'home') ? (
                   <div className="machine-said" data-testid={`machine-checked-${m.name}`} data-state={m.check.failed ? 'fail' : told ? 'warn' : undefined}>
                     <span>checked {when(m.check.at)} · {told && acts ? (

@@ -1114,6 +1114,26 @@ describe('Machines', () => {
     expect(sent).toContainEqual({ type: 'host.start', op: 'upgrade', args: { name: 'vault' } });
   });
 
+  test('a newer worker on another protocol reads as newer, with no Upgrade, which would take it back', async () => {
+    act(() => { store.getState().setRelease('v1.8.0'); store.getState().setFleet({ ...store.getState().fleet, machines: { [W]: { name: 'vault', reachable: false, since: 0, mismatch: true, release: 'v1.9.0' } } } as never); });
+    await open([{ id: HOME, name: 'mac', role: 'home', reachable: true, robots: 0, release: 'v1.8.0' }, { id: W, name: 'vault', role: 'worker', reachable: false, robots: 0, release: 'v1.9.0' }],
+      [{ name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64' }]);
+    expect(dot('vault')!.getAttribute('aria-label')).toBe('runs a newer release');
+    expect(said('vault')).toBe("runs a newer release than this Mac's v1.8.0; update Svall here");
+    expect(within(screen.getByTestId('machine-vault')).queryByTestId('machine-upgrade-now')).toBeNull();
+  });
+
+  test("a worker behind a home that is ahead of this Mac is upgraded to the home's release, which it takes", async () => {
+    act(() => { store.getState().setRelease('v1.8.0'); store.getState().setVia({ machine: 'ffffffff-0000-4000-8000-000000000000' as MachineId, home: HOME as MachineId, name: 'studio', online: true }); });
+    await open([
+      { id: HOME, name: 'studio', role: 'home', reachable: true, robots: 0, release: 'v1.9.0' },
+      { id: W, name: 'vault', role: 'worker', reachable: true, robots: 0, release: 'v1.8.0' },
+    ], [{ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux-x64' }, { name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64', far: true }]);
+    expect(dot('studio')!.getAttribute('aria-label')).toBe('runs a newer release');
+    expect(said('vault')).toBe("needs an upgrade to v1.9.0, studio's release");
+    expect(within(screen.getByTestId('machine-vault')).getByTestId('machine-upgrade-now')).toBeTruthy();
+  });
+
   test("a worker behind this Mac waits for its home to be upgraded first, as it takes the home's release", async () => {
     act(() => { store.getState().setRelease('v1.8.0'); store.getState().setVia({ machine: 'ffffffff-0000-4000-8000-000000000000' as MachineId, home: HOME as MachineId, name: 'studio', online: true }); });
     await open([

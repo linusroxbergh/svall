@@ -40,6 +40,9 @@ test('a far home on an older release than this Mac is named in a banner with bot
       try { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); } catch { /* seeded where there is a store */ }
     }, { key: SETTINGS_KEY, value: JSON.stringify(DEFAULT_SETTINGS) });
     await page.goto(`/?port=${local.port}&token=t&view=board`);
+    // its Upgrade waits for this Mac's list, which names the way to studio
+    await expect(page.getByTestId('release-banner')).toHaveText('studio runs an older Svall than this Mac. v1.5.0 there, v1.8.0 here.');
+    await receive(page, { type: 'host.machines', machines: [{ name: 'studio', id: STUDIO, ssh: 'linus@studio', platform: 'linux-x64' }] });
     await expect(page.getByTestId('release-banner')).toHaveText('studio runs an older Svall than this Mac. v1.5.0 there, v1.8.0 here.Upgrade studio');
     await expect(page.getByTestId('release-banner')).toHaveCount(1);
 

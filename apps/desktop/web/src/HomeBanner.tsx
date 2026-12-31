@@ -189,35 +189,37 @@ export function ReleaseBanner() {
   // a home this window cannot follow is the home banner's
   const key = useApp((s) => (s.via && !s.via.online ? '[]' : JSON.stringify(fleetGaps(s))));
   const gaps = useMemo(() => JSON.parse(key) as ReleaseGap[], [key]);
-  const first = gaps.find((g) => g.gap === 'newer') ?? gaps[0];
-  // a machine this Mac lists with no ssh dials in, and updates as a Mac does
-  const reached = useApp((s) => { const row = first && s.machines?.find((m) => m.id === first.id); return !row || !!row.ssh; });
+  // the upgrade goes to the first machine behind this Mac, the home before its workers
+  const first = gaps.find((g) => g.gap === 'older');
+  // the route this Mac's registry gives it: none known until the list is read, and none for a worker that dials in, which updates as a Mac does
+  const route = useApp((s) => { const row = first && s.machines?.find((m) => m.id === first.id); return !row ? undefined : row.ssh ? 'ssh' : 'dials'; });
   const run = useApp((s) => (s.host?.op === 'upgrade' && first && (s.host.args.id === first.id || s.host.args.name === first.name) ? s.host : undefined));
   const busy = useApp((s) => s.host?.running === true);
   const update = useApp((s) => s.update);
   useEffect(() => { if (key !== '[]') app.bridge.send({ type: 'host.list' }); }, [key]);
-  if (!mine || !first) return null;
+  if (!mine || !gaps.length) return null;
   const running = run?.running === true;
   const failed = running ? undefined : run?.steps.filter((x) => x.status === 'fail').at(-1);
-  const newer = gaps.filter((g) => g.gap === 'newer');
-  const shown = newer.length ? newer : gaps;
-  const one = shown.length === 1;
-  const fact = `${one ? `${first.name} runs` : `${shown.length} machines run`} ${newer.length ? 'a newer' : 'an older'} Svall than this Mac.`;
-  const there = one ? `${first.release} there, ${mine} here.` : `${new Intl.ListFormat('en').format(shown.map((g) => `${g.name} on ${g.release}`))}; ${mine} here.`;
-  const todo = newer.length ? (update ? undefined : 'Update Svall on this Mac.')
-    : !reached ? `Update Svall on ${first.name}.`
-      : !one && first.home ? `Upgrade ${first.name} first: its workers take its release.` : undefined;
-  const upgrade = () => { app.store.getState().toggleHost(true, first.name); startHost('upgrade', { name: first.name, id: first.id }); };
+  const newer = gaps.some((g) => g.gap === 'newer');
+  const only = gaps.length === 1 ? gaps[0] : undefined;
+  const fact = only ? `${only.name} runs ${only.gap === 'newer' ? 'a newer' : 'an older'} Svall than this Mac.`
+    : `${gaps.length} machines run ${newer && first ? 'another' : newer ? 'a newer' : 'an older'} Svall than this Mac.`;
+  const there = only ? `${only.release} there, ${mine} here.` : `${new Intl.ListFormat('en').format(gaps.map((g) => `${g.name} on ${g.release}`))}; ${mine} here.`;
+  // this Mac goes first where a machine is ahead of it, as one behind it would only reach this Mac's release
+  const todo = newer ? (first ? 'Update Svall on this Mac first.' : update ? undefined : 'Update Svall on this Mac.')
+    : route === 'dials' ? `Update Svall on ${first!.name}.`
+      : !only && first!.home ? `Upgrade ${first!.name} first: its workers take its release.` : undefined;
+  const upgrade = () => { app.store.getState().toggleHost(true, first!.name); startHost('upgrade', { name: first!.name, id: first!.id }); };
   return (
-    <Banner tone="warn" busy={running} testid="release-banner" state={newer.length ? 'newer' : 'older'}>
+    <Banner tone="warn" busy={running} testid="release-banner" state={newer ? 'newer' : 'older'}>
       <span>
         <b>{fact}</b>
         {' '}
         <span className="banner-sub" data-testid="release-detail">{todo ? `${there} ${todo}` : there}</span>
         {failed && <>{' '}<Failed step={failed} alone testid="release-failed" /></>}
       </span>
-      {newer.length > 0 && update && <button className="btn sm pri" data-testid="release-update" onClick={() => app.bridge.send({ type: 'update.install' })}>Update to {update}</button>}
-      {!newer.length && reached && (
+      {newer && update && <button className="btn sm pri" data-testid="release-update" onClick={() => app.bridge.send({ type: 'update.install' })}>Update to {update}</button>}
+      {!newer && first && route === 'ssh' && (
         <button className="btn sm pri" data-testid="release-upgrade" disabled={busy} data-tip={busy && !running ? 'Another machine run is under way' : `Install ${mine} on ${first.name}`} onClick={upgrade}>
           {running ? `Upgrading ${first.name}…` : `Upgrade ${first.name}`}
         </button>

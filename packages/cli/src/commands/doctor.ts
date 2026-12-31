@@ -66,7 +66,7 @@ export type DoctorDeps = PreflightDeps & {
   called?: string;
   // the release installed here, and the fleet's machines as its daemon last heard them
   release?: string;
-  fleetMachines?(t: Target): Promise<{ id: string; name: string; role: string; release?: string }[]>;
+  fleetMachines?(t: Target): Promise<{ id: string; name: string; role: string; release?: string; dialsIn?: true }[]>;
 };
 const LOG_LINES = 20;
 
@@ -326,11 +326,17 @@ async function releases(t: Target, d: DoctorDeps): Promise<Check[]> {
   const machines = await d.fleetMachines(t).catch(() => []);
   if (machines.length < 2 || d.release === 'dev') return [];
   const gaps = releaseGaps(machines, d.release);
-  if (!gaps.length) return [{ name: 'releases', status: 'ok', detail: `every machine of the fleet runs ${d.release}` }];
+  const unknown = machines.filter((m) => !m.release).map((m) => m.name);
+  const untold = unknown.length ? `; ${new Intl.ListFormat('en').format(unknown)} ${unknown.length === 1 ? 'has' : 'have'} not said ${unknown.length === 1 ? 'its release' : 'their releases'} yet` : '';
+  if (!gaps.length) return [{ name: 'releases', status: 'ok', detail: `${unknown.length ? 'every other machine' : 'every machine of the fleet'} runs ${d.release}${untold}` }];
   const older = gaps.filter((g) => g.gap === 'older');
-  const action = older.length < gaps.length ? 'update Svall on this machine'
-    : `${SHIM} host upgrade ${older[0].name}${older.length > 1 ? ', then each other one' : ''}, on the Mac or the fleet's home`;
-  return [{ name: 'releases', status: 'warn', detail: `${gaps.map((g) => `${g.name} runs ${g.release}, ${g.gap}`).join('; ')}; this machine runs ${d.release}`, action }];
+  // a machine that dials in has no ssh route for host upgrade, and updates as a Mac does
+  const dials = new Set(machines.filter((m) => m.dialsIn).map((m) => m.id));
+  const reached = older.filter((g) => !dials.has(g.id));
+  const action = older.length < gaps.length ? `update Svall on this machine${older.length ? ' first' : ''}`
+    : reached.length ? `${SHIM} host upgrade ${reached[0].name}${older.length > 1 ? ', then each other one' : ''}, on the Mac or the fleet's home`
+      : `update Svall on ${new Intl.ListFormat('en').format(older.map((g) => g.name))}`;
+  return [{ name: 'releases', status: 'warn', detail: `${gaps.map((g) => `${g.name} runs ${g.release}, ${g.gap}`).join('; ')}; this machine runs ${d.release}${untold}`, action }];
 }
 
 function hooks(d: DoctorDeps): Check {

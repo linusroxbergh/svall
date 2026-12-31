@@ -497,7 +497,10 @@ describe('doctor on Linux', () => {
     const fleet = [{ id: 'h', name: 'vault', role: 'home', release: 'v1.5.0' }, { id: 'w', name: 'box', role: 'worker', release: 'v1.8.0' }];
     const check = async (machines: object[], o: object = {}) => byName(await doctor(priv, { ...linux().deps, release: 'v1.8.0', fleetMachines: () => Promise.resolve(machines as never), ...o })).releases;
     expect(await check(fleet)).toEqual({ name: 'releases', status: 'warn', detail: 'vault runs v1.5.0, older; this machine runs v1.8.0', action: 'svall host upgrade vault, on the Mac or the fleet\'s home' });
-    expect(await check([...fleet, { id: 'n', name: 'new', role: 'worker', release: 'v1.9.0' }])).toMatchObject({ detail: 'vault runs v1.5.0, older; new runs v1.9.0, newer; this machine runs v1.8.0', action: 'update Svall on this machine' });
+    expect(await check([...fleet, { id: 'n', name: 'new', role: 'worker', release: 'v1.9.0' }])).toMatchObject({ detail: 'vault runs v1.5.0, older; new runs v1.9.0, newer; this machine runs v1.8.0', action: 'update Svall on this machine first' });
+    // a worker that dials in updates itself, and one that has not said its release is not counted as on this one
+    expect(await check([fleet[1], { id: 'l', name: 'laptop', role: 'worker', release: 'v1.5.0', dialsIn: true }])).toMatchObject({ action: 'update Svall on laptop' });
+    expect(await check([fleet[1], { id: 'q', name: 'quiet', role: 'worker' }])).toEqual({ name: 'releases', status: 'ok', detail: 'every other machine runs v1.8.0; quiet has not said its release yet' });
     expect(await check([fleet[1], { ...fleet[1], id: 'x' }])).toEqual({ name: 'releases', status: 'ok', detail: 'every machine of the fleet runs v1.8.0' });
     expect(await check(fleet, { called: 'vault' })).toBeUndefined();
     expect(await check(fleet, { fleetMachines: () => Promise.reject(new Error('no daemon')) })).toBeUndefined();

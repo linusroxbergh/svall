@@ -191,11 +191,17 @@ describe('the banner of machines on another release than this Mac', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('names a worker behind this Mac with both releases, and its Upgrade opens the machine and runs host upgrade', async () => {
+  it('names a worker behind this Mac with both releases, offers its Upgrade once the ssh route is known, which opens the machine and runs host upgrade', async () => {
     workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.5.0' } });
     online();
     render(<ReleaseBanner />);
-    await waitFor(() => expect(screen.getByTestId('release-banner').textContent).toBe('vault runs an older Svall than this Mac. v1.5.0 there, v1.8.0 here.Upgrade vault'));
+    // no Upgrade while this Mac's list is unread, or could not be read
+    await waitFor(() => expect(screen.getByTestId('release-banner').textContent).toBe('vault runs an older Svall than this Mac. v1.5.0 there, v1.8.0 here.'));
+    expect(sent).toContainEqual({ type: 'host.list' });
+    act(() => store.getState().setMachines([], 'machines.json: unreadable'));
+    expect(screen.queryByTestId('release-upgrade')).toBeNull();
+    act(() => store.getState().setMachines([{ name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64' }]));
+    expect(screen.getByTestId('release-banner').textContent).toBe('vault runs an older Svall than this Mac. v1.5.0 there, v1.8.0 here.Upgrade vault');
     expect(screen.getByTestId('release-banner').dataset.state).toBe('older');
     fireEvent.click(screen.getByTestId('release-upgrade'));
     expect(sent).toContainEqual({ type: 'host.start', op: 'upgrade', args: { name: W } });
@@ -210,6 +216,7 @@ describe('the banner of machines on another release than this Mac', () => {
     store.getState().setVia({ ...VIA, online: true });
     store.getState().setHome({ name: 'studio', state: 'connected', release: 'v1.5.0' });
     workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.7.0' }, [ME]: { name: 'mac', reachable: true, since: 0, release: 'v1.8.0' } });
+    store.getState().setMachines([{ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux-x64' }]);
     online();
     render(<ReleaseBanner />);
     await waitFor(() => expect(screen.getByTestId('release-banner').textContent)
@@ -220,10 +227,23 @@ describe('the banner of machines on another release than this Mac', () => {
   });
 
   it('reads a newer machine as this Mac\'s to update, with the update offered once there is one', async () => {
-    workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.9.0' }, [B]: { name: 'box', reachable: true, since: 0, release: 'v1.5.0' } });
+    workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.9.0' } });
     online();
     render(<ReleaseBanner />);
     await waitFor(() => expect(screen.getByTestId('release-banner').textContent).toBe('vault runs a newer Svall than this Mac. v1.9.0 there, v1.8.0 here. Update Svall on this Mac.'));
+    act(() => store.getState().setUpdate('1.9.0'));
+    expect(screen.getByTestId('release-banner').textContent).toBe('vault runs a newer Svall than this Mac. v1.9.0 there, v1.8.0 here.Update to 1.9.0');
+  });
+
+  it('names the older and the newer machines together, this Mac\'s update first', async () => {
+    store.getState().setVia({ ...VIA, online: true });
+    store.getState().setHome({ name: 'studio', state: 'connected', release: 'v1.5.0' });
+    workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.9.0' } });
+    store.getState().setMachines([{ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux-x64' }]);
+    online();
+    render(<ReleaseBanner />);
+    await waitFor(() => expect(screen.getByTestId('release-banner').textContent)
+      .toBe('2 machines run another Svall than this Mac. studio on v1.5.0 and vault on v1.9.0; v1.8.0 here. Update Svall on this Mac first.'));
     expect(screen.queryByTestId('release-upgrade')).toBeNull();
     act(() => store.getState().setUpdate('1.9.0'));
     fireEvent.click(screen.getByTestId('release-update'));

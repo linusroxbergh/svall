@@ -547,16 +547,19 @@ describe('host list', () => {
     const { releasedRows, releaseLines } = await import('../src/commands/host.js');
     const rows = [
       { name: 'mac', id: 'm', platform: 'darwin-arm64' },
-      { name: 'vault', id: 'v', platform: 'linux-x64', check: { at: 1, failed: 0, warned: 0, release: 'v1.2.0' } },
-      { name: 'box', id: 'b', platform: 'linux-x64', check: { at: 1, failed: 0, warned: 0, release: 'v1.8.0' } },
-      { name: 'new', id: 'n', platform: 'linux-x64' },
+      { name: 'vault', id: 'v', ssh: 'ada@vault', platform: 'linux-x64', check: { at: 1, failed: 0, warned: 0, release: 'v1.2.0' } },
+      { name: 'box', id: 'b', ssh: 'ada@box', platform: 'linux-x64', check: { at: 1, failed: 0, warned: 0, release: 'v1.8.0' } },
+      { name: 'new', id: 'n', ssh: 'ada@new', platform: 'linux-x64' },
     ];
     const out = releasedRows(rows, [{ id: 'm', release: 'v1.8.0' }, { id: 'v', release: 'v1.5.0' }, { id: 'n', release: 'v1.9.0' }], 'v1.8.0');
     expect(out.map((r) => [r.name, r.release, r.gap])).toEqual([['mac', 'v1.8.0', undefined], ['vault', 'v1.5.0', 'older'], ['box', 'v1.8.0', undefined], ['new', 'v1.9.0', 'newer']]);
     expect(releaseLines(out, 'v1.8.0', 'svall')).toEqual([
+      "new runs a newer release than this machine's v1.8.0: update Svall here first",
       "vault runs an older release than this machine's v1.8.0: svall host upgrade vault",
-      "new runs a newer release than this machine's v1.8.0: update Svall here",
     ]);
+    // a worker that dials in has no ssh route for host upgrade
+    expect(releaseLines(releasedRows([{ name: 'laptop', id: 'l', platform: 'darwin-arm64' }], [{ id: 'l', release: 'v1.5.0' }], 'v1.8.0'), 'v1.8.0', 'svall'))
+      .toEqual(["laptop runs an older release than this machine's v1.8.0: update Svall on it, as it dials in"]);
     expect(releaseLines(releasedRows(rows, [{ id: 'v', release: 'v1.5.0' }, { id: 'b', release: 'v1.7.0' }], 'v1.8.0'), 'v1.8.0', 'svall -p work')).toEqual([
       "vault and box run older releases than this machine's v1.8.0: svall -p work host upgrade <name>, the home first, then each worker",
     ]);

@@ -278,14 +278,18 @@ export const releasedRows = (rows: MachineRow[], fleet: { id: string; release?: 
   return { ...r, ...(release && { release }), ...(gap && { gap }) };
 });
 
-/** What the table's foot says of the machines on another release than `here`, and what to run. */
+/** What the table's foot says of the machines on another release than `here`, and what to run: this machine's update first
+ *  where one is ahead of it, and for one with no ssh route from here, which dials in, its own update. */
 export function releaseLines(rows: MachineRow[], here: string, svall: string): string[] {
   const names = (rs: MachineRow[]) => new Intl.ListFormat('en').format(rs.map((r) => r.name));
-  const older = rows.filter((r) => r.gap === 'older');
+  const runs = (rs: MachineRow[], what: 'older' | 'newer') => `${names(rs)} ${rs.length === 1 ? `runs ${what === 'older' ? 'an' : 'a'} ${what} release` : `run ${what} releases`} than this machine's ${here}`;
   const newer = rows.filter((r) => r.gap === 'newer');
+  const reached = rows.filter((r) => r.gap === 'older' && r.ssh);
+  const own = rows.filter((r) => r.gap === 'older' && !r.ssh);
   return [
-    ...(older.length ? [`${names(older)} ${older.length === 1 ? 'runs an older release' : 'run older releases'} than this machine's ${here}: ${svall} host upgrade ${older.length === 1 ? older[0].name : '<name>, the home first, then each worker'}`] : []),
-    ...(newer.length ? [`${names(newer)} ${newer.length === 1 ? 'runs a newer release' : 'run newer releases'} than this machine's ${here}: update Svall here`] : []),
+    ...(newer.length ? [`${runs(newer, 'newer')}: update Svall here${reached.length || own.length ? ' first' : ''}`] : []),
+    ...(reached.length ? [`${runs(reached, 'older')}: ${svall} host upgrade ${reached.length === 1 ? reached[0].name : '<name>, the home first, then each worker'}`] : []),
+    ...(own.length ? [`${runs(own, 'older')}: update Svall on ${own.length === 1 ? 'it' : 'each'}, as it dials in`] : []),
   ];
 }
 
