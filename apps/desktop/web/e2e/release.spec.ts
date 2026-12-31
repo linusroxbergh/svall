@@ -78,7 +78,7 @@ test('Upgrade all asks first, saying robots keep running, upgrades each worker o
       try { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); } catch { /* seeded where there is a store */ }
     }, { key: SETTINGS_KEY, value: JSON.stringify(DEFAULT_SETTINGS) });
     await page.goto(`/?port=${home.port}&token=t&view=board`);
-    const rows = { type: 'host.machines', machines: [{ name: 'vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }, { name: 'box', id: BOX, ssh: 'linus@box', platform: 'linux-x64' }] } as const;
+    const rows = { type: 'host.machines' as const, machines: [{ name: 'vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }, { name: 'box', id: BOX, ssh: 'linus@box', platform: 'linux-x64' }] };
     await receive(page, rows);
     const starts = async () => (await sent(page)).filter((m) => m.type === 'host.start').map((m) => (m as { args: { name: string } }).args.name);
     const probe = (status: 'ok' | 'warn', detail: string) => receive(page, { type: 'host.step', op: 'upgrade', event: { step: 'probe', status, detail } });

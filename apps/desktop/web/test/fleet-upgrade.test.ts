@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MachineId } from '@svall/protocol';
 import { askFleetUpgrade, followFleetUpgrade, upgradable, upgradeAt } from '../src/fleetUpgrade.js';
+import type { HostStep } from '../src/bridge.js';
 import { createAppStore, type AppStore } from '../src/store/index.js';
 import { fleet } from './fixtures.js';
 
@@ -37,9 +38,9 @@ const world = (o: { newer?: boolean; storage?: ReturnType<typeof memory> } = {})
   return { store, send, storage, starts };
 };
 const settle = () => new Promise<void>((r) => setTimeout(r, 0));
-const begin = (w: { store: AppStore; send: ReturnType<typeof vi.fn> }) => { askFleetUpgrade(w.store); upgradeAt({ store: w.store, bridge: { send: w.send } }, w.store.getState().fleetUpgrade!); };
+const begin = (w: { store: AppStore; send: (m: never) => void }) => { askFleetUpgrade(w.store); upgradeAt({ store: w.store, bridge: { send: w.send } }, w.store.getState().fleetUpgrade!); };
 // a run's end as the shell reports it: the new release answered there, unless `steps` say otherwise
-const ends = async (store: AppStore, code = 0, steps = [{ step: 'probe', status: 'ok' as const, detail: 'answers' }]) => {
+const ends = async (store: AppStore, code = 0, steps: HostStep[] = [{ step: 'probe', status: 'ok', detail: 'answers' }]) => {
   for (const e of steps) store.getState().hostStep('upgrade', e);
   store.getState().hostDone('upgrade', code);
   await settle();
