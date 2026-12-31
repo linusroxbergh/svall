@@ -27,6 +27,7 @@ export type HostState = {
   homeSheet?: HomeSheetAsk;
   // a move of the fleet's home that stands, as this Mac's daemon last said
   homeMove?: Result<'fleet.homeMove'>['moving'];
+  fleetUpgrade?: FleetUpgrade;
   // a far home with no agent setup yet is offered this Mac's
   seedAsk?: true;
   seedCopying?: true;
@@ -41,6 +42,16 @@ export type HostState = {
 };
 
 export type HomeSheetAsk = { to: MachineId; name: string; back: boolean };
+
+/** One upgrade of the fleet's machines to `release`, home first, one at a time. `at` always names one of `machines`: the one
+ *  being asked about first, upgraded, waited on to answer on `release`, or the one the run stopped or was cut short at; `was`,
+ *  what that cut-short run was doing there. `done`: the machines on `release` so far. `owner`: the window that runs it, which
+ *  holds the fleet's lock on it while it does; `changed`: the fleet moved on while the ask was open, which asks again. */
+export type FleetUpgrade = {
+  id: string; release: string; machines: { id: string; name: string; home: boolean }[]; at: number;
+  state: 'asking' | 'running' | 'waiting' | 'stopped' | 'interrupted'; was?: 'running' | 'waiting';
+  why?: string; done?: string[]; owner?: string; since?: number; changed?: true;
+};
 
 export type HostActions = {
   toggleHost(open?: boolean, machine?: string, robot?: string): void;
@@ -62,6 +73,7 @@ export type HostActions = {
   answerSeed(): void;
   setSeedCopying(on: boolean): void;
   setHomeMove(moving?: Result<'fleet.homeMove'>['moving']): void;
+  setFleetUpgrade(upgrade?: FleetUpgrade): void;
   setMachines(machines: MachineRow[], error?: string): void;
 };
 
@@ -98,6 +110,7 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
     set({ seedAsk: undefined });
   },
   setHomeMove: (homeMove) => set({ homeMove }),
+  setFleetUpgrade: (fleetUpgrade) => set({ fleetUpgrade }),
   // the panel follows the machine its run is about, an add's included
   hostStarted: (op, args) => set((s) => ({ host: { ...beginRun(op, args), ...(s.hostOpen && { panel: true as const }) }, hostConfirm: undefined, hostMachine: args.name })),
   hostSetup: (args, machine) => set({ host: { op: 'doctor', args, steps: [], running: false, setup: machine }, hostConfirm: undefined }),

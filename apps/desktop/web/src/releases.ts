@@ -20,3 +20,6 @@ export const fleetGaps = (s: Read): ReleaseGap[] => releaseGaps(fleetRows(s).fil
 
 /** What each machine of the fleet is to do about its release, by the one rule `releaseAdvice` keeps. */
 export const fleetAdvice = (s: Read): Map<string, ReleaseAdvice> => releaseAdvice(fleetRows(s), s.release);
+
+/** The release a machine of the fleet runs as this window last heard it. */
+export const releaseOf = (s: Read, id: string): string | undefined => fleetRows(s).find((m) => m.id === id)?.release;

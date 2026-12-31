@@ -7,6 +7,8 @@ import type { MachineId } from '@svall/protocol';
 import { dockFlag, followDockFlag } from '../../src/dockFlag.js';
 import { fleet } from '../fixtures.js';
 import { bridge, call, freshStore, sent, shell, store } from './harness.js';
+import { FleetUpgradeSheet } from '../../src/FleetUpgradeSheet.js';
+import { followFleetUpgrade } from '../../src/fleetUpgrade.js';
 
 call.mockImplementation(() => Promise.resolve({ serving: false, logins: [], phones: [] }));
 bridge.present = true;
@@ -1130,6 +1132,32 @@ describe('Machines', () => {
     expect([menuUpgrades('vault'), menuUpgrades('next')]).toEqual([true, false]);
     fireEvent.click(row.getByTestId('machine-upgrade-now'));
     expect(sent).toContainEqual({ type: 'host.start', op: 'upgrade', args: { name: 'vault' } });
+  });
+
+  test('offers one upgrade of every machine behind this Mac it reaches, once there is more than one', async () => {
+    const B = 'dddddddd-0000-4000-8000-000000000000';
+    act(() => { store.getState().setRelease('v1.8.0'); store.getState().setFleet({ ...store.getState().fleet, machines: { [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.5.0' } } } as never); });
+    const rows = [{ name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64' }, { name: 'box', id: B, ssh: 'ada@box', platform: 'linux-x64' }];
+    await open([{ id: HOME, name: 'mac', role: 'home', reachable: true, robots: 0, release: 'v1.8.0' }, { id: W, name: 'vault', role: 'worker', reachable: true, robots: 0, release: 'v1.5.0' },
+      { id: B, name: 'box', role: 'worker', reachable: true, robots: 0, release: 'v1.7.0' }], rows);
+    expect(screen.queryByTestId('machines-upgrade-all')).toBeNull();
+    act(() => store.getState().setFleet({ ...store.getState().fleet, machines: { [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.5.0' }, [B]: { name: 'box', reachable: true, since: 0, release: 'v1.7.0' } } } as never));
+    const unfollow = followFleetUpgrade({ store, bridge }, { storage: undefined, locks: undefined, me: 'w' });
+    const all = screen.getByTestId('machines-upgrade-all');
+    expect(all.textContent).toBe('2 machines run an older release than this MacUpgrade all…');
+    fireEvent.click(within(all).getByRole('button'));
+    expect(store.getState().fleetUpgrade).toMatchObject({ release: 'v1.8.0', state: 'asking', machines: [{ name: 'vault' }, { name: 'box' }] });
+    // the ask from Machines goes with Esc, the focus back on its button
+    within(all).getByRole('button').focus();
+    const { unmount } = render(<FleetUpgradeSheet />);
+    fireEvent.keyDown(screen.getByTestId('fleet-upgrade').querySelector('.modal')!, { key: 'Escape' });
+    expect(store.getState().fleetUpgrade).toBeUndefined();
+    await waitFor(() => expect(document.activeElement).toBe(within(screen.getByTestId('machines-upgrade-all')).getByRole('button')));
+    unmount();
+    // while it runs, the banner has it, and Machines offers none of its own
+    act(() => store.getState().setFleetUpgrade({ id: 'r', release: 'v1.8.0', machines: [{ id: W, name: 'vault', home: false }], at: 0, state: 'running' }));
+    expect(screen.queryByTestId('machines-upgrade-all')).toBeNull();
+    unfollow();
   });
 
   test('a newer worker on another protocol reads as newer, with no Upgrade, which would take it back', async () => {

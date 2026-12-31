@@ -82,8 +82,8 @@ function closeAllModals(store: AppStore): void {
   s.setCapturingKey(undefined);
 }
 
-// the machines panel holds Esc and the focus, so no other dialog opens while it is up
-export const covered = (s: AppState): boolean => s.hostOpen;
+// the machines panel holds Esc and the focus, and so does the ask before the fleet's upgrade, so no other dialog opens while either is up
+export const covered = (s: AppState): boolean => s.hostOpen || s.fleetUpgrade?.state === 'asking';
 
 export function openFleetPicker(store: AppStore, mode: 'menu' | 'new' = 'menu'): void {
   if (covered(store.getState())) return;

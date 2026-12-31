@@ -84,6 +84,16 @@ describe('dispatchKey', () => {
     expect(c.store.getState().fleetPicker).toBeUndefined();
     expect(c.store.getState().hostOpen).toBe(true);
   });
+  it('with the ask before the fleet\'s upgrade up, Cmd+W reaches no robot behind it, nor does another key open a dialog beneath it', async () => {
+    const c = ctx();
+    c.store.getState().select('c0');
+    c.store.getState().setFleetUpgrade({ id: 'r', release: 'v1.8.0', machines: [{ id: 'm', name: 'studio', home: true }], at: 0, state: 'asking' });
+    await dispatchKey({ type: 'closeRobot' }, c);
+    await dispatchKey({ type: 'closeRobot' }, c);
+    await dispatchKey({ type: 'newRobot' }, c);
+    expect(c.calls).toEqual([]);
+    expect(c.store.getState()).toMatchObject({ closingRobot: undefined, namingRobot: false, selectedId: 'c0', fleetUpgrade: { state: 'asking' } });
+  });
   it('a confirmed close moves on to the next robot', async () => {
     const c = ctx();
     c.store.getState().select('c0');
