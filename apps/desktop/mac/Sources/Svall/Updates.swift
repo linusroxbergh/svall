@@ -79,9 +79,9 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
         NSApplication.quietQuit = true
     }
 
-    /// Once `pid` is gone and `app` holds build `version`, and after `grace` seconds the window of `home`, the fleet a bare
-    /// launch opens, is still not up, opens a new instance of `app`; within `wait` seconds of the quit, else never. Logs
-    /// each outcome to the system log as svall-update.
+    /// Once `pid` is gone and `app` holds build `version`, and after `grace` seconds no process of `app` holds `home`, the
+    /// fleet a bare launch opens, opens a new instance of `app`; within `wait` seconds of the quit, else never. Each outcome
+    /// goes to the system log as svall-update.
     @discardableResult
     static func openAfterQuit(pid: pid_t, app: String, version: String, home: String, wait: Int = 120, grace: Int = 5,
                               open: [String] = ["/usr/bin/open", "-n"]) throws -> Process {
@@ -90,14 +90,17 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
         p.arguments = ["-c", """
             pid=$1 app=$2 v=$3 home=$4 n=$(($5 * 5)) grace=$6; shift 6
             log() { /usr/bin/logger -t svall-update "$1"; }
-            while kill -0 "$pid" 2>/dev/null; do sleep 0.5; done
+            # a start time tells the window from a later process given its pid
+            born=$(ps -o lstart= -p "$pid" 2>/dev/null)
+            while [ -n "$born" ] && [ "$(ps -o lstart= -p "$pid" 2>/dev/null)" = "$born" ]; do sleep 0.5; done
             until [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist" 2>/dev/null)" = "$v" ]; do
               [ "$n" -gt 0 ] || { log "build $v never reached $app, so it stays closed"; exit 1; }
               sleep 0.2; n=$((n - 1))
             done
             sleep "$grace"
+            # app.pid can outlive its window, and the pid in it be another process's since
             up=$(cut -f1 "$home/app.pid" 2>/dev/null)
-            if [ -n "$up" ] && kill -0 "$up" 2>/dev/null; then log "build $v is open"; exit 0; fi
+            case "$(ps -o comm= -p "${up:-0}" 2>/dev/null)" in "$app"/*) log "build $v is open"; exit 0 ;; esac
             if "$@" "$app"; then log "reopened $app on build $v"; else log "could not open $app"; exit 1; fi
             """, "sh", String(pid), app, version, home, String(wait), String(grace)] + open
         try p.run()

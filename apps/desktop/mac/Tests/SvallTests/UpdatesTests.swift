@@ -94,20 +94,40 @@ final class UpdatesTests: XCTestCase {
         XCTAssertTrue(opened)
     }
 
-    func testLeavesTheAppAloneWhenSparkleHasReopenedIt() throws {
+    private func holdHome(_ pid: pid_t) throws {
+        try "\(pid)\t\(home.path)".write(to: home.appendingPathComponent("app.pid"), atomically: true, encoding: .utf8)
+    }
+
+    func testLeavesTheAppAloneWhenItsNewBuildHoldsTheFleet() throws {
         try build("200")
-        let relaunched = try sleeper()
+        let binary = app.appendingPathComponent("Contents/MacOS/Svall")
+        try FileManager.default.createDirectory(at: binary.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(atPath: "/bin/sleep", toPath: binary.path)
+        let relaunched = Process()
+        relaunched.executableURL = binary
+        relaunched.arguments = ["30"]
+        try relaunched.run()
         defer { relaunched.terminate() }
-        try "\(relaunched.processIdentifier)\t\(home.path)".write(to: home.appendingPathComponent("app.pid"), atomically: true, encoding: .utf8)
+        try holdHome(relaunched.processIdentifier)
         let helper = try Updates.openAfterQuit(pid: try gone(), app: app.path, version: "200", home: home.path, grace: 0, open: open)
         XCTAssertTrue(settle(helper, within: 3))
         XCTAssertEqual(helper.terminationStatus, 0)
         XCTAssertFalse(opened)
     }
 
+    func testOpensTheAppWhenTheFleetsPidNowNamesAnotherProcess() throws {
+        try build("200")
+        let unrelated = try sleeper()
+        defer { unrelated.terminate() }
+        try holdHome(unrelated.processIdentifier)
+        let helper = try Updates.openAfterQuit(pid: try gone(), app: app.path, version: "200", home: home.path, grace: 0, open: open)
+        XCTAssertTrue(settle(helper, within: 3))
+        XCTAssertTrue(opened)
+    }
+
     func testOpensTheAppWhenTheWindowThatHeldItsFleetHasGone() throws {
         try build("200")
-        try "\(try gone())\t\(home.path)".write(to: home.appendingPathComponent("app.pid"), atomically: true, encoding: .utf8)
+        try holdHome(try gone())
         let helper = try Updates.openAfterQuit(pid: try gone(), app: app.path, version: "200", home: home.path, grace: 0, open: open)
         XCTAssertTrue(settle(helper, within: 3))
         XCTAssertTrue(opened)
