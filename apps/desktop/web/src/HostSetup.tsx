@@ -21,7 +21,20 @@ import { Caret, Mark, More } from './icons.js';
 import type { App } from './store/index.js';
 import { VarField } from './VarField.js';
 
-const isFarHome = (s: App): boolean => { const id = s.machines?.find((m) => m.name === s.hostMachine)?.id; return !!id && id === s.via?.home; };
+// the row of this Mac's list the panel is on: by the id it was opened with or its run went by, else by its name while no other row has it
+const panelId = (s: App): string | undefined => s.hostMachineId ?? (s.host?.args.name === s.hostMachine ? s.host?.args.id : undefined);
+const sameNamed = (s: App) => s.machines?.filter((m) => m.name === s.hostMachine) ?? [];
+const panelRow = (s: App): MachineRow | undefined => {
+  const id = panelId(s);
+  return id ? s.machines?.find((m) => m.id === id) : sameNamed(s).length === 1 ? sameNamed(s)[0] : undefined;
+};
+const ambiguous = (s: App): boolean => !panelId(s) && sameNamed(s).length > 1;
+// the id a run the panel starts goes by, where its name alone could mean another machine: one sharing it, the far home, or a far home's machine
+const runsById = (s: App): string | undefined => {
+  const id = panelId(s);
+  return id && (sameNamed(s).length > 1 || id === s.via?.home || !!panelRow(s)?.far) ? id : undefined;
+};
+const isFarHome = (s: App): boolean => { const id = panelRow(s)?.id; return !!id && id === s.via?.home; };
 // a machine of a far home is reached through that home, whose own ssh knows it
 const homeSshOf = (s: App): string | undefined => (s.via && !isFarHome(s) ? s.machines?.find((m) => m.id === s.via!.home)?.ssh : undefined);
 // a login's fix runs where the login starts: on a far home through its ssh, else on this Mac, which a machine's terminal is not
@@ -117,8 +130,8 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
   // a far home's machine, and the home this Mac dials, which the registry may hold another machine's name for, go by id
   const viaHome = useApp((s) => s.via?.home);
   const far = row?.far || (row && row.id === viaHome) ? { id: row.id } : {};
-  const run = (op: HostOp) => { store().toggleHost(true, name); startHost(op, { name, ...far }); };
-  const ask = (forget: boolean) => { store().toggleHost(true, name); store().confirmHost({ name, forget, ...far }); };
+  const run = (op: HostOp) => { store().toggleHost(true, name, undefined, id); startHost(op, { name, ...far }); };
+  const ask = (forget: boolean) => { store().toggleHost(true, name, undefined, id); store().confirmHost({ name, forget, ...far }); };
   const item = (fn: () => void) => () => { close(); fn(); };
   return (
     <span className="machine-acts" ref={box}>
@@ -131,7 +144,7 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
           {!current && !unremoved && !held && <button role="menuitem" className="menu-item" data-testid="machine-upgrade" disabled={running} data-tip={busy ?? `Install ${release} release there`} onClick={item(() => run('upgrade'))}>Upgrade to {release} release</button>}
           <button role="menuitem" className="menu-item" data-testid="machine-terminal" disabled={running || !reachable}
             data-tip={reachable ? 'A terminal on this machine, for what Svall leaves to you there' : `This Mac has no ssh route to ${name}`}
-            onClick={item(() => store().openHostTerminal(name))}>Terminal on {name}</button>
+            onClick={item(() => store().openHostTerminal(name, undefined, undefined, undefined, undefined, id))}>Terminal on {name}</button>
           {worker && id && !unremoved && (
             <button role="menuitem" className="menu-item" data-testid="machine-make-home" disabled={running} data-tip={`The fleet's islands, notes, settings and phone pairing move to ${name}; robots stay where they run`}
               onClick={item(() => { store().toggleHost(false); store().setHomeSheet({ to: id as MachineId, name, back: false }); })}>Make {name} this fleet's home…</button>
@@ -667,11 +680,13 @@ function HostPanel({ embedded }: { embedded: boolean }) {
   const machine = useApp((s) => s.hostMachine);
   const known = useApp((s) => !!s.machines?.some((m) => m.name === s.hostMachine));
   // what the machine is to this fleet, as its row in Settings says: the far home this window follows, or a worker of this Mac's home it reaches
-  const isHome = useApp((s) => { const id = s.machines?.find((m) => m.name === s.hostMachine)?.id; return !!id && id === s.via?.home; });
-  const isWorker = useApp((s) => { const m = s.machines?.find((r) => r.name === s.hostMachine); return !s.via && !!m?.ssh && !!s.fleet.machines?.[m.id as MachineId]; });
+  const machineId = useApp(runsById);
+  const isHome = useApp(isFarHome);
+  const isWorker = useApp((s) => { const m = panelRow(s); return !s.via && !!m?.ssh && !!s.fleet.machines?.[m.id as MachineId]; });
+  const unsure = useApp(ambiguous);
   const terminal = useApp((s) => s.hostTerminal);
   // the registry's destination, or the one an add not yet in the registry was given
-  const ssh = useApp((s) => s.machines?.find((m) => m.name === s.hostMachine)?.ssh ?? (s.host?.args.name === s.hostMachine ? s.host?.args.ssh : undefined));
+  const ssh = useApp((s) => panelRow(s)?.ssh ?? (!sameNamed(s).length && s.host?.args.name === s.hostMachine ? s.host?.args.ssh : undefined));
   const homeSsh = useApp(homeSshOf);
   const homeLabel = useApp((s) => s.via?.name);
   const forward = homeSsh && terminal?.run && !terminal.bare ? loginForward(terminal.run, terminal.forward) : terminal?.forward;
@@ -717,14 +732,14 @@ function HostPanel({ embedded }: { embedded: boolean }) {
   const ended = () => {
     if (!terminal?.fromPanel) { app.store.getState().toggleHost(false); return; }
     app.store.getState().closeHostTerminal();
-    if (known && machine && !running && !shown?.setup) startHost('doctor', { name: machine, ...(shown && farId(shown.args)) });
+    if (known && machine && !running && !shown?.setup) startHost('doctor', { name: machine, ...(machineId ? { id: machineId } : shown && farId(shown.args)) });
   };
   const close = () => {
     if (term) ended();
     app.store.getState().toggleHost(false);
   };
   // the fix of a home that cannot log in is that home's own
-  const opens: Terminal | undefined = machine && ssh ? (line, port, step, why) => app.store.getState().openHostTerminal(machine, line, port, step === 'ssh' || step === 'master', why) : undefined;
+  const opens: Terminal | undefined = machine && ssh ? (line, port, step, why) => app.store.getState().openHostTerminal(machine, line, port, step === 'ssh' || step === 'master', why, machineId) : undefined;
   const name = shown?.args.name ?? machine;
   const title = term ? `Terminal on ${at}`
     : form ? 'Add a machine'
@@ -740,7 +755,11 @@ function HostPanel({ embedded }: { embedded: boolean }) {
 
   const body = (
     <>
-      {term ? (
+      {terminal && machine && !ssh && unsure ? (
+        <div className="host-body">
+          <div className="host-note" data-testid="host-terminal-ambiguous">This Mac lists more than one machine named {machine}; open its terminal from its row in Settings, Machines.</div>
+        </div>
+      ) : term ? (
         <div className="host-body">
           <MachineTerminal name={machine} on={at} ssh={homeSsh ?? ssh} run={typed} asked={terminal.run} why={terminal.why} forward={forward} back={!terminal.fromPanel ? undefined : shown?.setup ? 'read the agent setup again' : known ? 'check the machine again' : undefined} onEnd={ended} />
         </div>
@@ -768,7 +787,7 @@ function HostPanel({ embedded }: { embedded: boolean }) {
           <div className="host-body" />
           <div className="host-foot">
             <div className="acts">
-              <button className="btn pri" data-testid="machine-doctor" onClick={() => startHost('doctor', { name: machine! })}>Check</button>
+              <button className="btn pri" data-testid="machine-doctor" onClick={() => startHost('doctor', { name: machine!, ...(machineId && { id: machineId }) })}>Check</button>
             </div>
           </div>
         </>

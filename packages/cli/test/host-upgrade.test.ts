@@ -719,10 +719,19 @@ esac
     it('installs nothing on a home listed again whose route no longer answers with its id by the connection the install would use', async () => {
       const far = await lost();
       const out = await upgradeHost(REMOTE, { release: far.archive }, deps({ registry: far.registry, fleet: named(), openMaster: opens((n) => { if (n === 2) silent(far); }) }));
-      await far.close();
       expect(out.result).not.toBe('ready');
       expect(step('master').at(-1)).toMatchObject({ status: 'fail', detail: expect.stringContaining('does not answer svall version --json') });
+      // a run again finds it listed, and still installs nothing until it answers with its id
+      events.length = 0;
+      const again = await upgradeHost(REMOTE, { release: far.archive }, deps({ registry: MachineRegistry.load(path.join(work, 'config')), fleet: named() }));
+      const back = await rollbackHost(REMOTE, {}, deps({ registry: MachineRegistry.load(path.join(work, 'config')), fleet: named() }));
+      await far.close();
+      expect(listed()).toBeDefined();
+      expect(again.result).not.toBe('ready');
+      expect(back.result).not.toBe('ready');
+      expect(step('master').map((e) => e.status)).toEqual(['fail', 'fail']);
       expect(step('upload')).toEqual([]);
+      expect(fs.existsSync(`${far.base}/rolled`)).toBe(false);
       expect(far.now()).toBe('1.2.2');
     });
 

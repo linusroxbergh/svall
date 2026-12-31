@@ -889,12 +889,11 @@ async function sameMachine(master: SshMaster, entry: Registered, d: Pick<HostDep
 
 /**
  * The home this fleet dials, listed again from its worker.json where the registry no longer holds it: its route and folder
- * from that file, its user folder and architecture as it answers them, once it has answered with the home's id. `relisted`:
- * the machine is listed only now, so every connection to it has to answer with that id.
+ * from that file, its user folder and architecture as it answers them, once it has answered with the home's id.
  */
-async function relisted(asked: string, d: HostDeps): Promise<{ id: string; relisted?: true }> {
+async function relisted(asked: string, d: HostDeps): Promise<string> {
   const home = d.registry.get(asked) ? undefined : farHomeOf(d.fleet.home);
-  if (!home || (asked !== home.machine && asked !== home.name)) return { id: asked };
+  if (!home || (asked !== home.machine && asked !== home.name)) return asked;
   const taken = (r: MachineRegistry) => {
     const other = r.get(home.name);
     if (other && other.id !== home.machine) {
@@ -913,11 +912,14 @@ async function relisted(asked: string, d: HostDeps): Promise<{ id: string; relis
     await sameMachine(master, entry, d, true);
     // another run may have listed it meanwhile, which stands
     d.registry.update((r) => { if (!r.get(entry.id)) { taken(r); r.put(entry.id, record); } });
-    return { id: entry.id, relisted: true };
+    return entry.id;
   } finally {
     await master.close().catch(() => undefined);
   }
 }
+
+// the home this fleet dials, whose record a route from worker.json may have written: what is installed there answers with its id first
+const dials = (machine: string, d: HostDeps): boolean => !!servedHome(machine, d)?.homeSsh;
 
 const machineOutcome = (d: Pick<HostDeps, 'registry' | 'fleet'>, name: string): Outcome<Registered> => {
   const entry = need(d, name);
@@ -955,7 +957,7 @@ async function joinSettled(machine: MachineId, d: Pick<HostDeps, 'joining'>, sin
 
 /** `svall host doctor`: the companion's own doctor plus what only the controller can check, each emitted as a step once found. */
 export async function doctorHost(name: string, d: HostDeps): Promise<HostReport> {
-  const entry = need(d, (await relisted(name, d)).id);
+  const entry = need(d, await relisted(name, d));
   const since = Date.now();
   // a link that is down is retried now, so the rows read last find it up if the machine answers
   await d.refreshLinks();
@@ -1086,18 +1088,15 @@ const GATEWAY_OFF = 'systemctl --user disable --now "$(basename "$1")" && rm -f 
 export function upgradeHost(asked: string, o: { release?: string; allowUnsigned?: boolean }, d: HostDeps): Promise<HostOutcome> {
   const lock = machineLock();
   return flow(d.emit, async (run) => {
-    let strict = false;
     const entry = await run.step('machine', async () => {
-      const listed = await relisted(asked, d);
-      strict = !!listed.relisted;
-      const out = machineOutcome(d, listed.id);
+      const out = machineOutcome(d, await relisted(asked, d));
       mayActOn(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;
     });
     const name = entry.record.name;
     const fleetHome = dialedHome(entry.id, d);
-    const master = await run.step('master', () => checkedMaster(d, entry, strict));
+    const master = await run.step('master', () => checkedMaster(d, entry, dials(entry.id, d)));
     try {
       // a machine added on an older Ubuntu than this release runs on stays on its release
       await run.step('os', () => osProbe(master));
@@ -1197,17 +1196,14 @@ async function becomeWorker(master: SshMaster, entry: Registered, run: Runner, d
 export function rollbackHost(name: string, o: { to?: string }, d: HostDeps): Promise<HostOutcome> {
   const lock = machineLock();
   return flow(d.emit, async (run) => {
-    let strict = false;
     const entry = await run.step('machine', async () => {
-      const listed = await relisted(name, d);
-      strict = !!listed.relisted;
-      const out = machineOutcome(d, listed.id);
+      const out = machineOutcome(d, await relisted(name, d));
       servedHome(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;
     });
     const fleetHome = dialedHome(entry.id, d);
-    const master = await run.step('master', () => checkedMaster(d, entry, strict));
+    const master = await run.step('master', () => checkedMaster(d, entry, dials(entry.id, d)));
     const base = entry.record.svallBase;
     const long = (now: string): string => `ssh ${entry.record.ssh} and read the service's log; ${name} runs release ${now}; ${rollbackTo(name, d)}`;
     try {

@@ -221,7 +221,7 @@ export function ReleaseBanner() {
       first?.home && !many && gaps.some((g) => g.advice?.do === 'after-home') ? `Upgrade ${first.name} first: its workers take its release.` : '',
       !many && away ? away : ''].filter(Boolean).join(' ') || undefined;
 
-  const upgrade = () => { app.store.getState().toggleHost(true, first!.name); startHost('upgrade', { name: first!.name, id: first!.id }); };
+  const upgrade = () => { app.store.getState().toggleHost(true, first!.name, undefined, first!.id); startHost('upgrade', { name: first!.name, id: first!.id }); };
   return (
     <Banner tone="warn" busy={running} testid="release-banner" state={newer ? 'newer' : 'older'}>
       <span>

@@ -221,6 +221,45 @@ test('on a far home a machine\'s terminal opens on that home: an ssh to the mach
   expect(shown().machine).toEqual({ ssh: 'ada@studio', type: "ssh -t -L 1455:localhost:1455 ada@box 'codex login'", forward: 1455 });
 });
 
+test('two machines of one name: the home\'s terminal and its check go by its id, before a check and from a failed one, and a name alone opens none', () => {
+  const HOME = 'bbbbbbbb-0000-4000-8000-000000000000';
+  const OTHER = 'cccccccc-0000-4000-8000-000000000000';
+  const shown = () => sent.filter((m) => m.type === 'term.show').at(-1) as unknown as { machine: { ssh: string; type?: string } };
+  act(() => {
+    store.getState().setVia({ machine: 'aaaaaaaa-0000-4000-8000-000000000000' as never, home: HOME as never, name: 'vault', online: true });
+    // the other machine first, as a lost record listed again from worker.json comes after the registry's own
+    store.getState().setMachines([{ id: OTHER, name: 'vault', ssh: 'ada@other', platform: 'linux-x64' }, { id: HOME, name: 'vault', ssh: '100.64.0.3', platform: 'linux' }] as never);
+  });
+  render(<><MachineActions id={HOME} name="vault" home /><HostSetup /></>);
+  fireEvent.click(screen.getAllByTestId('machine-more')[0]);
+  fireEvent.click(screen.getByTestId('machine-terminal'));
+  expect(shown().machine).toEqual({ ssh: '100.64.0.3' });
+  fireEvent.click(screen.getByTestId('host-terminal-done'));
+
+  const checks = () => sent.filter((m) => m.type === 'host.start');
+  fireEvent.click(screen.getAllByTestId('machine-doctor')[0]);
+  expect(checks().at(-1)).toEqual({ type: 'host.start', op: 'doctor', args: { name: HOME } });
+  act(() => {
+    store.getState().hostStep('doctor', { step: 'claude', status: 'fail', detail: 'not logged in', action: 'ssh 100.64.0.3, then claude auth login', run: 'claude auth login' });
+    store.getState().hostDone('doctor', 1);
+  });
+  fireEvent.click(screen.getByTestId('host-terminal-claude'));
+  expect(shown().machine).toEqual({ ssh: '100.64.0.3', type: 'claude auth login' });
+  fireEvent.click(screen.getByTestId('host-terminal-done'));
+  expect(checks()).toHaveLength(2);
+  expect(checks().at(-1)).toEqual({ type: 'host.start', op: 'doctor', args: { name: HOME } });
+});
+
+test('a terminal asked for by a name two machines share, with no id or run to tell them apart, opens on neither', () => {
+  act(() => {
+    store.getState().setMachines([{ id: 'm1', name: 'vault', ssh: 'ada@other', platform: 'linux-x64' }, { id: 'm2', name: 'vault', ssh: '100.64.0.3', platform: 'linux' }] as never);
+    store.getState().openHostTerminal('vault', 'claude auth login');
+  });
+  render(<HostSetup />);
+  expect(screen.getByTestId('host-terminal-ambiguous').textContent).toBe('This Mac lists more than one machine named vault; open its terminal from its row in Settings, Machines.');
+  expect(sent.some((m) => m.type === 'term.show')).toBe(false);
+});
+
 test('Done in a terminal goes back to where it was opened: out of the panel, or to its checks, which run again', () => {
   store.getState().setMachines([{ name: 'trift', id: 'm1', ssh: 'ada@trift', platform: 'linux-x64' }]);
   render(<HostSetup />);
