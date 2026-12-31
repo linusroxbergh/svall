@@ -21,8 +21,8 @@ import { Caret, Mark, More } from './icons.js';
 import type { App } from './store/index.js';
 import { VarField } from './VarField.js';
 
-// the row of this Mac's list the panel is on: by the id it was opened with or its run went by, else by its name while no other row has it
-const panelId = (s: App): string | undefined => s.hostMachineId ?? (s.host?.args.name === s.hostMachine ? s.host?.args.id : undefined);
+// the row of this Mac's list the panel is on: by the id this opening of it named, else by its name while no other row has it
+const panelId = (s: App): string | undefined => s.hostMachineId;
 const sameNamed = (s: App) => s.machines?.filter((m) => m.name === s.hostMachine) ?? [];
 const panelRow = (s: App): MachineRow | undefined => {
   const id = panelId(s);
@@ -681,6 +681,7 @@ function HostPanel({ embedded }: { embedded: boolean }) {
   const known = useApp((s) => !!s.machines?.some((m) => m.name === s.hostMachine));
   // what the machine is to this fleet, as its row in Settings says: the far home this window follows, or a worker of this Mac's home it reaches
   const machineId = useApp(runsById);
+  const openedId = useApp(panelId);
   const isHome = useApp(isFarHome);
   const isWorker = useApp((s) => { const m = panelRow(s); return !s.via && !!m?.ssh && !!s.fleet.machines?.[m.id as MachineId]; });
   const unsure = useApp(ambiguous);
@@ -739,7 +740,7 @@ function HostPanel({ embedded }: { embedded: boolean }) {
     app.store.getState().toggleHost(false);
   };
   // the fix of a home that cannot log in is that home's own
-  const opens: Terminal | undefined = machine && ssh ? (line, port, step, why) => app.store.getState().openHostTerminal(machine, line, port, step === 'ssh' || step === 'master', why, machineId) : undefined;
+  const opens: Terminal | undefined = machine && ssh ? (line, port, step, why) => app.store.getState().openHostTerminal(machine, line, port, step === 'ssh' || step === 'master', why, openedId) : undefined;
   const name = shown?.args.name ?? machine;
   const title = term ? `Terminal on ${at}`
     : form ? 'Add a machine'

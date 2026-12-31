@@ -398,7 +398,7 @@ function Machines() {
           const listed = registered.get(m.id);
           // a machine only the fleet records keeps its record while a robot is recorded there, which the home refuses to forget
           const stays = staysWhy(listed) ?? (!listed && m.robots ? `${plural(m.robots, 'robot')} ${m.robots === 1 ? 'is' : 'are'} recorded there; delete ${m.robots === 1 ? 'it' : 'them'} first` : undefined);
-          const recheck = () => { app.store.getState().toggleHost(true, m.name, undefined, m.id); startHost('doctor', { name: m.name, ...(registered.get(m.id)?.far && { id: m.id }) }); };
+          const recheck = () => { app.store.getState().toggleHost(true, m.name, undefined, m.id); startHost('doctor', { name: m.name, ...((registered.get(m.id)?.far || m.id === via?.home) && { id: m.id }) }); };
           return (
             <div key={m.id} className="machine" data-testid={`machine-${m.name}`} data-role={m.role}>
               {dot ? <i className="machine-dot" data-state={dot} role="img" aria-label={DOT[dot]} /> : <i />}

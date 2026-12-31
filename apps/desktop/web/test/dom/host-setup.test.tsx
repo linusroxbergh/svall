@@ -250,13 +250,29 @@ test('two machines of one name: the home\'s terminal and its check go by its id,
   expect(checks().at(-1)).toEqual({ type: 'host.start', op: 'doctor', args: { name: HOME } });
 });
 
-test('a terminal asked for by a name two machines share, with no id or run to tell them apart, opens on neither', () => {
+test('a terminal asked for by a name two machines share, with no id, opens on neither, whichever of them was last checked', () => {
+  const note = 'This Mac lists more than one machine named vault; open its terminal from its row in Settings, Machines.';
   act(() => {
     store.getState().setMachines([{ id: 'm1', name: 'vault', ssh: 'ada@other', platform: 'linux-x64' }, { id: 'm2', name: 'vault', ssh: '100.64.0.3', platform: 'linux' }] as never);
     store.getState().openHostTerminal('vault', 'claude auth login');
   });
   render(<HostSetup />);
-  expect(screen.getByTestId('host-terminal-ambiguous').textContent).toBe('This Mac lists more than one machine named vault; open its terminal from its row in Settings, Machines.');
+  expect(screen.getByTestId('host-terminal-ambiguous').textContent).toBe(note);
+  // a check of the first by its id, finished and its panel closed, leaves the next ask by name as unsure as before
+  act(() => {
+    store.getState().toggleHost(true, 'vault', undefined, 'm1');
+    store.getState().hostStarted('doctor', { name: 'vault', id: 'm1' });
+    store.getState().hostDone('doctor', 0);
+    store.getState().toggleHost(false);
+    store.getState().openHostTerminal('vault', 'claude auth login');
+  });
+  expect(screen.getByTestId('host-terminal-ambiguous').textContent).toBe(note);
+  // and so does one while the panel is open on the first by its id
+  act(() => {
+    store.getState().toggleHost(true, 'vault', undefined, 'm1');
+    store.getState().openHostTerminal('vault', 'claude auth login');
+  });
+  expect(screen.getByTestId('host-terminal-ambiguous').textContent).toBe(note);
   expect(sent.some((m) => m.type === 'term.show')).toBe(false);
 });
 
@@ -1642,9 +1658,11 @@ describe('a far worker this Mac\'s registry names as it names its home', () => {
     fireEvent.click(screen.getByTestId('machine-doctor'));
     expect(started()).toMatchObject({ op: 'doctor', args: { name: BOX } });
     act(() => {
+      store.getState().hostStep('doctor', { step: 'codex', status: 'warn', detail: 'not logged in', action: 'ssh ada@box, then codex login', run: 'codex login' });
       store.getState().hostDone('doctor', 0);
-      store.getState().openHostTerminal('box', 'codex login');
     });
+    fireEvent.click(screen.getByTestId('host-notes'));
+    fireEvent.click(screen.getByTestId('host-terminal-codex'));
     fireEvent.click(screen.getByTestId('host-terminal-done'));
     expect(started()).toMatchObject({ op: 'doctor', args: { name: BOX } });
   });

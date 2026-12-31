@@ -30,7 +30,7 @@ export function showGaps(o: Shell, machine: MachineId, robot: string): void {
   if (busy) { s.showToast(busy); return; }
   // a terminal in the panel hangs up what runs in it when the panel turns elsewhere
   if (s.hostTerminal) { s.showToast(`Close the terminal on ${s.hostMachine} first`); return; }
-  s.toggleHost(true, name, robot);
+  s.toggleHost(true, name, robot, machine);
   s.hostSetup({ name, ...(far && { id: machine }) }, machine);
   // the registry names the way to a terminal there
   o.bridge.send({ type: 'host.list' });

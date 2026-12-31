@@ -94,7 +94,7 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
     return { hostOpen: next, hostConfirm: next ? s.hostConfirm : undefined, hostMachine: next ? machine : undefined, hostMachineId: next && machine ? id : undefined, hostRobot: next ? robot : undefined, hostTerminal: undefined };
   }),
   openHostTerminal: (machine, run, forward, bare, why, id) => set((s) => ({
-    hostOpen: true, hostMachine: machine, hostMachineId: id ?? (machine === s.hostMachine ? s.hostMachineId : undefined), hostConfirm: undefined,
+    hostOpen: true, hostMachine: machine, hostMachineId: id, hostConfirm: undefined,
     // a terminal opened again over one keeps where the first came from
     hostTerminal: {
       ...(run && { run, ...(forward !== undefined && { forward }), ...(bare && { bare: true as const }), ...(why && { why }) }),
@@ -113,7 +113,10 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
   setHomeMove: (homeMove) => set({ homeMove }),
   setFleetUpgrade: (fleetUpgrade) => set({ fleetUpgrade }),
   // the panel follows the machine its run is about, an add's included
-  hostStarted: (op, args) => set((s) => ({ host: { ...beginRun(op, args), ...(s.hostOpen && { panel: true as const }) }, hostConfirm: undefined, hostMachine: args.name })),
+  hostStarted: (op, args) => set((s) => ({
+    host: { ...beginRun(op, args), ...(s.hostOpen && { panel: true as const }) }, hostConfirm: undefined, hostMachine: args.name,
+    hostMachineId: args.id ?? (args.name === s.hostMachine ? s.hostMachineId : undefined),
+  })),
   hostSetup: (args, machine) => set({ host: { op: 'doctor', args, steps: [], running: false, setup: machine }, hostConfirm: undefined }),
   // a step from an operation the page is no longer watching belongs to a run it has forgotten, as does one after its run ended:
   // a start refused while a run the page lost at a reload goes on in the shell
@@ -127,7 +130,7 @@ export const createHostSlice: StateCreator<App, [], [], HostState & HostActions>
     const { name } = host.args;
     if (!host.panel || (s.hostOpen && !s.hostTerminal && s.hostMachine === name)) return;
     const { text, raw, done, failed } = outcomeOf(host, s.fleet);
-    s.showToast({ text, raw }, done ? 'ok' : failed && !host.stopped ? 'error' : 'info', { label: 'Show', run: () => get().toggleHost(true, name) });
+    s.showToast({ text, raw }, done ? 'ok' : failed && !host.stopped ? 'error' : 'info', { label: 'Show', run: () => get().toggleHost(true, name, undefined, host.args.id) });
   },
   hostRows: (rows) => set((s) => (s.host ? { host: replaceRows(s.host, rows, machineNames(s.machines)) } : {})),
   confirmHost: (hostConfirm) => set({ hostConfirm }),
