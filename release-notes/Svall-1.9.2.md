@@ -1,0 +1,2 @@
+- If you open Svall 1.9.2 and another copy on this Mac runs the fleet's background service, Svall opens that copy instead. If it's older, Svall shows you where to find it so you can replace it with the newer copy.
+- If you run robots on another machine, update both machines.
