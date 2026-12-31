@@ -27,7 +27,7 @@ export function Section({ name, title, head, testid, shut, children }: { name: s
   );
 }
 
-/** A side card's sections between its head and foot, one scrolling column that fades at its foot while more lies below. */
+/** A side card's sections between its head and foot, one scrolling column that tells the foot while more lies below. */
 export function SideSecs({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [more, read] = useMore(ref, 'y');

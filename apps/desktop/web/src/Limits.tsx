@@ -122,8 +122,8 @@ export function LimitsAskRow({ offer, from, set, waits }: { offer: LimitsOffer; 
 }
 
 /** A Linux machine's limits row in Settings → Machines, its editor opened by Change or by `ask`, a new object each time;
- * `editing` told as the editor opens and closes. */
-export function MachineLimits({ id, name, ask, editing: told }: { id: MachineId; name: string; ask?: object; editing?(on: boolean): void }) {
+ * `editing` told as the editor opens and closes, and `other` the machine whose editor is open, which holds Change here off. */
+export function MachineLimits({ id, name, ask, editing: told, other }: { id: MachineId; name: string; ask?: object; editing?(on: boolean): void; other?: string }) {
   const [report, setReport] = useState<LimitsReport>();
   const [error, setError] = useState<string>();
   const [reads, setReads] = useState(0);
@@ -173,7 +173,8 @@ export function MachineLimits({ id, name, ask, editing: told }: { id: MachineId;
         {label}
         <b className="set-pair">
           <span data-testid="limits-value">{limitsValue(report)}</span>
-          <button className="btn sm" data-testid="limits-change" aria-expanded={editing} disabled={editing} onClick={() => setEditing(true)}>Change</button>
+          <button className="btn sm" data-testid="limits-change" aria-expanded={editing} disabled={editing || !!other}
+            data-tip={other && !editing ? `Save or cancel ${other}'s limits first` : undefined} onClick={() => setEditing(true)}>Change</button>
         </b>
       </div>
       {said && <div className="set-said" data-testid="limits-said"><Said {...said} settings mark="warn" /></div>}

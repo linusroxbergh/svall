@@ -18,8 +18,8 @@
 .kb-cols { display: flex; gap: var(--sp-lg); align-items: stretch; height: 100%; box-sizing: border-box; padding: calc(var(--sp-xl) + var(--sp-2xs)) var(--sp-2xl);
   overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--fill-3) transparent; user-select: none; -webkit-user-select: none; }
 .kb-cols[data-dragging="true"] { cursor: grabbing; }
-/* the dock rail lies over the board's left edge while the sidebar is folded */
-.main:has(> .use[data-collapsed="true"]) .kb-cols { padding-left: calc(var(--cell) + var(--sp-lg)); }
+/* the dock rail lies over the board's left edge while the sidebar is folded, so the columns scroll beside it */
+.main:has(> .use[data-collapsed="true"]) .kb-cols { margin-left: var(--cell); padding-left: var(--sp-lg); }
 
 .kb-col { position: relative; flex: 1 1 0; min-width: 200px; max-width: clamp(300px, 16vw, 360px); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-sm);
   padding: var(--sp-xs) var(--sp-sm) var(--sp-sm); border-radius: var(--r-lg); background: color-mix(in srgb, var(--fill-1) 50%, transparent); }

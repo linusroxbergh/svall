@@ -7,7 +7,9 @@
 /* the head and the foot stay put and the sections between them scroll as one column, each as tall as what it holds */
 .side > .side-secs { flex: 1 1 0; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: var(--sp-2xl);
   margin-inline: calc(-1 * var(--sp-xl)); padding-inline: var(--sp-xl); scrollbar-width: thin; scrollbar-color: var(--fill-3) transparent; }
-.side > .side-secs[data-more="true"] { mask-image: linear-gradient(var(--ink) calc(100% - var(--sp-3xl)), transparent); -webkit-mask-image: linear-gradient(var(--ink) calc(100% - var(--sp-3xl)), transparent); }
+/* more below: a shadow rises from the foot's rule over the scroll edge, which neither fades nor catches a press; the caret stays clear of it */
+.side > .side-secs { scroll-padding-block-end: var(--sp-xl); }
+.side:has(> .side-secs[data-more="true"]) > .acts { position: relative; box-shadow: 0 -6px 6px -4px var(--shade-2); }
 .sec-body { display: flex; flex-direction: column; gap: var(--sp-sm); }
 .sec-body:empty { display: none; }
 /* a section the user opens drops its contents in; one open as its card appears shows them at once */

@@ -138,7 +138,7 @@ export function SideCard({ id }: { id: string }) {
             aria-label="Star" {...buttonTry(refuse)} onClick={() => setStar(deps(), id, !starred)}><Star on={starred} size="lg" /></button>
         </div>
         <StatusLine c={c} status={status}
-          word={`${status === 'unknown' && readOnly && homeState && homeState !== 'unreachable' && homeState !== 'connecting' ? 'read-only' : statusName(status)}${!c.tmux && status !== 'unknown' && status !== 'moving' ? ' · asleep' : ''}${isUnread(c) ? ' · unread' : ''}`} />
+          word={`${status === 'unknown' && readOnly && homeState && homeState !== 'unreachable' && homeState !== 'connecting' ? 'read-only' : statusName(status)}${!c.tmux && !c.second?.tmux && status !== 'unknown' && status !== 'moving' ? ' · asleep' : ''}${isUnread(c) ? ' · unread' : ''}`} />
         {placed && (
           <div className="side-runs">
             <MachineLine name={placed} className="side-on" testid="side-machine" />
