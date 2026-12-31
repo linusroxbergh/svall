@@ -1,6 +1,6 @@
-- After Install and relaunch, Svall opens again when several fleets' windows were open. The update to 1.9.1 is still installed by the older release: with several windows open, open Svall yourself afterwards.
-- When this Mac connects out to its home and the home runs an older release, the banner and Settings → Machines offer Upgrade for it, also when the home is missing from this Mac's machine list.
-- `svall host upgrade` and `svall host doctor` take that home by its name or id, and install only once the machine answers as that home.
-- Where this Mac has no SSH route to a machine on an older release, the banner and its row say what to run and where.
-- When two machines in this Mac's list share a name, Svall refuses the name instead of picking one, and `svall` names both ids.
+- Svall now reopens after Install and Relaunch with several fleet windows open. The older release installs 1.9.1, so if Svall stays closed after this update, open it again.
+- If this Mac dials its home over SSH and the home runs an older release, the banner and Settings → Machines now offer to upgrade it even if it has dropped off this Mac's list.
+- `svall host doctor` and `svall host upgrade` can find that missing home by name or id. Svall checks its id before adding it back to the list and again before installing the upgrade.
+- If this Mac has no SSH route to an older machine, the banner and Settings → Machines say where to run the upgrade or how to add the machine again.
+- If two machines share a name, open the terminal from the machine's row in Settings → Machines. If the missing home's name is already taken, `svall` shows both ids and asks you to resolve the conflict.
 - If you run robots on another machine, update both machines.
