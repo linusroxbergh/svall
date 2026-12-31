@@ -296,6 +296,15 @@ describe('a host command on a fleet whose home is far', () => {
     expect(relayFor(f, registry(), 'box')).toBeUndefined();
   });
 
+  it('the home stays here by the name worker.json gives it, where the registry has lost its record', () => {
+    const f = fleet(dial);
+    const r = registry();
+    r.remove(HOME);
+    expect(relayFor(f, r, 'studio')).toBeUndefined();
+    expect(relayFor(f, r, HOME)).toBeUndefined();
+    expect(relayFor(f, r, 'box')?.name).toBe('studio');
+  });
+
   it('a machine named by its id goes to the home, whatever this registry calls another', () => {
     const f = fleet(dial);
     const far_ = crypto.randomUUID();

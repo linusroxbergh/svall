@@ -23,3 +23,9 @@ export const fleetAdvice = (s: Read): Map<string, ReleaseAdvice> => releaseAdvic
 
 /** The release a machine of the fleet runs as this window last heard it. */
 export const releaseOf = (s: Read, id: string): string | undefined => fleetRows(s).find((m) => m.id === id)?.release;
+
+/** What a person does to upgrade a machine `advice` upgrades from here, where this Mac's list, once read, gives no ssh route there. */
+export function noRoute(s: Pick<App, 'via' | 'machines' | 'machinesError'>, advice: ReleaseAdvice | undefined, id: string, name: string): string | undefined {
+  if (advice?.do !== 'upgrade' || !s.machines || s.machinesError || s.machines.some((m) => m.id === id && m.ssh)) return undefined;
+  return s.via ? `run svall host upgrade ${name} from a Mac that has one` : 'add it again with Add machine…';
+}

@@ -27,6 +27,7 @@ import {
   remoteRollback, requireCompatible, rollbackRefusal, uploadArchive, type CompanionArchive, type FetchLike,
 } from './install.js';
 import { limitsStep, type LimitsChoice } from './limits.js';
+import { farHomeOf } from './on-home.js';
 import { redact } from './process.js';
 import { MachineRegistry, reservedName, type MachineEntry } from './registry.js';
 import { classifySsh, inFull, SshError, type SshMaster } from './ssh.js';
@@ -883,6 +884,29 @@ async function sameMachine(master: SshMaster, entry: Registered, d: Pick<HostDep
   });
 }
 
+/**
+ * The home this fleet dials, listed again from its worker.json where the registry no longer holds it: its route and folder
+ * from that file, its user folder and architecture as it answers them; the id the registry then holds it by.
+ */
+async function relisted(asked: string, d: HostDeps): Promise<string> {
+  const home = d.registry.get(asked) ? undefined : farHomeOf(d.fleet.home);
+  if (!home || (asked !== home.machine && asked !== home.name)) return asked;
+  const master = await d.openMaster(home.ssh).catch((err: unknown) => { throw unreached(err, home.name, home.ssh, homeWord()); });
+  try {
+    const [kernel, machine] = (await probe(master, ['uname', '-sm'], 'uname -sm')).trim().split(/\s+/);
+    const record = MachineRecord.parse({
+      name: home.name, ssh: home.ssh, platform: home.platform ?? (kernel === 'Darwin' ? 'darwin' : 'linux'), arch: ARCHES[machine] ?? machine,
+      home: (await homeProbe(master)).home, svallBase: home.svallBase,
+    });
+    const entry = { id: home.machine as MachineId, record } as Registered;
+    await sameMachine(master, entry, d);
+    d.registry.update((r) => r.put(entry.id, record));
+    return entry.id;
+  } finally {
+    await master.close().catch(() => undefined);
+  }
+}
+
 const machineOutcome = (d: Pick<HostDeps, 'registry' | 'fleet'>, name: string): Outcome<Registered> => {
   const entry = need(d, name);
   return { value: entry, detail: `${entry.record.name} at ${entry.record.ssh}` };
@@ -919,7 +943,7 @@ async function joinSettled(machine: MachineId, d: Pick<HostDeps, 'joining'>, sin
 
 /** `svall host doctor`: the companion's own doctor plus what only the controller can check, each emitted as a step once found. */
 export async function doctorHost(name: string, d: HostDeps): Promise<HostReport> {
-  const entry = need(d, name);
+  const entry = need(d, await relisted(name, d));
   const since = Date.now();
   // a link that is down is retried now, so the rows read last find it up if the machine answers
   await d.refreshLinks();
@@ -1051,7 +1075,7 @@ export function upgradeHost(asked: string, o: { release?: string; allowUnsigned?
   const lock = machineLock();
   return flow(d.emit, async (run) => {
     const entry = await run.step('machine', async () => {
-      const out = machineOutcome(d, asked);
+      const out = machineOutcome(d, await relisted(asked, d));
       mayActOn(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;
@@ -1159,7 +1183,7 @@ export function rollbackHost(name: string, o: { to?: string }, d: HostDeps): Pro
   const lock = machineLock();
   return flow(d.emit, async (run) => {
     const entry = await run.step('machine', async () => {
-      const out = machineOutcome(d, name);
+      const out = machineOutcome(d, await relisted(name, d));
       servedHome(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;

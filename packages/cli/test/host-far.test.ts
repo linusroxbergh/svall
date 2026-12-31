@@ -25,7 +25,8 @@ const rows = [
 ];
 
 // `typed`: what a person types in this Mac's terminal
-async function cli(args: string[], json: boolean, typed?: string): Promise<string> {
+// `lost`: the registry holds no record of the home, which worker.json alone names
+async function cli(args: string[], json: boolean, typed?: string, o: { lost?: true } = {}): Promise<string> {
   if (typed !== undefined) {
     const input = vi.spyOn(process, 'stdin', 'get').mockReturnValue(Object.assign(Readable.from([typed]), { isTTY: true }) as never);
     const was = process.stdout.isTTY;
@@ -34,9 +35,9 @@ async function cli(args: string[], json: boolean, typed?: string): Promise<strin
   }
   const config = path.join(work, 'config');
   const r = MachineRegistry.load(config);
-  r.put(HOME as never, { name: 'studio', ssh: 'ada@studio', platform: 'linux', arch: 'arm64', home: '/home/ada', svallBase: '/home/ada/.local/share/svall' });
+  if (!o.lost) r.put(HOME as never, { name: 'studio', ssh: 'ada@studio', platform: 'linux', arch: 'arm64', home: '/home/ada', svallBase: '/home/ada/.local/share/svall' });
   r.save();
-  fs.writeFileSync(resolvePaths(fleet).workerFile, JSON.stringify({ homeMachineId: HOME, fleetId: FLEET, token: 'a'.repeat(48), homeName: 'studio', homeSsh: 'ada@studio', homeSocket: '/home/ada/.svall/w/0123456789ab.sock', homeSvallBase: '/home/ada/.local/share/svall' }));
+  fs.writeFileSync(resolvePaths(fleet).workerFile, JSON.stringify({ homeMachineId: HOME, fleetId: FLEET, token: 'a'.repeat(48), homeName: 'studio', homeSsh: 'ada@studio', homeSocket: '/home/ada/.svall/w/0123456789ab.sock', homeSvallBase: '/home/ada/.local/share/svall', homePlatform: 'linux' }));
   ssh.reply(['version', '--json'], { stdout: JSON.stringify({ machineId: HOME, release: '1.2.3', role: 'home', fleetId: FLEET }) });
   let out = '';
   const spy = vi.spyOn(process.stdout, 'write').mockImplementation((c: unknown) => { out += String(c); return true; });
@@ -69,6 +70,13 @@ describe('host list with a far home', () => {
     keepJoined(path.join(work, 'config'), HOME as never, releaseVersion(), true);
     const listed = JSON.parse(await cli(['list'], true)) as { id: string; current?: true }[];
     expect(listed.find((r) => r.id === HOME)).toMatchObject({ current: true });
+  });
+
+  it('lists the home by the route worker.json holds where the registry has lost it, so its upgrade is offered', async () => {
+    ssh.reply(['host', 'list'], { stdout: `${JSON.stringify(rows)}\n` });
+    const listed = JSON.parse(await cli(['list'], true, undefined, { lost: true })) as { id: string; name: string; ssh?: string; far?: true }[];
+    expect(listed.find((r) => r.id === HOME)).toEqual({ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux' });
+    expect(MachineRegistry.load(path.join(work, 'config')).get(HOME)).toBeUndefined();
   });
 
   it('in words: a machine with no route reads as one that dials in, and one owed an enrolment says why', async () => {

@@ -11,7 +11,7 @@ import type { MachineRegistry } from './registry.js';
 import type { SshMaster } from './ssh.js';
 
 /** The home a fleet dials, and how to reach this fleet there. */
-export type FarHome = { name: string; ssh: string; svallBase: string; fleetHome: string; machine: string; fleetId: string };
+export type FarHome = { name: string; ssh: string; svallBase: string; fleetHome: string; machine: string; fleetId: string; platform?: 'darwin' | 'linux' };
 
 const IDENTITY_MS = 30_000;
 
@@ -22,14 +22,14 @@ export function farHomeOf(fleetHome: string): FarHome | undefined {
   let w: ReturnType<typeof readWorkerFile>;
   try { w = readWorkerFile(paths); } catch { return undefined; }
   if (!w.homeSsh || !w.homeSocket || !w.homeSvallBase) return undefined;
-  return { name: w.homeName, ssh: w.homeSsh, svallBase: w.homeSvallBase, fleetHome: fleetHomeOfSocket(w.homeSocket), machine: w.homeMachineId, fleetId: w.fleetId };
+  return { name: w.homeName, ssh: w.homeSsh, svallBase: w.homeSvallBase, fleetHome: fleetHomeOfSocket(w.homeSocket), machine: w.homeMachineId, fleetId: w.fleetId, ...(w.homePlatform && { platform: w.homePlatform }) };
 }
 
 /** The home that acts on `name`, a name or a machine's id, for this fleet: any machine but that home itself and this one, which this machine drives. */
 export function relayFor(fleetHome: string, registry: MachineRegistry, name?: string): FarHome | undefined {
   const home = farHomeOf(fleetHome);
   if (!home || name === undefined) return home;
-  const id = registry.get(name)?.id ?? name;
+  const id = registry.get(name)?.id ?? (name === home.name ? home.machine : name);
   return id === home.machine || id === registry.localId ? undefined : home;
 }
 

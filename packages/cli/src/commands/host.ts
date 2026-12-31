@@ -464,9 +464,11 @@ export function hostActions(json: () => boolean, target: () => Target, dir: () =
       const far = home ? await farRows(home, registry) : [];
       const owed = owedWorkers(resolvePaths(target().home));
       const here = machineRows(registry, lastChecks(dir()), (id) => dialingFleet(id, os.homedir()), releaseVersion()).map((r) => ({ ...r, ...(o.relayed && heldHere(target(), r.id) && { worker: true as const }), ...(owed[r.id] && { joining: owedWhy(owed[r.id], r.name) }) }));
+      // the home this fleet dials, by the route its worker.json holds, where the registry has lost it; an upgrade lists it again
+      const dialed: MachineRow[] = home && !registry.get(home.machine) ? [{ name: home.name, id: home.machine, ssh: home.ssh, platform: home.platform ?? 'linux' }] : [];
       const fleet = await withClient(() => Client.connect(target().home), (c) => c.call('machines.list', {})).then((r) => r.machines, () => []);
       const mine = releaseVersion();
-      const rows = releasedRows([...here.filter((r) => !far.some((f) => f.id === r.id)), ...far], fleet, mine);
+      const rows = releasedRows([...here.filter((r) => !far.some((f) => f.id === r.id)), ...dialed, ...far], fleet, mine);
       printResult(rows, json(), () => [table(rows.map((r) => ({
         name: r.name, ssh: r.far ? `${r.ssh ?? '(dials in)'} (from ${home!.name})` : r.ssh ?? (r.id === registry.localId ? '(this machine)' : '(dials in)'), platform: r.platform,
         release: r.release ? `${r.release}${r.gap ? ` (${r.gap})` : ''}` : '', checked: r.joining !== undefined ? `has not joined yet${r.joining && `: ${r.joining}`}` : r.check ? checkedLine(r.check) : '', id: r.id,

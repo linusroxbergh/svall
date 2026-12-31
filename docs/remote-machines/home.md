@@ -113,7 +113,7 @@ The app and the server speak one protocol, with no window between releases.
 A release apart on the same protocol links as usual, and the window says so too while it follows the fleet: one banner names
 every machine on another release than this Mac, home or worker, with both releases. Where one is newer, this Mac's update comes
 first. Otherwise it offers **Upgrade** of the first older one, the home before its workers, as a worker takes its home's release,
-once this Mac's list of machines names an ssh route there; a worker that dials in is asked to update itself, as a Mac does. In
+once this Mac's list of machines names an ssh route there, as it does for the home this Mac connects out to; where it names none, the banner and the row say what to do instead. A worker that dials in is asked to update itself, as a Mac does. In
 Settings → Machines such a row is marked: an older one as needing an upgrade to the release it would take, the home's where the
 home is ahead of this Mac, with **Upgrade** on the row; a newer one with no upgrade, which would take it back. `svall host list`
 marks each release that differs from this machine's, and `svall doctor` warns of them.
