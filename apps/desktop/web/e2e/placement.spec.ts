@@ -12,8 +12,8 @@ test('a placed robot names its machine on its card, row, panes and token, offers
   await fakeShell(page, svall);
   await svall.open();
   await expect(page.getByTestId(`kc-${id}`)).toHaveAttribute('data-status', 'unknown');
-  await expect(page.getByTestId(`kc-machine-${id}`)).toHaveText('on linus-vault');
-  await expect(page.getByTestId(`sb-machine-${id}`)).toHaveText('on linus-vault');
+  await expect(page.getByTestId(`kc-machine-${id}`)).toHaveText('On linus-vault');
+  await expect(page.getByTestId(`sb-machine-${id}`)).toHaveText('On linus-vault');
   await page.getByTestId(`kc-${id}`).dblclick();
   await expect(page.getByTestId('terminal-unreachable')).toHaveText('linus-vault is not reachable');
   await expect(page.getByTestId('away-check')).toHaveText('Check linus-vault');
@@ -47,7 +47,7 @@ test('a placed robot names its machine on its card, row, panes and token, offers
   const here = await svall.api.call('robot.create', { islandId: (await svall.api.call('state.get', {})).robots[id].islandId, cwd: '/tmp', name: 'bo' });
   await svall.open('map');
   await expect(page.getByTestId(`token-${id}`)).toHaveAttribute('data-status', 'unknown');
-  await expect(page.getByTestId(`token-machine-${id}`)).toHaveText('on linus-vault');
+  await expect(page.getByTestId(`token-machine-${id}`)).toHaveText('On linus-vault');
   // the band tops the card and takes nothing from it: the figure, the foot and the printed frame sit as on its neighbour
   // read from layout, which a hover's or a selection's transform leaves alone
   const paper = (c: string) => page.getByTestId(`token-${c}`).locator('.card').evaluate((el) => {

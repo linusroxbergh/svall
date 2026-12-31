@@ -79,7 +79,7 @@ test('a robot that needs the user says what it asks in place of its note, and on
   expect(sub('c0')).toBe('Allow Bash: rm -rf dist?');
   expect(sub('c2')).toBe('auth');
   // a robot on another machine says which after its name, and one on the Mac nothing
-  expect(screen.getByTestId('phone-machine-c2').textContent).toBe('on linus-vault');
+  expect(screen.getByTestId('phone-machine-c2').textContent).toBe('On linus-vault');
   expect(screen.queryByTestId('phone-machine-c0')).toBeNull();
 });
 

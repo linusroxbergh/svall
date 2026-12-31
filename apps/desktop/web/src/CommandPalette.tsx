@@ -40,7 +40,7 @@ const commandsOf = (b: Bindings): Command[] => [
     run: () => void dispatchKey(ACTIONS[id].action, keyDeps()).catch((e: Error) => app.store.getState().showToast(e)),
   })),
   ...fleetActions().filter((e) => !KEYED.has(e.key!)).map((e) => ({ label: e.title, run: e.run! })),
-  { label: 'New fleet', run: () => openFleetPicker(app.store, 'new') },
+  { label: 'New fleet…', run: () => openFleetPicker(app.store, 'new') },
   { label: 'Leader settings', run: () => app.store.getState().toggleSettings(true, 'leaders') },
   { label: 'Keyboard shortcuts', run: () => app.store.getState().toggleSettings(true, 'keyboard') },
   { label: 'Send feedback', run: () => app.store.getState().toggleFeedback(true) },

@@ -18,7 +18,7 @@ export const asksText = (n: number) => `${n} open ${n === 1 ? 'question' : 'ques
 export function MachineLine({ name, short, className, testid }: { name: string; short?: boolean; className: string; testid: string }) {
   return (
     <span className={`mline ${className}`} data-testid={testid} data-tip={short ? `Runs on ${name}` : undefined}>
-      <Machine /><span>{short ? 'on' : 'Runs on'} <b>{name}</b></span>
+      <Machine /><span>{short ? 'On' : 'Runs on'} <b>{name}</b></span>
     </span>
   );
 }

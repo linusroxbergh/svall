@@ -982,7 +982,7 @@ test('the fleet summary lists the robots that want you with why, ends in New rob
   fireEvent.click(screen.getByTestId('fleet-new-robot'));
   expect(store.getState().namingRobot).toBe(true);
   fireEvent.click(screen.getByTestId('fleet-more'));
-  expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Arrange islands', 'Ask mission control…', 'Open archive', 'Machines…', 'Open a fleet…']);
+  expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Arrange islands', 'Ask mission control…', 'Open archive', 'Machines…', 'Open fleet…']);
 });
 
 test('the state reads under the name with how long ago, a PR in review and open asks, and a blocked robot says why', () => {
@@ -1153,7 +1153,7 @@ const sample = (row: { sleepable: boolean; shellOnly: boolean }, machine: string
   const use = { cpu: 0, mem: 0, procs: 1 };
   return { machines: [{ machine, load: { at: 0, cores: 8, total: use, app: use, robots: { c0: { ...use, ...row } } } }] };
 };
-const NOT_SLEEPABLE = 'Its agent is not running or its session cannot resume, so it cannot sleep';
+const NOT_SLEEPABLE = "Its agent is not running or its conversation can't be resumed, so it can't sleep";
 
 test.each([['an agent that cannot resume', { sleepable: false, shellOnly: false }], ['a shell', { sleepable: true, shellOnly: true }]])(
   'where the Load reading says %s, Sleep stands greyed with why in the menu, is left out of the palette, and a press already made says why',

@@ -289,7 +289,7 @@ test('the waiting page answers a yes or no on its card, and a robot opened from 
     });
   });
   await page.goto('/mobile.html');
-  await expect(page.getByTestId('phone-machine-c0')).toHaveText('on linus-vault');
+  await expect(page.getByTestId('phone-machine-c0')).toHaveText('On linus-vault');
   await expect(page.getByTestId('phone-machine-c1')).toHaveCount(0);
   await page.getByRole('button', { name: '2 need you' }).click();
   await expect(page).toHaveURL(/\/waiting$/);

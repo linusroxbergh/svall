@@ -695,7 +695,7 @@ test('Keyboard\'s rows read in the window\'s lowercase, a name keeping its capit
   render(<SettingsCard />);
   show('keyboard');
   const labels = [...document.querySelectorAll('.set-group .row > span:first-child')].map((r) => r.textContent);
-  expect(labels.slice(0, 3)).toEqual(['new robot', 'mission control', 'arrange the fleet']);
+  expect(labels.slice(0, 3)).toEqual(['new robot…', 'ask mission control…', 'arrange islands']);
   expect(labels).toContain('quit Svall');
 });
 

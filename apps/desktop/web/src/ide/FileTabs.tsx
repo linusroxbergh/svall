@@ -25,7 +25,7 @@ export function FileTabs({ id, strip }: { id: string; strip: string }) {
           </DocTab>
         ))}
       </DocTabs>
-      {ide.active && !away && <button className="btn ghost ftab-finder" data-testid="files-finder" data-tip={`Reveal ${ide.active} in Finder`}
+      {ide.active && !away && <button className="btn ghost ftab-finder" data-testid="files-finder" data-tip={`Shows ${ide.active} in Finder`}
         onClick={() => revealPath(deps(), id, ide.active!)}>Show in Finder</button>}
       {closing && (
         <div className="ftab-ask" data-testid="discard-ask">
