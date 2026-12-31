@@ -22,10 +22,9 @@
 .res-subh { padding: var(--sp-sm) var(--sp-md) var(--sp-2xs) calc(var(--sp-md) + var(--sp-2xl)); }
 /* a tier's shape tells it apart, in ink: the status colours are the fleet's */
 .res-glyph { flex: none; width: 12px; text-align: center; font-style: normal; color: var(--ink-3); }
-/* the open file is the one lit row, ruled in blue as every list's current item is; a folder whose file shows below it stays plain */
-.res-item[data-active="true"] { box-shadow: inset 2px 0 var(--sel); }
-.res-row:has(+ .res-files) > .res-item[data-active="true"] { background: none; box-shadow: none; }
-.res-files .tree-row[data-active="true"] { background: var(--fill-2); box-shadow: inset 2px 0 var(--sel); }
+/* the open file is the one lit row; a folder whose file shows below it stays plain */
+.res-row:has(+ .res-files) > .res-item[data-active="true"] { background: none; }
+.res-files .tree-row[data-active="true"] { background: var(--fill-2); }
 /* one pick a column: bright in the column that has the keys, plain in one the walk came through */
 .res-tree:focus-within .res-node[aria-pressed="true"], .res-list:focus-within .res-item[data-active="true"] { background: var(--fill-2); }
 .res-kinds { flex: none; display: flex; flex-wrap: wrap; gap: var(--sp-xs); margin: 0 0 var(--sp-md); }
