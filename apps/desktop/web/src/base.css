@@ -123,9 +123,9 @@ button.setup-row > svg { color: var(--ink-3); }
   background: var(--surface-1); }
 .setup-acts::before { content: ''; position: absolute; inset: auto 0 100%; height: var(--sp-3xl); background: linear-gradient(transparent, var(--surface-1)); pointer-events: none; }
 .setup-acts .btn { padding-inline: var(--sp-3xl); }
-/* banners: a strip over what it is about on the app's own surface, its tone a rule and a mark at its edge, its words and then its buttons */
+/* banners: a strip over what it is about, quietly tinted in its tone with a mark in it, its words and then its buttons */
 .banner { --tone: var(--sel); box-sizing: border-box; display: flex; align-items: center; gap: var(--sp-lg); min-height: 36px; padding: var(--sp-xs) var(--sp-xl);
-  border-bottom: 1px solid var(--line-soft); box-shadow: inset 3px 0 var(--tone); background: var(--surface-2); color: var(--ink); font-size: var(--text-md); }
+  border-bottom: 1px solid var(--line-soft); background: color-mix(in srgb, var(--tone) 8%, var(--surface-2)); color: var(--ink); font-size: var(--text-md); }
 /* a narrow banner sends its buttons under its words rather than squeezing the words to a word a line */
 .banner { flex-wrap: wrap; }
 .banner > span { flex: 1 1 16em; min-width: 0; }
@@ -153,8 +153,8 @@ button.setup-row > svg { color: var(--ink-3); }
 .list-row.sm { padding-block: var(--sp-xs); }
 .menu-item.wide { padding-inline: var(--sp-lg); }
 .list-row:hover { background: var(--fill-1); }
-/* the current item in a list: a fill a step above the pointer's, and a blue bar at its edge, as the board rings a selected card */
-.list-row:is([data-selected="true"], [data-active="true"], [aria-pressed="true"], [aria-selected="true"]) { background: var(--fill-2); box-shadow: inset 2px 0 var(--sel); }
+/* the current item in a list: a fill a step above the pointer's */
+.list-row:is([data-selected="true"], [data-active="true"], [aria-pressed="true"], [aria-selected="true"]) { background: var(--fill-2); }
 .list-row:is([data-selected="true"], [data-active="true"], [aria-pressed="true"], [aria-selected="true"]) .n { color: var(--ink-2); }
 .menu-item:hover { background: none; }
 /* a menu that keeps its own pick marks every item data-active; one of plain buttons lights under the pointer and the focus */
