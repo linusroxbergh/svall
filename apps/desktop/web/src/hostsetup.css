@@ -29,7 +29,7 @@
 .machine:first-child { border-top: 0; }
 .machine-dot { width: var(--dot); height: var(--dot); border-radius: var(--r-pill); background: var(--unknown); }
 .machine-dot[data-state="ok"] { background: var(--done); }
-.machine-dot[data-state="upgrade"] { background: var(--working); }
+.machine-dot:is([data-state="upgrade"], [data-state="newer"]) { background: var(--working); }
 .machine-dot[data-state="off"] { background: var(--blocked); }
 .machine-name { grid-column: 2; min-width: 0; display: flex; align-items: center; font-size: var(--text-md); color: var(--ink); overflow-wrap: anywhere; }
 .machine-name b { font-weight: var(--w-semibold); }

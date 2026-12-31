@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { z } from 'zod';
-import { FleetConfig, NodeConfig, type AgentKind, type LimitsReport } from '@svall/protocol';
+import { FleetConfig, NodeConfig, releaseAdvice, releaseGaps, type AgentKind, type ReleaseAdvice, type LimitsReport } from '@svall/protocol';
+import { releaseVersion } from '@svall/svalld/release';
 import { claudeHooksCurrent, codexHooksCurrent, codexInstalled, hooksInstalled } from '@svall/svalld/agent-hooks';
 import { AGENTS, AGENT_KINDS, findAgents } from '@svall/svalld/agents';
 import { BWRAP_COMMAND, BWRAP_DENIED, BWRAP_PROFILE, USERNS_RESTRICTED, codexPaths, type CodexPaths } from '@svall/svalld/codex/install';
@@ -63,6 +64,9 @@ export type DoctorDeps = PreflightDeps & {
   limits?(t: Target): Promise<LimitsReport>;
   // what the controller that asks calls this machine, which host doctor hands over as SVALL_HOME_WORD
   called?: string;
+  // the release installed here, and the fleet's machines as its daemon last heard them
+  release?: string;
+  fleetMachines?(t: Target): Promise<{ id: string; name: string; role: string; release?: string; dialsIn?: true }[]>;
 };
 const LOG_LINES = 20;
 
@@ -316,6 +320,25 @@ async function limits(t: Target, d: DoctorDeps): Promise<Check[]> {
   }
 }
 
+// a person at this machine is told of the fleet's other releases; a controller's check of it is about the machine alone
+async function releases(t: Target, d: DoctorDeps): Promise<Check[]> {
+  if (!d.fleetMachines || !d.release || d.called !== undefined) return [];
+  const machines = await d.fleetMachines(t).catch(() => []);
+  if (machines.length < 2 || d.release === 'dev') return [];
+  const gaps = releaseGaps(machines, d.release);
+  const unknown = machines.filter((m) => !m.release).map((m) => m.name);
+  const untold = unknown.length ? `; ${new Intl.ListFormat('en').format(unknown)} ${unknown.length === 1 ? 'has' : 'have'} not said ${unknown.length === 1 ? 'its release' : 'their releases'} yet` : '';
+  if (!gaps.length) return [{ name: 'releases', status: 'ok', detail: `${unknown.length ? 'every other machine' : 'every machine of the fleet'} runs ${d.release}${untold}` }];
+  const advice = releaseAdvice(machines, d.release);
+  const by = (what: ReleaseAdvice['do']) => machines.filter((m) => advice.get(m.id)?.do === what).map((m) => m.name);
+  const list = (ns: string[]) => new Intl.ListFormat('en').format(ns);
+  const [here, upgrade, own] = [by('update-here'), by('upgrade'), by('self')];
+  const action = here.length ? `update Svall on this machine${gaps.length > here.length ? ' first' : ''}`
+    : [upgrade.length ? `${SHIM} host upgrade ${upgrade[0]}${upgrade.length > 1 ? ', then each other one' : ''}, on the Mac or the fleet's home` : '',
+      own.length ? `update Svall on ${list(own)}, as ${own.length === 1 ? 'it dials' : 'they dial'} in` : ''].filter(Boolean).join('; ');
+  return [{ name: 'releases', status: 'warn', detail: `${gaps.map((g) => `${g.name} runs ${g.release}, ${g.gap}`).join('; ')}; this machine runs ${d.release}${untold}`, action }];
+}
+
 function hooks(d: DoctorDeps): Check {
   if (d.integrations && !d.integrations.includes('claude')) return { name: 'hooks', status: 'skip', detail: 'turned off in setup' };
   if (!d.found.includes('claude') && !d.exists(path.dirname(d.settingsPath))) return { name: 'hooks', status: 'skip', detail: 'Claude Code is not installed' };
@@ -412,6 +435,7 @@ export async function doctor(t: Target, d: DoctorDeps): Promise<Report> {
     config(t, d),
     machine(d),
     await svalld(t, d),
+    ...await releases(t, d),
     await hookReceiver(t, d),
     ...(linux
       ? [await systemd(t, d), daemonEnv(t, d), unitDaemonPath(t, d), await linger(d), ...await limits(t, d)]
@@ -507,6 +531,8 @@ export function doctorActions(target: () => Target, json: () => boolean, platfor
           .catch(() => readLimits({ fleet: t.name, home: t.home, unitDir: unitDirOf(os.homedir()), run: realRun })),
       }),
       ...(process.env.SVALL_HOME_WORD && { called: process.env.SVALL_HOME_WORD }),
+      release: releaseVersion(),
+      fleetMachines: (t: Target) => withClient(() => Client.connect(t.home), (c) => c.call('machines.list', {})).then((r) => r.machines),
       daemon: ownRuntime().daemon,
       user: os.userInfo().username,
       machine: { file: path.join(configDir(), 'machine.json'), hardwareId: hardwareId() },

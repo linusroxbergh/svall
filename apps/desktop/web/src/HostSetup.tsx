@@ -14,6 +14,7 @@ import { Info } from './Info.js';
 import { LimitsAskRow, limitsValue } from './Limits.js';
 import { MachineTerminal } from './MachineTerminal.js';
 import { answers, homeName } from './placement.js';
+import { fleetAdvice } from './releases.js';
 import { Said } from './Said.js';
 import { clamp, placeTip } from './settings.js';
 import { Caret, Mark, More } from './icons.js';
@@ -41,8 +42,8 @@ export const staysWhy = (row?: MachineRow): string | undefined => (row?.dialedBy
 
 /** What can be done to a machine in the registry, each on that machine and in the panel that follows it. `id`: the machine's,
  * where the row knows it, as a far home names itself otherwise than the registry; the registry's name is what svall takes.
- * `urgent`: the machine does not answer, so Check is the row's way on. */
-export function MachineActions({ id: rowId, name: shown, home = false, worker = false, menuOnly = false, urgent = false }: { id?: string; name: string; home?: boolean; worker?: boolean; menuOnly?: boolean; urgent?: boolean }) {
+ * `urgent`: the machine does not answer, so Check is the row's way on; `upgrade`: it runs another release, so Upgrade is. */
+export function MachineActions({ id: rowId, name: shown, home = false, worker = false, menuOnly = false, urgent = false, upgrade = false }: { id?: string; name: string; home?: boolean; worker?: boolean; menuOnly?: boolean; urgent?: boolean; upgrade?: boolean }) {
   const busy = useApp(busyLine);
   const running = !!busy;
   const row = useApp((s) => s.machines?.find((m) => (rowId ? m.id === rowId : m.name === shown)));
@@ -62,6 +63,8 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
     if (!checked?.steps.some((x) => x.step === 'release')) return !!row?.current;
     return !checked.steps.some((x) => !x.step.startsWith('mirror:') && (x.status === 'fail' || x.status === 'warn'));
   });
+  // an upgrade from here never takes a newer machine back, nor goes to a worker before a home behind this Mac, nor reaches one that dials in
+  const held = useApp((s) => { const a = id ? fleetAdvice(s).get(id) : undefined; return !!a && a.do !== 'upgrade'; });
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<CSSProperties>();
   const box = useRef<HTMLSpanElement>(null);
@@ -117,12 +120,13 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
   const item = (fn: () => void) => () => { close(); fn(); };
   return (
     <span className="machine-acts" ref={box}>
-      {!menuOnly && <button className={urgent ? 'btn sm pri' : 'btn sm'} data-testid="machine-doctor" disabled={running} data-tip={busy ?? 'What to fix on the machine and what will not work there yet, checked now'} onClick={() => run('doctor')}>Check</button>}
+      {!menuOnly && upgrade && !held && <button className="btn sm pri" data-testid="machine-upgrade-now" disabled={running} data-tip={busy ?? `Install ${release} release there`} onClick={() => run('upgrade')}>Upgrade</button>}
+      {!menuOnly && <button className={urgent && !upgrade ? 'btn sm pri' : 'btn sm'} data-testid="machine-doctor" disabled={running} data-tip={busy ?? 'What to fix on the machine and what will not work there yet, checked now'} onClick={() => run('doctor')}>Check</button>}
       <button ref={more} className={menuOnly ? 'ib' : 'btn sm'} data-testid="machine-more" aria-haspopup="menu" aria-expanded={open} aria-label={menuOnly ? `More for ${name}` : 'More for this machine'}
         onClick={() => setOpen(!open)}><More /></button>
       {open && (
         <div ref={menu} className="machine-menu menu popover" role="menu" style={place}>
-          {!current && !unremoved && <button role="menuitem" className="menu-item" data-testid="machine-upgrade" disabled={running} data-tip={busy ?? `Install ${release} release there`} onClick={item(() => run('upgrade'))}>Upgrade to {release} release</button>}
+          {!current && !unremoved && !held && <button role="menuitem" className="menu-item" data-testid="machine-upgrade" disabled={running} data-tip={busy ?? `Install ${release} release there`} onClick={item(() => run('upgrade'))}>Upgrade to {release} release</button>}
           <button role="menuitem" className="menu-item" data-testid="machine-terminal" disabled={running || !reachable}
             data-tip={reachable ? 'A terminal on this machine, for what Svall leaves to you there' : `This Mac has no ssh route to ${name}`}
             onClick={item(() => store().openHostTerminal(name))}>Terminal on {name}</button>

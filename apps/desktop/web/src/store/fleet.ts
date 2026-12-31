@@ -12,8 +12,8 @@ import { COLUMN_SECTION, type AppStorage } from './persist.js';
 export type HomeLink = { name: string; state: HomeState; detail?: string; newer?: true; release?: string; master?: { ssh: string; controlSocket: string } };
 
 // the fleet as the daemon last showed it, the listing that hangs off it, and the state of the link itself; `via` is the
-// worker a page stands on while the home is elsewhere, and `home` how a window stands with that home
-export type FleetSliceState = { fleet: FleetState; loaded: boolean; status: Status; resources: ResourceSource[]; via?: Via; viaKnown?: true; home?: HomeLink };
+// worker a page stands on while the home is elsewhere, and `home` how a window stands with that home; `release`, the one this Mac's daemon runs
+export type FleetSliceState = { fleet: FleetState; loaded: boolean; status: Status; resources: ResourceSource[]; via?: Via; viaKnown?: true; home?: HomeLink; release?: string };
 
 export type FleetActions = {
   setFleet(fleet: FleetState): void;
@@ -21,6 +21,7 @@ export type FleetActions = {
   setStatus(status: Status): void;
   setVia(via: Via | undefined): void;
   setHome(home: HomeLink | undefined): void;
+  setRelease(release: string): void;
   setResources(sources: ResourceSource[]): void;
 };
 
@@ -98,6 +99,7 @@ export const createFleetSlice = (storage?: AppStorage): StateCreator<App, [], []
   setStatus: (status) => set({ status }),
   setVia: (via) => set({ via, viaKnown: true }),
   setHome: (home) => set({ home }),
+  setRelease: (release) => set({ release }),
   // a listing without the chosen source has nothing to show under it: the rail falls back to its first; a chosen tier is always there
   setResources: (resources) => set((s) => ({ resources, resourcesWhere: whereTier(s.resourcesWhere) || resources.some((r) => r.rootId === s.resourcesWhere) ? s.resourcesWhere : undefined })),
 });

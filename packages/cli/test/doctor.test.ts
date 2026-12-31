@@ -493,6 +493,21 @@ describe('doctor on Linux', () => {
     expect(byName(await doctor(priv, linux().deps)).limits).toBeUndefined();
   });
 
+  it("says when the fleet's machines run another release than this one, and what to run, but not to a controller's check", async () => {
+    const fleet = [{ id: 'h', name: 'vault', role: 'home', release: 'v1.5.0' }, { id: 'w', name: 'box', role: 'worker', release: 'v1.8.0' }];
+    const check = async (machines: object[], o: object = {}) => byName(await doctor(priv, { ...linux().deps, release: 'v1.8.0', fleetMachines: () => Promise.resolve(machines as never), ...o })).releases;
+    expect(await check(fleet)).toEqual({ name: 'releases', status: 'warn', detail: 'vault runs v1.5.0, older; this machine runs v1.8.0', action: 'svall host upgrade vault, on the Mac or the fleet\'s home' });
+    expect(await check([...fleet, { id: 'n', name: 'new', role: 'worker', release: 'v1.9.0' }])).toMatchObject({ detail: 'vault runs v1.5.0, older; new runs v1.9.0, newer; this machine runs v1.8.0', action: 'update Svall on this machine first' });
+    // a worker that dials in updates itself, and one that has not said its release is not counted as on this one
+    expect(await check([fleet[1], { id: 'l', name: 'laptop', role: 'worker', release: 'v1.5.0', dialsIn: true }])).toMatchObject({ action: 'update Svall on laptop, as it dials in' });
+    expect(await check([{ ...fleet[1], role: 'home' }, { id: 'o', name: 'old', role: 'worker', release: 'v1.6.0' }, { id: 'l', name: 'laptop', role: 'worker', release: 'v1.5.0', dialsIn: true }]))
+      .toMatchObject({ action: "svall host upgrade old, on the Mac or the fleet's home; update Svall on laptop, as it dials in" });
+    expect(await check([fleet[1], { id: 'q', name: 'quiet', role: 'worker' }])).toEqual({ name: 'releases', status: 'ok', detail: 'every other machine runs v1.8.0; quiet has not said its release yet' });
+    expect(await check([fleet[1], { ...fleet[1], id: 'x' }])).toEqual({ name: 'releases', status: 'ok', detail: 'every machine of the fleet runs v1.8.0' });
+    expect(await check(fleet, { called: 'vault' })).toBeUndefined();
+    expect(await check(fleet, { fleetMachines: () => Promise.reject(new Error('no daemon')) })).toBeUndefined();
+  });
+
   it('names the machine as the controller that asks calls it, and says how to allow more where the fleet reached its memory limit', async () => {
     const report = { size: { cores: 12, memoryMb: 96_000 }, suggested: {}, limits: { memoryMb: 8192 }, state: 'applied' as const, hits: 3, lastHit: 0 };
     const check = async (called?: string) => byName(await doctor(priv, { ...linux().deps, ...(called && { called }), limits: () => Promise.resolve(report) })).limits;

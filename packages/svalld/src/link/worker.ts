@@ -14,7 +14,7 @@ import { mergeSnapshot, ownedReport, Snapshot, type Inventory, type RobotSync } 
 import { SILENT_MS } from './home.js';
 import { answerCall, LinkStream, MAX_LINE, PART_REPLY } from './stream.js';
 
-const HomeHello = z.object({ t: z.literal('hello'), token: z.string(), schema: z.number().optional(), protocol: z.number().optional() });
+const HomeHello = z.object({ t: z.literal('hello'), token: z.string(), release: z.string().optional(), schema: z.number().optional(), protocol: z.number().optional() });
 
 type Handlers = Record<string, (params: unknown) => Promise<unknown>>;
 type Held = { at: Record<string, unknown>; key: string; text: string };
@@ -191,6 +191,17 @@ export class HomeConnection {
     if (held?.reachable) this.o.store.update((d) => { d.machines![homeId] = { ...held, reachable: false, since: Date.now() }; });
   }
 
+  // the release the home greeted with, which its entry keeps: an entry the home's snapshot made, or the next one it makes,
+  // as the home holds no entry of its own
+  private homeRelease?: string;
+  private heardRelease(release?: string): void {
+    const homeId = this.o.worker.homeMachineId;
+    this.homeRelease = release;
+    const held = this.o.store.state.machines?.[homeId];
+    if (!release || !held || held.release === release) return;
+    this.o.store.update((d) => { d.machines![homeId] = { ...d.machines![homeId], release }; });
+  }
+
   private accept(socket: net.Socket): void {
     const stream: LinkStream = new LinkStream(socket, {
       // a home gone without closing its stream, as a Mac asleep on a half-open connection
@@ -219,6 +230,7 @@ export class HomeConnection {
       return;
     }
     const { schema, protocol } = this.o.versions ?? { schema: STATE_SCHEMA_VERSION, protocol: PROTOCOL_VERSION };
+    this.heardRelease(hello.data.release);
     const mismatch = hello.data.schema !== schema || hello.data.protocol !== protocol;
     const older = this.link;
     this.link = { stream, live: false, mismatch };
@@ -281,7 +293,7 @@ export class HomeConnection {
         const m = e.kind === 'mutation' ? Mutation.safeParse(e.data) : undefined;
         return m?.success ? [m.data] : [];
       });
-      mergeSnapshot(this.o.store, Snapshot.parse(f.data), this.o.me, { id: this.o.worker.homeMachineId, name: this.o.worker.homeName, reachable: true }, pending);
+      mergeSnapshot(this.o.store, Snapshot.parse(f.data), this.o.me, { id: this.o.worker.homeMachineId, name: this.o.worker.homeName, reachable: true, release: this.homeRelease }, pending);
       if (!(await this.o.store.flush())) throw new Error('state.json was not written');
     } catch (e) {
       this.o.log.error(`link: snapshot ${f.version} not taken, closing: ${(e as Error).message}`);

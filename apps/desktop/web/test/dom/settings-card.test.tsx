@@ -1093,6 +1093,84 @@ describe('Machines', () => {
     expect(said('vault')).toBe('needs an upgrade');
   });
 
+  // the fleet as this window holds it, which the release advice reads: the workers' records and a far home's answer
+  const held = (list: { id: string; name: string; role: string; release?: string; reachable: boolean }[]) => act(() => {
+    store.getState().setFleet({ ...store.getState().fleet, machines: Object.fromEntries(list.filter((m) => m.role === 'worker').map((m) => [m.id, { name: m.name, reachable: m.reachable, since: 0, release: m.release }])) } as never);
+    const home = list.find((m) => m.role === 'home');
+    if (store.getState().via && home) store.getState().setHome({ name: home.name, state: 'connected', release: home.release });
+  });
+  // whether the ⋯ menu of a row offers an upgrade
+  const menuUpgrades = (name: string) => {
+    fireEvent.click(within(screen.getByTestId(`machine-${name}`)).getByTestId('machine-more'));
+    const offered = !!within(screen.getByTestId(`machine-${name}`)).queryByTestId('machine-upgrade');
+    fireEvent.click(within(screen.getByTestId(`machine-${name}`)).getByTestId('machine-more'));
+    return offered;
+  };
+
+  test("a machine on another release than this Mac's is marked, an older one with Upgrade on its row, and one that dials in shows its release", async () => {
+    const B = 'dddddddd-0000-4000-8000-000000000000';
+    const N = 'eeeeeeee-0000-4000-8000-000000000000';
+    act(() => store.getState().setRelease('v1.8.0'));
+    const list = [
+      { id: HOME, name: 'mac', role: 'home', reachable: true, robots: 0, release: 'v1.8.0' },
+      { id: W, name: 'vault', role: 'worker', reachable: true, robots: 0, release: 'v1.5.0' },
+      { id: B, name: 'laptop', role: 'worker', dialsIn: true, reachable: true, robots: 0, release: 'v1.8.0' },
+      { id: N, name: 'next', role: 'worker', reachable: true, robots: 0, release: 'v1.9.0' },
+    ];
+    held(list);
+    await open(list, [{ name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64' }, { name: 'laptop', id: B, platform: 'darwin-arm64' }, { name: 'next', id: N, ssh: 'ada@next', platform: 'linux-x64' }]);
+    expect([dot('mac'), dot('vault'), dot('laptop'), dot('next')].map((d) => d!.getAttribute('aria-label'))).toEqual(['reachable', 'needs an upgrade', 'reachable', 'runs a newer release']);
+    expect(said('vault')).toBe("needs an upgrade to v1.8.0, this Mac's release");
+    expect(said('next')).toBe("runs a newer release than this Mac's v1.8.0; update Svall here");
+    expect(screen.getByTestId('machine-laptop').querySelector('.machine-meta')!.textContent).toBe('connects out to this Mac · release v1.8.0');
+    const row = within(screen.getByTestId('machine-vault'));
+    expect([row.getByTestId('machine-upgrade-now').className, row.getByTestId('machine-doctor').className]).toEqual(['btn sm pri', 'btn sm']);
+    expect(within(screen.getByTestId('machine-next')).queryByTestId('machine-upgrade-now')).toBeNull();
+    // the ⋯ menu goes by the same advice: no upgrade that would take the newer one back
+    expect([menuUpgrades('vault'), menuUpgrades('next')]).toEqual([true, false]);
+    fireEvent.click(row.getByTestId('machine-upgrade-now'));
+    expect(sent).toContainEqual({ type: 'host.start', op: 'upgrade', args: { name: 'vault' } });
+  });
+
+  test('a newer worker on another protocol reads as newer, with no Upgrade, which would take it back', async () => {
+    act(() => { store.getState().setRelease('v1.8.0'); store.getState().setFleet({ ...store.getState().fleet, machines: { [W]: { name: 'vault', reachable: false, since: 0, mismatch: true, release: 'v1.9.0' } } } as never); });
+    await open([{ id: HOME, name: 'mac', role: 'home', reachable: true, robots: 0, release: 'v1.8.0' }, { id: W, name: 'vault', role: 'worker', reachable: false, robots: 0, release: 'v1.9.0' }],
+      [{ name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64' }]);
+    expect(dot('vault')!.getAttribute('aria-label')).toBe('runs a newer release');
+    expect(said('vault')).toBe("runs a newer release than this Mac's v1.8.0; update Svall here");
+    expect(within(screen.getByTestId('machine-vault')).queryByTestId('machine-upgrade-now')).toBeNull();
+    expect(menuUpgrades('vault')).toBe(false);
+  });
+
+  test("a worker behind a home that is ahead of this Mac is upgraded to the home's release, which it takes", async () => {
+    act(() => { store.getState().setRelease('v1.8.0'); store.getState().setVia({ machine: 'ffffffff-0000-4000-8000-000000000000' as MachineId, home: HOME as MachineId, name: 'studio', online: true }); });
+    const list = [
+      { id: HOME, name: 'studio', role: 'home', reachable: true, robots: 0, release: 'v1.9.0' },
+      { id: W, name: 'vault', role: 'worker', reachable: true, robots: 0, release: 'v1.8.0' },
+    ];
+    held(list);
+    await open(list, [{ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux-x64' }, { name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64', far: true }]);
+    expect(dot('studio')!.getAttribute('aria-label')).toBe('runs a newer release');
+    expect(said('vault')).toBe("needs an upgrade to v1.9.0, studio's release");
+    expect(within(screen.getByTestId('machine-vault')).getByTestId('machine-upgrade-now')).toBeTruthy();
+    expect([menuUpgrades('studio'), menuUpgrades('vault')]).toEqual([false, true]);
+  });
+
+  test("a worker behind this Mac waits for its home to be upgraded first, as it takes the home's release", async () => {
+    act(() => { store.getState().setRelease('v1.8.0'); store.getState().setVia({ machine: 'ffffffff-0000-4000-8000-000000000000' as MachineId, home: HOME as MachineId, name: 'studio', online: true }); });
+    const list = [
+      { id: HOME, name: 'studio', role: 'home', reachable: true, robots: 0, release: 'v1.5.0' },
+      { id: W, name: 'vault', role: 'worker', reachable: true, robots: 0, release: 'v1.7.0' },
+    ];
+    held(list);
+    await open(list, [{ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux-x64' }, { name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64', far: true }]);
+    expect(said('studio')).toBe("needs an upgrade to v1.8.0, this Mac's release");
+    expect(said('vault')).toBe('needs an upgrade, once studio has one');
+    expect(within(screen.getByTestId('machine-studio')).getByTestId('machine-upgrade-now')).toBeTruthy();
+    expect(within(screen.getByTestId('machine-vault')).queryByTestId('machine-upgrade-now')).toBeNull();
+    expect([menuUpgrades('studio'), menuUpgrades('vault')]).toEqual([true, false]);
+  });
+
   test('Forget on a machine that does not answer keeps the refusals of the ⋯ menu, saying why', async () => {
     await open([{ id: W, name: 'vault', role: 'worker', reachable: false, robots: 0 }], [{ name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64', unreadWorker: 'worker.json' }]);
     const forget = screen.getByTestId('machine-forget-vault') as HTMLButtonElement;

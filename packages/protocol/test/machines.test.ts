@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentsInUse, FleetConfig, FleetId, MachineId, MachineRecord, NodeConfig, tierOf, type FleetAgents } from '../src/index.js';
+import { agentsInUse, FleetConfig, FleetId, MachineId, MachineRecord, NodeConfig, releaseAdvice, releaseGap, releaseGaps, tierOf, type FleetAgents } from '../src/index.js';
 
 const UUID_A = '42aa0b1c-2d3e-4f50-8617-9a0b1c2d3e4f';
 const UUID_B = '9b4d0b1c-2d3e-4f50-8617-9a0b1c2d3e4f';
@@ -115,5 +115,45 @@ describe('tierOf', () => {
 
   it('the agent setup\'s rows are never a thing to do', () => {
     expect([tier('mirror:claude:mcp:linear', 'warn'), tier('mirror:claude:mcp:linear', 'warn', true), tier('mirror:phone', 'ok')]).toEqual(['note', 'note', 'fine']);
+  });
+});
+
+describe('releaseGap and releaseGaps', () => {
+  it('reads an older or a newer release, and nothing for the same, a development build or what is no release', () => {
+    expect([releaseGap('v1.5.0', 'v1.8.0'), releaseGap('1.10.0', '1.9.3'), releaseGap('v1.8.0', '1.8.0')]).toEqual(['older', 'newer', undefined]);
+    expect([releaseGap('dev', '1.8.0'), releaseGap('1.8.0', 'dev'), releaseGap(undefined, '1.8.0'), releaseGap('nightly', '1.8.0')]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('lists the machines on another release, the home first', () => {
+    const machines = [
+      { id: 'w', name: 'box', role: 'worker', release: 'v1.9.0' },
+      { id: 's', name: 'same', role: 'worker', release: 'v1.8.0' },
+      { id: 'h', name: 'vault', role: 'home', release: 'v1.5.0' },
+      { id: 'u', name: 'unknown', role: 'worker' },
+    ];
+    expect(releaseGaps(machines, 'v1.8.0')).toEqual([
+      { id: 'h', name: 'vault', home: true, release: 'v1.5.0', gap: 'older' },
+      { id: 'w', name: 'box', home: false, release: 'v1.9.0', gap: 'newer' },
+    ]);
+  });
+});
+
+describe('releaseAdvice', () => {
+  const at = (machines: object[], here = 'v1.8.0') => Object.fromEntries(releaseAdvice(machines as never, here));
+  it('has this machine update first for a newer one, never an upgrade that would take it back', () => {
+    expect(at([{ id: 'w', name: 'vault', role: 'worker', release: 'v1.9.0' }])).toEqual({ w: { do: 'update-here', release: 'v1.9.0' } });
+  });
+  it('upgrades the home first, then its workers, which wait while it is behind', () => {
+    expect(at([{ id: 'h', name: 'studio', role: 'home', release: 'v1.5.0' }, { id: 'w', name: 'vault', role: 'worker', release: 'v1.7.0' }, { id: 's', name: 'same', role: 'worker', release: 'v1.8.0' }]))
+      .toEqual({ h: { do: 'upgrade', target: 'v1.8.0' }, w: { do: 'after-home', home: 'studio' } });
+  });
+  it("holds a worker to its home's release where the home is ahead of this machine", () => {
+    expect(at([{ id: 'h', name: 'studio', role: 'home', release: 'v1.9.0' }, { id: 'w', name: 'vault', role: 'worker', release: 'v1.8.0' }]))
+      .toEqual({ h: { do: 'update-here', release: 'v1.9.0' }, w: { do: 'upgrade', target: 'v1.9.0' } });
+  });
+  it('asks a machine that dials in to update itself, and says nothing of one whose release is unknown or a development build', () => {
+    expect(at([{ id: 'l', name: 'laptop', role: 'worker', release: 'v1.5.0', dialsIn: true }, { id: 'q', name: 'quiet', role: 'worker' }, { id: 'b', name: 'box', role: 'worker', release: 'v1.5.0' }]))
+      .toEqual({ l: { do: 'self', target: 'v1.8.0' }, b: { do: 'upgrade', target: 'v1.8.0' } });
+    expect(at([{ id: 'b', name: 'box', role: 'worker', release: 'v1.5.0' }], 'dev')).toEqual({});
   });
 });
