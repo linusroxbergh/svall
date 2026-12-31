@@ -77,7 +77,7 @@ function keepPendingIslands(islands: Record<string, Island>, held: Record<string
 
 /** Takes the home's snapshot into a worker's store, keeping the scribe switch, the robots placed here with their own fields at
  *  that placement, and what `pending` mutations changed; `home` gets its entry with this snapshot's version. */
-export function mergeSnapshot(store: Store, snap: Snapshot, me: MachineId, home?: { id: MachineId; name: string; reachable: boolean }, pending: Mutation[] = []): void {
+export function mergeSnapshot(store: Store, snap: Snapshot, me: MachineId, home?: { id: MachineId; name: string; reachable: boolean; release?: string }, pending: Mutation[] = []): void {
   store.update((d) => {
     const held = home && d.machines?.[home.id];
     const incoming = structuredClone(snap.state);
@@ -93,7 +93,7 @@ export function mergeSnapshot(store: Store, snap: Snapshot, me: MachineId, home?
     Object.assign(d, incoming, { robots }, scribeOff && { scribeOff });
     if (!home) return;
     const since = held && held.reachable === home.reachable ? held.since : Date.now();
-    (d.machines ??= {})[home.id] = { ...held, name: home.name, reachable: home.reachable, since, home: snap.home, snapshot: { version: snap.version, at: Date.now() } };
+    (d.machines ??= {})[home.id] = { ...held, name: home.name, reachable: home.reachable, since, home: snap.home, ...(home.release && { release: home.release }), snapshot: { version: snap.version, at: Date.now() } };
   });
 }
 

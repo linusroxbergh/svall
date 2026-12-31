@@ -152,8 +152,6 @@ describe('the link', () => {
     // the token worker.json holds is answered
     const { got, stream } = await open({ t: 'hello', token: tokenFor(w.homePaths, W)!, ...HELLO });
     await until(() => expect(got.map((f) => f.t)).toEqual(['hello', 'inventory']));
-    // the home's release is kept on its entry, where machines.list reads it
-    expect(w.store.state.machines?.[H]).toMatchObject({ name: 'mac', release: '1.2.3' });
     stream.close();
   });
 
@@ -201,8 +199,6 @@ describe('the link', () => {
 
     await until(() => expect(w.seen).toContain('snapshot taken: named at home'));
     expect(w.seen).toEqual([
-      // the home's release, kept as it greets
-      'snapshot taken: stale',
       'report /w/2',
       'report /w/3',
       'inventory from vault last 3 acked 1 robots /w/now',
@@ -223,6 +219,8 @@ describe('the link', () => {
     // the snapshot kept what the worker owns of a robot placed here
     expect(w.store.state.robots.r_1).toMatchObject({ name: 'named at home', cwd: '/w/now', tmux: { windowId: '@1', paneId: '%1' } });
     expect(Store.load(path.join(w.workerPaths.home, 'state.json'), () => {}).state.robots.r_1.name).toBe('named at home');
+    // the home's entry, which its snapshot makes, keeps the release the home greeted with, where machines.list reads it
+    expect(w.store.state.machines?.[H]).toMatchObject({ name: 'mac', reachable: true, release: expect.any(String) });
   });
 
   it('pushSnapshot sends one snapshot for every call within 250 ms and resolves once the worker has taken it', async () => {

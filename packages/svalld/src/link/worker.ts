@@ -191,14 +191,15 @@ export class HomeConnection {
     if (held?.reachable) this.o.store.update((d) => { d.machines![homeId] = { ...held, reachable: false, since: Date.now() }; });
   }
 
-  // the home's entry keeps the release it greeted with, which a snapshot carries over, as the home holds no entry of its own
+  // the release the home greeted with, which its entry keeps: an entry the home's snapshot made, or the next one it makes,
+  // as the home holds no entry of its own
+  private homeRelease?: string;
   private heardRelease(release?: string): void {
     const homeId = this.o.worker.homeMachineId;
-    if (!release || this.o.store.state.machines?.[homeId]?.release === release) return;
-    this.o.store.update((d) => {
-      const held = d.machines?.[homeId] ?? { name: this.o.worker.homeName, reachable: false, since: Date.now() };
-      (d.machines ??= {})[homeId] = { ...held, release };
-    });
+    this.homeRelease = release;
+    const held = this.o.store.state.machines?.[homeId];
+    if (!release || !held || held.release === release) return;
+    this.o.store.update((d) => { d.machines![homeId] = { ...d.machines![homeId], release }; });
   }
 
   private accept(socket: net.Socket): void {
@@ -292,7 +293,7 @@ export class HomeConnection {
         const m = e.kind === 'mutation' ? Mutation.safeParse(e.data) : undefined;
         return m?.success ? [m.data] : [];
       });
-      mergeSnapshot(this.o.store, Snapshot.parse(f.data), this.o.me, { id: this.o.worker.homeMachineId, name: this.o.worker.homeName, reachable: true }, pending);
+      mergeSnapshot(this.o.store, Snapshot.parse(f.data), this.o.me, { id: this.o.worker.homeMachineId, name: this.o.worker.homeName, reachable: true, release: this.homeRelease }, pending);
       if (!(await this.o.store.flush())) throw new Error('state.json was not written');
     } catch (e) {
       this.o.log.error(`link: snapshot ${f.version} not taken, closing: ${(e as Error).message}`);
