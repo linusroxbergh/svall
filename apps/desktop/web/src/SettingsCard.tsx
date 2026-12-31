@@ -23,7 +23,7 @@ import { chordLabel, chordsOf, keyLabel, keyTip } from './keys.js';
 import { MobilePanel, MobileSwitch, PhoneAway, PhoneProblem, useMobileSwitch, usePhoneAway } from './PhonePanel.js';
 import { NO_PAGE, phonesHere } from './phoneText.js';
 import { homeName, machineName, myMachine } from './placement.js';
-import { fleetAdvice } from './releases.js';
+import { fleetAdvice, noRoute } from './releases.js';
 import { openFleetConfig } from './resources/docs.js';
 import { Said } from './Said.js';
 import { directoryName, NO_AGENTS, OPACITY_PANE } from './selectors.js';
@@ -301,6 +301,7 @@ function Machines() {
   const busy = useApp(busyLine);
   const ask = useApp((s) => s.settingsAsk);
   const mine = useApp((s) => s.release);
+  const shell = useApp((s) => s.shell);
   const adviceKey = useApp((s) => JSON.stringify([...fleetAdvice(s)]));
   const advice = useMemo(() => new Map(JSON.parse(adviceKey) as [string, ReleaseAdvice][]), [adviceKey]);
   // one upgrade takes every machine behind this Mac, home first
@@ -351,7 +352,7 @@ function Machines() {
   const limits = !via || (via.online && !via.served);
   // the machine a run is on, whose row opens the panel that follows it
   const runsOn = (m: { id: string; name: string }) => !!run && !run.op.startsWith('home') && (run.args.id ? run.args.id === m.id : run.args.name === m.name || run.args.name === m.id);
-  const under = (r: HostRun, name: string) => <button className="machine-found" data-testid="machine-running" onClick={() => app.store.getState().toggleHost(true, name)}>{runningLine({ ...r, args: { ...r.args, name } })}</button>;
+  const under = (r: HostRun, name: string, id?: string) => <button className="machine-found" data-testid="machine-running" onClick={() => app.store.getState().toggleHost(true, name, undefined, id)}>{runningLine({ ...r, args: { ...r.args, name } })}</button>;
   const reading = (machines === undefined && !error && app.bridge.present) || (online && fleetRows === undefined && !unread);
   // with no machine yet, adding one is the pane's one action, under what it says, not in its heading
   const empty = !reading && !!machines && !shown.length && !error && !unread;
@@ -387,6 +388,7 @@ function Machines() {
             : rel ? 'upgrade' : 'ok';
           // what an upgrade from here would install, as the advice gives it: this Mac's release, or the home's where it is ahead
           const into = rel?.do === 'upgrade' || rel?.do === 'self' ? `${rel.target}, ${rel.target === mine ? "this Mac's" : `${home}'s`} release` : undefined;
+          const away = noRoute({ via, machines, machinesError: error, shell }, rel, m.id);
           const robots = m.robots ? plural(m.robots, 'robot') : '';
           const release = m.release && `release ${m.release}`;
           const meta = (m.dialsIn ? [`connects out to ${home}`, robots, release] : [m.ssh, robots, release]).filter(Boolean).join(' · ');
@@ -396,7 +398,7 @@ function Machines() {
           const listed = registered.get(m.id);
           // a machine only the fleet records keeps its record while a robot is recorded there, which the home refuses to forget
           const stays = staysWhy(listed) ?? (!listed && m.robots ? `${plural(m.robots, 'robot')} ${m.robots === 1 ? 'is' : 'are'} recorded there; delete ${m.robots === 1 ? 'it' : 'them'} first` : undefined);
-          const recheck = () => { app.store.getState().toggleHost(true, m.name); startHost('doctor', { name: m.name, ...(registered.get(m.id)?.far && { id: m.id }) }); };
+          const recheck = () => { app.store.getState().toggleHost(true, m.name, undefined, m.id); startHost('doctor', { name: m.name, ...((registered.get(m.id)?.far || m.id === via?.home) && { id: m.id }) }); };
           return (
             <div key={m.id} className="machine" data-testid={`machine-${m.name}`} data-role={m.role}>
               {dot ? <i className="machine-dot" data-state={dot} role="img" aria-label={DOT[dot]} /> : <i />}
@@ -412,7 +414,7 @@ function Machines() {
                   editing={editingLimits === m.id} open={(on) => setEditingLimits((was) => (on ? was ?? m.id : was === m.id ? undefined : was))}
                   other={editingLimits && editingLimits !== m.id ? shown.find((o) => o.id === editingLimits)?.name : undefined} />
               )}
-              {run && runsOn(m) ? <div className="machine-said"><span>{under(run, m.name)}</span></div> : m.joining !== undefined ? (
+              {run && runsOn(m) ? <div className="machine-said"><span>{under(run, m.name, m.id)}</span></div> : m.joining !== undefined ? (
                 <div className="machine-said" data-testid={`machine-joining-${m.name}`}>
                   <span>has not joined yet</span>
                   {joining && <Said {...joining} settings mark="warn" />}
@@ -424,12 +426,12 @@ function Machines() {
                     <span className="machine-gone">Removed it by hand?
                       <button className="btn sm" data-testid={`machine-forget-${m.name}`} disabled={!!busy || !!stays}
                         data-tip={busy ?? stays ?? 'Take it off this list; nothing on it changes'}
-                        onClick={() => { const s = app.store.getState(); s.toggleHost(true, m.name); s.confirmHost({ name: m.name, forget: true, ...((!listed || listed.far) && { id: m.id }) }); }}>Forget</button>
+                        onClick={() => { const s = app.store.getState(); s.toggleHost(true, m.name, undefined, m.id); s.confirmHost({ name: m.name, forget: true, ...((!listed || listed.far) && { id: m.id }) }); }}>Forget</button>
                     </span>
                   )}
                 </div>
               ) : dot === 'upgrade' ? <div className="machine-said" data-testid={`machine-release-${m.name}`}>{rel?.do === 'after-home' ? `needs an upgrade, once ${rel.home} has one`
-                : rel?.do === 'self' ? `needs an update to ${into}; update Svall on it` : into ? `needs an upgrade to ${into}` : 'needs an upgrade'}</div>
+                : rel?.do === 'self' ? `needs an update to ${into}; update Svall on it` : into ? `needs an upgrade to ${into}${away ? `; this Mac has no ssh route to it, so ${away}` : ''}` : 'needs an upgrade'}</div>
                 : dot === 'newer' ? <div className="machine-said" data-testid={`machine-release-${m.name}`}>runs a newer release than this Mac&apos;s {mine}; update Svall here</div>
                 : m.check && (told || m.role !== 'home') ? (
                   <div className="machine-said" data-testid={`machine-checked-${m.name}`} data-state={m.check.failed ? 'fail' : told ? 'warn' : undefined}>

@@ -119,7 +119,7 @@ export function followFleetUpgrade(o: Shell, opt: { storage?: Kept; locks?: Lock
           : a.target !== u.release ? `it now takes ${a.target}` : !reached(s, m.id) ? `this Mac has no ssh route to ${m.name}` : busyLine(s);
       if (why) { stop({ ...u, done }, at, why); return; }
       put({ ...u, at, done, state: 'running', since: undefined });
-      s.toggleHost(true, m.name);
+      s.toggleHost(true, m.name, undefined, m.id);
       runHost(o, 'upgrade', { name: m.name, id: m.id });
       return;
     }

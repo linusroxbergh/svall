@@ -673,6 +673,109 @@ esac
       expect(ssh.remoteCalls().some((w) => w.includes('enroll'))).toBe(false);
     });
 
+    it('lists the home again from worker.json where the registry has lost it, and upgrades it by its id', async () => {
+      const far = await farMachine({ releases: [['1.2.2', PROTOCOL_VERSION]] });
+      asHome();
+      fs.writeFileSync(resolvePaths(fleet).workerFile, JSON.stringify(dialing({ homeSsh: 'trift.test', homeSvallBase: far.base, homePlatform: 'linux' })));
+      far.registry.remove('trift');
+      far.registry.save();
+      ssh.reply(['svall-home'], { stdout: `${path.join(work, 'far')}\nlinus\n` });
+      const out = await upgradeHost(REMOTE, { release: far.archive }, deps({ registry: far.registry, fleet: named() }));
+      await far.close();
+      expect(out).toEqual({ result: 'ready', actions: [] });
+      expect(far.now()).toBe('1.2.3');
+      expect(MachineRegistry.load(path.join(work, 'config')).get(REMOTE)?.record).toEqual({
+        name: 'trift', ssh: 'trift.test', platform: 'linux', arch: 'arm64', home: path.join(work, 'far'), svallBase: far.base,
+      });
+      expect(step('enrol').at(-1)).toMatchObject({ status: 'skip' });
+    });
+
+    // the home's record lost, worker.json alone naming its route
+    const lost = async () => {
+      const far = await farMachine({ releases: [['1.2.2', PROTOCOL_VERSION]] });
+      asHome();
+      fs.writeFileSync(resolvePaths(fleet).workerFile, JSON.stringify(dialing({ homeSsh: 'trift.test', homeSvallBase: far.base, homePlatform: 'linux' })));
+      far.registry.remove('trift');
+      far.registry.save();
+      ssh.reply(['svall-home'], { stdout: `${path.join(work, 'far')}\nlinus\n` });
+      return far;
+    };
+    const listed = () => MachineRegistry.load(path.join(work, 'config')).get(REMOTE);
+    const silent = (far: { base: string }) => fs.writeFileSync(`${far.base}/releases/1.2.2/bin/svall`, '#!/bin/sh\nexit 127\n', { mode: 0o755 });
+    const opens = (on: (n: number) => void) => { let n = 0; return (destination: string) => { on(++n); return SshMaster.open({ destination, socketDir: ssh.socketDir }); }; };
+
+    it('lists the home again only once it answers with its id: a route whose svall does not answer is neither saved nor installed to', async () => {
+      const far = await lost();
+      silent(far);
+      const out = await upgradeHost(REMOTE, { release: far.archive }, deps({ registry: far.registry, fleet: named() }));
+      await far.close();
+      expect(out.result).not.toBe('ready');
+      expect(step('machine').at(-1)).toMatchObject({ status: 'fail', detail: expect.stringContaining('does not answer svall version --json') });
+      expect(listed()).toBeUndefined();
+      expect(step('upload')).toEqual([]);
+      expect(far.now()).toBe('1.2.2');
+    });
+
+    it('installs nothing on a home listed again whose route no longer answers with its id by the connection the install would use', async () => {
+      const far = await lost();
+      const out = await upgradeHost(REMOTE, { release: far.archive }, deps({ registry: far.registry, fleet: named(), openMaster: opens((n) => { if (n === 2) silent(far); }) }));
+      expect(out.result).not.toBe('ready');
+      expect(step('master').at(-1)).toMatchObject({ status: 'fail', detail: expect.stringContaining('does not answer svall version --json') });
+      // a run again finds it listed, and still installs nothing until it answers with its id
+      events.length = 0;
+      const again = await upgradeHost(REMOTE, { release: far.archive }, deps({ registry: MachineRegistry.load(path.join(work, 'config')), fleet: named() }));
+      const back = await rollbackHost(REMOTE, {}, deps({ registry: MachineRegistry.load(path.join(work, 'config')), fleet: named() }));
+      await far.close();
+      expect(listed()).toBeDefined();
+      expect(again.result).not.toBe('ready');
+      expect(back.result).not.toBe('ready');
+      expect(step('master').map((e) => e.status)).toEqual(['fail', 'fail']);
+      expect(step('upload')).toEqual([]);
+      expect(fs.existsSync(`${far.base}/rolled`)).toBe(false);
+      expect(far.now()).toBe('1.2.2');
+    });
+
+    it('refuses, before reaching it, to list the home again under a name the registry gives another machine', async () => {
+      const far = await lost();
+      const other = crypto.randomUUID();
+      far.registry.add({ name: 'trift', ssh: 'other.test', platform: 'linux', arch: 'x64', home: '/home/other', svallBase: '/home/other/.local/share/svall' }, other);
+      far.registry.save();
+      const out = await upgradeHost(REMOTE, { release: far.archive }, deps({ registry: far.registry, fleet: named() }));
+      await far.close();
+      expect(out.result).not.toBe('ready');
+      expect(step('machine').at(-1)).toMatchObject({ status: 'fail', detail: expect.stringContaining(`names another machine trift (${other})`) });
+      expect(ssh.remoteCalls()).toEqual([]);
+      expect(listed()).toBeUndefined();
+      expect(MachineRegistry.load(path.join(work, 'config')).get(other)?.record.ssh).toBe('other.test');
+    });
+
+    it('keeps a record of the home another run wrote meanwhile, rather than its own', async () => {
+      const far = await lost();
+      const theirs = { name: 'trift-b', ssh: 'trift.test', platform: 'linux' as const, arch: 'arm64', home: path.join(work, 'far'), svallBase: far.base };
+      const meanwhile = () => { const r = MachineRegistry.load(path.join(work, 'config')); r.put(REMOTE as MachineId, theirs); r.save(); };
+      const out = await upgradeHost(REMOTE, { release: far.archive }, deps({ registry: far.registry, fleet: named(), openMaster: opens((n) => { if (n === 1) meanwhile(); }) }));
+      await far.close();
+      expect(out).toEqual({ result: 'ready', actions: [] });
+      expect(listed()?.record).toEqual(theirs);
+    });
+
+    it('lists the home again for host doctor by the name worker.json gives it, and not a machine that answers as another', async () => {
+      const far = await farMachine({ releases: [['1.2.3', PROTOCOL_VERSION]] });
+      asHome();
+      fs.writeFileSync(resolvePaths(fleet).workerFile, JSON.stringify(dialing({ homeSsh: 'trift.test', homeSvallBase: far.base })));
+      far.registry.remove('trift');
+      far.registry.save();
+      ssh.reply(['svall-home'], { stdout: `${path.join(work, 'far')}\nlinus\n` });
+      const report = await doctorHost('trift', deps({ registry: far.registry, fleet: named() }));
+      expect(report.checks.find((c) => c.name === 'worker')).toEqual({ name: 'worker', status: 'ok', detail: 'home of this fleet' });
+      far.registry.remove('trift');
+      far.registry.save();
+      fs.writeFileSync(resolvePaths(fleet).workerFile, JSON.stringify(dialing({ homeMachineId: crypto.randomUUID(), homeSsh: 'trift.test', homeSvallBase: far.base })));
+      await expect(doctorHost('trift', deps({ registry: far.registry, fleet: named() }))).rejects.toThrow('now reaches another machine');
+      await far.close();
+      expect(MachineRegistry.load(path.join(work, 'config')).get('trift')).toBeUndefined();
+    });
+
     it('host doctor reads the same fleet, and says it is the home', async () => {
       const far = await farMachine({ releases: [['1.2.3', PROTOCOL_VERSION]] });
       asHome();

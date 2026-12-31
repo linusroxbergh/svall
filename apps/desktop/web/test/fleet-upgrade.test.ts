@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MachineId } from '@svall/protocol';
 import type { HostStep } from '../src/bridge.js';
 import { askFleetUpgrade, confirmFleetUpgrade, dismissFleetUpgrade, followFleetUpgrade, upgradable, type Locks } from '../src/fleetUpgrade.js';
+import { noRoute } from '../src/releases.js';
 import { createAppStore, type AppStore } from '../src/store/index.js';
 import { fleet } from './fixtures.js';
 
@@ -68,6 +69,21 @@ describe('an upgrade of the fleet', () => {
     const { store } = world();
     store.getState().setMachines([{ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux-x64' }, { name: 'vault', id: VAULT, platform: 'darwin-arm64' }]);
     expect(upgradable(store.getState()).map((m) => m.name)).toEqual(['studio']);
+  });
+
+  it('says how to upgrade a machine this Mac has no ssh route to, by its id and in this fleet, once its list is read, and nothing where it has one', () => {
+    const up = { do: 'upgrade', target: 'v1.8.0' } as const;
+    const listed = [{ name: 'box', id: BOX, ssh: 'ada@box', platform: 'linux-x64' }];
+    const via = { machine: ME, home: HOME, online: true as const };
+    const shell = (home: string) => ({ type: 'shell.info', home, log: [], op: false }) as never;
+    expect(noRoute({ via, machines: listed }, up, BOX)).toBeUndefined();
+    expect(noRoute({ via, machines: undefined }, up, HOME)).toBeUndefined();
+    expect(noRoute({ via, machines: listed, machinesError: 'unread' }, up, HOME)).toBeUndefined();
+    expect(noRoute({ via, machines: listed }, { do: 'after-home', home: 'studio' }, VAULT)).toBeUndefined();
+    expect(noRoute({ via, machines: listed, shell: shell('/Users/ada/.svall') }, up, HOME)).toBe(`run svall host upgrade ${HOME} on a Mac with an ssh route to it`);
+    expect(noRoute({ via, machines: listed, shell: shell('/Users/ada/.svall-work') }, up, HOME))
+      .toBe(`run svall -p work host upgrade ${HOME} on a Mac with an ssh route to it, with -p naming this fleet there`);
+    expect(noRoute({ machines: listed }, up, VAULT)).toBe('add it again with Add machine…');
   });
 
   it('goes to the next machine once the one before answers, waits on the last too, and ends once it has', async () => {

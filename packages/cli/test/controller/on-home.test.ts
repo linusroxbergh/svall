@@ -296,6 +296,26 @@ describe('a host command on a fleet whose home is far', () => {
     expect(relayFor(f, registry(), 'box')).toBeUndefined();
   });
 
+  it('the home stays here by the name worker.json gives it, where the registry has lost its record', () => {
+    const f = fleet(dial);
+    const r = registry();
+    r.remove(HOME);
+    expect(relayFor(f, r, 'studio')).toBeUndefined();
+    expect(relayFor(f, r, HOME)).toBeUndefined();
+    expect(relayFor(f, r, 'box')?.name).toBe('studio');
+  });
+
+  it('refuses a name worker.json gives the lost home and the registry another machine, which could mean either', () => {
+    const f = fleet(dial);
+    const r = registry();
+    r.remove(HOME);
+    const other = crypto.randomUUID();
+    r.put(other as never, { name: 'studio', ssh: 'ada@other', platform: 'linux', arch: 'arm64', home: '/home/ada', svallBase: dial.homeSvallBase });
+    expect(() => relayFor(f, r, 'studio')).toThrow(`studio names both this fleet's home (${HOME}) and another machine in this list (${other}); name the machine by its id`);
+    expect(relayFor(f, r, HOME)).toBeUndefined();
+    expect(relayFor(f, r, other)?.name).toBe('studio');
+  });
+
   it('a machine named by its id goes to the home, whatever this registry calls another', () => {
     const f = fleet(dial);
     const far_ = crypto.randomUUID();

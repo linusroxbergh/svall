@@ -34,10 +34,10 @@ export function TerminalThere({ name, dir, className = 'btn sm', testid, label =
   );
 }
 
-/** A check of a robot's machine, which opens the Machines panel on it; a far home's machine goes by its id, as that home may name it as this Mac names another. */
+/** A check of a robot's machine, which opens the Machines panel on it; the far home and its machines go by id, as a name here may be another machine's. */
 export function useCheck(name: string, id?: string): () => void {
-  const far = useApp((s) => !!id && !!s.machines?.find((m) => m.id === id)?.far);
-  return () => { app.store.getState().toggleHost(true, name); startHost('doctor', { name, ...(far && { id }) }); };
+  const far = useApp((s) => !!id && (id === s.via?.home || !!s.machines?.find((m) => m.id === id)?.far));
+  return () => { app.store.getState().toggleHost(true, name, undefined, far ? id : undefined); startHost('doctor', { name, ...(far && { id }) }); };
 }
 
 /**

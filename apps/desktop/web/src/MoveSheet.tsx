@@ -105,7 +105,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
   // the machine a refusal is about: the one the robot goes to, or the one it comes back from
   const far = back ? here : where;
   // a far home's machine goes by its id, as that home may name it as this Mac names another
-  const farRow = useApp((s) => { const m = back ? s.fleet.robots[id]?.machine : to; return s.machines?.find((r) => r.id === m && r.far)?.id; });
+  const farRow = useApp((s) => { const m = back ? s.fleet.robots[id]?.machine : to; return s.machines?.find((r) => r.id === m && (r.far || r.id === s.via?.home))?.id; });
   // which the app upgrades and opens terminals on for every machine but this one, whose remedies are its own
   const atMe = !!via && (back ? c?.machine : to) === via.machine;
   // a move that fails once the sheet is closed says so in a toast

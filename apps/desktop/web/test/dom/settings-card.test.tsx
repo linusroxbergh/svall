@@ -537,7 +537,7 @@ test('a window standing in for its home keeps its Phone pane, which says the hom
   }
 });
 
-test('a far home that calls itself otherwise than this Mac\'s registry is acted on by the registry\'s name: checked, opened, and brought back', async () => {
+test('a far home that calls itself otherwise than this Mac\'s registry is shown by the registry\'s name and acted on by its id: checked, opened, and brought back', async () => {
   const ME = 'aaaaaaaa-0000-4000-8000-000000000000';
   const HOME = 'bbbbbbbb-0000-4000-8000-000000000000';
   call.mockImplementation((method: string) => Promise.resolve(method === 'machines.list' ? { machines: [
@@ -558,7 +558,7 @@ test('a far home that calls itself otherwise than this Mac\'s registry is acted 
     fireEvent.click(row.querySelector('[data-testid="machine-bring-back"]')!);
     expect(store.getState().homeSheet).toEqual({ to: HOME, name: 'studio', back: true });
     fireEvent.click(row.querySelector('[data-testid="machine-doctor"]')!);
-    expect(sent).toContainEqual({ type: 'host.start', op: 'doctor', args: { name: 'studio' } });
+    expect(sent).toContainEqual({ type: 'host.start', op: 'doctor', args: { name: HOME } });
   } finally {
     call.mockImplementation(() => Promise.resolve({}));
   }

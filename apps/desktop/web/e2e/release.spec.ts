@@ -59,10 +59,76 @@ test('a far home on an older release than this Mac is named in a banner with bot
     await expect(row.locator('.machine-said')).toHaveText("needs an upgrade to v1.8.0, this Mac's release");
     await expect(page.getByTestId('machine-vault').locator('.machine-dot')).toHaveAttribute('aria-label', 'reachable');
     await row.getByTestId('machine-upgrade-now').click();
-    expect((await sent(page)).filter((m) => m.type === 'host.start')).toEqual([{ type: 'host.start', op: 'upgrade', args: { name: 'studio' } }]);
+    expect((await sent(page)).filter((m) => m.type === 'host.start')).toEqual([{ type: 'host.start', op: 'upgrade', args: { name: STUDIO } }]);
   } finally {
     await home.close();
     await local.close();
+  }
+});
+
+// this Mac as a worker that connects out to a Linux home behind it, the one machine behind, as the home's list and this Mac's give them
+async function dialedHome(rows: { name: string; id: string; ssh?: string; platform: string }[], fleetHome = '/tmp/.svall') {
+  const state = { ...emptyState(), scribeAsk: undefined, placingAsk: undefined, machines: { [ME]: { name: 'mac', reachable: true, since: 0, release: 'v1.9.0' } } };
+  const home = await daemon((m) => (m === 'state.get' ? state : m === 'machines.list' ? { machines: [
+    { id: VAULT, name: 'vault', role: 'home', reachable: true, release: 'v1.8.0', robots: 22 },
+    { id: ME, name: 'mac', role: 'worker', dialsIn: true, reachable: true, release: 'v1.9.0', robots: 2 },
+  ] } : undefined));
+  const local = await daemon((m) => (m === 'fleet.home' ? { machine: VAULT, name: 'vault3', mine: false, me: ME }
+    : m === 'home.connection' ? { machine: VAULT, name: 'vault3', state: 'connected', ssh: '100.64.0.3', controlSocket: '/tmp/m', port: home.port, token: 't', release: 'v1.8.0' }
+    : m === 'system.info' ? { release: 'v1.9.0' } : m === 'state.get' ? state : undefined));
+  return {
+    open: async (page: Page) => {
+      await nativeShell(page, { port: local.port, token: 't', info: { type: 'shell.info', home: fleetHome, log: [], op: false } });
+      await page.addInitScript(({ key, value }) => {
+        try { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); } catch { /* seeded where there is a store */ }
+      }, { key: SETTINGS_KEY, value: JSON.stringify(DEFAULT_SETTINGS) });
+      await page.goto(`/?port=${local.port}&token=t&view=board`);
+      await receive(page, { type: 'host.machines', machines: rows });
+    },
+    machines: async (page: Page) => {
+      await page.getByTestId('settings-open').click();
+      await page.getByTestId('settings-tab-machines').click();
+      await receive(page, { type: 'host.machines', machines: rows });
+    },
+    close: async () => { await home.close(); await local.close(); },
+  };
+}
+
+test('a home this Mac connects out to, the one machine behind it, has Upgrade in the banner and on its row, by the route the home is dialed at', async ({ page }) => {
+  // `svall host list` gives the home this fleet dials by the route its worker.json holds
+  const w = await dialedHome([{ name: 'mac', id: ME, platform: 'darwin-arm64' }, { name: 'vault3', id: VAULT, ssh: '100.64.0.3', platform: 'linux' }]);
+  try {
+    await w.open(page);
+    const banner = page.getByTestId('release-banner');
+    await expect(banner).toHaveText('vault3 runs an older Svall than this Mac. v1.8.0 there, v1.9.0 here.Upgrade vault3');
+    await expect(page.getByTestId('release-upgrade-all')).toHaveCount(0);
+
+    await w.machines(page);
+    const row = page.getByTestId('machine-vault3');
+    await expect(row.locator('.machine-said')).toHaveText("needs an upgrade to v1.9.0, this Mac's release");
+    await expect(page.getByTestId('machines-upgrade-all')).toHaveCount(0);
+    await row.getByTestId('machine-upgrade-now').click();
+    // by the home's id, as this Mac's list may give its name to another machine
+    expect((await sent(page)).filter((m) => m.type === 'host.start')).toEqual([{ type: 'host.start', op: 'upgrade', args: { name: VAULT } }]);
+  } finally {
+    await w.close();
+  }
+});
+
+test('a home this Mac has no ssh route to says how to upgrade it, by its id and in this fleet, in the banner and on its row', async ({ page }) => {
+  const w = await dialedHome([{ name: 'mac', id: ME, platform: 'darwin-arm64' }], '/tmp/.svall-work');
+  const how = `run svall -p work host upgrade ${VAULT} on a Mac with an ssh route to it, with -p naming this fleet there`;
+  try {
+    await w.open(page);
+    await expect(page.getByTestId('release-detail')).toHaveText(`v1.8.0 there, v1.9.0 here. This Mac has no ssh route to vault3, so ${how}.`);
+    await expect(page.getByTestId('release-upgrade')).toHaveCount(0);
+
+    await w.machines(page);
+    const row = page.getByTestId('machine-vault');
+    await expect(row.locator('.machine-said')).toHaveText(`needs an upgrade to v1.9.0, this Mac's release; this Mac has no ssh route to it, so ${how}`);
+    await expect(row.getByTestId('machine-upgrade-now')).toHaveCount(0);
+  } finally {
+    await w.close();
   }
 });
 

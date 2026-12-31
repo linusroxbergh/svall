@@ -5,7 +5,7 @@ import { AGENT_LABEL, agentsInUse, ApiError, FleetConfig, MachineId, MachineReco
 import { AGENT_KINDS, AGENTS, compareVersions, versionOf, versionOk } from '@svall/svalld/agents';
 import { readFleetConfig } from '@svall/svalld/config';
 import { GATEWAY_UNIT, svalldUnitName, unitDirOf, unitPath } from '@svall/svalld/linux/setup';
-import { homeWord } from '@svall/svalld/machine';
+import { homeWord, registryFile } from '@svall/svalld/machine';
 import { LinkProblem, TailscaleDown } from '@svall/svalld/mobile';
 import { isFleetName, isProfileName, PRIVATE, profileHome, profileOf } from '@svall/svalld/profile';
 import { readMarker } from '@svall/svalld/fleet/home-move';
@@ -27,6 +27,7 @@ import {
   remoteRollback, requireCompatible, rollbackRefusal, uploadArchive, type CompanionArchive, type FetchLike,
 } from './install.js';
 import { limitsStep, type LimitsChoice } from './limits.js';
+import { farHomeOf } from './on-home.js';
 import { redact } from './process.js';
 import { MachineRegistry, reservedName, type MachineEntry } from './registry.js';
 import { classifySsh, inFull, SshError, type SshMaster } from './ssh.js';
@@ -876,12 +877,49 @@ type Registered = MachineEntry & { record: MachineRecord & { ssh: string } };
  * Refuses a far machine that answers as another than the registry names, as an ssh alias that now leads elsewhere
  * would. One whose `svall` fails is left to the step that needs it, so a broken install can still be repaired.
  */
-async function sameMachine(master: SshMaster, entry: Registered, d: Pick<HostDeps, 'fleet'>): Promise<void> {
-  await identify(master, entry).catch((err: unknown) => {
+async function sameMachine(master: SshMaster, entry: Registered, d: Pick<HostDeps, 'fleet'>, strict = false): Promise<void> {
+  const answered = await identify(master, entry).catch((err: unknown) => {
     if (!(err instanceof MachineMismatch)) throw err;
     throw new StepError(`${entry.record.ssh} now reaches another machine than ${entry.record.name}`, `point ${entry.record.ssh} back at ${entry.record.name}, or ${hostCmd(d)} remove ${entry.record.name} --forget`, undefined, undefined, err.message);
   });
+  if (strict && answered === undefined) {
+    throw new StepError(`${entry.record.ssh} does not answer svall version --json as ${entry.record.name}, so nothing tells it is that machine`, `check where ${entry.record.ssh} leads, then try again`);
+  }
 }
+
+/**
+ * The home this fleet dials, listed again from its worker.json where the registry no longer holds it: its route and folder
+ * from that file, its user folder and architecture as it answers them, once it has answered with the home's id.
+ */
+async function relisted(asked: string, d: HostDeps): Promise<string> {
+  const home = d.registry.get(asked) ? undefined : farHomeOf(d.fleet.home);
+  if (!home || (asked !== home.machine && asked !== home.name)) return asked;
+  const taken = (r: MachineRegistry) => {
+    const other = r.get(home.name);
+    if (other && other.id !== home.machine) {
+      throw new StepError(`${homeWord()}'s list names another machine ${home.name} (${other.id}), so the home is not listed again under that name`, `rename or remove that machine in ${registryFile(r.dir)}, then try again`);
+    }
+  };
+  taken(d.registry);
+  const master = await d.openMaster(home.ssh).catch((err: unknown) => { throw unreached(err, home.name, home.ssh, homeWord()); });
+  try {
+    const [kernel, machine] = (await probe(master, ['uname', '-sm'], 'uname -sm')).trim().split(/\s+/);
+    const record = MachineRecord.parse({
+      name: home.name, ssh: home.ssh, platform: home.platform ?? (kernel === 'Darwin' ? 'darwin' : 'linux'), arch: ARCHES[machine] ?? machine,
+      home: (await homeProbe(master)).home, svallBase: home.svallBase,
+    });
+    const entry = { id: home.machine as MachineId, record } as Registered;
+    await sameMachine(master, entry, d, true);
+    // another run may have listed it meanwhile, which stands
+    d.registry.update((r) => { if (!r.get(entry.id)) { taken(r); r.put(entry.id, record); } });
+    return entry.id;
+  } finally {
+    await master.close().catch(() => undefined);
+  }
+}
+
+// the home this fleet dials, whose record a route from worker.json may have written: what is installed there answers with its id first
+const dials = (machine: string, d: HostDeps): boolean => !!servedHome(machine, d)?.homeSsh;
 
 const machineOutcome = (d: Pick<HostDeps, 'registry' | 'fleet'>, name: string): Outcome<Registered> => {
   const entry = need(d, name);
@@ -919,7 +957,7 @@ async function joinSettled(machine: MachineId, d: Pick<HostDeps, 'joining'>, sin
 
 /** `svall host doctor`: the companion's own doctor plus what only the controller can check, each emitted as a step once found. */
 export async function doctorHost(name: string, d: HostDeps): Promise<HostReport> {
-  const entry = need(d, name);
+  const entry = need(d, await relisted(name, d));
   const since = Date.now();
   // a link that is down is retried now, so the rows read last find it up if the machine answers
   await d.refreshLinks();
@@ -1032,9 +1070,9 @@ const thrown = (err: unknown): string => (err instanceof StepError ? err.raw ?? 
 const unanswered = (err: unknown): { detail: string; raw?: string } => (err instanceof OtherRelease ? { detail: err.detail } : { detail: 'does not answer', raw: thrown(err) });
 
 /** The one master an upgrade or a rollback rides on, to the machine the registry names. */
-async function checkedMaster(d: HostDeps, entry: Registered): Promise<Outcome<SshMaster>> {
+async function checkedMaster(d: HostDeps, entry: Registered, strict = false): Promise<Outcome<SshMaster>> {
   const opened = await d.openMaster(entry.record.ssh).catch((err: unknown) => { throw unreached(err, entry.record.name, entry.record.ssh, homeWord()); });
-  await sameMachine(opened, entry, d).catch(async (err: unknown) => { await opened.close().catch(() => undefined); throw err; });
+  await sameMachine(opened, entry, d, strict).catch(async (err: unknown) => { await opened.close().catch(() => undefined); throw err; });
   return { value: opened, detail: 'connected' };
 }
 
@@ -1051,14 +1089,14 @@ export function upgradeHost(asked: string, o: { release?: string; allowUnsigned?
   const lock = machineLock();
   return flow(d.emit, async (run) => {
     const entry = await run.step('machine', async () => {
-      const out = machineOutcome(d, asked);
+      const out = machineOutcome(d, await relisted(asked, d));
       mayActOn(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;
     });
     const name = entry.record.name;
     const fleetHome = dialedHome(entry.id, d);
-    const master = await run.step('master', () => checkedMaster(d, entry));
+    const master = await run.step('master', () => checkedMaster(d, entry, dials(entry.id, d)));
     try {
       // a machine added on an older Ubuntu than this release runs on stays on its release
       await run.step('os', () => osProbe(master));
@@ -1159,13 +1197,13 @@ export function rollbackHost(name: string, o: { to?: string }, d: HostDeps): Pro
   const lock = machineLock();
   return flow(d.emit, async (run) => {
     const entry = await run.step('machine', async () => {
-      const out = machineOutcome(d, name);
+      const out = machineOutcome(d, await relisted(name, d));
       servedHome(out.value.id, d);
       await lock.take(d, out.value.record.name);
       return out;
     });
     const fleetHome = dialedHome(entry.id, d);
-    const master = await run.step('master', () => checkedMaster(d, entry));
+    const master = await run.step('master', () => checkedMaster(d, entry, dials(entry.id, d)));
     const base = entry.record.svallBase;
     const long = (now: string): string => `ssh ${entry.record.ssh} and read the service's log; ${name} runs release ${now}; ${rollbackTo(name, d)}`;
     try {

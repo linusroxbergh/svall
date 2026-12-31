@@ -9,7 +9,7 @@ import { startHost } from './hostRun.js';
 import { machineNames, onThisMac, plainStep, splitRaw } from './host.js';
 import { copiedAt, machineOf, myMachine } from './placement.js';
 import { askFleetUpgrade, dismissFleetUpgrade, elsewhere, upgradable } from './fleetUpgrade.js';
-import { fleetAdvice, fleetGaps } from './releases.js';
+import { fleetAdvice, fleetGaps, noRoute } from './releases.js';
 import { Fix } from './Said.js';
 
 const WAIT_MS = 5000;
@@ -195,6 +195,10 @@ export function ReleaseBanner() {
   const own = gaps.filter((g) => g.advice?.do === 'self').map((g) => g.name);
   // the route this Mac's registry gives it, none known until the list is read
   const route = useApp((s) => !!first && !!s.machines?.find((m) => m.id === first.id)?.ssh);
+  const away = useApp((s) => {
+    const how = first && noRoute(s, first.advice, first.id);
+    return how && `This Mac has no ssh route to ${first.name}, so ${how}${s.via ? '.' : ' in Settings.'}`;
+  });
   const run = useApp((s) => (s.host?.op === 'upgrade' && first && (s.host.args.id === first.id || s.host.args.name === first.name) ? s.host : undefined));
   const busy = useApp((s) => s.host?.running === true);
   const update = useApp((s) => s.update);
@@ -214,9 +218,10 @@ export function ReleaseBanner() {
   const there = only ? `${only.release} there, ${mine} here.` : `${new Intl.ListFormat('en').format(gaps.map((g) => `${g.name} on ${g.release}`))}; ${mine} here.`;
   const todo = newer ? (older ? 'Update Svall on this Mac first.' : update ? undefined : 'Update Svall on this Mac.')
     : [own.length ? `Update Svall on ${new Intl.ListFormat('en').format(own)}.` : '',
-      first?.home && !many && gaps.some((g) => g.advice?.do === 'after-home') ? `Upgrade ${first.name} first: its workers take its release.` : ''].filter(Boolean).join(' ') || undefined;
+      first?.home && !many && gaps.some((g) => g.advice?.do === 'after-home') ? `Upgrade ${first.name} first: its workers take its release.` : '',
+      !many && away ? away : ''].filter(Boolean).join(' ') || undefined;
 
-  const upgrade = () => { app.store.getState().toggleHost(true, first!.name); startHost('upgrade', { name: first!.name, id: first!.id }); };
+  const upgrade = () => { app.store.getState().toggleHost(true, first!.name, undefined, first!.id); startHost('upgrade', { name: first!.name, id: first!.id }); };
   return (
     <Banner tone="warn" busy={running} testid="release-banner" state={newer ? 'newer' : 'older'}>
       <span>
