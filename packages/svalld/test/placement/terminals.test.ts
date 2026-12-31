@@ -398,10 +398,10 @@ describe('the terminal of a robot on a worker', () => {
     let closes = 0;
     const close = w.worker.handlers['far.term.close'];
     w.worker.handlers['far.term.close'] = (p) => { closes++; return close(p); };
-    w.worker.handlers['far.term.open'] = async () => { throw new ApiError('dormant', 'c_1 is dormant; revive it first'); };
+    w.worker.handlers['far.term.open'] = async () => { throw new ApiError('dormant', 'c_1 is asleep; wake it first'); };
     sockets.at(-1)!.destroy();
-    await until(() => expect(phone.got).toEqual([output('\r\nthis terminal did not reopen: c_1 is dormant; revive it first\r\n')]));
-    expect(errors).toEqual([`${W}: terminal c_1 did not reopen: c_1 is dormant; revive it first`]);
+    await until(() => expect(phone.got).toEqual([output('\r\nthis terminal did not reopen: c_1 is asleep; wake it first\r\n')]));
+    expect(errors).toEqual([`${W}: terminal c_1 did not reopen: c_1 is asleep; wake it first`]);
     await until(() => expect(closes).toBe(1));
     w.worker.fleet.emit('output', 'c_1', Buffer.from('x\n'));
     await new Promise((r) => setTimeout(r, 200));

@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 
 test('a robot on a worker names its machine under its name, in the tree and in Starred', () => {
-  expect(screen.getAllByTestId('sb-machine-c0').map((e) => e.textContent)).toEqual(['on linus-vault', 'on linus-vault']);
+  expect(screen.getAllByTestId('sb-machine-c0').map((e) => e.textContent)).toEqual(['On linus-vault', 'On linus-vault']);
   expect(screen.getByTestId('sb-robot-c0').contains(screen.getAllByTestId('sb-machine-c0')[1])).toBe(true);
   expect(screen.queryByTestId('sb-machine-c1')).toBeNull();
   act(() => store.getState().applyPatch([{ op: 'remove', path: '/robots/c0/machine' }]));

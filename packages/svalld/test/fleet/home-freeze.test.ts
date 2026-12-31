@@ -301,7 +301,7 @@ describe('a frozen home', () => {
     const { freeze, paths } = setup();
     await freeze.freeze(ID, STUDIO, holder);
     await freeze.told(ID, KEY);
-    expect(() => freeze.mark(marker())).toThrow(/called off here before its mark/);
+    expect(() => freeze.mark(marker())).toThrow(/cancelled here before its mark/);
     expect(fs.existsSync(paths.homeMoving)).toBe(false);
     expect(freeze.active).toBe(true);
     await freeze.thaw(ID);

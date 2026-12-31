@@ -205,6 +205,12 @@ describe('fleet home set <machine>: its steps as NDJSON', () => {
     expect(called.some((c) => c.method === 'fleet.thaw')).toBe(true);
   });
 
+  it('a machine that answers the copy with the move not adopted says it cancelled the move', async () => {
+    const { deps } = outDeps((line) => (line.includes('--stage') ? answer({ status: 'not-adopted' }) : happy(line)));
+    await moveHomeOut('studio', deps);
+    expect(failed()).toMatchObject({ step: 'copy', detail: 'studio cancelled the move' });
+  });
+
   it('the install key is minted before the copy, its hash in the manifest, and goes on stdin alone, only past the mark', async () => {
     const sent: { line: string; input?: string; marked: boolean }[] = [];
     const out = outDeps((line, input) => { sent.push({ line, input, marked: out.called.some((c) => c.params.op === 'mark') }); return happy(line); });
@@ -1143,7 +1149,7 @@ describe('fleet home set local', () => {
       const out = await abortHome(deps);
       stop();
       expect(out.result).toBe('ready');
-      expect(events.filter((e) => e.status !== 'start')).toEqual([{ step: 'abort', status: 'ok', detail: 'the move is off, and studio takes writes again' }]);
+      expect(events.filter((e) => e.status !== 'start')).toEqual([{ step: 'abort', status: 'ok', detail: 'the move is cancelled, and studio takes writes again' }]);
     }, 30_000);
 
     it('another step of the move under way here: says so at once, as it stands', async () => {
@@ -1172,7 +1178,7 @@ describe('fleet home set local', () => {
       const none = () => answer({ status: 'done' });
       const off = outDeps(none, { abort: {} });
       expect((await abortHome(off.deps)).result).toBe('ready');
-      expect(events.at(-1)).toMatchObject({ step: 'abort', status: 'ok', detail: 'the move is off, and this home takes writes again' });
+      expect(events.at(-1)).toMatchObject({ step: 'abort', status: 'ok', detail: 'the move is cancelled, and this home takes writes again' });
       events = [];
       const told = outDeps(none, { abort: { moving: { id: 'hm_abcdefghij', to: STUDIO, name: 'studio', asks: false } } });
       await abortHome(told.deps);

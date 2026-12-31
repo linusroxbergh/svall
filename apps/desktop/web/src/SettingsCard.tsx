@@ -76,32 +76,32 @@ function PhoneRows() {
   return (
     <Group name="Phone link">
       <div className="row">
-        <span>serve this fleet<Info id="phone">Reachable only on your tailnet; needs <a href="https://tailscale.com/download" target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); openUrl(app.bridge, e.currentTarget.href); }}>Tailscale</a> on {home ?? 'this Mac'} and the phone. After switching it off, turn notifications on again on each phone.</Info></span>
+        <span>Phone link<Info id="phone">Reachable only on your tailnet; needs <a href="https://tailscale.com/download" target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); openUrl(app.bridge, e.currentTarget.href); }}>Tailscale</a> on {home ?? 'this Mac'} and the phone. After switching it off, turn notifications on again on each phone.</Info></span>
         <b>{status?.error ? <span data-testid="set-mobile-blocked">unavailable</span> : <MobileSwitch testId="set-mobile" sw={sw} />}</b>
       </div>
       {sw.busy && !status?.serving && <div className="set-note" data-testid="set-mobile-starting">Starting; the first time can take a few minutes.</div>}
       {status?.serving && (
         <>
           <div className="row">
-            <span>address</span>
+            <span>Address</span>
             <b><button className="btn ghost set-copy" data-testid="set-mobile-url" data-tip="Copy the link" onClick={copy}><span>{redact ? mask : copied ? 'copied' : status.url}</span><Copy /></button></b>
           </div>
           <div className="row">
-            <span>connected</span>
+            <span>Connected</span>
             <b data-testid="set-mobile-here">{redact && status.phones.length ? mask : phonesHere(status.phones, true)}</b>
           </div>
         </>
       )}
       {status && (
         <div className="row">
-          <span>who can connect<Info id="phone-logins">Tailscale logins that may open this fleet. To change them, list every login in mobile.logins in fleet.json, then restart Svall.</Info></span>
+          <span>Who can connect<Info id="phone-logins">Tailscale logins that may open this fleet. To change them, list every login in mobile.logins in fleet.json, then restart Svall.</Info></span>
           <b data-testid="set-mobile-logins">{!status.logins.length ? 'nobody yet' : redact ? mask : status.logins.join(', ')}</b>
         </div>
       )}
       {status?.serving && (
         <div className="set-qr">
           <MobilePanel compact="qr" />
-          <span className="set-note">Scan with your phone. Then: Share → Add to Home Screen, and open Svall from the new icon.</span>
+          <span className="set-note">Scan the code with your phone's camera, tap Share, then Add to Home Screen, and open Svall from the new icon.</span>
         </div>
       )}
       <PhoneProblem settings />
@@ -124,7 +124,7 @@ function ContextNotice() {
   const more = NOTICE.find((n) => n > pct);
   return (
     <div className="row">
-      <span>context reminder<Info id="context-notice">Remind each robot in its first terminal once per session when it uses this much context. The agent decides when to hand over. Idle robots stay idle.</Info></span>
+      <span>Context reminder<Info id="context-notice">Reminds each robot in its first terminal once per conversation when it uses this much context. The agent decides when to hand over. Idle robots stay idle.</Info></span>
       <b className="set-zoom">
         <button className="ib filled" data-testid="context-notice-less" aria-label="Sooner" disabled={less === undefined} onClick={() => setContextNotice(deps(), less!)}><Minus /></button>
         <span className="tnum" data-testid="context-notice-level">{pct ? `${pct}%` : 'off'}</span>
@@ -141,7 +141,7 @@ function Dormancy() {
   const more = DORMANCY.find((h) => rank(h) > rank(hours));
   return (
     <div className="row">
-      <span>close idle agents after<Info id="dormancy">Frees memory. Opening the terminal resumes the conversation; agents with background work stay up.</Info></span>
+      <span>Sleep idle robots after<Info id="dormancy">Frees memory. Opening the terminal wakes it and resumes the conversation; robots with background work stay up.</Info></span>
       <b className="set-zoom">
         <button className="ib filled" data-testid="dormancy-less" aria-label="Sooner" disabled={less === undefined} onClick={() => setDormancy(deps(), less!)}><Minus /></button>
         <span className="tnum" data-testid="dormancy-level">{dormancyLabel(hours)}</span>
@@ -164,7 +164,7 @@ function MainAgent() {
   const main = useApp((s) => s.fleet.mainAgent ?? 'claude');
   return (
     <div className="row">
-      <span>main agent<Info id="main-agent">The default for mission control, new robots and the scribe. You can choose a separate agent for the scribe below.</Info></span>
+      <span>Main agent<Info id="main-agent">The default for mission control, new robots and the scribe. You can choose a separate agent for the scribe below.</Info></span>
       <b><select className="fld inline" aria-label="Main agent" value={main} data-testid="set-main-agent"
         onChange={(e) => setMainAgent(deps(), e.target.value as AgentKind)}>
         <AgentOptions current={main} />
@@ -178,7 +178,7 @@ function ScribeAgent() {
   const pinned = useApp((s) => s.fleet.scribeAgentPinned ? s.fleet.scribeAgent : undefined);
   return (
     <div className="row">
-      <span>scribe agent<Info id="scribe-agent">Choose which agent runs each pass. A specific agent stays selected when the main agent changes.</Info></span>
+      <span>Scribe agent<Info id="scribe-agent">Choose which agent runs each pass. A specific agent stays selected when the main agent changes.</Info></span>
       <b><select className="fld inline" aria-label="Scribe agent" value={pinned ?? ''} data-testid="set-scribe-agent"
         onChange={(e) => setScribeAgent(deps(), e.target.value ? e.target.value as AgentKind : null)}>
         <option value="">Follow main agent ({AGENT_LABEL[main]})</option>
@@ -209,13 +209,13 @@ function ModelPick({ of, agent, model, label }: { of: 'scribe' | 'home'; agent: 
 function HomeModel() {
   const main = useApp((s) => s.fleet.mainAgent ?? 'claude');
   const model = useApp((s) => s.fleet.home.model);
-  return <ModelPick of="home" agent={main} model={model} label="mission control model" />;
+  return <ModelPick of="home" agent={main} model={model} label="Mission control model" />;
 }
 
 function ScribeModel() {
   const agent = useApp((s) => s.fleet.scribeAgent ?? 'claude');
   const model = useApp((s) => s.fleet.scribeModel);
-  return <ModelPick of="scribe" agent={agent} model={model} label="scribe model" />;
+  return <ModelPick of="scribe" agent={agent} model={model} label="Scribe model" />;
 }
 
 function DockFlag() {
@@ -232,7 +232,7 @@ function DockFlag() {
     <Group name="Dock flag" info={<Info id="dock-flag">Two letters on the Dock icon, by default the fleet name's initials. Leave it empty to hide the flag.</Info>}
       end={<button className="btn ghost" disabled={automatic} onClick={() => set({ dockInitials: undefined, dockColour: undefined })}>Reset to automatic</button>}>
       <div className="row">
-        <span>initials</span>
+        <span>Initials</span>
         <b><input className="fld inline flag-initials" aria-label="Dock initials" {...AS_TYPED} maxLength={2} value={initials}
           // WebKit places a caret on mouseup, and maxLength would then refuse every key
           onFocus={(e) => e.currentTarget.select()} onMouseUp={(e) => { e.preventDefault(); e.currentTarget.select(); }}
@@ -240,7 +240,7 @@ function DockFlag() {
           onChange={(e) => set({ dockInitials: e.target.value.replace(/[^a-z0-9]/gi, '').toUpperCase() })} /></b>
       </div>
       <div className="row">
-        <span>colour</span>
+        <span>Colour</span>
         <b className="flag-colours">
           {colours.map(({ label, value }) =>
             <button key={label} aria-label={label} data-tip={label} aria-pressed={colour === value} style={{ backgroundColor: value }}
@@ -269,7 +269,7 @@ function FleetName() {
   return (
     <>
       <div className="row">
-        <span>name<Info id="fleet-name"><code>{shim()} &lt;name&gt;</code> opens this fleet from a terminal.</Info></span>
+        <span>Name<Info id="fleet-name"><code>{shim()} &lt;name&gt;</code> opens this fleet from a terminal.</Info></span>
         <b><input className="fld inline" aria-label="Fleet name" data-testid="set-fleet-name" key={name} defaultValue={name ?? ''} {...AS_TYPED}
           placeholder={home ? directoryName(home) : undefined}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => save(e.currentTarget)} /></b>
@@ -351,13 +351,13 @@ function Machines() {
   );
   return (
     <Group name="Machines" info={<Info id="machines">The home holds the fleet and starts new robots. A worker runs robots moved to it.</Info>}
-      end={(!via || via.online) && !empty && add('btn sm', 'machine-add', 'Add machine')}>
+      end={(!via || via.online) && !empty && add('btn sm', 'machine-add', 'Add machine…')}>
       <div data-testid="machines">
         {reading && <div className="set-note" data-testid="machines-reading"><span className="move-spin" />Reading the machines…</div>}
         {!reading && machines && !shown.length && !error && !unread && (
           <div className="machines-empty" data-testid="machines-empty">
             <span>No other machine yet. A Linux machine can run this fleet&apos;s robots while this Mac sleeps, or run the whole fleet.</span>
-            {add('btn pri', 'machine-add', 'Add a machine')}
+            {add('btn pri', 'machine-add', 'Add a machine…')}
           </div>
         )}
         {!reading && shown.map((m) => {
@@ -376,7 +376,7 @@ function Machines() {
             <div key={m.id} className="machine" data-testid={`machine-${m.name}`} data-role={m.role}>
               {dot ? <i className="machine-dot" data-state={dot} role="img" aria-label={DOT[dot]} /> : <i />}
               <span className="machine-name">
-                <b>{label}</b>
+                <b>{label === 'this Mac' ? 'This Mac' : label}</b>
                 {(m.role === 'home' || m.role === 'worker') && <span className={m.role === 'home' ? 'badge' : 'badge quiet'} data-tip={ROLE_TIP[m.role]}>{m.role}</span>}
               </span>
               {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} urgent={dot === 'off'} />}
@@ -440,8 +440,8 @@ function RobotPreferences() {
     d.api.call('robotPreferences.set', p).catch((e: Error) => d.store.getState().showToast(e));
   };
   return <>
-    <div className="row"><span>new robots start</span><b><select className="fld inline" aria-label="New robots start" value={start} onChange={(e) => set({ newRobotStart: e.target.value as 'agent' | 'shell' })}><option value="agent">Your main agent</option><option value="shell">A shell</option></select></b></div>
-    <div className="row"><span>run svall without asking<Info id="svall-permissions">Lets agents use the svall command without a permission prompt: starting, messaging and moving robots, saving questions for you, running the scribe.</Info></span><b><button className="set-switch" role="switch" aria-label="Let robots run svall without asking" aria-checked={permissions} onClick={() => set({ svallPermissions: !permissions })} /></b></div>
+    <div className="row"><span>New robots start</span><b><select className="fld inline" aria-label="New robots start" value={start} onChange={(e) => set({ newRobotStart: e.target.value as 'agent' | 'shell' })}><option value="agent">Your main agent</option><option value="shell">A shell</option></select></b></div>
+    <div className="row"><span>Run svall without asking<Info id="svall-permissions">Lets agents use the svall command without a permission prompt: starting, messaging and moving robots, saving questions for you, running the scribe.</Info></span><b><button className="set-switch" role="switch" aria-label="Let robots run svall without asking" aria-checked={permissions} onClick={() => set({ svallPermissions: !permissions })} /></b></div>
   </>;
 }
 
@@ -485,17 +485,17 @@ function Scribe() {
       <Group name="New robots">
         <RobotPreferences />
         <div className="row">
-          <span>work in worktrees<Info id="worktrees">Agents create a worktree for each task and leave the main checkout alone. After verifying the merge and deployment, they remove their worktree unless they have a strong reason to keep it.</Info></span>
+          <span>Work in worktrees<Info id="worktrees">Agents create a worktree for each task and leave the main checkout alone. After verifying the merge and deployment, they remove their worktree unless they have a strong reason to keep it.</Info></span>
           <b><button className="set-switch" role="switch" aria-checked={worktrees} aria-label="Work in worktrees" data-testid="set-worktrees" onClick={() => setWorktrees(deps(), !worktrees)} /></b>
         </div>
       </Group>
       <Group name="Scribe">
         <div className="row">
-          <span>names and notes<Info id="scribe">Updates names, notes and links after an agent stops. Each pass is one headless {AGENT_LABEL[scribeAgent]} call.</Info></span>
+          <span>Names and notes<Info id="scribe">Updates names, notes and links after an agent stops. Each pass is one headless {AGENT_LABEL[scribeAgent]} call.</Info></span>
           <b><button className="set-switch" role="switch" aria-checked={on} aria-label="Names and notes" data-testid="set-scribe" onClick={flip} /></b>
         </div>
         <div className="row" data-testid="set-placing-row" data-dim={!on}>
-          <span>board placing<Info id="placing">Each scribe pass also picks the robot&apos;s board column. A robot moved by hand is left alone.</Info></span>
+          <span>Auto-place<Info id="placing">Each scribe pass also picks the robot&apos;s board column. A robot moved by hand is left alone.</Info></span>
           <b>{on
             ? <button className="set-switch" role="switch" aria-checked={placing} aria-label="Board placing" data-testid="set-placing" onClick={() => setPlacing(deps(), !placing)} />
             : 'needs the scribe'}</b>
@@ -505,14 +505,14 @@ function Scribe() {
         {error && failure && (
           <>
             <div className="row">
-              <span>last failure</span>
+              <span>Last failure</span>
               <b data-testid="set-scribe-error-at">{when(error.at)}</b>
             </div>
             <div className="set-said" data-testid="set-scribe-error" data-error><Said {...failure} on={failedOn} settings /></div>
           </>
         )}
       </Group>
-      <Group name="Idle agents">
+      <Group name="Idle robots">
         <Dormancy />
       </Group>
     </>
@@ -545,7 +545,7 @@ function Notifications() {
   return (
     <Group name="Notifications">
       <div className="row">
-        <span>notifications<Info id="notify">macOS banners when a robot needs you or is done. Approve and Deny work from the banner.</Info></span>
+        <span>Notifications<Info id="notify">macOS banners when a robot needs you or is done. Approve and Deny work from the banner.</Info></span>
         <b><button className="set-switch" role="switch" aria-checked={shown} aria-label="Notifications" data-testid="set-notify" disabled={permission === 'denied'}
           data-tip={permission === 'denied' ? 'macOS has them off for Svall; turn them on in System Settings' : undefined} onClick={flip} /></b>
       </div>
@@ -558,7 +558,7 @@ function Notifications() {
       {shown && (
         <>
           <div className="row">
-            <span>sound</span>
+            <span>Sound</span>
             {toggle('set-notify-sound', 'Sound', n.sound, () => setN({ sound: !n.sound }))}
           </div>
           {event('blocked', 'needs you')}
@@ -599,35 +599,35 @@ function Machine() {
       <Update />
       <Group name="Display">
         <div className="row">
-          <span>zoom<Info id="zoom">{zoomOut && zoomIn ? `${zoomOut} and ${zoomIn} scale` : 'Scales'} the map, panels and terminal text.{zoomReset && ` ${zoomReset} sets 100%.`}</Info></span>
+          <span>Zoom<Info id="zoom">{zoomOut && zoomIn ? `${zoomOut} and ${zoomIn} scale` : 'Scales'} the map, panels and terminal text.{zoomReset && ` ${zoomReset} sets 100%.`}</Info></span>
           <b className="set-zoom">
-            <button className="ib filled" data-testid="zoom-out" aria-label="Smaller" onClick={() => set({ zoom: zoomBy(zoom, -1) })}><Minus /></button>
+            <button className="ib filled" data-testid="zoom-out" aria-label="Zoom out" onClick={() => set({ zoom: zoomBy(zoom, -1) })}><Minus /></button>
             <span className="tnum" data-testid="zoom-level">{Math.round(zoom * 100)}%</span>
-            <button className="ib filled" data-testid="zoom-in" aria-label="Bigger" onClick={() => set({ zoom: zoomBy(zoom, 1) })}><Plus /></button>
+            <button className="ib filled" data-testid="zoom-in" aria-label="Zoom in" onClick={() => set({ zoom: zoomBy(zoom, 1) })}><Plus /></button>
           </b>
         </div>
-        <Opacity label="terminal card" name="cardOpacity" value={cardOpacity}
+        <Opacity label="Half-size terminal" name="cardOpacity" value={cardOpacity}
           info={<Info id="opacity">How much of the map shows through a terminal.</Info>} />
-        <Opacity label="full screen" name="fullOpacity" value={fullOpacity} />
+        <Opacity label="Full-size terminal" name="fullOpacity" value={fullOpacity} />
       </Group>
       <Group name="Map">
         <div className="row">
-          <span>arrange on its own<Info id="auto-arrange">Arranges the fleet when you come back to the map, show a hidden island or resize the window.</Info></span>
+          <span>Arrange islands on their own<Info id="auto-arrange">Arranges islands when you come back to the map, expand a collapsed island or resize the window.</Info></span>
           <b><button className="set-switch" role="switch" aria-checked={autoArrange} aria-label="Arrange on its own" data-testid="set-auto-arrange"
             onClick={() => set({ autoArrange: !autoArrange })} /></b>
         </div>
         <div className="row">
-          <span>links on cards<Info id="card-links">Link chips beside each card on the map. Hovering a card lists its links either way.</Info></span>
+          <span>Links beside robots<Info id="card-links">Link chips beside each robot on the map. Hovering a robot lists its links either way.</Info></span>
           <b><button className="set-switch" role="switch" aria-checked={cardLinks} aria-label="Links on cards" data-testid="set-card-links"
             onClick={() => set({ cardLinks: !cardLinks })} /></b>
         </div>
         <div className="row">
-          <span>robot motion<Info id="robot-motion">Robots on the map act now and then, and stand still while a terminal is open.</Info></span>
+          <span>Robot motion<Info id="robot-motion">Robots on the map act now and then, and stand still while a terminal is open.</Info></span>
           <b><button className="set-switch" role="switch" aria-checked={robotMotion} aria-label="Robot motion" data-testid="set-robot-motion"
             onClick={() => set({ robotMotion: !robotMotion })} /></b>
         </div>
         <div className="row">
-          <span>usage meter<Info id="usage">A sidebar button showing plan limits and when they reset, and Claude Code's tokens and their cost today and over 7 days.</Info></span>
+          <span>Usage meter<Info id="usage">A sidebar button showing plan limits and when they reset, and Claude Code's tokens and their cost today and over 7 days.</Info></span>
           <b><button className="set-switch" role="switch" aria-checked={usageTab} aria-label="Usage meter" data-testid="set-usage-tab"
             onClick={() => { if (usageTab) app.store.getState().toggleUsage(false); set({ usageTab: !usageTab }); }} /></b>
         </div>
@@ -636,12 +636,12 @@ function Machine() {
       {shell && (
         <Group name="Power">
           <div className="row">
-            <span>keep Mac awake<Info id="keep-awake">Stops idle sleep while agents work, so they keep running and your phone reaches the fleet. The screen still dims and locks, and nothing is held on battery.</Info></span>
+            <span>Keep Mac awake<Info id="keep-awake">Stops idle sleep while robots work, so they keep running and your phone reaches the fleet. The screen still dims and locks, and nothing is held on battery.</Info></span>
             <b><select className="fld inline" aria-label="Keep Mac awake" value={keepAwake} data-testid="set-keep-awake"
               onChange={(e) => set({ keepAwake: e.target.value as KeepAwake })}>
-              <option value="off">off</option>
-              <option value="working">while agents work</option>
-              <option value="needs">while agents work or need you</option>
+              <option value="off">Off</option>
+              <option value="working">While robots work</option>
+              <option value="needs">While robots work or need you</option>
             </select></b>
           </div>
         </Group>
@@ -653,7 +653,7 @@ function Machine() {
             data-tip={shell ? undefined : APP_ONLY} onClick={() => openConfig(app.bridge, 'ghostty')}>Open</button></b>
         </div>
         <div className="row">
-          <span>fleet config<Info id="fleet-config">Mission control, fleet defaults, scribe and phone logins.</Info></span>
+          <span>Fleet config<Info id="fleet-config">Mission control, fleet defaults, scribe and phone logins.</Info></span>
           <b><button className="btn sm" data-testid="settings-fleet" aria-label="Open Fleet config" disabled={!shell || apart}
             data-tip={!shell ? APP_ONLY : via?.served ? `This window has no route to ${home}, where fleet.json is.` : apart ? `${home} is not reachable; its fleet.json is there.` : undefined}
             onClick={() => (via ? void openFleetConfig(deps()) : openConfig(app.bridge, 'fleet'))}>Open</button></b>

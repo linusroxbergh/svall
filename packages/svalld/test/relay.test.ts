@@ -400,7 +400,7 @@ describe('relay', () => {
   it('keeps the lines of a sender that lies dormant until it is back', async () => {
     const tried: string[] = [];
     let up = false;
-    const { store, stop, kid } = setup({ notify: (_to, text) => { tried.push(text); return up ? Promise.resolve('sent') : Promise.reject(new Dormant('lead is dormant; revive it first')); } });
+    const { store, stop, kid } = setup({ notify: (_to, text) => { tried.push(text); return up ? Promise.resolve('sent') : Promise.reject(new Dormant('lead is asleep; wake it first')); } });
     kid((c) => { c.agent = agent('working', asked); });
     kid((c) => { c.agent = agent('done', asked); });
     await waitFor(() => tried.length > 0);

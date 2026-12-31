@@ -163,7 +163,7 @@ function Verdict({ run, asking }: { run: HostRun; asking?: boolean }) {
       {tone && <span className="host-verdict-mark"><Mark status={tone} /></span>}
       <div>
         {o.text}
-        {o.raw && <details className="modal-more"><summary><Caret dir="right" />details</summary><div className="modal-more-body mono">{o.raw}</div></details>}
+        {o.raw && <details className="modal-more"><summary><Caret dir="right" />Details</summary><div className="modal-more-body mono">{o.raw}</div></details>}
       </div>
     </div>
   );
@@ -363,7 +363,7 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
         )}
         {(action || fix.runs || more.length > 0) && (
           <details className="modal-more" data-testid={`host-details-${row.step}`}>
-            <summary><Caret dir="right" />details</summary>
+            <summary><Caret dir="right" />Details</summary>
             <div className="modal-more-body">
               {action && <span data-testid={`host-action-${row.step}`} className={action === row.run ? 'host-cmd' : undefined}>{action}</span>}
               {fix.runs && <code className="host-cmd" data-testid={`host-command-${row.step}`}>{fix.runs}</code>}
@@ -499,7 +499,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
       <div className="kicker">Agent setup</div>
       <div className="host-fold">
         <Fold open={open.setup} testid="host-setup-fold" flip={flip('setup')}>Your agent setup · {stand}{forRobot}</Fold>
-        <Info id="host-setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
+        <Info id="host-setup" label="Your agent setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
       </div>
       {open.setup && (
         <div className="host-folded">
@@ -576,7 +576,7 @@ function AddLimits({ run, answer, answered }: { run: HostRun; answer?: LimitsRep
     <div className="host-form">
       {answer && !changing ? (
         <div className="host-limits" data-testid="limits-done">
-          <span className="modal-sub">limits</span>
+          <span className="modal-sub">Limits</span>
           <div className="host-limits-line">
             <span>{limitsValue(answer)}</span>
             <button className="btn sm limits-change" data-testid="limits-change" onClick={() => setChanging(true)}>Change</button>
@@ -606,7 +606,7 @@ function AddForm({ from }: { from?: HostArgs }) {
         <div className="host-note" data-testid="host-intro">
           <span>
             {`${home ? `${home} installs` : 'Installs'} Svall on a Linux machine over ssh and lists what is left to do.`}
-            <Info id="host-needs">Ubuntu 22.04 LTS or newer with systemd, x86-64 or arm64, and an account {home ? `${home} reaches` : 'you reach'} over ssh.</Info>
+            <Info id="host-needs" label="Requirements">Ubuntu 22.04 LTS or newer with systemd, x86-64 or arm64, and an account {home ? `${home} reaches` : 'you reach'} over ssh.</Info>
           </span>
         </div>
         <div className="host-form">

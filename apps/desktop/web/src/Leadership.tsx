@@ -8,7 +8,7 @@ import { useApp } from './hooks.js';
 import { Caret } from './icons.js';
 import { Group, Info } from './Info.js';
 
-const ROLE_HINT = 'Let this robot start, archive and delete its own workers. Edit instructions in Settings → Leaders.';
+const ROLE_HINT = 'Let this robot start, archive and delete its own robots. Edit instructions in Settings → Leaders.';
 
 export function LeaderPick({ robot, refuse }: { robot: Robot; refuse?: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -18,8 +18,8 @@ export function LeaderPick({ robot, refuse }: { robot: Robot; refuse?: () => voi
     const { api, store } = deps();
     try {
       const result = await api.call('robot.update', { id: robot.id, leader });
-      if (!!result.leader !== leader) throw new Error('The fleet did not apply the Leader change. Check its version.');
-      if (robot.agent) store.getState().showToast('Role change applies from the next prompt', 'ok');
+      if (!!result.leader !== leader) throw new Error("The Leader change was not applied. Update Svall on the fleet's home, then try again.");
+      if (robot.agent) store.getState().showToast('The role change applies from the next prompt.', 'ok');
     } catch (e) { store.getState().showToast(e as Error); }
     finally { setBusy(false); }
   };
@@ -83,12 +83,12 @@ export function LeaderOptions() {
     </Group>
     <Group name="Delegation">
       <div className="row">
-        <span>Delegated robots per island<Info id="leader-cap">All leaders and their workers share this limit. Archived robots and robots you start yourself don’t count.</Info></span>
+        <span>Delegated robots per island<Info id="leader-cap">All leaders and the robots they start share this limit. Archived robots and robots you start yourself don’t count.</Info></span>
         <b><select className="fld inline" aria-label="Delegated robots per island" value={cap} onChange={(e) => save({ cap: Number(e.target.value) })}>
           {Array.from({ length: LEADER_CAP_MAX }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
         </select></b>
       </div>
-      <div className="set-note">Workers can use your agent quota. Merges, releases and deployments still need your approval.</div>
+      <div className="set-note">Robots a leader starts use your agent quota. Merges, releases and deployments still need your approval.</div>
     </Group>
   </>;
 }

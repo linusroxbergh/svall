@@ -397,7 +397,7 @@ export class Placement {
       if (unsure === undefined) return;
       for (const t of j.rest?.stoppedTerminals ?? []) {
         const slot = t.term === 2 ? c.second : c;
-        if (slot && !slot.tmux) slot.resumeError = `${c.name} stays dormant, as what it ran before the move may still run: ${unsure}`;
+        if (slot && !slot.tmux) slot.resumeError = `${c.name} stays asleep, as what it ran before the move may still run: ${unsure}`;
       }
     });
     if (unsure !== undefined) return;

@@ -68,7 +68,7 @@ export function TerminalCard({ id, host, top = 0 }: Props) {
       {size === 'half' && (
         // the native terminal fills the body and is drawn over the web page, so the grip needs a rail of its own
         <div className="card-foot">
-          <i className="card-grip" data-testid="card-grip" data-tip="Drag to resize" {...grip} role="separator" tabIndex={0} aria-label="Resize the card, wider or taller"
+          <i className="card-grip" data-testid="card-grip" data-tip="Drag to resize" {...grip} role="separator" tabIndex={0} aria-label="Resize the terminal, wider or taller"
             aria-valuenow={Math.round(half.w * 100)} aria-valuemin={Math.round(HALF_CARD_RANGE.min * 100)} aria-valuemax={Math.round(HALF_CARD_RANGE.max * 100)}
             aria-valuetext={`${Math.round(half.w * 100)}% of the map wide, ${Math.round(half.h * 100)}% tall`}
             onKeyDown={(e) => {

@@ -52,7 +52,7 @@ test('a yes or no is answered on its card, for the question it asked, once', asy
   render(<Waiting onOpen={() => {}} onBack={() => {}} />);
   const ada = card('ada');
   expect(within(ada).getByText('pnpm test')).toBeTruthy();
-  expect(within(ada).getByTestId('phone-machine-c0').textContent).toBe('on linus-vault');
+  expect(within(ada).getByTestId('phone-machine-c0').textContent).toBe('On linus-vault');
   fireEvent.click(within(ada).getByRole('button', { name: 'Approve' }));
   expect(call).toHaveBeenCalledWith('robot.answer', { id: 'c0', answer: 'approve', promptId: 'p1' });
   expect((within(ada).getByRole('button', { name: 'Deny' }) as HTMLButtonElement).disabled).toBe(true);

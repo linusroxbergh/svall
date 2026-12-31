@@ -20,7 +20,7 @@ test('a problem says its line, what to do under it, and what a tool said behind 
   expect(fix.textContent).toBe('Start it there: sudo systemctl start tailscaled');
   const details = container.querySelector('.said details.modal-more')!;
   expect(details.hasAttribute('open')).toBe(false);
-  expect(details.querySelector('summary')!.textContent).toBe('details');
+  expect(details.querySelector('summary')!.textContent).toBe('Details');
   expect(details.querySelector('.modal-more-body.mono')!.textContent).toBe('Command failed: tailscale status --json\ntailscale is stopped');
 });
 

@@ -103,7 +103,7 @@ function folderEntry(id: string): MenuEntry | undefined {
   const c = s.fleet.robots[id];
   if (!c) return undefined;
   const placed = machineOf(s.fleet, c, s.via);
-  if (!placed) return { title: 'Show in Finder', key: 'folder', tip: `Reveal ${c.cwd} in Finder`, run: () => openFolder(app.bridge, c.cwd, robotMachine(c, s)) };
+  if (!placed) return { title: 'Show in Finder', key: 'folder', tip: `Shows ${c.cwd} in Finder`, run: () => openFolder(app.bridge, c.cwd, robotMachine(c, s)) };
   if (!hasRoute(s, placed)) return undefined;
   const away = awayLine(s.fleet, c, s.via, s.home);
   return { title: `Terminal on ${placed}`, key: 'folder', tip: away ?? `A terminal on ${placed} in ${c.cwd}`, run: away ? undefined : () => terminalOn(placed, cdLine(c.cwd)) };
@@ -123,7 +123,7 @@ export function askSleep(id: string): void {
 
 // the Load panel's reading, while it is open, says which agents its machine could put to sleep and resume: none that has
 // stopped or whose transcript is gone, and no shell; without a reading the machine is asked at the press and says why it can't
-const NOT_SLEEPABLE = 'Its agent is not running or its session cannot resume, so it cannot sleep';
+const NOT_SLEEPABLE = "Its agent is not running or its conversation can't be resumed, so it can't sleep";
 // only the robot's own machine's reading counts: one taken before it moved speaks for a process it no longer has
 const unsleepable = (s: Pick<AppState, 'loadSample' | 'fleet' | 'via' | 'shell'>, id: string): string | undefined => {
   const c = s.fleet.robots[id];
@@ -133,7 +133,7 @@ const unsleepable = (s: Pick<AppState, 'loadSample' | 'fleet' | 'via' | 'shell'>
 };
 
 const sleepEntry = (id: string, why?: string): MenuEntry =>
-  ({ title: 'Sleep', key: 'sleep', tip: why ?? 'Ends its terminal to free memory; opening it resumes the session', run: why ? undefined : () => askSleep(id) });
+  ({ title: 'Sleep', key: 'sleep', tip: why ?? 'Ends its terminal to free memory; opening it resumes the conversation', run: why ? undefined : () => askSleep(id) });
 
 // a robot picked from a list: an open card moves to it, as a pick on the map or the board does
 export const showRobot = (id: string): void => { const s = app.store.getState(); if (s.card) s.focus(id); else s.select(id); };
@@ -182,7 +182,7 @@ export function robotActions(id: string, o: { rename?: () => void; card?: boolea
     !o.card && { title: 'Resources…', key: 'resources', ...(!folder && { sep: true }), run: () => openResources(c.repo?.mainRoot ?? c.cwd, c.machine) },
     guarded(id, { title: 'Rename', key: 'rename', sep: true, run: o.rename ?? renameInCard(() => app.store.getState().select(id), 'side-name') }),
     guarded(id, { title: starred ? 'Unstar' : 'Star', key: starred ? 'unstar' : 'star', run: () => setStar(deps(), id, !starred) }),
-    !!c.agent?.transcriptPath && guarded(id, { title: 'Archive…', key: 'archive', sep: true, tip: unready ?? 'Keep this conversation in the archive',
+    !!c.agent?.transcriptPath && guarded(id, { title: 'Archive…', key: 'archive', sep: true, tip: unready ?? 'Keeps this conversation in the archive',
       run: unready ? undefined : () => app.store.getState().setArchivingRobot(id) }),
     guarded(id, { title: 'Delete…', key: 'delete', danger: true, sep: true, tip: 'Ends its terminal and deletes its note and docs', run: () => app.store.getState().setClosingRobot(id) }),
   ];
@@ -220,7 +220,7 @@ export function fleetActions(): MenuEntry[] {
     { title: 'Ask mission control…', key: 'mission', run: () => app.store.getState().setMissionPrompt(true) },
     { title: 'Open archive', key: 'archive', sep: s.view === 'map', run: () => app.store.getState().toggleArchive(true) },
     { title: 'Machines…', key: 'machines', run: () => app.store.getState().toggleHost(true) },
-    { title: 'Open a fleet…', key: 'fleets', run: () => openFleetPicker(app.store) },
+    { title: 'Open fleet…', key: 'fleets', run: () => openFleetPicker(app.store) },
   ];
   return items.filter((x): x is MenuEntry => !!x);
 }

@@ -1763,7 +1763,7 @@ Commands:
                            robots stay where they run
   retry                    go on with the move this machine waits on, from what
                            stays staged
-  abort                    call off the move this machine waits on, once the
+  abort                    cancel the move this machine waits on, once the
                            machine that holds it says it was not taken
   crew-back [options]      bring back mission control's robots a move that
                            stopped left away from the home
@@ -1823,7 +1823,7 @@ $ svall --json fleet home retry
 $ svall fleet home abort --help
 Usage: svall fleet home abort [options]
 
-call off the move this machine waits on, once the machine that holds it says it
+cancel the move this machine waits on, once the machine that holds it says it
 was not taken
 
 Options:
@@ -1835,7 +1835,7 @@ error: unknown option '--no-such-flag'
 $ svall fleet home abort
 ✗ abort  fleet.homeMove {"op":"status"}
 ✗ abort  fleet.homeMove {"op":"status"}
-The move was not called off.
+The move was not cancelled.
 [exit 1]
 $ svall --json fleet home abort
 {"step":"abort","status":"start"}

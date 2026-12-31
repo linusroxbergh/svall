@@ -138,7 +138,7 @@ test('a card names the worker its robot runs on', () => {
   store.getState().setFleet({ ...f, machines: { [vault]: { name: 'linus-vault', reachable: true, since: 0 } },
     robots: { ...f.robots, c0: { ...f.robots.c0, machine: vault } } });
   render(<Map />);
-  expect(screen.getByTestId('token-machine-c0').textContent).toBe('on linus-vault');
+  expect(screen.getByTestId('token-machine-c0').textContent).toBe('On linus-vault');
 });
 
 test('a double click on open water opens New island at the chosen position', async () => {

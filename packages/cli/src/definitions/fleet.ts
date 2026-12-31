@@ -49,7 +49,7 @@ export function fleetCommands(target: () => Target, json: () => boolean): Comman
     .option('--interrupt-after <duration>', 'interrupt what a robot of mission control runs after this long, 0 at once; without it, one at work stops the move before anything moves')
     .action(run('homeSet'));
   home.command('retry').description('go on with the move this machine waits on, from what stays staged').action(run('homeRetry'));
-  home.command('abort').description('call off the move this machine waits on, once the machine that holds it says it was not taken').action(run('homeAbort'));
+  home.command('abort').description('cancel the move this machine waits on, once the machine that holds it says it was not taken').action(run('homeAbort'));
   home.command('crew-back').description('bring back mission control\'s robots a move that stopped left away from the home')
     .option('--interrupt-after <duration>', 'interrupt what they run after this long, 0 at once; without it, one at work stays there and says so')
     .action(run('crewBack'));

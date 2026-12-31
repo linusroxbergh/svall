@@ -106,8 +106,8 @@ describe('a machine\'s limits in Settings → Machines', () => {
     await machines();
     const of = async (name: string) => said(await within(screen.getByTestId(`machine-limits-${name}`)).findByTestId('limits-said'));
     expect((await screen.findAllByTestId('limits-said'))[0].querySelector('.said')!.getAttribute('data-mark')).toBe('warn');
-    expect(await of('studio')).toEqual({ line: 'robots on studio run outside the limit', fix: "Close every robot there, then restart Svall's background service", raw: undefined });
-    expect(await of('tern')).toEqual({ line: 'not in force yet', fix: "It takes hold when Svall's background service on tern starts.", raw: undefined });
+    expect(await of('studio')).toEqual({ line: 'robots on studio run outside the limit', fix: "Put every robot there to sleep, then restart Svall's background service", raw: undefined });
+    expect(await of('tern')).toEqual({ line: 'not in force yet', fix: "It applies when Svall's background service on tern next starts.", raw: undefined });
     expect(await of('vault')).toEqual({ line: 'not in force', fix: undefined, raw: "systemd did not put it on the fleet's unit" });
     expect(document.body.textContent).not.toMatch(/daemon/);
   });
@@ -161,9 +161,9 @@ describe('a machine\'s limits in Settings → Machines', () => {
     expect([field('cores').value, field('memory').value]).toEqual(['11', '93']);
     // memory starts at what is in use, to the tenth of a GB above it
     expect([...edit.querySelectorAll('.limits-range')].map((r) => r.textContent)).toEqual(['1 to 12', '6.3 to 94 GB']);
-    expect(screen.getByTestId('limits-held').textContent).toBe('memory in use now6.2 GB');
+    expect(screen.getByTestId('limits-held').textContent).toBe('Memory in use now6.2 GB');
     expect([...edit.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Cancel', 'Save']);
-    expect(screen.getByTestId('limits-save').closest('.row')!.textContent).toBe('Robots keep running; the limits take hold nowCancelSave');
+    expect(screen.getByTestId('limits-save').closest('.row')!.textContent).toBe('Robots keep running; the limits apply now.CancelSave');
     fireEvent.click(screen.getByTestId('limits-cancel'));
     expect(screen.queryByTestId('limits-edit')).toBeNull();
     fireEvent.click(screen.getByTestId('limits-change'));
@@ -341,7 +341,7 @@ describe('Add machine', () => {
     add(OFFER);
     const ask = screen.getByTestId('limits-ask');
     expect(ask.closest('.host-form')).toBeTruthy();
-    expect(ask.textContent).toBe('limitsof 12 cores·of 94 GBSet');
+    expect(ask.textContent).toBe('Limitsof 12 cores·of 94 GBSet');
     expect([field('cores').value, field('memory').value]).toEqual(['11', '93']);
     // the ask stands for the run's own row, which is not folded under the notes as well
     expect(screen.queryByTestId('host-notes')).toBeNull();
@@ -352,7 +352,7 @@ describe('Add machine', () => {
     await waitFor(() => expect(said(ask.parentElement!)).toEqual({ line: '6.2 GB is in use now', fix: 'Stop a robot or allow at least 7 GB', raw: undefined }));
     fireEvent.click(screen.getByTestId('limits-set'));
     expect(call).toHaveBeenCalledWith('machines.setLimits', { machine: STUDIO, cpus: 11, memoryMb: 95232 });
-    expect((await screen.findByTestId('limits-done')).textContent).toBe('limits11 of 12 cores · 93 of 94 GBChange');
+    expect((await screen.findByTestId('limits-done')).textContent).toBe('Limits11 of 12 cores · 93 of 94 GBChange');
     expect([screen.getByTestId('host-verdict').textContent, screen.getByTestId('host-done').className]).toEqual(['studio is ready', 'btn pri']);
     // Change asks again, filled in with what was set; both fields empty is no limit, as in the first run
     fireEvent.click(screen.getByTestId('limits-change'));
@@ -363,7 +363,7 @@ describe('Add machine', () => {
     fireEvent.change(field('memory'), { target: { value: '' } });
     fireEvent.click(screen.getByTestId('limits-set'));
     expect(call).toHaveBeenLastCalledWith('machines.setLimits', { machine: STUDIO, cpus: null, memoryMb: null });
-    expect((await screen.findByTestId('limits-done')).textContent).toBe('limitsno limitChange');
+    expect((await screen.findByTestId('limits-done')).textContent).toBe('Limitsno limitChange');
   });
 
   test('a machine this Mac does not list yet waits to be checked again, and one with a limit, or a run under way, is not asked', () => {

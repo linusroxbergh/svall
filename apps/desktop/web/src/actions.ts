@@ -283,7 +283,7 @@ export async function newNamedRobot(d: ActionDeps, p: { name: string; note: stri
     if (made && (e as { code?: string }).code === 'not_a_folder') await d.api.call('island.delete', { id: islandId }).catch(() => {});
     throw e;
   }));
-  if (p.leader && !c.leader) throw new Error(`Robot ${c.id} was created without the requested Leader role. Check the fleet version.`);
+  if (p.leader && !c.leader) throw new Error(`${c.name} was created, but not as a leader. Update Svall on the fleet's home, then turn Leader on in its side card.`);
   if (p.note || p.refs.length) {
     // the robot already exists, so a refused path is reported rather than retried
     await d.api.call('robot.update', {

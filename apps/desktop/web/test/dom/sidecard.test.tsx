@@ -137,7 +137,7 @@ test('a resume that failed says its sentence in the row, and what the tool said 
   render(<Side />);
   const row = screen.getByTestId('side-resume-error');
   expect(row.querySelector('.said > div > span')!.textContent).toBe('codex did not resume');
-  expect(row.querySelector('details')!.textContent).toBe('detailsCommand failed: tmux respawn-pane\nno server running');
+  expect(row.querySelector('details')!.textContent).toBe('DetailsCommand failed: tmux respawn-pane\nno server running');
 });
 
 test('the note takes no more than the fleet does', () => {
@@ -982,7 +982,7 @@ test('the fleet summary lists the robots that want you with why, ends in New rob
   fireEvent.click(screen.getByTestId('fleet-new-robot'));
   expect(store.getState().namingRobot).toBe(true);
   fireEvent.click(screen.getByTestId('fleet-more'));
-  expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Arrange islands', 'Ask mission control…', 'Open archive', 'Machines…', 'Open a fleet…']);
+  expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual(['Arrange islands', 'Ask mission control…', 'Open archive', 'Machines…', 'Open fleet…']);
 });
 
 test('the state reads under the name with how long ago, a PR in review and open asks, and a blocked robot says why', () => {
@@ -994,6 +994,7 @@ test('the state reads under the name with how long ago, a PR in review and open 
   render(<Side />);
   const line = screen.getByTestId('side-status');
   expect(line.querySelector('.side-state')!.textContent).toBe('Needs you');
+  expect(screen.getByTestId('set-info-robot-note').getAttribute('aria-label')).toBe('About Note');
   expect(line.querySelector('.side-ago')!.textContent).toBe('5m ago');
   expect(screen.getByTestId('side-pr').textContent).toBe('PR #41 in review');
   expect(screen.getByTestId('side-asks').textContent).toBe('2 questions');
@@ -1153,7 +1154,7 @@ const sample = (row: { sleepable: boolean; shellOnly: boolean }, machine: string
   const use = { cpu: 0, mem: 0, procs: 1 };
   return { machines: [{ machine, load: { at: 0, cores: 8, total: use, app: use, robots: { c0: { ...use, ...row } } } }] };
 };
-const NOT_SLEEPABLE = 'Its agent is not running or its session cannot resume, so it cannot sleep';
+const NOT_SLEEPABLE = "Its agent is not running or its conversation can't be resumed, so it can't sleep";
 
 test.each([['an agent that cannot resume', { sleepable: false, shellOnly: false }], ['a shell', { sleepable: true, shellOnly: true }]])(
   'where the Load reading says %s, Sleep stands greyed with why in the menu, is left out of the palette, and a press already made says why',

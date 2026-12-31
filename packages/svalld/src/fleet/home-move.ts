@@ -186,7 +186,7 @@ export function stageAdopt(d: AdoptDeps, id: HomeMoveId, sha256: string, archive
   return serialized(p, async () => {
     refuseLeaving(p, id);
     const at = lastPhase(p, id);
-    if (at === 'aborted') return notAdopted('this move was called off here');
+    if (at === 'aborted') return notAdopted('this move was cancelled here');
     if (at === 'done') return { status: 'done' };
     if (at === 'adopted') return adopted(p, id);
     if (at === 'stopping' || at === 'installing' || at === 'installed' || at === 'staged' || at === 'rolledback') return pending(at);
@@ -332,7 +332,7 @@ function buildReady(d: AdoptDeps, id: HomeMoveId, m: HomeManifest, token: string
   let held: FleetState | undefined;
   try { held = migrateState(read(p.state)).state; } catch { /* a worker that never took a snapshot holds none */ }
   const bad = held && untaken(p, held, d.me);
-  if (bad?.length) throw new Error(`a change made here while the link was down (${bad.join(', ')}) has not reached the fleet; call this move off, and it goes home`);
+  if (bad?.length) throw new Error(`a change made here while the link was down (${bad.join(', ')}) has not reached the fleet; cancel this move, and it goes home`);
   for (const r of Object.values(held?.robots ?? {})) {
     if (r.machine !== d.me || state.archived?.[r.id]) continue;
     const ours = state.robots[r.id];
@@ -454,7 +454,7 @@ export function installAdopt(d: AdoptDeps, id: HomeMoveId, key: string | undefin
   return serialized(p, async () => {
     refuseLeaving(p, id);
     const was = lastPhase(p, id);
-    if (was === 'aborted') return notAdopted('this move was called off here');
+    if (was === 'aborted') return notAdopted('this move was cancelled here');
     if (was === 'done') return { status: 'done' };
     if (was === undefined || was === 'staging') return pending('staging', 'this move has no archive here yet');
     const manifest = readManifest(p, id);
@@ -533,7 +533,7 @@ async function recoverInstall(d: AdoptDeps, id: HomeMoveId): Promise<void> {
 
 // a machine a move leaves hears how it ended from where the fleet went, and what it says of the move itself would read as that
 function refuseLeaving(p: Paths, id: HomeMoveId): void {
-  if (readMarker(p)?.id === id) throw new Error(`this home is what move ${id} leaves, so it cannot say how that ended; svall fleet home abort calls it off, once the machine holding the fleet says it was not taken`);
+  if (readMarker(p)?.id === id) throw new Error(`this home is what move ${id} leaves, so it cannot say how that ended; svall fleet home abort cancels it, once the machine holding the fleet says it was not taken`);
 }
 
 /** The workers a move would carry from this home: those it reaches over ssh on Linux, as nothing can log in to any other; undefined where it cannot read which it holds. */
@@ -714,7 +714,7 @@ export function readMarker(p: Pick<Paths, 'homeMoving'>): HomeMoving | undefined
 /** The marker, written once: by the mark alone, never over one that stands, never for a move this home has written off, and with no outcome in it. */
 export function createMarker(p: Pick<Paths, 'homeMoving' | 'homeMoves'>, m: HomeMoving): void {
   if (m.enrol) throw new Error(`the mark of ${m.id} carries an outcome, which only the machine holding the fleet gives`);
-  if (lastPhase(p, m.id) === 'aborted') throw new Error(`move ${m.id} was called off here before its mark`);
+  if (lastPhase(p, m.id) === 'aborted') throw new Error(`move ${m.id} was cancelled here before its mark`);
   try { createDurable(p.homeMoving, m, { mode: 0o600 }); } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new Error(`a marker stands here already, of ${readMarker(p)?.id ?? 'a move'}`);
     throw e;
@@ -846,8 +846,8 @@ export async function settleMove(p: Paths, id: HomeMoveId, told: Extract<AdoptAn
     }
     return { status: 'done' };
   }
-  if (held.ask) throw new Error(`this home asks ${held.toName} how its move ended, and is told by no one; svall fleet home abort calls it off`);
-  if (!keyFits(held, key)) throw new Error(`only ${held.toName} ends this move, with a key it alone holds; svall fleet home abort there calls it off`);
+  if (held.ask) throw new Error(`this home asks ${held.toName} how its move ended, and is told by no one; svall fleet home abort cancels it`);
+  if (!keyFits(held, key)) throw new Error(`only ${held.toName} ends this move, with a key it alone holds; svall fleet home abort there cancels it`);
   const onFile = async (e: unknown, write: () => Promise<void>): Promise<boolean> => {
     if (e instanceof Crash) throw e;
     // a daemon that joined or thawed past this call has heard

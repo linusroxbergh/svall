@@ -59,7 +59,7 @@ async function failedResume(svall: Svall, error: string, more?: (c: Record<strin
   return a.id;
 }
 
-const FAILED = "ada's terminal resumed codex session 01a0cd02-8ea0-75c1-89b3-89718ecbd91f, but codex exited back to its shell, so it is dormant again with that session; revive it to see";
+const FAILED = "ada's terminal resumed codex session 01a0cd02-8ea0-75c1-89b3-89718ecbd91f, but codex exited back to its shell, so it is asleep again with that session; wake it to see";
 
 test('a robot whose resume failed says why and waits for its Revive, which brings it up', async ({ page, svall }) => {
   const id = await failedResume(svall, FAILED);

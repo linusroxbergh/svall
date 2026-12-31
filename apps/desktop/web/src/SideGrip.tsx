@@ -3,7 +3,7 @@ import { useApp } from './hooks.js';
 import { SIDE_WIDTH_RANGE } from './store/index.js';
 import { useWidthGrip } from './widthGrip.js';
 
-const LABEL = { sidebar: 'Resize the islands', card: 'Resize the side card' };
+const LABEL = { sidebar: 'Resize the sidebar', card: 'Resize the side card' };
 
 /** The handle on a sidebar's inner edge; the width follows the pointer and is written to storage on release. */
 export function SideGrip({ side }: { side: 'sidebar' | 'card' }) {

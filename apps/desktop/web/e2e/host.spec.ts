@@ -52,7 +52,7 @@ test('the machines panel reads the list as it opens, and reports every step', as
   const probe = page.getByTestId('host-step-probe');
   await expect(probe).toContainText('Final checkdoes not answersee why: svall host doctor studio');
   await probe.locator('summary').click();
-  await expect(probe.locator('details')).toHaveText('detailsws://127.0.0.1:47800 refused token=…');
+  await expect(probe.locator('details')).toHaveText('Detailsws://127.0.0.1:47800 refused token=…');
   await expect(page.getByTestId('host-verdict')).toHaveText('Add machine did not finish');
   await expect(page.getByTestId('host-outcome')).toHaveText('CloseTry again');
 
@@ -249,7 +249,7 @@ test('a fix the machine leaves to the user opens a terminal there with its comma
   await receive(page, { type: 'term.failed', id: 'machine:studio', reason: 'ssh quit as soon as it started: Could not request local forwarding.' });
   // what ssh said waits behind details
   await expect(panel.getByTestId('host-terminal-failed').locator('.said > div > span')).toHaveText(['ssh quit as soon as it started', 'Port 1455 on this Mac is taken, as by a Codex login running here; close that, then try again.']);
-  await expect(panel.getByTestId('host-terminal-failed').locator('details')).toHaveText('detailsCould not request local forwarding.');
+  await expect(panel.getByTestId('host-terminal-failed').locator('details')).toHaveText('DetailsCould not request local forwarding.');
   await panel.getByTestId('host-terminal-again').click();
   expect((await sent(page)).filter((m) => m.type === 'term.show')).toHaveLength(3);
   // Done goes back to the checks, which look again, and the panel stays
@@ -265,7 +265,7 @@ test('a fix the machine leaves to the user opens a terminal there with its comma
   await panel.getByTestId('machine-terminal').click();
   expect((await sent(page)).filter((m) => m.type === 'term.show').at(-1)).toMatchObject({ machine: { ssh: 'linus@studio' } });
   expect((await sent(page)).filter((m) => m.type === 'term.show').at(-1)).not.toHaveProperty('machine.type');
-  await expect(panel.getByTestId('host-terminal-note')).toHaveText(/^A shell on studio\./);
+  await expect(panel.getByTestId('host-terminal-note')).toHaveText(/^A terminal on studio\./);
   await page.getByTestId('host-close').click();
   await expect.poll(async () => (await sent(page)).filter((m) => m.type === 'host.start' || m.type === 'term.close').slice(-2))
     .toEqual([{ type: 'host.start', op: 'doctor', args: { name: 'studio' } }, { type: 'term.close', id: 'machine:studio' }]);
@@ -393,7 +393,7 @@ test('a mirror row shows its key, how it stands, a labelled box and details; tic
   await expect(details).toHaveJSProperty('open', false);
   await details.locator('summary').click();
   await expect(details).toHaveJSProperty('open', true);
-  await expect(details).toHaveText('detailsSet LINEAR_API_KEY on studio instead:svall worker env LINEAR_API_KEY');
+  await expect(details).toHaveText('DetailsSet LINEAR_API_KEY on studio instead:svall worker env LINEAR_API_KEY');
   // the command whole on a line of its own
   const command = panel.getByTestId('host-command-mirror:claude:mcp:linear');
   expect(await command.evaluate((e) => [getComputedStyle(e).whiteSpace, getComputedStyle(e).display])).toEqual(['pre', 'block']);
@@ -446,7 +446,7 @@ test('a row with a run opens the terminal with its forward', async ({ page, sval
   // a port taken here names no Codex login but on Codex's own port
   await receive(page, { type: 'term.failed', id: 'machine:studio', reason: 'ssh quit as soon as it started: Could not request local forwarding.' });
   await expect(panel.getByTestId('host-terminal-failed')).toContainText('Port 3118 on this Mac is taken; close what uses it, then try again.');
-  await expect(panel.getByTestId('host-terminal-failed').locator('details')).toHaveText('detailsCould not request local forwarding.');
+  await expect(panel.getByTestId('host-terminal-failed').locator('details')).toHaveText('DetailsCould not request local forwarding.');
 });
 
 test('a machine is only removed or forgotten once the page has asked', async ({ page, svall }) => {
@@ -500,7 +500,7 @@ test('an empty Machines tab says what a machine can do; a machine has Check and 
   await page.getByTestId('settings-open').click();
   await page.getByTestId('settings-tab-machines').click();
   await receive(page, { type: 'host.machines', machines: [] });
-  await expect(page.getByTestId('machines-empty')).toHaveText("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.Add a machine");
+  await expect(page.getByTestId('machines-empty')).toHaveText("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.Add a machine…");
 
   await receive(page, { type: 'host.machines', machines: [{ name: 'linus-vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }] });
   // the home's row is named for the machine running the specs, which may be linus-vault too

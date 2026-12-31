@@ -470,7 +470,7 @@ describe.skipIf(!hasGit)('the move transaction', () => {
     expect(here.machine).toBeUndefined();
     expect(here.revive).toBeDefined();
     // an open card wakes no robot that holds one, and shows it
-    const why = 'kanban stays dormant, as what it ran before the move may still run: tmux does not answer';
+    const why = 'kanban stays asleep, as what it ran before the move may still run: tmux does not answer';
     expect([here.resumeError, here.second?.resumeError]).toEqual([why, why]);
     expect(w.mac1.opened).toEqual([]);
     const [j] = fs.readdirSync(w.homePaths.moves).filter((f) => f.endsWith('.json'));
@@ -515,7 +515,7 @@ describe.skipIf(!hasGit)('the move transaction', () => {
     for (const win of w.vault.windows.values()) if (win.name === 'c_1') delete win.job;
     const id = await moved;
 
-    const error = `kanban's terminal resumed claude session ${SID}, but claude exited back to its shell before that session started, so it is dormant again with that session; revive it to see`;
+    const error = `kanban's terminal resumed claude session ${SID}, but claude exited back to its shell before that session started, so it is asleep again with that session; wake it to see`;
     const there = w.worker.store.state.robots.c_1;
     expect(there).toMatchObject({ resumeError: error, agent: { sessionId: SID }, revive: { command: expect.stringContaining(`--resume ${SID}`) } });
     expect(there.tmux).toBeUndefined();

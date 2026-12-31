@@ -44,7 +44,7 @@ function farMachine(worker: object): MachineRegistry {
 }
 
 const JOINED = { detail: "this fleet's home is real-home, and only it takes or removes a worker", action: 'run it on real-home' };
-const MARKED = { detail: 'this home is leaving for real-home, and takes or removes no worker until the move ends', action: 'finish the move with svall fleet home retry, or call it off with svall fleet home abort' };
+const MARKED = { detail: 'this home is leaving for real-home, and takes or removes no worker until the move ends', action: 'finish the move with svall fleet home retry, or cancel it with svall fleet home abort' };
 
 describe.each([['a worker of this fleet now', joined, JOINED], ['marked for a move', marked, MARKED]])('a machine that is %s', (_what, leave, words) => {
   it('takes no worker, and says so of this machine before it reaches any', async () => {
@@ -100,7 +100,7 @@ it('a named fleet marked for a move names its profile in the commands it gives',
   marked();
   const out = await addHost({ name: 'trift', ssh: 'trift.test', release: archive() }, deps({ registry: MachineRegistry.load(path.join(work, 'config')), fleet: { home: fleet, profile: 'fartest' } }));
   expect(out.stopped).toBe('name');
-  expect(step('name').at(-1)?.action).toBe('finish the move with svall -p fartest fleet home retry, or call it off with svall -p fartest fleet home abort');
+  expect(step('name').at(-1)?.action).toBe('finish the move with svall -p fartest fleet home retry, or cancel it with svall -p fartest fleet home abort');
 });
 
 describe('a worker of this fleet now', () => {

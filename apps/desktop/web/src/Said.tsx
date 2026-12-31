@@ -39,7 +39,7 @@ export function Said({ line, fix, raw, run, on, settings, mark = 'fail', copy }:
         {here && !quoted && <code className="said-run">{run}</code>}
         {more && (
           <details className="modal-more">
-            <summary><Caret dir="right" />details</summary>
+            <summary><Caret dir="right" />Details</summary>
             <div className="modal-more-body mono">{more}</div>
           </details>
         )}

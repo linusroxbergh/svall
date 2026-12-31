@@ -421,7 +421,7 @@ describe('robot wait', () => {
 });
 
 describe('a resume that failed', () => {
-  const error = "ada's terminal resumed claude session s, but claude exited back to its shell, so it is dormant again with that session; revive it to see";
+  const error = "ada's terminal resumed claude session s, but claude exited back to its shell, so it is asleep again with that session; wake it to see";
   const dormant = { tmux: undefined, revive: { command: 'claude --resume s' } };
   const ada: Robot = { ...base, id: 'c_ada', name: 'ada', agent: agent('idle'), ...dormant, resumeError: error };
   const bo: Robot = { ...base, id: 'c_bo', name: 'bo', second: { cwd: '/r', unread: false, agent: agent('idle'), revive: { command: 'claude --resume s' }, resumeError: 'gone' } };

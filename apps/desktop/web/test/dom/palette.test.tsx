@@ -31,7 +31,7 @@ test('lists every command with the key it answers to now, and leaves out itself 
   store.getState().setSettings({ bindings: { newRobot: 'cmd+shift+n', nextRobot: null } });
   store.getState().setPalette(true);
   render(<CommandPalette />);
-  expect(labels()).toContain('New robot⌘⇧N');
+  expect(labels()).toContain('New robot…⌘⇧N');
   expect(labels()).toContain('Next robot');
   expect(labels()).toContain('Keyboard shortcuts');
   expect(labels().some((l) => l?.startsWith('Commands') || l?.startsWith('Quit'))).toBe(false);
@@ -43,7 +43,7 @@ test('typed words narrow the list in any order, and the arrows and Enter run the
   fireEvent.change(query(), { target: { value: 'pane files' } });
   expect(labels()).toEqual(['Files pane⌘3']);
   fireEvent.change(query(), { target: { value: 'robot' } });
-  expect(labels()).toEqual(['New robot⌘T', 'Previous robot⌘K', 'Next robot⌘J']);
+  expect(labels()).toEqual(['New robot…⌘T', 'Previous robot⌘K', 'Next robot⌘J']);
   fireEvent.keyDown(query(), { key: 'ArrowDown' });
   fireEvent.keyDown(query(), { key: 'ArrowDown' });
   fireEvent.keyDown(query(), { key: 'ArrowDown' });

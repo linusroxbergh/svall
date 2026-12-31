@@ -400,7 +400,7 @@ describe('the one way a move ends', () => {
     expect(await settleMove(gone, ID, { status: 'not-adopted' }, KEY, { join: crashed, thaw: crashed, start: crashed })).toEqual({ status: 'done' });
     const bytes = () => (fs.readdirSync(paths.home, { recursive: true }) as string[]).sort().map((f) => [f, fs.statSync(path.join(paths.home, f)).isFile() ? fs.readFileSync(path.join(paths.home, f), 'utf8') : '']);
     const before = bytes();
-    expect(() => createMarker(paths, told)).toThrow(/called off here before its mark/);
+    expect(() => createMarker(paths, told)).toThrow(/cancelled here before its mark/);
     expect(bytes()).toEqual(before);
     putMarker(paths, told);
     const held = fs.readFileSync(paths.homeMoving);
@@ -577,7 +577,7 @@ describe('the one way a move ends', () => {
     ['packages/svalld/src/fleet/home-freeze.ts', "    if (a.status === 'not-adopted') return this.release({ by: 'asked' });"],
     ['packages/svalld/src/fleet/home-freeze.ts', "    if (a.status === 'adopted') return this.enrolled(held, a.enrol);"],
     ['packages/svalld/src/fleet/home-freeze.ts', "    if (this.marker?.id !== id) return endMove(this.d.paths, id, { by: 'refused', detail: TOLD_UNMARKED });"],
-    ['packages/svalld/src/fleet/home-move.ts', "  if (lastPhase(p, m.id) === 'aborted') throw new Error(`move ${m.id} was called off here before its mark`);"],
+    ['packages/svalld/src/fleet/home-move.ts', "  if (lastPhase(p, m.id) === 'aborted') throw new Error(`move ${m.id} was cancelled here before its mark`);"],
   ])('a second line in %s spelt as a named one fails it: %s', (file, line) => {
     const files = tree();
     expect(miscounted(files)).toEqual([]);
