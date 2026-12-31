@@ -115,7 +115,7 @@
   box-shadow: 0 3px 0 color-mix(in srgb, var(--card-tint) 16%, transparent),
               0 18px 22px -8px var(--shade-3),
               0 3px 6px var(--shade-1),
-              0 0 0 3px var(--cream), 0 0 0 6px var(--sel), 0 0 28px 8px color-mix(in srgb, var(--sel) 38%, transparent); }
+              0 0 0 3px var(--cream), 0 0 0 6px var(--sel); }
 
 .tok .edge { flex: none; z-index: 7; }
 

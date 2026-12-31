@@ -140,7 +140,7 @@ test('shows a failed first ask inline and retries it', async ({ page }) => {
 test('forks three ways before anything is written', async ({ page }) => {
   await fakeShell(page, { agents: [{ kind: 'claude', path: '/usr/local/bin/claude', version: '2.0' }], projects: '~/Developer', blockers: [], shimDir: '/Users/test/.local/bin', shimOnPath: true, writes: [] } as Plan);
   await page.goto('/?setup=1');
-  await expect(page.getByTestId('setup-fork').getByRole('button')).toHaveText([/^This Mac/, /^A server, set up nowrecommended/, /^A server that already runs your fleet/]);
+  await expect(page.getByTestId('setup-fork').getByRole('button')).toHaveText([/^This Mac/, /^A server, set up nowRecommended/, /^A server that already runs your fleet/]);
   // each choice reads from the row's left edge, its caret at the right end
   const lefts = await page.locator('[data-testid="setup-fork"] .setup-agent-name').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);
