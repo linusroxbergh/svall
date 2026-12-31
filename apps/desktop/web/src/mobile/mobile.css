@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 .fleet section { padding-top: var(--sp-sm); }
 .fleet h2 {
   display: flex; align-items: center; gap: var(--sp-2xs); margin: 0; padding: var(--sp-sm) var(--sp-md) 0 var(--sp-2xl);
-  font-size: var(--text-sm); font-weight: var(--w-semibold); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--ink-cool);
+  font-size: var(--text-sm); font-weight: var(--w-semibold); color: var(--ink-cool);
 }
 /* the header's icons bleed over its padding, so it keeps its height */
 .top .ib { margin-block: calc(-1 * var(--sp-lg)); }
@@ -287,7 +287,7 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 .m-docs { margin-bottom: var(--sp-3xl); }
 .m-docs h4, .m-sec h4 {
   display: flex; align-items: center; justify-content: space-between;
-  margin: 0 0 var(--sp-sm); font-size: var(--text-sm); font-weight: var(--w-semibold); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--ink-cool);
+  margin: 0 0 var(--sp-sm); font-size: var(--text-sm); font-weight: var(--w-semibold); color: var(--ink-cool);
 }
 .m-sec > .sheet-error { margin-top: var(--sp-sm); }
 .m-doc {
@@ -313,7 +313,7 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 .m-add { display: flex; gap: var(--sp-sm); margin-top: var(--sp-md); }
 .m-add input, .m-field { flex: 1; min-width: 0; padding: var(--sp-md) var(--sp-xl); resize: none; }
 .m-text { margin: 0; font-size: var(--text-lg); color: var(--ink-2); white-space: pre-wrap; word-break: break-word; }
-.m-nav { display: flex; align-items: center; gap: var(--sp-2xs); letter-spacing: 0; text-transform: none; }
+.m-nav { display: flex; align-items: center; gap: var(--sp-2xs); }
 .m-nav button { position: relative; min-width: 32px; min-height: 28px; font-size: var(--text-xl); color: var(--ink-2); }
 /* a finger's 44px target round the small button, spilling into the row's padding rather than growing it */
 .m-nav button::before { content: ''; position: absolute; top: 50%; left: 50%; width: max(100%, 44px); height: max(100%, 44px); translate: -50% -50%; }

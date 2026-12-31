@@ -1,7 +1,7 @@
 .sb { position: relative; width: var(--sb-w); flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--surface-2); border-right: 1px solid var(--line-soft); }
 .sb-head { display: flex; align-items: center; gap: var(--sp-sm); padding: var(--sp-md) var(--sp-xl) var(--sp-2xs); height: calc(var(--ctl-md) + var(--sp-lg)); flex: none; }
 .sb-switch { width: auto; margin-left: auto; padding-inline: var(--sp-sm); font-size: var(--text-sm); font-weight: var(--w-medium);
-  letter-spacing: 0; text-transform: none; color: color-mix(in srgb, var(--ink-cool) 88%, var(--surface-2)); }
+  color: color-mix(in srgb, var(--ink-cool) 88%, var(--surface-2)); }
 .sb-switch:focus-visible { color: var(--ink); background: var(--fill-2); }
 .sb-divider { height: var(--text-md); width: 1px; background: var(--line); }
 .sb-add { width: auto; margin-right: calc(-1 * var(--sp-sm)); padding-inline: var(--sp-sm); color: var(--ink-2); }
@@ -30,7 +30,7 @@
 /* an island heads its robots in the case it was named in, its name in line with their dots */
 .sb-isle { position: relative; font-weight: var(--w-semibold); line-height: calc(var(--text-xs) * var(--lh)); }
 .sb-isle > .sb-caret { padding-right: 0; }
-.sb-stars { font-size: var(--text-xs); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--sand); }
+.sb-stars { font-size: var(--text-xs); color: var(--sand); }
 /* an island's dot and Starred's star sit under the robots' stars */
 .sb-isle > .sdot { margin-inline: calc((var(--ctl-xs) - var(--dot)) / 2); }
 /* an island's + stands in for its dot while the row is pointed at or focused; a folded island's count of robots that want you
@@ -75,7 +75,7 @@ button.sb-pick { min-width: 0; margin: 0; padding: 0; border: 0; background: non
 .sb-names { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sb-starred-row .sb-names { flex: 0 1 auto; }
 .sb-on { font-size: var(--text-xs); }
-.sb-ct { flex: none; font-size: var(--text-xs); letter-spacing: normal; color: var(--ink-3); }
+.sb-ct { flex: none; font-size: var(--text-xs); color: var(--ink-3); }
 .sb-row .fld { flex: 1; min-width: 0; padding: var(--sp-2xs) var(--sp-sm); }
 /* the ring is a copy of the dot that grows and fades: transform and opacity only, so it never repaints */
 [data-attention="true"] .sdot { position: relative; }
