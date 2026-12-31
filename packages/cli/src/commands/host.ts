@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Command } from 'commander';
-import { ApiError, aside, asideLine, checksAgain, ellipsis, keyLabel, keyMask, notNeeded, PROTOCOL_VERSION, releaseGap, tierOf, toTick, wayOn, type FleetAgents, type LimitsReport, type MachineId, type SetupRow } from '@svall/protocol';
+import { ApiError, aside, asideLine, checksAgain, ellipsis, keyLabel, keyMask, notNeeded, PROTOCOL_VERSION, releaseAdvice, releaseGap, tierOf, toTick, wayOn, type FleetAgents, type LimitsReport, type MachineId, type ReleaseAdvice, type SetupRow } from '@svall/protocol';
 import { configDir, machineId } from '@svall/svalld/machine';
 import { realDeps as realMobileDeps, resolveTailscale, tailnetSelf } from '@svall/svalld/mobile';
 import { resolvePaths } from '@svall/svalld/paths';
@@ -278,18 +278,23 @@ export const releasedRows = (rows: MachineRow[], fleet: { id: string; release?: 
   return { ...r, ...(release && { release }), ...(gap && { gap }) };
 });
 
-/** What the table's foot says of the machines on another release than `here`, and what to run: this machine's update first
- *  where one is ahead of it, and for one with no ssh route from here, which dials in, its own update. */
-export function releaseLines(rows: MachineRow[], here: string, svall: string): string[] {
+/** What the table's foot says of the machines on another release than `here`, and what to run, by the advice
+ *  `releaseAdvice` gives each: this machine's update first, the home before its workers, and its own update for one that dials in. */
+export function releaseLines(rows: MachineRow[], fleet: { id: string; role?: string; dialsIn?: true }[], here: string, svall: string): string[] {
+  const advice = releaseAdvice(rows.map((r) => {
+    const f = fleet.find((x) => x.id === r.id);
+    return { id: r.id, name: r.name, role: f?.role, release: r.release, dialsIn: f ? !!f.dialsIn : !r.ssh };
+  }), here);
+  const by = (what: ReleaseAdvice['do']) => rows.filter((r) => advice.get(r.id)?.do === what);
   const names = (rs: MachineRow[]) => new Intl.ListFormat('en').format(rs.map((r) => r.name));
   const runs = (rs: MachineRow[], what: 'older' | 'newer') => `${names(rs)} ${rs.length === 1 ? `runs ${what === 'older' ? 'an' : 'a'} ${what} release` : `run ${what} releases`} than this machine's ${here}`;
-  const newer = rows.filter((r) => r.gap === 'newer');
-  const reached = rows.filter((r) => r.gap === 'older' && r.ssh);
-  const own = rows.filter((r) => r.gap === 'older' && !r.ssh);
+  const [newer, upgrade, own, after] = [by('update-here'), by('upgrade'), by('self'), by('after-home')];
+  const home = after.length ? (advice.get(after[0].id) as { home: string }).home : '';
   return [
-    ...(newer.length ? [`${runs(newer, 'newer')}: update Svall here${reached.length || own.length ? ' first' : ''}`] : []),
-    ...(reached.length ? [`${runs(reached, 'older')}: ${svall} host upgrade ${reached.length === 1 ? reached[0].name : '<name>, the home first, then each worker'}`] : []),
-    ...(own.length ? [`${runs(own, 'older')}: update Svall on ${own.length === 1 ? 'it' : 'each'}, as it dials in`] : []),
+    ...(newer.length ? [`${runs(newer, 'newer')}: update Svall here${upgrade.length || own.length || after.length ? ' first' : ''}`] : []),
+    ...(!newer.length && upgrade.length ? [`${names(upgrade)} ${upgrade.length === 1 ? 'needs an upgrade' : 'need upgrades'}: ${svall} host upgrade ${upgrade.length === 1 ? upgrade[0].name : '<name>, the home first, then each worker'}`] : []),
+    ...(!newer.length && after.length ? [`${names(after)} ${after.length === 1 ? 'takes' : 'take'} ${home}'s release, once ${home} has its upgrade`] : []),
+    ...(!newer.length && own.length ? [`${runs(own, 'older')}: update Svall on ${own.length === 1 ? 'it' : 'each'}, as ${own.length === 1 ? 'it dials' : 'they dial'} in`] : []),
   ];
 }
 
@@ -462,7 +467,7 @@ export function hostActions(json: () => boolean, target: () => Target, dir: () =
       printResult(rows, json(), () => [table(rows.map((r) => ({
         name: r.name, ssh: r.far ? `${r.ssh ?? '(dials in)'} (from ${home!.name})` : r.ssh ?? (r.id === registry.localId ? '(this machine)' : '(dials in)'), platform: r.platform,
         release: r.release ? `${r.release}${r.gap ? ` (${r.gap})` : ''}` : '', checked: r.joining !== undefined ? `has not joined yet${r.joining && `: ${r.joining}`}` : r.check ? checkedLine(r.check) : '', id: r.id,
-      }))), ...releaseLines(rows, mine, svallOf(farProfile(target())))].join('\n'));
+      }))), ...releaseLines(rows, fleet, mine, svallOf(farProfile(target())))].join('\n'));
     },
 
     doctor: async (name: string, o: { steps?: boolean; all?: boolean }) => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { crewAway, homeMoveStands, type ReleaseGap } from '@svall/protocol';
+import { crewAway, homeMoveStands, type ReleaseAdvice, type ReleaseGap } from '@svall/protocol';
 import { interruptOf, KEPT } from './blockers.js';
 import { Banner } from './Banner.js';
 import { app } from './boot.js';
@@ -8,7 +8,7 @@ import { useApp, useCopied } from './hooks.js';
 import { startHost } from './hostRun.js';
 import { machineNames, onThisMac, plainStep, splitRaw } from './host.js';
 import { copiedAt, machineOf, myMachine } from './placement.js';
-import { fleetGaps } from './releases.js';
+import { fleetAdvice, fleetGaps } from './releases.js';
 import { Fix } from './Said.js';
 
 const WAIT_MS = 5000;
@@ -187,12 +187,13 @@ export function ReleaseBanner() {
     return () => { live = false; };
   }, [online]);
   // a home this window cannot follow is the home banner's
-  const key = useApp((s) => (s.via && !s.via.online ? '[]' : JSON.stringify(fleetGaps(s))));
-  const gaps = useMemo(() => JSON.parse(key) as ReleaseGap[], [key]);
-  // the upgrade goes to the first machine behind this Mac, the home before its workers
-  const first = gaps.find((g) => g.gap === 'older');
-  // the route this Mac's registry gives it: none known until the list is read, and none for a worker that dials in, which updates as a Mac does
-  const route = useApp((s) => { const row = first && s.machines?.find((m) => m.id === first.id); return !row ? undefined : row.ssh ? 'ssh' : 'dials'; });
+  const key = useApp((s) => (s.via && !s.via.online ? '[]' : JSON.stringify(fleetGaps(s).map((g) => ({ ...g, advice: fleetAdvice(s).get(g.id) })))));
+  const gaps = useMemo(() => JSON.parse(key) as (ReleaseGap & { advice?: ReleaseAdvice })[], [key]);
+  // the upgrade goes to the first machine the advice has upgraded from here, the home before its workers
+  const first = gaps.find((g) => g.advice?.do === 'upgrade');
+  const own = gaps.filter((g) => g.advice?.do === 'self').map((g) => g.name);
+  // the route this Mac's registry gives it, none known until the list is read
+  const route = useApp((s) => !!first && !!s.machines?.find((m) => m.id === first.id)?.ssh);
   const run = useApp((s) => (s.host?.op === 'upgrade' && first && (s.host.args.id === first.id || s.host.args.name === first.name) ? s.host : undefined));
   const busy = useApp((s) => s.host?.running === true);
   const update = useApp((s) => s.update);
@@ -200,15 +201,15 @@ export function ReleaseBanner() {
   if (!mine || !gaps.length) return null;
   const running = run?.running === true;
   const failed = running ? undefined : run?.steps.filter((x) => x.status === 'fail').at(-1);
-  const newer = gaps.some((g) => g.gap === 'newer');
+  const newer = gaps.some((g) => g.advice?.do === 'update-here');
+  const older = gaps.some((g) => g.gap === 'older');
   const only = gaps.length === 1 ? gaps[0] : undefined;
   const fact = only ? `${only.name} runs ${only.gap === 'newer' ? 'a newer' : 'an older'} Svall than this Mac.`
-    : `${gaps.length} machines run ${newer && first ? 'another' : newer ? 'a newer' : 'an older'} Svall than this Mac.`;
+    : `${gaps.length} machines run ${newer && older ? 'another' : newer ? 'a newer' : 'an older'} Svall than this Mac.`;
   const there = only ? `${only.release} there, ${mine} here.` : `${new Intl.ListFormat('en').format(gaps.map((g) => `${g.name} on ${g.release}`))}; ${mine} here.`;
-  // this Mac goes first where a machine is ahead of it, as one behind it would only reach this Mac's release
-  const todo = newer ? (first ? 'Update Svall on this Mac first.' : update ? undefined : 'Update Svall on this Mac.')
-    : route === 'dials' ? `Update Svall on ${first!.name}.`
-      : !only && first!.home ? `Upgrade ${first!.name} first: its workers take its release.` : undefined;
+  const todo = newer ? (older ? 'Update Svall on this Mac first.' : update ? undefined : 'Update Svall on this Mac.')
+    : [own.length ? `Update Svall on ${new Intl.ListFormat('en').format(own)}.` : '',
+      first?.home && gaps.some((g) => g.advice?.do === 'after-home') ? `Upgrade ${first.name} first: its workers take its release.` : ''].filter(Boolean).join(' ') || undefined;
   const upgrade = () => { app.store.getState().toggleHost(true, first!.name); startHost('upgrade', { name: first!.name, id: first!.id }); };
   return (
     <Banner tone="warn" busy={running} testid="release-banner" state={newer ? 'newer' : 'older'}>
@@ -219,8 +220,8 @@ export function ReleaseBanner() {
         {failed && <>{' '}<Failed step={failed} alone testid="release-failed" /></>}
       </span>
       {newer && update && <button className="btn sm pri" data-testid="release-update" onClick={() => app.bridge.send({ type: 'update.install' })}>Update to {update}</button>}
-      {!newer && first && route === 'ssh' && (
-        <button className="btn sm pri" data-testid="release-upgrade" disabled={busy} data-tip={busy && !running ? 'Another machine run is under way' : `Install ${mine} on ${first.name}`} onClick={upgrade}>
+      {!newer && first && route && (
+        <button className="btn sm pri" data-testid="release-upgrade" disabled={busy} data-tip={busy && !running ? 'Another machine run is under way' : `Install ${first.advice?.do === 'upgrade' ? first.advice.target : mine} on ${first.name}`} onClick={upgrade}>
           {running ? `Upgrading ${first.name}…` : `Upgrade ${first.name}`}
         </button>
       )}

@@ -553,15 +553,22 @@ describe('host list', () => {
     ];
     const out = releasedRows(rows, [{ id: 'm', release: 'v1.8.0' }, { id: 'v', release: 'v1.5.0' }, { id: 'n', release: 'v1.9.0' }], 'v1.8.0');
     expect(out.map((r) => [r.name, r.release, r.gap])).toEqual([['mac', 'v1.8.0', undefined], ['vault', 'v1.5.0', 'older'], ['box', 'v1.8.0', undefined], ['new', 'v1.9.0', 'newer']]);
-    expect(releaseLines(out, 'v1.8.0', 'svall')).toEqual([
-      "new runs a newer release than this machine's v1.8.0: update Svall here first",
-      "vault runs an older release than this machine's v1.8.0: svall host upgrade vault",
+    // a newer machine has this one update first, before any upgrade
+    expect(releaseLines(out, [], 'v1.8.0', 'svall')).toEqual(["new runs a newer release than this machine's v1.8.0: update Svall here first"]);
+    // a worker that dials in has no ssh route for host upgrade, beside one that has
+    const laptop = { name: 'laptop', id: 'l', platform: 'darwin-arm64' };
+    expect(releaseLines(releasedRows([rows[1], laptop], [{ id: 'v', release: 'v1.5.0' }, { id: 'l', release: 'v1.5.0' }], 'v1.8.0'), [], 'v1.8.0', 'svall')).toEqual([
+      'vault needs an upgrade: svall host upgrade vault',
+      "laptop runs an older release than this machine's v1.8.0: update Svall on it, as it dials in",
     ]);
-    // a worker that dials in has no ssh route for host upgrade
-    expect(releaseLines(releasedRows([{ name: 'laptop', id: 'l', platform: 'darwin-arm64' }], [{ id: 'l', release: 'v1.5.0' }], 'v1.8.0'), 'v1.8.0', 'svall'))
-      .toEqual(["laptop runs an older release than this machine's v1.8.0: update Svall on it, as it dials in"]);
-    expect(releaseLines(releasedRows(rows, [{ id: 'v', release: 'v1.5.0' }, { id: 'b', release: 'v1.7.0' }], 'v1.8.0'), 'v1.8.0', 'svall -p work')).toEqual([
-      "vault and box run older releases than this machine's v1.8.0: svall -p work host upgrade <name>, the home first, then each worker",
+    expect(releaseLines(releasedRows(rows, [{ id: 'v', release: 'v1.5.0' }, { id: 'b', release: 'v1.7.0' }], 'v1.8.0'), [], 'v1.8.0', 'svall -p work')).toEqual([
+      'vault and box need upgrades: svall -p work host upgrade <name>, the home first, then each worker',
+    ]);
+    // a worker waits for a home that is behind this machine, whose release it takes
+    const fleet = [{ id: 'v', role: 'home', release: 'v1.5.0' }, { id: 'b', role: 'worker', release: 'v1.7.0' }];
+    expect(releaseLines(releasedRows(rows.slice(1, 3), fleet, 'v1.8.0'), fleet, 'v1.8.0', 'svall')).toEqual([
+      'vault needs an upgrade: svall host upgrade vault',
+      "box takes vault's release, once vault has its upgrade",
     ]);
     // a development build takes any release for its own
     expect(releasedRows(rows, [{ id: 'v', release: 'v1.5.0' }], 'dev').some((r) => r.gap)).toBe(false);

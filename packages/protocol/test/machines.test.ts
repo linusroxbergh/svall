@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentsInUse, FleetConfig, FleetId, MachineId, MachineRecord, NodeConfig, releaseGap, releaseGaps, tierOf, type FleetAgents } from '../src/index.js';
+import { agentsInUse, FleetConfig, FleetId, MachineId, MachineRecord, NodeConfig, releaseAdvice, releaseGap, releaseGaps, tierOf, type FleetAgents } from '../src/index.js';
 
 const UUID_A = '42aa0b1c-2d3e-4f50-8617-9a0b1c2d3e4f';
 const UUID_B = '9b4d0b1c-2d3e-4f50-8617-9a0b1c2d3e4f';
@@ -135,5 +135,25 @@ describe('releaseGap and releaseGaps', () => {
       { id: 'h', name: 'vault', home: true, release: 'v1.5.0', gap: 'older' },
       { id: 'w', name: 'box', home: false, release: 'v1.9.0', gap: 'newer' },
     ]);
+  });
+});
+
+describe('releaseAdvice', () => {
+  const at = (machines: object[], here = 'v1.8.0') => Object.fromEntries(releaseAdvice(machines as never, here));
+  it('has this machine update first for a newer one, never an upgrade that would take it back', () => {
+    expect(at([{ id: 'w', name: 'vault', role: 'worker', release: 'v1.9.0' }])).toEqual({ w: { do: 'update-here', release: 'v1.9.0' } });
+  });
+  it('upgrades the home first, then its workers, which wait while it is behind', () => {
+    expect(at([{ id: 'h', name: 'studio', role: 'home', release: 'v1.5.0' }, { id: 'w', name: 'vault', role: 'worker', release: 'v1.7.0' }, { id: 's', name: 'same', role: 'worker', release: 'v1.8.0' }]))
+      .toEqual({ h: { do: 'upgrade', target: 'v1.8.0' }, w: { do: 'after-home', home: 'studio' } });
+  });
+  it("holds a worker to its home's release where the home is ahead of this machine", () => {
+    expect(at([{ id: 'h', name: 'studio', role: 'home', release: 'v1.9.0' }, { id: 'w', name: 'vault', role: 'worker', release: 'v1.8.0' }]))
+      .toEqual({ h: { do: 'update-here', release: 'v1.9.0' }, w: { do: 'upgrade', target: 'v1.9.0' } });
+  });
+  it('asks a machine that dials in to update itself, and says nothing of one whose release is unknown or a development build', () => {
+    expect(at([{ id: 'l', name: 'laptop', role: 'worker', release: 'v1.5.0', dialsIn: true }, { id: 'q', name: 'quiet', role: 'worker' }, { id: 'b', name: 'box', role: 'worker', release: 'v1.5.0' }]))
+      .toEqual({ l: { do: 'self', target: 'v1.8.0' }, b: { do: 'upgrade', target: 'v1.8.0' } });
+    expect(at([{ id: 'b', name: 'box', role: 'worker', release: 'v1.5.0' }], 'dev')).toEqual({});
   });
 });

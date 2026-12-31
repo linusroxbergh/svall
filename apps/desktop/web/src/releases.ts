@@ -1,13 +1,22 @@
-import { releaseGaps, type ReleaseGap } from '@svall/protocol';
+import { releaseAdvice, releaseGaps, type ReleaseAdvice, type ReleaseGap } from '@svall/protocol';
 import { homeName } from './placement.js';
 import type { App } from './store/index.js';
 
-/** The fleet's machines on another release than this Mac's, the home first: a worker while it answers, or answers on another
- *  protocol, and a home on another machine as this window last heard it. */
-export function fleetGaps(s: Pick<App, 'release' | 'fleet' | 'via' | 'home'>): ReleaseGap[] {
+type Read = Pick<App, 'release' | 'fleet' | 'via' | 'home' | 'machines'>;
+
+// the fleet's machines but this Mac, the home first: a home on another machine as this window last heard it, and a machine
+// this Mac lists with no ssh route as one that dials in
+function fleetRows(s: Read) {
   const { via } = s;
-  const workers = Object.entries(s.fleet.machines ?? {}).filter(([id, m]) => id !== via?.home && id !== via?.machine && (m.reachable || m.mismatch))
-    .map(([id, m]) => ({ id, name: m.name, role: 'worker', release: m.release }));
-  const home = via ? [{ id: via.home, name: homeName(s.fleet, via), role: 'home', release: s.home?.release ?? s.fleet.machines?.[via.home]?.release }] : [];
-  return releaseGaps([...home, ...workers], s.release);
+  const dials = (id: string) => { const row = s.machines?.find((m) => m.id === id); return !!row && !row.ssh; };
+  const home = via ? [{ id: via.home as string, name: homeName(s.fleet, via), role: 'home', release: s.home?.release ?? s.fleet.machines?.[via.home]?.release, answers: true, dialsIn: false }] : [];
+  const workers = Object.entries(s.fleet.machines ?? {}).filter(([id]) => id !== via?.home && id !== via?.machine)
+    .map(([id, m]) => ({ id, name: m.name, role: 'worker', release: m.release, answers: m.reachable || !!m.mismatch, dialsIn: dials(id) }));
+  return [...home, ...workers];
 }
+
+/** The fleet's machines on another release than this Mac's, the home first: those that answer, or answer on another protocol. */
+export const fleetGaps = (s: Read): ReleaseGap[] => releaseGaps(fleetRows(s).filter((m) => m.answers), s.release);
+
+/** What each machine of the fleet is to do about its release, by the one rule `releaseAdvice` keeps. */
+export const fleetAdvice = (s: Read): Map<string, ReleaseAdvice> => releaseAdvice(fleetRows(s), s.release);
