@@ -178,8 +178,8 @@
 /* the first group's name sits on the baseline of the first pane's name in the nav, whose larger type rides lower in its line */
 .set-group:first-child > .kicker { padding-top: calc(var(--sp-sm) / 2); }
 .set-group > .kicker > .btn { margin: calc(-1 * var(--sp-xs)) 0 calc(-1 * var(--sp-xs)) auto; height: var(--ctl-sm); }
-/* Add machine sits over the machines' card, so the heading keeps its gap above it */
-.set-group > .kicker > .machine-add { margin-bottom: 0; }
+/* Add machine reaches below its heading row, which keeps its height, so the card under it is held a gap further down */
+.set-group > .kicker:has(> .machine-add) { margin-bottom: calc(2 * var(--sp-xs)); }
 .set-win .rows { border-top: 0; padding: var(--sp-2xs) var(--sp-xl); border-radius: var(--r-md); background: var(--fill-1); }
 .set-win .rows > * + :is(.row, div:has(> .row:first-child)) { box-shadow: inset 0 1px var(--line-soft); }
 .set-win .rows > .set-note { padding-block: var(--sp-sm); }
