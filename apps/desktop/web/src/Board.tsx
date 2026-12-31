@@ -14,7 +14,7 @@ import { frozenLine, machineOf } from './placement.js';
 import { boardColumns, islandsSorted, needYou, placesOf, robotsOf, scribePlaces, statusOf, wantsUser, type BoardColumn } from './selectors.js';
 import { COLUMN_SECTION } from './store/index.js';
 import { theme } from './theme.js';
-import { TIPPED } from './Tips.js';
+import { TIPPED } from './tipped.js';
 import { Toast, toastCorner } from './Toast.js';
 import { ViewSwitch } from './ViewSwitch.js';
 

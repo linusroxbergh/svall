@@ -12,6 +12,7 @@ export const theme = {
   fitEaseMs: 200,                 // tokens.css --dur-slow
   dragSettleMs: 140,
   hoverDelayMs: 300,
+  hoverCutGraceMs: 200,           // under a tip's own pause (Tips.tsx), so a cut hover card is gone before a tip on its token opens
   // the board's cards already say most of it, so its hover card waits for a longer rest
   boardHoverDelayMs: 600,
   hoverCardWidth: 274,

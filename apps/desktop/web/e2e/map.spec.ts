@@ -108,27 +108,59 @@ test('a map hover card with a long note and every link goes where it fits whole,
   }
 });
 
-test('a map hover card taller than the view keeps its details, links and hint whole, and its note scrolls under the pointer', async ({ page, svall }) => {
+test('a map hover card taller than the view keeps its name and hint, scrolls its body to the last link, and takes no other input', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('taller') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'taller' });
-  const context = ['a', 'b', 'c', 'd', 'e', 'f'].map((n) => ({ kind: 'other' as const, ref: `https://example.com/${n}`, label: n, source: 'manual' as const }));
-  await svall.api.call('robot.update', { id: c.id, note: 'A note long enough to wrap over many lines of the hover card. '.repeat(8), context });
-  await page.setViewportSize({ width: 1396, height: 440 });
+  const context = Array.from({ length: 25 }, (_, i) => ({ kind: 'other' as const, ref: `https://example.com/a-path-long-enough-for-a-row-of-its-own-${i}`, label: '', source: 'manual' as const }));
+  await svall.api.call('robot.update', { id: c.id, context });
+  await page.setViewportSize({ width: 900, height: 560 });
   await svall.open('map');
-  await page.getByTestId(`token-${c.id}`).locator('.card').hover();
-  const hover = page.getByTestId('hover-card');
+  const token = page.getByTestId(`token-${c.id}`).locator('.card');
+  await token.hover();
+  const hover = page.getByTestId('hover-card'), body = hover.locator('.hbody');
   await expect(hover).toHaveAttribute('data-cut', 'true');
-  const h = (await hover.boundingBox())!;
-  expect(h.y >= 0 && h.y + h.height <= 440).toBe(true);
-  expect(await hover.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
-  const hint = (await hover.locator('.hint').boundingBox())!;
-  expect(hint.y + hint.height).toBeLessThanOrEqual(h.y + h.height);
-  // the pointer crosses to the card, which stays, and the wheel scrolls its note
-  await page.mouse.move(h.x + h.width / 2, h.y + 80, { steps: 4 });
-  await page.mouse.wheel(0, 200);
-  await expect.poll(() => hover.locator('.task').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const h = (await hover.boundingBox())!, hint = (await hover.locator('.hint').boundingBox())!;
+  expect(h.y >= 0 && h.y + h.height <= 560).toBe(true);
+  expect(hint.y >= h.y && hint.y + hint.height <= h.y + h.height).toBe(true);
+  // the pointer crosses to the body, which stays, and the wheel brings the last link into it
+  const b = (await body.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 });
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(async () => {
+    const [last, box] = [(await hover.locator('.lp').last().boundingBox())!, (await body.boundingBox())!];
+    return last.y >= box.y && last.y + last.height <= box.y + box.height + 1;
+  }).toBe(true);
+  // past the body the map takes the pointer, under the card's name and hint as anywhere
+  const under = await page.evaluate(([x, y]) => !document.elementFromPoint(x, y)!.closest('[data-testid="hover-card"]'), [hint.x + hint.width / 2, hint.y + hint.height / 2]);
+  expect(under).toBe(true);
+  // a press on the body or on the token sends the card away at once
+  await page.mouse.down();
+  await expect(hover).toHaveCount(0, { timeout: 300 });
+  await page.mouse.up();
   await page.mouse.move(2, 2);
+  await token.hover();
+  await expect(hover).toBeVisible();
+  await page.mouse.down();
+  await expect(hover).toHaveCount(0, { timeout: 300 });
+  await page.mouse.up();
+});
+
+test('a map hover card never stands beside a tip on its token, entered at the tip or moved to it', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('tipped') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'tipped' });
+  await svall.open('map');
+  const token = page.getByTestId(`token-${c.id}`), foot = page.getByTestId(`token-term-${c.id}`), hover = page.getByTestId('hover-card');
+  const f = (await foot.boundingBox())!;
+  await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2);
+  await expect(page.getByTestId('tip')).toBeVisible();
+  await page.waitForTimeout(theme.hoverDelayMs * 2);
   await expect(hover).toHaveCount(0);
+  await page.mouse.move(2, 2);
+  await token.locator('.nm').hover();
+  await expect(hover).toBeVisible();
+  await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2);
+  await expect(hover).toHaveCount(0, { timeout: 300 });
+  await expect(page.getByTestId('tip')).toBeVisible();
 });
 
 test('a double click on a link on a card follows the link and opens nothing', async ({ page, svall }) => {

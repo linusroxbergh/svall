@@ -11,7 +11,7 @@ const { HoverLayer } = await import('../../src/map/hover.js');
 const { sharedCardScale } = await import('../../src/map/layout.js');
 const { theme } = await import('../../src/theme.js');
 
-const hov = { cut: { current: false }, hold() {}, end() {} };
+const hov = { cut: { current: false }, hold() {}, end() {}, leave() {} };
 
 beforeEach(() => freshStore());
 

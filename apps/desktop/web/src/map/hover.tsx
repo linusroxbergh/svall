@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Robot, Island } from '@svall/protocol';
-import { app } from '../boot.js';
 import { useApp } from '../hooks.js';
 import { isPlaced } from '../placement.js';
 import { theme, tokenPx } from '../theme.js';
@@ -33,30 +32,32 @@ export function useHover(delayMs: number = theme.hoverDelayMs) {
     clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => setHover(id), delayMs);
   };
-  // a card cut to the view scrolls, so it stays a moment for the pointer to cross to it, and while the pointer is on it
+  const end = () => { clearTimeout(hoverTimer.current); setHover(undefined); };
+  // a card cut to the view scrolls, so the pointer leaving its token or its body leaves it a moment to cross over; a press
+  // still ends it at once
   const cut = useRef(false);
-  const end = () => {
+  const leave = () => {
+    if (!cut.current) { end(); return; }
     clearTimeout(hoverTimer.current);
-    if (cut.current) hoverTimer.current = setTimeout(() => setHover(undefined), theme.islandHotGraceMs);
-    else setHover(undefined);
+    hoverTimer.current = setTimeout(() => setHover(undefined), theme.hoverCutGraceMs);
   };
   const hold = () => clearTimeout(hoverTimer.current);
   // one overlay at a time: a menu sends the hover card away and keeps it away while it stands
   const menu = useApp((s) => s.menu !== undefined);
   useEffect(() => { if (menu) end(); }, [menu]);
-  return { hover: menu ? undefined : hover, hotIsland, hotRef, holdIsland, releaseIsland, start, end, cut, hold };
+  return { hover: menu ? undefined : hover, hotIsland, hotRef, holdIsland, releaseIsland, start, end, leave, cut, hold };
 }
 
-type Hold = Pick<ReturnType<typeof useHover>, 'cut' | 'hold' | 'end'>;
+type Hold = Pick<ReturnType<typeof useHover>, 'cut' | 'hold' | 'end' | 'leave'>;
 
 export function HoverLayer({ c, island, layout, place, host, hov }: { c: Robot; island: Island; layout: Layout; place: Placement; host: { w: number; h: number }; hov: Hold }) {
   const via = useApp((s) => s.via);
   const ref = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState<number>();
-  // its height uncut: a cut card's note holds what it does not show
+  // its height uncut: a cut card's body holds what it does not show
   useLayoutEffect(() => {
-    const el = ref.current, note = el?.querySelector('.task');
-    if (el) setTall(el.offsetHeight + (note ? note.scrollHeight - note.clientHeight : 0));
+    const el = ref.current, body = el?.querySelector('.hbody');
+    if (el) setTall(el.offsetHeight + (body ? body.scrollHeight - body.clientHeight : 0));
   }, [c]);
   const room = useRef<number>(undefined);
   useLayoutEffect(() => { hov.cut.current = room.current !== undefined; });
@@ -90,9 +91,6 @@ export function HoverLayer({ c, island, layout, place, host, hov }: { c: Robot; 
   room.current = need > at.room ? Math.max(0, at.room) : undefined;
   return (
     <HoverCard ref={ref} c={c} flip={at.flip} room={room.current} x={at.x} y={at.y}
-      on={room.current === undefined ? undefined : {
-        onPointerEnter: hov.hold, onPointerLeave: hov.end, onPointerDown: (e) => e.stopPropagation(), onWheel: (e) => e.stopPropagation(),
-        onDoubleClick: (e) => { e.stopPropagation(); app.store.getState().focus(c.id); },
-      }} />
+      body={room.current === undefined ? undefined : { onPointerEnter: hov.hold, onPointerLeave: hov.leave, onPointerDown: hov.end, onWheel: (e) => e.stopPropagation() }} />
   );
 }
