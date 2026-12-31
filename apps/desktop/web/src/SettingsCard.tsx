@@ -725,6 +725,10 @@ export function SettingsCard() {
     if (covered) app.store.getState().toggleHost(false);
     app.store.getState().setSettingsPane(p);
   };
+  // the sheet takes the keys as it opens, on the pane shown, unless something in it has them already
+  useEffect(() => {
+    if (!box.current?.contains(document.activeElement)) nav.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+  }, []);
   const step = (e: React.KeyboardEvent) => {
     const at = tabs.findIndex(([p]) => p === pane);
     const to = ({ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: tabs.length - 1 } as Record<string, number>)[e.key];

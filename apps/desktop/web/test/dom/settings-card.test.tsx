@@ -1709,3 +1709,9 @@ describe('Fleet config', () => {
     expect(sent.filter((m) => m.type === 'openConfig')).toEqual([]);
   });
 });
+
+test('the sheet takes the keys as it opens, on the tab of the pane it shows', () => {
+  act(() => store.getState().setSettingsPane('fleet'));
+  render(<SettingsCard />);
+  expect(document.activeElement).toBe(screen.getByTestId('settings-tab-fleet'));
+});
