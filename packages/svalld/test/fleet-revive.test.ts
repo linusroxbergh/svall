@@ -32,7 +32,7 @@ runIf('Fleet revive', () => {
     await waitFor(() => store.state.robots[c.id].tmux === undefined);
     expect(store.state.robots[c.id].revive).toEqual({ command: 'claude --resume 9d1e4c2a-7b3f-4a6e-8c5d-2f1a0b9c8d7e' });
     await expect(fleet.run(c.id, 'x', false)).rejects.toBeInstanceOf(Dormant);
-    await expect(fleet.run(c.id, 'x', false)).rejects.toThrow(`${c.name} is dormant; revive it first`);
+    await expect(fleet.run(c.id, 'x', false)).rejects.toThrow(`${c.name} is asleep; wake it first`);
     // a wait reports a dormant robot as it does a deleted one: without a terminal, the status will not come
     expect(await fleet.waitFor(c.id, ['idle'], 100)).toBe('gone');
     await fleet.onSocketEvent({ hook: { robotId: c.id, backend: 'claude', name: 'SessionEnd' } });
@@ -388,7 +388,7 @@ runIf('Fleet revive', () => {
     b.store.update((d) => {
       d.robots[c.id].second = { cwd: '/tmp', unread: false, agent: { kind: 'opencode', sessionId: OLD, status: 'idle', lastActivityAt: 0 }, revive: { command: `opencode -s ${OLD}` } };
     });
-    await expect(b.fleet.startFresh(c.id, 2)).rejects.toThrow(`${c.name}'s second terminal has no failed resume to start afresh from; revive it`);
+    await expect(b.fleet.startFresh(c.id, 2)).rejects.toThrow(`${c.name}'s second terminal has no failed resume to start afresh from; wake it`);
   });
 
   it('starts a dormant second terminal afresh with its own prompt file', async () => {
@@ -446,7 +446,7 @@ runIf('Fleet revive', () => {
     await waitFor(() => store.state.robots[c.id].tmux === undefined, 5000);
     expect(store.state.robots[c.id]).toMatchObject({
       agent: { sessionId: SID }, revive,
-      resumeError: `${c.name}'s terminal resumed claude session ${SID}, but claude exited back to its shell before that session started, so it is dormant again with that session; revive it to see`,
+      resumeError: `${c.name}'s terminal resumed claude session ${SID}, but claude exited back to its shell before that session started, so it is asleep again with that session; wake it to see`,
     });
     await waitFor(async () => !(await tmux.listWindows()).some((w) => w.name === c.id));
 
@@ -511,7 +511,7 @@ runIf('Fleet revive', () => {
     }
     expect(store.state.robots[c.id]).toMatchObject({
       agent: { sessionId: SID }, revive,
-      resumeError: `${c.name}'s terminal resumed claude session ${SID}, but claude did not come up within 60 s before that session started, so it is dormant again with that session; revive it to see`,
+      resumeError: `${c.name}'s terminal resumed claude session ${SID}, but claude did not come up within 60 s before that session started, so it is asleep again with that session; wake it to see`,
     });
   });
 });

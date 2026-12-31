@@ -515,7 +515,7 @@ describe.skipIf(!hasGit)('the move transaction', () => {
     for (const win of w.vault.windows.values()) if (win.name === 'c_1') delete win.job;
     const id = await moved;
 
-    const error = `kanban's terminal resumed claude session ${SID}, but claude exited back to its shell before that session started, so it is dormant again with that session; revive it to see`;
+    const error = `kanban's terminal resumed claude session ${SID}, but claude exited back to its shell before that session started, so it is asleep again with that session; wake it to see`;
     const there = w.worker.store.state.robots.c_1;
     expect(there).toMatchObject({ resumeError: error, agent: { sessionId: SID }, revive: { command: expect.stringContaining(`--resume ${SID}`) } });
     expect(there.tmux).toBeUndefined();

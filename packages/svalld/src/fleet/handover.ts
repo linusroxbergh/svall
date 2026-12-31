@@ -143,7 +143,7 @@ export class Handovers {
     if (!c.tmux) {
       if (windows.length || (agent.pid && table.running(agent.pid))) throw new Invalid('The previous session may still be running.');
       const resume = c.revive?.command;
-      if (!resume || c.revive?.interrupted) throw new Invalid('Resume the interrupted session before handing over.');
+      if (!resume || c.revive?.interrupted) throw new Invalid('Wake it to resume the interrupted conversation before handing over.');
       const fresh = freshCommand(resume, agent.kind, agent.sessionId);
       if (fresh === agent.kind && resume !== reviveCommand(c)) throw new Invalid('The saved resume does not match this session.');
       // Re-parse only the plain words and single-quoted values produced by startFlags.
@@ -316,7 +316,7 @@ export class Handovers {
       if (dormant) {
         delete c.tmux;
         Object.assign(c, h.original);
-        c.resumeError = `${reason} Revive to resume the original session.`;
+        c.resumeError = `${reason} Wake it to resume the original conversation.`;
       }
       if (c.report && !c.revive?.interrupted) delete c.report.resumed;
       c.handoverError = reason;

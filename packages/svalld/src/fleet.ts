@@ -307,7 +307,7 @@ export class Fleet extends EventEmitter<Events> {
     const c = this.local(id);
     // An unverified agent can need a user to inspect it. Automation still goes through still() in run and notify.
     if (!c.handover || (!c.handoverError && c.handover.phase !== 'waiting')) this.still(id);
-    if (!c.tmux) throw new Dormant(`${c.name} is dormant; revive it first`);
+    if (!c.tmux) throw new Dormant(`${c.name} is asleep; wake it first`);
     return c as LiveRobot;
   }
 
@@ -316,7 +316,7 @@ export class Fleet extends EventEmitter<Events> {
     const c = this.local(id);
     this.still(id);
     if (!c.second) throw new Invalid(`${c.name} has no second terminal`);
-    if (!c.second.tmux) throw new Dormant(`the second terminal of ${c.name} is dormant; revive it first`);
+    if (!c.second.tmux) throw new Dormant(`the second terminal of ${c.name} is asleep; wake it first`);
     return { tmux: c.second.tmux, agent: c.second.agent };
   }
 
@@ -1207,7 +1207,7 @@ export class Fleet extends EventEmitter<Events> {
     const slot = term === 2 ? c.second : c;
     const which = term === 2 ? `${c.name}'s second terminal` : c.name;
     if (!slot?.agent || slot.tmux) throw new Invalid(`${which} has no dormant session to start afresh from`);
-    if (!slot.resumeError) throw new Invalid(`${which} has no failed resume to start afresh from; revive it`);
+    if (!slot.resumeError) throw new Invalid(`${which} has no failed resume to start afresh from; wake it`);
     const { kind, sessionId, transcriptPath } = slot.agent;
     const prompt = repairBrief(kind, transcriptPath ? readTail(transcriptPath, TRANSCRIPT_TAIL) : '', { sessionId });
     const command = freshCommand(slot.revive?.command ?? '', kind, sessionId);

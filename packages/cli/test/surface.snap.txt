@@ -137,7 +137,7 @@ Commands:
   create [options] <name>  make an island
   update [options] <id>    change an island's name, description, place, size,
                            context or instructions
-  arrange [options]        resize every island to its crew and pack the fleet
+  arrange [options]        resize every island to its robots and pack the fleet
                            together
   show <id>                print the brief the agent gets
   delete <id>              delete an empty island and its docs
@@ -241,7 +241,7 @@ svall: island.update {"id":"x"}
 $ svall island arrange --help
 Usage: svall island arrange [options]
 
-resize every island to its crew and pack the fleet together
+resize every island to its robots and pack the fleet together
 
 Options:
   --aspect <n>  width over height of the window to fill
@@ -321,8 +321,8 @@ Commands:
   update [options] <id>          change a robot's name, note, island, context or
                                  Leader role
   show <id>                      print the brief the agent gets
-  ask [options]                  save one question in this robot's Asks pane and
-                                 print its number
+  ask [options]                  save one question in this robot's Questions
+                                 pane and print its number
   resolve [number]               mark one of this robot's asks answered or no
                                  longer needed; without a number, list its open
                                  asks
@@ -708,7 +708,7 @@ svall: robot.show {"id":"x"}
 $ svall robot ask --help
 Usage: svall robot ask [options]
 
-save one question in this robot's Asks pane and print its number
+save one question in this robot's Questions pane and print its number
 
 Options:
   --title <text>           short label, up to 80 characters

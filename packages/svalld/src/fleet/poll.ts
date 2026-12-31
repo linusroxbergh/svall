@@ -195,7 +195,7 @@ export class Poll {
         if (!resume.ran && Date.now() - resume.at < resumeMs) return;
         const which = `${this.deps.store.state.robots[resume.robotId]?.name}'s ${resume.term === 2 ? 'second ' : ''}terminal`;
         const left = resume.ran ? `${resume.kind} exited back to its shell` : `${resume.kind} did not come up within ${Math.round(resumeMs / 1000)} s`;
-        const error = `${which} resumed ${resume.kind} session ${resume.sessionId}, but ${left} before that session started, so it is dormant again with that session; revive it to see`;
+        const error = `${which} resumed ${resume.kind} session ${resume.sessionId}, but ${left} before that session started, so it is asleep again with that session; wake it to see`;
         closing.push({ key, windowId: slot.tmux!.windowId, error });
         dormant(slot);
         slot.revive = { ...resume.revive };

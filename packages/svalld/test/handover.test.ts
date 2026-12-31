@@ -149,7 +149,7 @@ it('requires an acknowledged fresh prompt and restores the original dormant sess
   send.mockImplementation(async () => { await fleet.onSocketEvent({ hook: { robotId: id, sessionId: next, backend: 'codex', name: 'SessionStart' } }); });
   await expect(fleet.handover({ id, note })).rejects.toThrow('acknowledge');
   expect(kill.mock.calls).toEqual([['@1'], ['@2']]);
-  expect(robot()).toMatchObject({ agent: { sessionId: from }, revive: { command: expect.stringContaining(from) }, resumeError: expect.stringContaining('Revive') });
+  expect(robot()).toMatchObject({ agent: { sessionId: from }, revive: { command: expect.stringContaining(from) }, resumeError: expect.stringContaining('Wake it') });
   expect(robot().tmux).toBeUndefined();
   expect(robot().checkpoint).toBeUndefined();
 });

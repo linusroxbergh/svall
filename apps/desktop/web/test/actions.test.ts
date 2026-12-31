@@ -676,7 +676,7 @@ describe('home', () => {
       call: (method: string, params: unknown) => {
         if (method !== 'robot.run') return Promise.resolve({ id: 'c_new', name: 'rename', runSent: false });
         sent.push({ method, params });
-        return Promise.reject(new Error('c_new is dormant; revive it first'));
+        return Promise.reject(new Error('c_new is asleep; wake it first'));
       },
       fire: () => {},
     } as unknown as Api;
@@ -690,7 +690,7 @@ describe('home', () => {
     expect(sent).toStrictEqual([{ method: 'robot.run', params: { id: 'c_new', text: '/svall-rename', enter: true } }]);
     // a send refused this time is said so too
     await new Promise((r) => setTimeout(r, 0));
-    expect(store.getState().toast?.text).toBe('c_new is dormant; revive it first');
+    expect(store.getState().toast?.text).toBe('c_new is asleep; wake it first');
   });
 
   it('a free prompt starts an unnamed crew member and toasts with the name it got', async () => {
