@@ -12,6 +12,25 @@ const write = (bindings: Bindings) => app.store.getState().setSettings({ binding
 // a row's label in the window's lowercase voice; a name, as Svall in Quit Svall, keeps its capital
 const rowLabel = (label: string): string => label[0].toLowerCase() + label.slice(1);
 
+// the shortcuts by what they act on; an action no group names goes last
+const GROUPS: [string, ActionId[]][] = [
+  ['Robots', ['newRobot', 'missionControl', 'closeRobot', 'prevRobot', 'nextRobot', 'arrange']],
+  ['Islands and views', ['nextIsland', 'selectIsland', 'toggleView', 'toggleSideCard', 'toggleSides', 'toggleCardSize', 'palette', 'openFleets']],
+  ['Panes', ['paneTerminal', 'paneBrowser', 'paneFiles', 'paneChanges', 'paneAsks']],
+  ['Browser', ['toggleBrowser', 'focusAddress', 'openLink']],
+  ['Window', ['toggleSettings', 'toggleResources', 'zoomIn', 'zoomOut', 'zoomReset', 'quit']],
+];
+
+// unbind and reset go once pressed, so the keys stay on their row's chord rather than drop to the page
+const keepRow = (e: React.MouseEvent<HTMLElement>) => e.currentTarget.closest('.row')?.querySelector<HTMLElement>('.key-chord')?.focus();
+
+/** A chord as keycaps: ⌘, ⇧ and the key each on a cap of its own. */
+function Caps({ chord }: { chord: Chord | null }) {
+  const label = chordLabel(chord);
+  const mods = chord ? (label.startsWith('⌘⇧') ? 2 : 1) : 0;
+  return <>{[...label.slice(0, mods), label.slice(mods)].map((k, i) => <kbd key={i}>{k}</kbd>)}</>;
+}
+
 export function Keybindings() {
   const bindings = useApp((s) => s.settings.bindings);
   const theirs = useApp((s) => s.shell?.ghosttyKeys) ?? {};
@@ -71,53 +90,59 @@ export function Keybindings() {
   }, [capturing]);
 
   const bound = resolve(bindings);
-  return (
-    <Group name="Shortcuts">
-      {actionIds().map((id) => {
-        const chord = chordFor(id, bindings);
-        const shipped = ACTIONS[id].chord;
-        // declined on this machine's first launch, or cleared by hand, while the user's own Ghostty answers it
-        const held = chord === null ? chordsOf(id).map((c) => theirs[c]).find(Boolean) : undefined;
-        return (
-          <div key={id}>
-            <div className="row">
-              <span>{rowLabel(ACTIONS[id].label)}</span>
-              <b className="set-keys">
-                <button className="key-chord" data-testid={`key-${id}`} data-listening={capturing === id}
-                  aria-label={capturing === id ? `Press a key for ${ACTIONS[id].label}` : `Change the key for ${ACTIONS[id].label}, now ${chordLabel(chord)}`}
-                  onClick={() => listen(capturing === id ? undefined : id)}>
-                  {capturing === id ? 'press a key' : chordLabel(chord)}
-                </button>
-                {chord && <button className="ib filled" data-testid={`key-clear-${id}`} data-tip="No key" aria-label={`Unbind ${ACTIONS[id].label}`}
-                  onClick={() => put(id, null)}><Close size="xs" /></button>}
-                {id in bindings && <button className="ib filled" data-testid={`key-reset-${id}`} data-tip={`Back to ${chordLabel(shipped)}`}
-                  aria-label={`Reset ${ACTIONS[id].label}`} onClick={() => reset(id)}><Reset size="xs" /></button>}
-              </b>
-            </div>
-            {ask?.id === id && (
-              <div className="row key-ask" role="alert" data-testid={`key-ask-${id}`}>
-                <span>{chordLabel(ask.chord)} {ask.from ? `is taken by ${ACTIONS[ask.from].label}` : `is taken by your Ghostty config (${ask.ghostty})`}</span>
-                <b className="set-keys">
-                  <button className="btn sm" data-testid={`key-take-${id}`} onClick={() => put(id, ask.chord, ask.from)}>Override</button>
-                  <button className="btn sm" onClick={() => setAsk(undefined)}>Cancel</button>
-                </b>
-              </div>
-            )}
-            {held && ask?.id !== id && (
-              <div className="row key-ask" role="alert" data-testid={`key-held-${id}`}>
-                <span>{chordLabel(shipped)} is taken by your Ghostty config ({held})</span>
-                <b className="set-keys">
-                  <button className="btn sm" data-testid={`key-claim-${id}`} onClick={() => claim(id, shipped)}>Take it</button>
-                </b>
-              </div>
-            )}
+  const ids = actionIds();
+  const named = new Set(GROUPS.flatMap(([, g]) => g));
+  const groups: [string, ActionId[]][] = [...GROUPS.map(([n, g]): [string, ActionId[]] => [n, g.filter((id) => ids.includes(id))]), ['Other', ids.filter((id) => !named.has(id))]];
+  const row = (id: ActionId) => {
+    const chord = chordFor(id, bindings);
+    const shipped = ACTIONS[id].chord;
+    // declined on this machine's first launch, or cleared by hand, while the user's own Ghostty answers it
+    const held = chord === null ? chordsOf(id).map((c) => theirs[c]).find(Boolean) : undefined;
+    return (
+      <div key={id}>
+        <div className="row">
+          <span>{rowLabel(ACTIONS[id].label)}</span>
+          <b className="set-keys">
+            <button className="key-chord" data-testid={`key-${id}`} data-listening={capturing === id}
+              aria-label={capturing === id ? `Press a key for ${ACTIONS[id].label}` : `Change the key for ${ACTIONS[id].label}, now ${chordLabel(chord)}`}
+              onClick={() => listen(capturing === id ? undefined : id)}>
+              {capturing === id ? 'press a key' : <Caps chord={chord} />}
+            </button>
+            <span className="key-acts">
+              {chord && <button className="ib filled" data-testid={`key-clear-${id}`} data-tip="No key" aria-label={`Unbind ${ACTIONS[id].label}`}
+                onClick={(e) => { keepRow(e); put(id, null); }}><Close size="xs" /></button>}
+              {id in bindings && <button className="ib filled" data-testid={`key-reset-${id}`} data-tip={`Back to ${chordLabel(shipped)}`}
+                aria-label={`Reset ${ACTIONS[id].label}`} onClick={(e) => { keepRow(e); reset(id); }}><Reset size="xs" /></button>}
+            </span>
+          </b>
+        </div>
+        {ask?.id === id && (
+          <div className="row key-ask" role="alert" data-testid={`key-ask-${id}`}>
+            <span>{chordLabel(ask.chord)} {ask.from ? `is taken by ${ACTIONS[ask.from].label}` : `is taken by your Ghostty config (${ask.ghostty})`}</span>
+            <b className="set-keys">
+              <button className="btn sm" data-testid={`key-take-${id}`} onClick={() => put(id, ask.chord, ask.from)}>Override</button>
+              <button className="btn sm" onClick={() => setAsk(undefined)}>Cancel</button>
+            </b>
           </div>
-        );
-      })}
-      <div className="set-note">
+        )}
+        {held && ask?.id !== id && (
+          <div className="row key-ask" role="alert" data-testid={`key-held-${id}`}>
+            <span>{chordLabel(shipped)} is taken by your Ghostty config ({held})</span>
+            <b className="set-keys">
+              <button className="btn sm" data-testid={`key-claim-${id}`} onClick={() => claim(id, shipped)}>Take it</button>
+            </b>
+          </div>
+        )}
+      </div>
+    );
+  };
+  return (
+    <>
+      <div className="set-note key-scope">
         {app.bridge.present && 'These keys are this Mac\'s, in every fleet. '}Unlisted ⌘ chords go to the terminal.
         {Object.keys(theirs).length > 0 && ` ${Object.keys(theirs).filter((c) => !bound[c]).length} of your Ghostty chords stay with Ghostty.`}
       </div>
-    </Group>
+      {groups.filter(([, g]) => g.length).map(([name, g]) => <Group key={name} name={name}>{g.map(row)}</Group>)}
+    </>
   );
 }

@@ -5,6 +5,7 @@ import { app, deps } from './boot.js';
 import { FollowTextarea } from './Field.js';
 import { buttonTry } from './frozen.js';
 import { useApp } from './hooks.js';
+import { Caret } from './icons.js';
 import { Group, Info } from './Info.js';
 
 const ROLE_HINT = 'Let this robot start, archive and delete its own workers. Edit instructions in Settings → Leaders.';
@@ -75,9 +76,9 @@ export function LeaderOptions() {
       </label>
       {draft.length >= INSTRUCTIONS_MAX * 0.9 && <div className="set-note tnum">{draft.length}/{INSTRUCTIONS_MAX} characters</div>}
       {!builtin && !draft.trim() && <div className="set-note">Leaders will only get delegation limits and general guidance.</div>}
-      <details className="leader-preview">
-        <summary className="link">Preview leader instructions</summary>
-        <pre>{leaderLines({ ...settings, personal: draft }).join('\n')}</pre>
+      <details className="modal-more leader-preview">
+        <summary><Caret dir="right" />Preview leader instructions</summary>
+        <pre className="modal-more-body">{leaderLines({ ...settings, personal: draft }).join('\n')}</pre>
       </details>
     </Group>
     <Group name="Delegation">

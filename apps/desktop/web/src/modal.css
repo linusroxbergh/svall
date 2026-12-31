@@ -42,7 +42,8 @@
 /* the phone's code after a home move, small and centred over the line that says what to do with it */
 .modal .mob-qr { width: 168px; align-self: center; }
 .modal .mob + .modal-sub { text-align: center; }
-.modal-more > summary { display: flex; align-items: center; gap: var(--sp-2xs); cursor: pointer; list-style: none; font-size: var(--text-sm); color: var(--ink-3); user-select: none; }
+/* every details disclosure: its caret inside the text column, then the word, in the quiet ink */
+.modal-more > summary { display: flex; align-items: center; gap: var(--sp-xs); cursor: pointer; list-style: none; font-size: var(--text-sm); color: var(--ink-3); user-select: none; }
 .modal-more > summary::-webkit-details-marker { display: none; }
 .modal-more[open] > summary svg { rotate: 0deg; }
 .modal-more > summary:hover { color: var(--ink); }

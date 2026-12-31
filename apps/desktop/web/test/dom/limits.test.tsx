@@ -148,20 +148,25 @@ describe('a machine\'s limits in Settings → Machines', () => {
     expect(await value('studio')).toBe('11 of 12 cores · 93 of 94 GB');
   });
 
-  test('Change opens the editor, a machine with none suggested a limit, each field beside its range, the memory in use, and Save alone under what it does', async () => {
+  test('Change opens the editor, a machine with none suggested a limit, each field beside its range, the memory in use, and Cancel and Save together under what they do', async () => {
     daemon({ [STUDIO]: UNSET });
     await machines();
     await value('studio');
     fireEvent.click(screen.getByTestId('limits-change'));
-    expect(screen.getByTestId('limits-change').textContent).toBe('Cancel');
+    // the opener keeps its word, and stands aside while its editor is open
+    const change = screen.getByTestId('limits-change') as HTMLButtonElement;
+    expect([change.textContent, change.disabled]).toEqual(['Change', true]);
     const edit = screen.getByTestId('limits-edit');
     expect(screen.getByTestId('limits-suggested').textContent).toBe("Suggested for studio's 12 cores and 94 GB");
     expect([field('cores').value, field('memory').value]).toEqual(['11', '93']);
     // memory starts at what is in use, to the tenth of a GB above it
     expect([...edit.querySelectorAll('.limits-range')].map((r) => r.textContent)).toEqual(['1 to 12', '6.3 to 94 GB']);
     expect(screen.getByTestId('limits-held').textContent).toBe('memory in use now6.2 GB');
-    expect([...edit.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Save']);
-    expect(screen.getByTestId('limits-save').closest('.row')!.textContent).toBe('Robots keep running; the limits take hold nowSave');
+    expect([...edit.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Cancel', 'Save']);
+    expect(screen.getByTestId('limits-save').closest('.row')!.textContent).toBe('Robots keep running; the limits take hold nowCancelSave');
+    fireEvent.click(screen.getByTestId('limits-cancel'));
+    expect(screen.queryByTestId('limits-edit')).toBeNull();
+    fireEvent.click(screen.getByTestId('limits-change'));
     fireEvent.change(field('cores'), { target: { value: '' } });
     fireEvent.change(field('memory'), { target: { value: '6' } });
     const save = screen.getByTestId('limits-save') as HTMLButtonElement;

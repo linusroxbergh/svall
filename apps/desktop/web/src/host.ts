@@ -107,6 +107,44 @@ const OTHER = { phase: 'other' as const, label: 'Other checks' };
 const MIRROR = 'mirror:';
 const phaseOf = (step: string): Phase => (step.startsWith(MIRROR) ? 'mirror' : PHASES.find((p) => (p.steps as readonly string[]).includes(step))?.phase ?? 'other');
 
+// the parts of a check or an add in the order svall runs them, each by the steps it reports; a check reads the machine's own
+// doctor before its release, agents and system, which an add sets up in that order. `lead`: the part begins with its first step,
+// as the machine's own doctor may report a row of a later part, as linger, while it runs
+type PlanPart = { label: string; on?: true; lead?: true; steps: readonly string[] };
+const stepsOf = (phase: Phase) => PHASES.find((p) => p.phase === phase)!.steps;
+const PLAN: Partial<Record<HostOp, PlanPart[]>> = {
+  doctor: [
+    { label: 'Connection', lead: true, steps: ['master'] },
+    { label: 'Svall', on: true, lead: true, steps: ['doctor', 'release', 'worker'] },
+    { label: 'Agents', on: true, lead: true, steps: ['versions'] },
+    { label: 'System', lead: true, steps: ['space', 'home', 'linger'] },
+  ],
+  add: [
+    { label: 'Connection', steps: stepsOf('connect') }, { label: 'System', steps: stepsOf('prerequisites') }, { label: 'Svall', on: true, steps: stepsOf('svall') },
+    { label: 'Agents', on: true, steps: stepsOf('agents') }, { label: 'Final check', steps: stepsOf('probe') },
+  ],
+};
+export type PlanStep = { label: string; state: 'done' | 'fail' | 'now' | 'next' };
+
+/** A running check's or add's parts from the start: one is done, or failed, only once svall has reported it and a later part has
+ * begun; until then the part with a step under way, or the last one reported, is under way. None for any other run. */
+export function planOf(run: HostRun, machine: string): PlanStep[] {
+  const parts = PLAN[run.op];
+  if (!parts || !run.running) return [];
+  const rows = parts.map((p) => {
+    const from = p.lead ? run.steps.findIndex((s) => s.step === p.steps[0]) : 0;
+    return from < 0 ? [] : run.steps.slice(from).filter((s) => p.steps.includes(s.step));
+  });
+  return parts.map((p, i) => {
+    const label = p.on ? `${p.label} on ${machine}` : p.label;
+    const later = rows.slice(i + 1).some((r) => r.length > 0);
+    const mine = rows[i];
+    if (mine.some((s) => s.status === 'start') || (mine.length > 0 && !later)) return { label, state: 'now' };
+    if (mine.length > 0) return { label, state: mine.some((s) => s.status === 'fail') ? 'fail' : 'done' };
+    return { label, state: i === 0 && !rows.some((r) => r.length) ? 'now' : 'next' };
+  });
+}
+
 /** Each phase once, in the sheet's order with the unknown checks last, its steps in the order they arrived; `machine` names the sections about it. */
 export function groupSteps(steps: HostStep[], machine: string): PhaseRows[] {
   return [...PHASES, OTHER].flatMap((p) => {
