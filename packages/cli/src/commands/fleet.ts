@@ -219,7 +219,7 @@ export function fleetActions(target: () => Target, json: () => boolean) {
       const steps: StepEvent[] = [];
       // mission control's robots stay where the move sent them unless a person brings them back
       finishFlow(await abortHome(moveDeps(t, json(), steps)), json(), steps, {
-        done: `mission control's robots that went ahead stay there: ${svallOf(farProfile(t), 'fleet home crew-back')} brings them back`, stopped: 'The move was not called off.',
+        done: `mission control's robots that went ahead stay there: ${svallOf(farProfile(t), 'fleet home crew-back')} brings them back`, stopped: 'The move was not cancelled.',
       });
     },
     crewBack: async (o: { interruptAfter?: string }) => {

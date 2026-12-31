@@ -48,7 +48,7 @@ runIf('Fleet second terminal', () => {
     store.update((d) => { delete d.robots[c.id].second!.tmux; });
     expect(await fleet.waitFor(c.id, ['blocked'], 1000, undefined, 2)).toBe('gone');
     await expect(fleet.run(c.id, 'echo nope', true, 2)).rejects.toThrow(Dormant);
-    await expect(fleet.readScreen(c.id, 20, 2)).rejects.toThrow(/second terminal of .* is dormant/);
+    await expect(fleet.readScreen(c.id, 20, 2)).rejects.toThrow(/second terminal of .* is asleep/);
   });
 
   it('keeps a second terminal that ran an agent, and revives it in its own cwd with the command that brings its session back', async () => {

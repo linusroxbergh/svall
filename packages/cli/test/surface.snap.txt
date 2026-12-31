@@ -137,7 +137,7 @@ Commands:
   create [options] <name>  make an island
   update [options] <id>    change an island's name, description, place, size,
                            context or instructions
-  arrange [options]        resize every island to its robots and pack the fleet
+  arrange [options]        resize every island to its crew and pack the fleet
                            together
   show <id>                print the brief the agent gets
   delete <id>              delete an empty island and its docs
@@ -241,7 +241,7 @@ svall: island.update {"id":"x"}
 $ svall island arrange --help
 Usage: svall island arrange [options]
 
-resize every island to its robots and pack the fleet together
+resize every island to its crew and pack the fleet together
 
 Options:
   --aspect <n>  width over height of the window to fill
@@ -321,8 +321,8 @@ Commands:
   update [options] <id>          change a robot's name, note, island, context or
                                  Leader role
   show <id>                      print the brief the agent gets
-  ask [options]                  save one question in this robot's Questions
-                                 pane and print its number
+  ask [options]                  save one question in this robot's Asks pane and
+                                 print its number
   resolve [number]               mark one of this robot's asks answered or no
                                  longer needed; without a number, list its open
                                  asks
@@ -708,7 +708,7 @@ svall: robot.show {"id":"x"}
 $ svall robot ask --help
 Usage: svall robot ask [options]
 
-save one question in this robot's Questions pane and print its number
+save one question in this robot's Asks pane and print its number
 
 Options:
   --title <text>           short label, up to 80 characters
@@ -1763,7 +1763,7 @@ Commands:
                            robots stay where they run
   retry                    go on with the move this machine waits on, from what
                            stays staged
-  abort                    call off the move this machine waits on, once the
+  abort                    cancel the move this machine waits on, once the
                            machine that holds it says it was not taken
   crew-back [options]      bring back mission control's robots a move that
                            stopped left away from the home
@@ -1823,7 +1823,7 @@ $ svall --json fleet home retry
 $ svall fleet home abort --help
 Usage: svall fleet home abort [options]
 
-call off the move this machine waits on, once the machine that holds it says it
+cancel the move this machine waits on, once the machine that holds it says it
 was not taken
 
 Options:
@@ -1835,7 +1835,7 @@ error: unknown option '--no-such-flag'
 $ svall fleet home abort
 ✗ abort  fleet.homeMove {"op":"status"}
 ✗ abort  fleet.homeMove {"op":"status"}
-The move was not called off.
+The move was not cancelled.
 [exit 1]
 $ svall --json fleet home abort
 {"step":"abort","status":"start"}

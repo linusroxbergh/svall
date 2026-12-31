@@ -499,7 +499,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
       <div className="kicker">Agent setup</div>
       <div className="host-fold">
         <Fold open={open.setup} testid="host-setup-fold" flip={flip('setup')}>Your agent setup · {stand}{forRobot}</Fold>
-        <Info id="host-setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
+        <Info id="host-setup" label="Your agent setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
       </div>
       {open.setup && (
         <div className="host-folded">
@@ -606,7 +606,7 @@ function AddForm({ from }: { from?: HostArgs }) {
         <div className="host-note" data-testid="host-intro">
           <span>
             {`${home ? `${home} installs` : 'Installs'} Svall on a Linux machine over ssh and lists what is left to do.`}
-            <Info id="host-needs">Ubuntu 22.04 LTS or newer with systemd, x86-64 or arm64, and an account {home ? `${home} reaches` : 'you reach'} over ssh.</Info>
+            <Info id="host-needs" label="Requirements">Ubuntu 22.04 LTS or newer with systemd, x86-64 or arm64, and an account {home ? `${home} reaches` : 'you reach'} over ssh.</Info>
           </span>
         </div>
         <div className="host-form">

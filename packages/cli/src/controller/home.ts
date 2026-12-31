@@ -311,7 +311,7 @@ const askedBy = (asker: Asker): string[] => ['--asker', asker.machine, '--fleet'
 const oldHome = (owed: HomeDelivery): Asker => ({ machine: owed.from, fleetId: owed.fleetId });
 
 // what the far machine did not do of a move, by the command it was asked
-const FAR_DID: Record<string, string> = { adopt: 'did not take the fleet', status: 'did not say how the move stands', abort: 'did not call the move off' };
+const FAR_DID: Record<string, string> = { adopt: 'did not take the fleet', status: 'did not say how the move stands', abort: 'did not cancel the move' };
 
 async function farAnswer(master: SshMaster, o: { svallBase: string; fleetHome: string; name: string }, args: string[], input?: string): Promise<AdoptAnswer> {
   const r = await master.run(farSvall(o.svallBase, o.fleetHome, args), { timeoutMs: STEP_MS, ...(input !== undefined && { input }) });
@@ -744,7 +744,7 @@ export function resumeHome(d: MoveDeps): Promise<HostOutcome> {
       await daemonClient(d).then((c) => c.close());
       const said = moveOutcome(paths, owed.id);
       const old = oldHomeName(paths, owed.id) ?? 'the old home';
-      if (said?.status === 'not-adopted') return refuse(run, 'this move was called off here', await told(paths) ? undefined : `${thisMachine()} keeps telling ${old}`);
+      if (said?.status === 'not-adopted') return refuse(run, 'this move was cancelled here', await told(paths) ? undefined : `${thisMachine()} keeps telling ${old}`);
       let staged: HomeManifest | undefined;
       try { staged = readManifest(paths, owed.id); } catch { /* its driver died before the archive came */ }
       // a home its driver left before the mark went on taking writes, so this machine must not take the fleet too
@@ -805,12 +805,12 @@ export function abortHome(d: MoveDeps): Promise<HostOutcome> {
       const back = await abortBack(d);
       if (back?.status === 'not-adopted') return { value: undefined, detail: back.told ? `the move is off, and ${old} takes writes again` : `the move is off; ${old} thaws once ${thisMachine()} reaches it` };
       if (back?.status === 'pending') throw new StepError(`the move is still under way here: ${back.said}`, `${svallOf(farProfile(d.target), 'fleet home abort')} again in a moment`, undefined, 'Cancel the move again in a moment', back.raw);
-      if (back) throw new StepError('the move has gone through here, so it cannot be called off');
+      if (back) throw new StepError('the move has gone through here, so it cannot be cancelled');
       if (!(await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'status' }))).moving) throw new StepError(`no move of the fleet waits on ${thisMachine()}`, 'one still running stops with the command or sheet that runs it');
       const { moving } = await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'abort' }));
       if (!moving) return { value: undefined, detail: 'the move is off, and this home takes writes again' };
       if (!moving.asks) throw new StepError(`${moving.name} holds this move, and tells ${thisMachine()} how it ended`, `${svallOf(workerProfile(resolvePaths(d.target.home), moving.to) ?? farProfile(d.target), 'fleet home abort')} on ${moving.name}`, undefined, `Cancel the move on ${moving.name}`);
-      if (moving.phase === 'adopted' || moving.phase === 'done') throw new StepError(`${moving.name} has taken the fleet, so the move cannot be called off`, svallOf(farProfile(d.target), 'fleet home retry'), undefined, 'Finish the move');
+      if (moving.phase === 'adopted' || moving.phase === 'done') throw new StepError(`${moving.name} has taken the fleet, so the move cannot be cancelled`, svallOf(farProfile(d.target), 'fleet home retry'), undefined, 'Finish the move');
       // the last answer is a word for where the move stands there, or what stopped the asking, which goes behind
       const answer = moving.answer;
       const word = answer !== undefined && /^[a-z-]+$/.test(answer);

@@ -1206,7 +1206,7 @@ export class Fleet extends EventEmitter<Events> {
     const c = this.robot(id);
     const slot = term === 2 ? c.second : c;
     const which = term === 2 ? `${c.name}'s second terminal` : c.name;
-    if (!slot?.agent || slot.tmux) throw new Invalid(`${which} has no dormant session to start afresh from`);
+    if (!slot?.agent || slot.tmux) throw new Invalid(`${which} has no sleeping conversation to start afresh from`);
     if (!slot.resumeError) throw new Invalid(`${which} has no failed resume to start afresh from; wake it`);
     const { kind, sessionId, transcriptPath } = slot.agent;
     const prompt = repairBrief(kind, transcriptPath ? readTail(transcriptPath, TRANSCRIPT_TAIL) : '', { sessionId });

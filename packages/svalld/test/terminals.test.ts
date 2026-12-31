@@ -295,6 +295,6 @@ runIf('TerminalHub', () => {
     const { hub, tmux, store, c } = await boot();
     await tmux.killWindow(c.tmux!.windowId);
     await waitFor(() => store.state.robots[c.id].tmux === undefined);
-    await expect(hub.open(c.id, 80, 24, 2000, viewer())).rejects.toThrow(/dormant/);
+    await expect(hub.open(c.id, 80, 24, 2000, viewer())).rejects.toThrow(/asleep/);
   });
 });

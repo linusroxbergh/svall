@@ -9,7 +9,7 @@ const TIP_LINGER = 400;
 const TIP_REST = 300;
 
 // the panel says what each control is; what it is for waits behind the mark, hovered or focused
-export function Info({ id, children }: { id: string; children: ReactNode }) {
+export function Info({ id, label, children }: { id: string; label?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState({ above: false, maxHeight: 0, left: 0 });
   const wrap = useRef<HTMLSpanElement>(null);
@@ -20,11 +20,8 @@ export function Info({ id, children }: { id: string; children: ReactNode }) {
   const rest = () => { clearTimeout(timer.current); if (!open) timer.current = setTimeout(() => setOpen(true), TIP_REST); };
   const hide = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), TIP_LINGER); };
   useEffect(() => () => clearTimeout(timer.current), []);
-  // the mark is named for the label it sits beside
-  useLayoutEffect(() => {
-    const at = wrap.current;
-    setAbout([...at?.parentElement?.childNodes ?? []].filter((n) => n !== at).map((n) => n.textContent).join('').trim());
-  }, []);
+  // the mark is named for the label just before it, unless its caller names it
+  useLayoutEffect(() => { if (!label) setAbout(wrap.current?.previousSibling?.textContent?.trim() ?? ''); }, [label]);
 
   // the row at the foot of the panel has no room under it, so the tip is placed against the panel it lives in, and
   // above the next group's heading, which it would read as one of; it starts at its mark, kept inside its row, and is placed
@@ -44,7 +41,7 @@ export function Info({ id, children }: { id: string; children: ReactNode }) {
 
   return (
     <span ref={wrap} className="set-info" onPointerEnter={rest} onPointerLeave={hide} onFocus={show} onBlur={hide}>
-      <button type="button" className="ib xs" aria-label={about ? `About ${about}` : 'About this'} aria-describedby={`set-tip-${id}`} data-testid={`set-info-${id}`}><Hint /></button>
+      <button type="button" className="ib xs" aria-label={label || about ? `About ${label ?? about}` : 'About this'} aria-describedby={`set-tip-${id}`} data-testid={`set-info-${id}`}><Hint /></button>
       <span ref={tip} className="set-tip popover" role="tooltip" id={`set-tip-${id}`}
         data-open={open} data-place={place.above ? 'up' : 'down'}
         style={{ left: place.left, ...(place.maxHeight && { maxHeight: place.maxHeight }) }}>{children}</span>

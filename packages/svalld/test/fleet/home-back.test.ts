@@ -288,7 +288,7 @@ describe('an abort and a delivery while the mark is on its way', () => {
     expect(readOwed(w.mac.paths)).toBeUndefined();
     expect(journalLines(w.studio.paths, BACK)).toEqual([expect.objectContaining({ phase: 'aborted', detail: TOLD_UNMARKED })]);
     const before = journalOf(w.studio);
-    expect(() => freeze.mark(mark)).toThrow(/called off here before its mark/);
+    expect(() => freeze.mark(mark)).toThrow(/cancelled here before its mark/);
     expect(fs.existsSync(w.studio.paths.homeMoving)).toBe(false);
     expect(journalOf(w.studio)).toEqual(before);
     freeze.left(driver);
@@ -302,7 +302,7 @@ describe('an abort and a delivery while the mark is on its way', () => {
     w.studio.daemon.kill();
     expect(await deliverOwed(w.mac.paths, studioAt(w.studio).open)).toBe('told');
     expect(journalLines(w.studio.paths, BACK)).toEqual([expect.objectContaining({ phase: 'aborted', detail: TOLD_UNMARKED })]);
-    expect(() => createMarker(w.studio.paths, mark)).toThrow(/called off here before its mark/);
+    expect(() => createMarker(w.studio.paths, mark)).toThrow(/cancelled here before its mark/);
     expect(fs.existsSync(w.studio.paths.homeMoving)).toBe(false);
   });
 });
@@ -400,7 +400,7 @@ describe('a kill on this machine at each boundary of the way back, with studio f
 
     it('a daemon that answers and refuses the outcome leaves the marker, and the debt stays', async () => {
       const w = await markedBack();
-      const refused = Object.assign(new Error('this move can be called off only where the fleet is going'), { code: 'frozen' });
+      const refused = Object.assign(new Error('this move can be cancelled only where the fleet is going'), { code: 'frozen' });
       await expect(settleMove(w.studio.paths, BACK, { status: 'not-adopted' }, keyOf(w), { ...NOTHING, thaw: () => Promise.reject(refused) })).rejects.toThrow(/only where the fleet is going/);
       expect(readMarker(w.studio.paths)?.id).toBe(BACK);
     });

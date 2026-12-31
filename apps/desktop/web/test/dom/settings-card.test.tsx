@@ -695,6 +695,8 @@ test('each pane is groups of rows under their names, and an action is a row with
   expect(within(denied).getByTestId('set-notify-settings').textContent).toBe('Open System Settings');
   show('fleet');
   expect(kickers()).toEqual(['Fleet', 'Dock flag', 'New robots', 'Scribe', 'Idle robots']);
+  // the help mark is named for its heading, not the Reset to automatic beside it
+  expect(screen.getByTestId('set-info-dock-flag').getAttribute('aria-label')).toBe('About Dock flag');
   const permissions = screen.getByRole('switch', { name: 'Let robots run svall without asking' });
   expect(permissions.closest('.row')!.firstChild!.firstChild!.textContent).toBe('Run svall without asking');
   expect(document.querySelector('.set-win .desc, .set-win .opens')).toBeNull();
@@ -1051,6 +1053,8 @@ describe('Machines', () => {
     expect(kicker.firstChild!.textContent).toBe('Machines');
     expect(tipOf('machines')).toBe('The home holds the fleet and starts new robots. A worker runs robots moved to it.');
     expect(kicker.contains(screen.getByTestId('machine-add'))).toBe(true);
+    // the help mark is named for the heading alone, not the button beside it
+    expect(screen.getByTestId('set-info-machines').getAttribute('aria-label')).toBe('About Machines');
     act(() => store.getState().setMachines([]));
     // with none yet, adding one is the pane's one action, under what a machine is for
     const empty = screen.getByTestId('machines-empty');

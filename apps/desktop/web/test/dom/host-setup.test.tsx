@@ -371,6 +371,7 @@ test('a running check shows what needs the person as found and the step under wa
   expect(screen.getAllByTestId('host-phase').map((e) => e.textContent)).toEqual(['Svall on trift']);
   expect(rows()).toEqual(['host-step-linger', 'host-step-opencode', 'host-step-tmux', 'host-step-master', 'host-step-doctor', 'host-step-systemd']);
   expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · 1 not on trift yet');
+  expect(screen.getByTestId('set-info-host-setup').getAttribute('aria-label')).toBe('About Your agent setup');
   fireEvent.click(screen.getByTestId('host-setup-fold'));
   expect(rows()).toContain('host-step-mirror:var:X');
   expect(screen.getByTestId('host-verdict').textContent).toBe('trift has 1 thing to fix');
@@ -1493,7 +1494,7 @@ describe('a terminal for a far worker, wherever it is opened from', () => {
     ['a login with no port of its own, as Codex waits on its own', 'codex login', undefined, "ssh -t -L 1455:localhost:1455 ada@box 'codex login'", 1455, 'Terminal on box',
       'Press Return to run codex login on box. Its login comes back through port 1455 on this Mac.'],
     ['a cd, which leaves a shell open there', "cd '/home/ada/o'\\''brien'", undefined, `ssh -t ada@box 'cd '\\''/home/ada/o'\\''\\'\\'''\\''brien'\\''; exec "$SHELL" -l'`, undefined, 'Terminal on box',
-      "Press Return to open a shell on box in /home/ada/o'brien."],
+      "Press Return to open a terminal on box in /home/ada/o'brien."],
     ['any other command', 'svall worker env FOO', undefined, "ssh -t ada@box 'svall worker env FOO'", undefined, 'Terminal on box', 'Press Return to run svall worker env FOO on box.'],
     ['a command too long to read in a line', `echo ${'x'.repeat(50)}`, undefined, `ssh -t ada@box 'echo ${'x'.repeat(50)}'`, undefined, 'Terminal on box', 'Press Return to run the command on box.'],
   ])('%s runs on the worker, by way of the home, and the sheet says so in one line with the typed line behind details', (_what, run, forward, typed, port, title, note) => {
@@ -1510,14 +1511,14 @@ describe('a terminal for a far worker, wherever it is opened from', () => {
     act(() => { far(); terminalOn('box'); });
     render(<HostSetup />);
     expect(shown().machine).toEqual({ ssh: 'ada@studio', type: 'ssh ada@box' });
-    expect(screen.getByTestId('host-terminal-note').firstElementChild!.textContent).toBe('Press Return to open a shell on box. Click a link to open it in your browser.');
+    expect(screen.getByTestId('host-terminal-note').firstElementChild!.textContent).toBe('Press Return to open a terminal on box. Click a link to open it in your browser.');
   });
 
   test('on a Mac home a plain terminal is a shell there, with nothing typed and nothing behind details', () => {
     act(() => { store.getState().setMachines([{ id: BOX, name: 'box', ssh: 'ada@box', platform: 'linux-x64' }] as never); terminalOn('box'); });
     render(<HostSetup />);
     expect(screen.getByTestId('host-machine').textContent).toBe('Terminal on box');
-    expect(screen.getByTestId('host-terminal-note').textContent).toBe('A shell on box. Click a link to open it in your browser.');
+    expect(screen.getByTestId('host-terminal-note').textContent).toBe('A terminal on box. Click a link to open it in your browser.');
   });
 
   test('the home itself and a Mac\'s own machine open as they always did', () => {

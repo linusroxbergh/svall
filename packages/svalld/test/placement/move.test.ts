@@ -470,7 +470,7 @@ describe.skipIf(!hasGit)('the move transaction', () => {
     expect(here.machine).toBeUndefined();
     expect(here.revive).toBeDefined();
     // an open card wakes no robot that holds one, and shows it
-    const why = 'kanban stays dormant, as what it ran before the move may still run: tmux does not answer';
+    const why = 'kanban stays asleep, as what it ran before the move may still run: tmux does not answer';
     expect([here.resumeError, here.second?.resumeError]).toEqual([why, why]);
     expect(w.mac1.opened).toEqual([]);
     const [j] = fs.readdirSync(w.homePaths.moves).filter((f) => f.endsWith('.json'));

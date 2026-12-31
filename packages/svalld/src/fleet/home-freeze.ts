@@ -210,7 +210,7 @@ export class HomeFreeze {
   /** The driver's own failure before the marker. Past it, only the outcome `not-adopted` thaws. */
   async thaw(id: HomeMoveId): Promise<void> {
     if (this.moving?.id !== id) return;
-    if (this.marker) throw new ApiError('frozen', 'this move can be called off only where the fleet is going');
+    if (this.marker) throw new ApiError('frozen', 'this move can be cancelled only where the fleet is going');
     await this.release();
   }
 
@@ -324,7 +324,7 @@ export class HomeFreeze {
     const held = this.moving;
     if (!held) return;
     if (this.marker) {
-      if (!end) throw new ApiError('frozen', 'this move can be called off only where the fleet is going');
+      if (!end) throw new ApiError('frozen', 'this move can be cancelled only where the fleet is going');
       endMove(this.d.paths, this.marker.id, end);
     }
     this.marker = undefined;
@@ -468,8 +468,8 @@ export function homeCheck(i: HomeCheckInput): Result<'fleet.homeCheck'> {
   }
   const needKb = COPIES_TAKEN * fleetKb + SPARE_KB;
   if (to.freeKb !== undefined && to.freeKb < needKb) fail(`${This(goesTo)} has ${Math.floor(to.freeKb / 1024)} MB free, and taking the fleet takes ${mb(needKb)} MB`, i.back ? 'free some space here' : 'free some space there');
-  if (from.moving) fail('The fleet is moving already', 'finish or call off that move first');
-  if (to.moving) fail(i.back ? 'This machine is still taking a move' : `${toName} is still leaving a move`, 'finish or call off that move first');
+  if (from.moving) fail('The fleet is moving already', 'finish or cancel that move first');
+  if (to.moving) fail(i.back ? 'This machine is still taking a move' : `${toName} is still leaving a move`, 'finish or cancel that move first');
   // Tailscale by its state on each machine; a command is typed only on the far one, where its terminal opens
   const tailscale = (f: HomeFacts, on: string, platform: string | undefined, where: string, typed: boolean): void => {
     const state = f.tailscale.state ?? (f.tailscale.stopped ? 'stopped' : f.tailscale.error ? 'missing' : 'ok');

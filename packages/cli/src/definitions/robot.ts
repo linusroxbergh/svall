@@ -103,7 +103,7 @@ Keep --after fixed when paging a range. Full includes recorded commands and resu
 
   cmd.command('show <id>').description('print the brief the agent gets').action(run('show'));
 
-  cmd.command('ask').description("save one question in this robot's Questions pane and print its number")
+  cmd.command('ask').description("save one question in this robot's Asks pane and print its number")
     .requiredOption('--title <text>', 'short label, up to 80 characters')
     .requiredOption('--question <text>', 'what the user needs to decide or do, including any conditions')
     .option('--recommendation <text>', 'what you would do and why')

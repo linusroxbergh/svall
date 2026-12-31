@@ -265,7 +265,7 @@ test('a fix the machine leaves to the user opens a terminal there with its comma
   await panel.getByTestId('machine-terminal').click();
   expect((await sent(page)).filter((m) => m.type === 'term.show').at(-1)).toMatchObject({ machine: { ssh: 'linus@studio' } });
   expect((await sent(page)).filter((m) => m.type === 'term.show').at(-1)).not.toHaveProperty('machine.type');
-  await expect(panel.getByTestId('host-terminal-note')).toHaveText(/^A shell on studio\./);
+  await expect(panel.getByTestId('host-terminal-note')).toHaveText(/^A terminal on studio\./);
   await page.getByTestId('host-close').click();
   await expect.poll(async () => (await sent(page)).filter((m) => m.type === 'host.start' || m.type === 'term.close').slice(-2))
     .toEqual([{ type: 'host.start', op: 'doctor', args: { name: 'studio' } }, { type: 'term.close', id: 'machine:studio' }]);

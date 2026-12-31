@@ -49,7 +49,7 @@ describe('the check names each machine for what it is', () => {
       ['studio is still catching up', 'Try again in a moment'],
       ['99999999-7777-8888-9999-aaaaaaaaaaaa is a worker of this fleet too', 'Remove 99999999-7777-8888-9999-aaaaaaaaaaaa first; add it again after the move'],
       ['This machine has 0 MB free, and taking the fleet takes 100 MB', 'Free some space here'],
-      ['This machine is still taking a move', 'Finish or call off that move first'],
+      ['This machine is still taking a move', 'Finish or cancel that move first'],
       ['This machine has no Tailscale', 'Install it from tailscale.com/download and sign in'],
     ]);
     expect(behind(r)).toEqual([]);
@@ -64,7 +64,7 @@ describe('the check names each machine for what it is', () => {
       ['studio is not reachable', 'Try again when it is awake'],
       ['studio runs 0.21, this machine 0.22', 'Upgrade it under Machines'],
       ['studio has 0 MB free, and taking the fleet takes 100 MB', 'Free some space there'],
-      ['studio is still leaving a move', 'Finish or call off that move first'],
+      ['studio is still leaving a move', 'Finish or cancel that move first'],
       ['studio has no Tailscale', 'Install it there from tailscale.com/download and sign in'],
       ['This machine has no Tailscale', 'Install it from tailscale.com/download and sign in'],
     ]);

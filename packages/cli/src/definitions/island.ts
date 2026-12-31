@@ -19,7 +19,7 @@ export function islandCommands(connect: () => Promise<Client>, json: () => boole
     .option('--instructions <text>', 'agent-only instructions')
     .action(run('update'));
 
-  cmd.command('arrange').description('resize every island to its robots and pack the fleet together')
+  cmd.command('arrange').description('resize every island to its crew and pack the fleet together')
     .option('--aspect <n>', 'width over height of the window to fill')
     .action(run('arrange'));
 
