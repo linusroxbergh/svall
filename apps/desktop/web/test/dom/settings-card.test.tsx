@@ -7,7 +7,7 @@ import type { MachineId } from '@svall/protocol';
 import { dockFlag, followDockFlag } from '../../src/dockFlag.js';
 import { fleet } from '../fixtures.js';
 import { bridge, call, freshStore, sent, shell, store } from './harness.js';
-import { FleetUpgradeSheet } from '../../src/FleetUpgrade.js';
+import { FleetUpgradeSheet } from '../../src/FleetUpgradeSheet.js';
 import { followFleetUpgrade } from '../../src/fleetUpgrade.js';
 
 call.mockImplementation(() => Promise.resolve({ serving: false, logins: [], phones: [] }));

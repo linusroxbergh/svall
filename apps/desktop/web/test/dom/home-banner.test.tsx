@@ -6,7 +6,7 @@ import type { HomeLink } from '../../src/store/fleet.js';
 import { bridge, call, freshStore, retryHome, sent, store } from './harness.js';
 import { FleetUpgradeBanner, HomeBanner, ReleaseBanner } from '../../src/HomeBanner.js';
 import { TerminalArea } from '../../src/TerminalArea.js';
-import { FleetUpgradeSheet } from '../../src/FleetUpgrade.js';
+import { FleetUpgradeSheet } from '../../src/FleetUpgradeSheet.js';
 import { followFleetUpgrade } from '../../src/fleetUpgrade.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
