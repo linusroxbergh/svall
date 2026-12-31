@@ -142,7 +142,7 @@ test('a robot sharing a main checkout gets its own worktree in the one sheet, an
   await page.getByTestId('side-card').getByTestId('side-more').click();
   await page.getByTestId(`menu-move-${VAULT}`).click();
   const sheet = page.getByTestId('move-sheet');
-  await expect(sheet.getByTestId('move-converts')).toHaveText("it leaves svall's main checkout for a new branch ada; the checkout keeps its 3 changed files");
+  await expect(sheet.getByTestId('move-converts')).toHaveText("It leaves svall's main checkout for a new branch ada; the checkout keeps its 3 changed files");
   await expect(sheet.getByTestId('move-refusal')).toHaveCount(0);
   await expect(sheet.getByLabel(/^Give it its own worktree/)).toBeChecked();
   await sheet.getByTestId('move-go').click();

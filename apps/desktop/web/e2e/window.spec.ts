@@ -236,3 +236,22 @@ for (const split of [false, true]) {
     await expect(card).toBeVisible();
   });
 }
+
+test('the dock rail keeps off the board\'s columns at any horizontal scroll', async ({ page, svall }) => {
+  await svall.open('board');
+  const cols = page.locator('.kb-cols');
+  for (const width of [600, 800]) {
+    await page.setViewportSize({ width, height: 600 });
+    await expect(page.getByTestId('sidebar')).toHaveCount(0);
+    expect(await cols.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    for (const by of [0, 125]) {
+      await cols.evaluate((el, x) => { el.scrollLeft = x; }, by);
+      const rail = (await page.locator('.use-tabs').boundingBox())!;
+      expect((await cols.boundingBox())!.x).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
+      // beside the rail, at its height, a press lands on the board, and over it on the rail
+      const at = { x: rail.x + rail.width + 4, y: rail.y + rail.height / 2 };
+      expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.kb-cols'), at)).toBe(true);
+      expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.use-tabs'), { x: rail.x + 20, y: at.y })).toBe(true);
+    }
+  }
+});

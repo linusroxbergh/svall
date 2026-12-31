@@ -69,7 +69,7 @@ export function ScribeAsk() {
       {found.length > 1 && (
         <>
           <div className="modal-note">{[found.slice(0, -1).map((k) => AGENT_LABEL[k]).join(', '), AGENT_LABEL[found.at(-1)!]].join(' and ')} are installed. {pinned ? 'Mission control runs' : 'Mission control and the scribe run'}:</div>
-          <select className="fld" aria-label="Main agent" data-testid="scribe-ask-agent" value={main}
+          <select className="fld inline" aria-label="Main agent" data-testid="scribe-ask-agent" value={main}
             onChange={(e) => setMainAgent(deps(), e.target.value as AgentKind)}>
             {found.map((k) => <option key={k} value={k}>{AGENT_LABEL[k]}</option>)}
           </select>

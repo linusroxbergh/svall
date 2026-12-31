@@ -133,6 +133,14 @@ test('the menu opens down and right of the pointer, and flips where the window h
   expect(box.style.top).toBe(`${window.innerHeight - 20 - 90}px`);
 });
 
+test('a menu taller than the room on either side but not the window slides up to show every row', () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(window.innerHeight - 100);
+  open(40, window.innerHeight / 2);
+  const box = screen.getByTestId('context-menu');
+  expect(box.style.top).toBe(`${100 - theme.menu.margin}px`);
+  expect(box.style.maxHeight).toBe(`${window.innerHeight - 100}px`);
+});
+
 test('a submenu taller than the window is held inside it, keeps the keys\' row in sight, and Left goes back to its row', () => {
   const into = vi.fn();
   Element.prototype.scrollIntoView = into;

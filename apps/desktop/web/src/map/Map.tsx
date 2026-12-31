@@ -38,6 +38,7 @@ export function Map() {
   const card = useApp((s) => s.card);
   const cardSize = useApp((s) => s.cardSize);
   const halfCard = useApp((s) => s.halfCard);
+  const rail = useApp((s) => (s.sidebarOpen ? 0 : theme.cell));
   const dropHover = useApp((s) => s.dropHover);
   const active = useApp((s) => s.active);
   const lastPressAt = useRef(-Infinity);
@@ -60,7 +61,7 @@ export function Map() {
 
   const cs = cellSize(layout);
   const hovered = hov.hover && !drag && !card ? fleet.robots[hov.hover] : undefined;
-  const cardBox = card ? cardRect({ size: cardSize, win: hostSize, half: halfCard, top: theme.barH }) : undefined;
+  const cardBox = card ? cardRect({ size: cardSize, win: hostSize, half: halfCard, top: theme.barH, left: rail }) : undefined;
   const sea = domPointer({ kind: 'water' });
   const startHover = (id: string) => { if (!app.store.getState().card && !inDrag()) hov.start(id); };
   const endHover = hov.end;
@@ -170,7 +171,7 @@ export function Map() {
         )}
         {hi && place.mode !== 'pill' && <ResourcesIsland place={place} />}
         {hovered && fleet.islands[hovered.islandId] && <HoverLayer c={hovered} island={fleet.islands[hovered.islandId]} layout={layout} place={place} host={hostSize} />}
-        {card && fleet.robots[card] && <TerminalCard key={card} id={card} host={hostSize} top={theme.barH} />}
+        {card && fleet.robots[card] && <TerminalCard key={card} id={card} host={hostSize} top={theme.barH} left={rail} />}
         <Toast corner={toastCorner(cardBox, hostSize)} />
         <ResourcesLayer tip={place.cx - ISLET.margin} rowTop={(hi?.collapsed ? theme.home.bar : theme.home.visible * place.homeScale + theme.home.rowGap) + rowH + 24} />
       </div>

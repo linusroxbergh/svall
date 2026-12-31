@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { app } from './boot.js';
 import { commitFocused } from './Field.js';
-import { useApp } from './hooks.js';
+import { useApp, useMore } from './hooks.js';
 import { Caret } from './icons.js';
 import type { Section as Fold } from './store/index.js';
 
@@ -25,4 +25,11 @@ export function Section({ name, title, head, testid, shut, children }: { name: s
       {open && <div className="sec-body" data-opened={wasShut.current || undefined}>{children}</div>}
     </section>
   );
+}
+
+/** A side card's sections between its head and foot, one scrolling column that tells the foot while more lies below. */
+export function SideSecs({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, read] = useMore(ref, 'y');
+  return <div ref={ref} className="side-secs" data-more={more} onScroll={read}>{children}</div>;
 }

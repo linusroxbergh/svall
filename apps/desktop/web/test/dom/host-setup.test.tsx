@@ -341,9 +341,10 @@ test('a running check shows what needs the person as found and the step under wa
   act(() => {
     store.getState().hostStep('doctor', { step: 'linger', status: 'warn', detail: 'off: the fleet stops when you log out; ssh ada@trift, then sudo loginctl enable-linger ada', run: 'sudo loginctl enable-linger ada' });
   });
-  // what needs the person shows as it is found, above the step under way
+  // what needs the person shows as it is found, under the phases, the one under way naming its step
   expect(rows()).toEqual(['host-step-linger']);
-  expect(screen.getByTestId('host-now').previousElementSibling!.contains(screen.getByTestId('host-step-linger'))).toBe(true);
+  expect(screen.getByTestId('host-now').closest('[data-state="now"]')).not.toBeNull();
+  expect(screen.getByTestId('host-plan').nextElementSibling!.contains(screen.getByTestId('host-step-linger'))).toBe(true);
   act(() => {
     store.getState().hostStep('doctor', { step: 'doctor', status: 'ok', detail: 'answered' });
     store.getState().hostStep('doctor', { step: 'systemd', status: 'ok', detail: 'running' });

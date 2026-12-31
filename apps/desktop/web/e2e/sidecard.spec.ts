@@ -347,6 +347,38 @@ test('the card keeps its head and foot and scrolls its sections as one column, c
   await expect(details).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('more below the sections shows as a shadow on the card\'s foot, over no control and no line being typed', async ({ page, svall }) => {
+  const island = await svall.api.call('island.create', { name: svall.uniq('cue') });
+  const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'cue' });
+  const context = Array.from({ length: 8 }, (_, i) => ({ kind: 'other' as const, ref: `https://example.com/${i}`, label: `link ${i}`, source: 'manual' as const }));
+  await svall.api.call('robot.update', { id: c.id, note: 'short', context });
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await svall.open();
+  await page.getByTestId(`sb-robot-${c.id}`).click();
+  const card = page.getByTestId('side-card');
+  const secs = card.locator('.side-secs'), foot = card.locator('.side-secs + .acts');
+  const shadow = () => foot.evaluate((el) => getComputedStyle(el).boxShadow !== 'none');
+  const faded = (id: string) => card.getByTestId(id).evaluate((el) => {
+    for (let n: Element | null = el; n; n = n.parentElement) if (getComputedStyle(n).maskImage !== 'none') return true;
+    return false;
+  });
+  await secs.evaluate((el) => { el.scrollTop = 32; });
+  await expect.poll(shadow).toBe(true);
+  expect(await faded('side-cwd')).toBe(false);
+  await secs.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expect.poll(shadow).toBe(false);
+  // the last line typed stays clear of the foot
+  await secs.evaluate((el) => { el.scrollTop = 0; });
+  const note = card.getByTestId('side-note');
+  await note.fill('line\n'.repeat(100));
+  await note.press('Control+End');
+  await note.pressSequentially('end');
+  const [n, s] = [(await note.boundingBox())!, (await secs.boundingBox())!];
+  const pad = await note.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom) + parseFloat(getComputedStyle(el).borderBottomWidth));
+  expect(n.y + n.height - pad).toBeLessThanOrEqual(s.y + s.height - 6);
+  expect(await faded('side-note')).toBe(false);
+});
+
 test('a text section is as tall as its text', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: svall.uniq('fit') });
   const c = await svall.api.call('robot.create', { islandId: island.id, cwd: '/tmp', name: 'fit' });

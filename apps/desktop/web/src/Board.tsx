@@ -107,6 +107,7 @@ export function Board() {
   const card = useApp((s) => s.card);
   const cardSize = useApp((s) => s.cardSize);
   const halfCard = useApp((s) => s.halfCard);
+  const rail = useApp((s) => (s.sidebarOpen ? 0 : theme.cell));
   const sections = useApp((s) => s.sections);
   const dropHover = useApp((s) => s.dropHover);
   const placing = useApp((s) => scribePlaces(s.fleet));
@@ -232,7 +233,7 @@ export function Board() {
     const x = right + w <= end - edge ? right : left >= edge ? left : undefined;
     return x === undefined ? undefined : { x, y: Math.max(12, Math.min(r.top - g.top, g.height - 12 - theme.hoverCardMaxH)), flip: true };
   })();
-  const cardBox = card ? cardRect({ size: cardSize, win: size, half: halfCard }) : undefined;
+  const cardBox = card ? cardRect({ size: cardSize, win: size, half: halfCard, left: rail }) : undefined;
 
   const lane = ({ column, robots }: BoardColumn) => {
     const id = column.id;
@@ -335,7 +336,7 @@ export function Board() {
         </div>
         <div className="kb-overlay">
           {hovered && hoverAt && <HoverCard c={hovered} x={hoverAt.x} y={hoverAt.y} flip={hoverAt.flip} compact />}
-          {card && fleet.robots[card] && <TerminalCard key={card} id={card} host={size} />}
+          {card && fleet.robots[card] && <TerminalCard key={card} id={card} host={size} left={rail} />}
           <Toast corner={toastCorner(cardBox, size)} />
         </div>
         {lift && lifted && (

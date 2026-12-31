@@ -15,6 +15,8 @@
 .modal-title { margin: 0; min-width: 0; color: var(--ink); font-size: var(--text-lg); font-weight: var(--w-semibold); line-height: var(--lh); overflow-wrap: anywhere; }
 .modal textarea.fld { resize: vertical; min-height: 64px; }
 .modal .fld.mission { min-height: 96px; }
+/* a choice in a dialog's sentence, as wide as its words like the one select in Settings */
+.modal select.fld.inline { align-self: flex-start; width: auto; }
 .modal-name { color: var(--ink); font-size: var(--text-2xl); font-weight: var(--w-semibold); letter-spacing: var(--track-tight); overflow-wrap: anywhere; }
 .modal-note { color: var(--ink-2); font-size: var(--text-md); line-height: var(--lh); }
 .modal-quiet { font-size: var(--text-sm); color: var(--ink-3); }

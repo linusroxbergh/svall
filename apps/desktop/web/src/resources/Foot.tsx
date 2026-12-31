@@ -32,7 +32,7 @@ function ChainChip({ chip, sources, on }: { chip: Chip; sources: ResourceSource[
   );
 }
 
-/** What the picked source's robot or island reads, in order: a row of chips over the open file, scrolled across when narrow. */
+/** What the picked source's robot or island reads, in order: a row of chips over the open file. */
 export function Chain() {
   const sources = useApp((s) => s.resources);
   const fleet = useApp((s) => s.fleet);

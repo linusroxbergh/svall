@@ -1089,6 +1089,22 @@ test('the time on the state line is the terminal\'s that gives the state, said w
   expect(screen.getByTestId('side-status').querySelector('.side-ago')!.textContent).toBe('7m ago · second terminal');
 });
 
+test('the state line says asleep only while both terminals sleep, never beside a live second one', () => {
+  const f = store.getState().fleet;
+  const agent = (status: 'idle' | 'blocked') => ({ kind: 'claude' as const, sessionId: 's', status, lastActivityAt: Date.now() });
+  const word = () => screen.getByTestId('side-status').querySelector('.side-state')!.textContent;
+  const set = (second?: object) => act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: agent('idle'), tmux: undefined, second: second as never } } }));
+  set();
+  render(<Side />);
+  expect(word()).toBe('Idle · asleep');
+  set({ cwd: '/tmp', unread: false, agent: agent('idle') });
+  expect(word()).toBe('Idle · asleep');
+  set({ cwd: '/tmp', unread: false, agent: agent('idle'), tmux: { windowId: '@2', paneId: '%2' } });
+  expect(word()).toBe('Idle');
+  set({ cwd: '/tmp', unread: false, agent: agent('blocked'), tmux: { windowId: '@2', paneId: '%2' } });
+  expect(word()).toBe('Needs you');
+});
+
 test('a finished turn not yet read says so under the name', () => {
   const f = store.getState().fleet;
   act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, unread: true, agent: { kind: 'claude', sessionId: 's', status: 'done', lastActivityAt: 0 } } } }));

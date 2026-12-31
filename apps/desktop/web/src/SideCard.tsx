@@ -22,7 +22,7 @@ import { usePromptHistory } from './promptHistory.js';
 import { DocsList } from './resources/DocsList.js';
 import { ResourcesButton } from './ResourcesButton.js';
 import { Said } from './Said.js';
-import { Section } from './Section.js';
+import { Section, SideSecs } from './Section.js';
 import { contextPctOf, inReview, islandsSorted, isUnread, mainPr, priorityOf, resumeErrorOf, slotStatus, statusName, statusOf, type DisplayStatus } from './selectors.js';
 
 type Patch = Omit<Params<'robot.update'>, 'id'>;
@@ -138,7 +138,7 @@ export function SideCard({ id }: { id: string }) {
             aria-label="Star" {...buttonTry(refuse)} onClick={() => setStar(deps(), id, !starred)}><Star on={starred} size="lg" /></button>
         </div>
         <StatusLine c={c} status={status}
-          word={`${status === 'unknown' && readOnly && homeState && homeState !== 'unreachable' && homeState !== 'connecting' ? 'read-only' : statusName(status)}${isUnread(c) ? ' · unread' : ''}`} />
+          word={`${status === 'unknown' && readOnly && homeState && homeState !== 'unreachable' && homeState !== 'connecting' ? 'read-only' : statusName(status)}${!c.tmux && !c.second?.tmux && status !== 'unknown' && status !== 'moving' ? ' · asleep' : ''}${isUnread(c) ? ' · unread' : ''}`} />
         {placed && (
           <div className="side-runs">
             <MachineLine name={placed} className="side-on" testid="side-machine" />
@@ -159,7 +159,7 @@ export function SideCard({ id }: { id: string }) {
         {c.relayed?.held && <Held id={id} n={c.relayed.n} promptId={c.relayed.held} refuse={refuse} />}
         {refuse && <span id={whyId} hidden>{refuse.why}</span>}
       </div>
-      <div className="side-secs">
+      <SideSecs>
         <Section name="robot.note" title="Note" head={<Info id="robot-note">The agent gets this when it starts. Later edits arrive with your next prompt. The scribe fills it in until you do.</Info>}>
           <FollowTextarea className="fld desc" rows={2} placeholder="What this robot is doing" key={`note-${id}`} value={c.note} {...fieldTry(refuse, whyId)} maxLength={ROBOT_NOTE_MAX} data-testid="side-note"
             onSave={(v) => (v !== c.note ? save({ note: v }) : undefined)} />
@@ -215,7 +215,7 @@ export function SideCard({ id }: { id: string }) {
             {failed && <div className="row" data-testid="side-resume-error"><span>Resume failed</span><div className="set-said" data-error><Said {...splitRaw(failed)} /></div></div>}
           </div>
         </Section>
-      </div>
+      </SideSecs>
       <div className="acts">
         {placed && away ? <AwayAction name={placed} id={c.machine} running={hostRunning} />
           : <button className="btn sm pri" data-testid="side-open" onClick={() => app.store.getState().focus(id)}>Open terminal</button>}

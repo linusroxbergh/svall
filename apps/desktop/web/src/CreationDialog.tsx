@@ -145,7 +145,7 @@ function NamingDialog({ generation }: { generation: number }) {
       const { code, data } = e as { code?: string; data?: { kind?: string } };
       // the field above holds the path, so the refusal does not say it again
       if (current() && asks && code === 'not_a_folder') setRefused(data?.kind === 'file' ? 'That is a file, not a folder' : `No such folder on ${where}`);
-      else if (current() && island && code === 'invalid' && (e as Error).message.startsWith('folder')) setRefused((e as Error).message);
+      else if (current() && island && code === 'invalid' && (e as Error).message.startsWith('folder')) setRefused(`F${(e as Error).message.slice(1)}`);
       else d.store.getState().showToast(e as Error);
       if (current()) setBusy(false);
     }

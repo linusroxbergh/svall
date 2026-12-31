@@ -265,7 +265,7 @@ export const placingMenu = (x: number, y: number): void => {
     { title: 'Off', note: 'you place robots', checked: !on, sep: true, run: () => setPlacing(deps(), false) },
     // with the scribe off, its row says so and leads to where it turns on
     scribe ? { title: 'Scribe', note: 'places them for you', checked: on, run: () => setPlacing(deps(), true) }
-      : { title: 'Scribe', note: 'off: turn on in Settings…', checked: false, run: settings },
+      : { title: 'Scribe', note: 'off: turn on in Settings', checked: false, run: settings },
     { title: 'Scribe settings…', sep: true, run: settings },
   ] });
 };

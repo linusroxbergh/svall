@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Robot, Island } from '@svall/protocol';
 import { useApp } from '../hooks.js';
 import { isPlaced } from '../placement.js';
@@ -41,6 +41,9 @@ export function useHover(delayMs: number = theme.hoverDelayMs) {
 
 export function HoverLayer({ c, island, layout, place, host }: { c: Robot; island: Island; layout: Layout; place: Placement; host: { w: number; h: number } }) {
   const via = useApp((s) => s.via);
+  const ref = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState<number>();
+  useLayoutEffect(() => { setTall(ref.current?.scrollHeight); }, [c]);
   if (island.collapsed) return null;
   const onHome = island.kind === 'home';
   const box = onHome ? homeBox(island, host, place.homeShift, place.homeScale) : undefined;
@@ -54,9 +57,13 @@ export function HoverLayer({ c, island, layout, place, host }: { c: Robot; islan
   const band = isPlaced(c, via) ? theme.token.band * theme.token.unit : 0;
   const top = p.y + size / 2 - (tokenPx.h * 0.48 + band + HOVER_LIFT) * k;
   const bottom = p.y + size / 2 + (tokenPx.h * 0.52 - HOVER_LIFT) * k;
-  const flip = top < 12 + theme.hoverCardMaxH;
+  // above the token where the card fits under the view's bar, else below where it fits, else on the roomier side, cut to it
+  const above = top - 24 - theme.barH, below = host.h - bottom - 24;
+  const need = tall ?? theme.hoverCardMaxH;
+  const flip = need > above && (need <= below || below > above);
+  const room = flip ? below : above;
   return (
-    <HoverCard c={c} flip={flip}
+    <HoverCard ref={ref} c={c} flip={flip} room={need > room ? Math.max(0, room) : undefined}
       x={Math.max(14, Math.min(host.w - w - 14, cx - w / 2))}
       y={flip ? bottom + 12 : top - 12} />
   );

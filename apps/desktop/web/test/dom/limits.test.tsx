@@ -71,6 +71,37 @@ describe('a machine\'s limits in Settings → Machines', () => {
     expect(call.mock.calls.filter(([m]) => m === 'machines.limits')).toEqual([['machines.limits', { machine: STUDIO }]]);
   });
 
+  test('one limits editor at a time, whose Save is the pane\'s one primary until it closes', async () => {
+    const AWAY = 'dddddddd-0000-4000-8000-000000000000' as MachineId;
+    daemon({ [STUDIO]: SET, [VAULT]: SET }, [
+      ...LIST, { id: VAULT, name: 'vault', role: 'worker', platform: 'linux', reachable: true, robots: 0 },
+      { id: AWAY, name: 'away', role: 'worker', platform: 'linux', reachable: false, robots: 0 }]);
+    await machines();
+    act(() => store.getState().setMachines([STUDIO, VAULT, AWAY].map((id, i) => ({ id, name: ['studio', 'vault', 'away'][i]!, ssh: `ada@${i}`, platform: 'linux-x64' }))));
+    await value('studio');
+    await value('vault');
+    const change = (name: string) => within(row(name)!).getByTestId('limits-change') as HTMLButtonElement;
+    const check = () => within(screen.getByTestId('machine-away')).getByTestId('machine-doctor');
+    expect(check().className).toBe('btn sm pri');
+    fireEvent.click(change('studio'));
+    expect([change('vault').disabled, check().className]).toEqual([true, 'btn sm']);
+    expect(screen.getAllByTestId('limits-save')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('limits-cancel'));
+    expect([change('vault').disabled, check().className]).toEqual([false, 'btn sm pri']);
+    fireEvent.click(change('vault'));
+    expect([change('studio').disabled, check().className]).toEqual([true, 'btn sm']);
+    // a memory-limit toast for studio leaves vault's editor open as typed and says on studio's row which to finish first
+    fireEvent.change(field('cores'), { target: { value: '7' } });
+    render(<Toast />);
+    act(() => limitHit(store, { machine: STUDIO, name: 'studio', hits: 1, at: Date.now() }));
+    act(() => screen.getByTestId('toast-action').click());
+    expect(screen.getAllByTestId('limits-edit')).toHaveLength(1);
+    expect([row('vault')!.contains(screen.getByTestId('limits-edit')), field('cores').value, check().className]).toEqual([true, '7', 'btn sm']);
+    expect(within(row('studio')!).getByTestId('limits-waits').textContent).toBe("Save or cancel vault's limits first, then Change these.");
+    fireEvent.click(screen.getByTestId('limits-cancel'));
+    expect([screen.queryAllByTestId('limits-edit'), screen.queryAllByTestId('limits-waits'), change('studio').disabled, check().className]).toEqual([[], [], false, 'btn sm pri']);
+  });
+
   test('no limit, part of one, and a machine not joined or not reachable, which is not asked', async () => {
     daemon({ [STUDIO]: UNSET, [VAULT]: { ...SET, limits: { memoryMb: 8192 } } }, [...LIST,
       { id: VAULT, name: 'vault', role: 'worker', platform: 'linux', reachable: true, robots: 0 },

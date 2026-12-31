@@ -112,8 +112,10 @@
 .host-fine { align-self: flex-start; font-size: var(--text-sm); color: var(--ink-3); }
 /* a terminal on the machine, wide enough for a login's long link; the shell draws it over the surface */
 .modal.host:has(.host-term) { width: min(760px, 92vw); }
-.host-term { display: flex; flex-direction: column; gap: var(--sp-md); }
-.host-term-surface { height: 360px; flex: none; border-radius: var(--r-sm); background: var(--surface-0); }
+/* the terminal takes the page's height, and its buttons stay at the page's foot when a failure stands in for it */
+.host-term { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--sp-md); }
+.host-term-surface { flex: 1 0 auto; min-height: 360px; border-radius: var(--r-sm); background: var(--surface-0); }
+.host-term > .acts { margin-top: auto; }
 /* a check's or an add's phases from the start, each done, under way or still to come */
 .host-plan { display: flex; flex-direction: column; gap: var(--sp-xs); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); line-height: var(--lh); color: var(--ink-3); }
 .host-plan > li { display: flex; gap: var(--sp-md); }
@@ -122,5 +124,7 @@
 .host-plan > li[data-state="fail"] { color: var(--ink-2); }
 .host-plan > li[data-state="fail"] .host-mark { color: var(--danger); }
 .host-plan > li[data-state="now"] { color: var(--ink); }
+/* the step under way, beside the phase it belongs to */
+.host-plan-step { color: var(--ink-3); }
 /* a failure that names no fix says so under its sentence */
 .host-nofix { color: var(--ink-3); }

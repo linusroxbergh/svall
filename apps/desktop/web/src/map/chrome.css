@@ -32,6 +32,8 @@
 .drop-cell[data-free="false"] { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--sel) 45%, transparent); background: color-mix(in srgb, var(--sel) 8%, transparent); }
 .hover-card { position: absolute; z-index: var(--z-hover); padding: var(--sp-2xl); box-sizing: border-box; pointer-events: none; max-height: calc(100% - 24px); overflow: hidden; }
 .hover-card[data-flip="false"] { transform: translateY(-100%); }
+/* a card cut to the room it has fades out where it stops */
+.hover-card[data-cut] { mask-image: linear-gradient(var(--ink) calc(100% - var(--col-fade)), transparent); -webkit-mask-image: linear-gradient(var(--ink) calc(100% - var(--col-fade)), transparent); }
 /* the board's: beside the card, only what the card does not show, its name at the card's own size and its note cut at four lines */
 .hover-card[data-compact] { padding: var(--sp-xl) var(--sp-2xl); }
 .hover-card[data-compact] .hname { font-size: var(--text-lg); letter-spacing: 0; }
@@ -74,7 +76,7 @@
   background: var(--surface-2); backdrop-filter: none;
   transition: left var(--dur) var(--ease), top var(--dur) var(--ease), width var(--dur) var(--ease), height var(--dur) var(--ease); }
 /* the link prompt sits where the pointer left it, over everything the map and the board draw */
-.linkask { position: fixed; z-index: var(--z-ask); display: flex; flex-direction: column; gap: var(--sp-sm); padding: var(--sp-lg); }
+.linkask { position: fixed; z-index: var(--z-ask); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-sm); padding: var(--sp-lg); }
 .linkask-head { display: flex; align-items: center; gap: var(--sp-sm); }
 .linkask-ref { flex: 1; min-width: 0; font-size: var(--text-xs); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ctx-menu { z-index: var(--z-ask); min-width: 148px; }
