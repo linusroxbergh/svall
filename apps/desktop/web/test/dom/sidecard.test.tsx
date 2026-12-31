@@ -137,7 +137,7 @@ test('a resume that failed says its sentence in the row, and what the tool said 
   render(<Side />);
   const row = screen.getByTestId('side-resume-error');
   expect(row.querySelector('.said > div > span')!.textContent).toBe('codex did not resume');
-  expect(row.querySelector('details')!.textContent).toBe('detailsCommand failed: tmux respawn-pane\nno server running');
+  expect(row.querySelector('details')!.textContent).toBe('DetailsCommand failed: tmux respawn-pane\nno server running');
 });
 
 test('the note takes no more than the fleet does', () => {

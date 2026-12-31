@@ -158,13 +158,13 @@ test('a check or a setup that fails says the CLI\'s sentence, and what a tool sa
   window.webkit = { messageHandlers: { svall: { postMessage() {} } } };
   const { unmount } = render(<Setup />);
   act(() => window.__svall!.receive(JSON.stringify({ type: 'setup.result', step: 'plan', ok: false, json: 'svall: the login shell did not answer\n  zsh: command not found: brew\n' })));
-  expect(said()).toEqual(['svall: the login shell did not answer', 'detailszsh: command not found: brew']);
+  expect(said()).toEqual(['svall: the login shell did not answer', 'Detailszsh: command not found: brew']);
   unmount();
   const s = shell(ready);
   next(); next();
   fireEvent.click(screen.getByRole('button', { name: 'Set up Svall' }));
   s.receive({ type: 'setup.result', step: 'run', ok: false, json: 'svall: hooks could not be written: Command failed: chmod 600 /u/.claude' });
-  expect(said()).toEqual(['svall: hooks could not be written', 'detailsCommand failed: chmod 600 /u/.claude']);
+  expect(said()).toEqual(['svall: hooks could not be written', 'DetailsCommand failed: chmod 600 /u/.claude']);
 });
 
 test('successful setup retains actionable warnings before continuing, each a row with a warning mark', () => {

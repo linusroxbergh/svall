@@ -189,7 +189,7 @@ test('a server path shows only its run while it runs, and after a failed step it
   await expect(page.getByTestId('fork-notes')).toHaveText('1 note');
   await expect(page.getByTestId('fork-now')).toHaveCount(0);
   await expect(page.locator('.setup-acts .btn')).toHaveText(['Try again', 'Back']);
-  await failed.getByText('details').click();
+  await failed.getByText('Details').click();
   await expect(failed.getByText('tailscale: command not found')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('setup-server-failed.png') });
   await page.getByTestId('fork-back').click();

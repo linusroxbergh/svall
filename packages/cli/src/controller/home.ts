@@ -411,7 +411,7 @@ export function bringCrewBack(d: MoveDeps, o: CrewChoice = {}): Promise<HostOutc
     const entry = worker && d.registry.get(worker.homeMachineId);
     const home = await run.step('check', async () => {
       if (!worker) return { value: await d.client(), detail: `${thisMachine()} is the home` };
-      if (!worker.homeSsh || !worker.homeSocket || !entry) throw new StepError(`${worker.homeName} dials ${thisMachine()}, so its crew is moved from there`);
+      if (!worker.homeSsh || !worker.homeSocket || !entry) throw new StepError(`${worker.homeName} dials ${thisMachine()}, so mission control's robots are moved from there`);
       const ssh = worker.homeSsh;
       master = await d.openMaster(ssh).catch((e: Error) => { throw unreached(e, worker.homeName, ssh, thisMachine()); });
       return { value: await d.farClient(master, entry, fleetHomeOfSocket(worker.homeSocket), worker.fleetId), detail: `asked ${worker.homeName}` };

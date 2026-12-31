@@ -70,7 +70,7 @@ export function MachineTerminal({ name, on = name, ssh, run, asked, why, forward
           </span>
           {run && (
             <details className="modal-more">
-              <summary><Caret dir="right" />details</summary>
+              <summary><Caret dir="right" />Details</summary>
               <code className="modal-more-body mono">{run}</code>
             </details>
           )}

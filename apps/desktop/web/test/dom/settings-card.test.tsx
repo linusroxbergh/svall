@@ -836,14 +836,14 @@ test('a fleet name that will not do is said in a note under its row, and the las
   expect([error.className, error.previousElementSibling!.contains(input)]).toEqual(['set-note fleet-error', true]);
   const failure = screen.getByTestId('set-scribe-error');
   expect(within(failure).getByText('the scribe stopped')).toBeTruthy();
-  expect(failure.querySelector('details')!.textContent).toBe('detailsCommand failed: claude -p exited 1');
+  expect(failure.querySelector('details')!.textContent).toBe('DetailsCommand failed: claude -p exited 1');
   // an agent refused for want of a login is said in Svall's words, with its login to copy, the agent's own words behind details
   act(() => store.getState().setFleet({ ...fleet(), scribeError: { message: 'claude -p failed: Not logged in · Please run /login', at: 1 } }));
   expect(screen.getByTestId('set-scribe-error').querySelector('.said > div > span')!.textContent).toBe('Claude Code is not logged in on this Mac');
   expect(screen.getByTestId('set-scribe-error').querySelector('.set-note')!.textContent).toBe('Log in once: claude auth login');
   expect(screen.getByTestId('set-scribe-error').querySelector('.set-note code')!.textContent).toBe('claude auth login');
   expect(within(screen.getByTestId('set-scribe-error')).getByTestId('said-copy')).toBeTruthy();
-  expect(screen.getByTestId('set-scribe-error').querySelector('details')!.textContent).toBe('detailsclaude -p failed: Not logged in · Please run /login');
+  expect(screen.getByTestId('set-scribe-error').querySelector('details')!.textContent).toBe('Detailsclaude -p failed: Not logged in · Please run /login');
   // under its row, which says when, not beside it
   expect(screen.getByTestId('set-scribe-error').closest('.row')).toBeNull();
   expect(screen.getByTestId('set-scribe-error-at').textContent).toBe(new Date(1).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }));
@@ -1023,7 +1023,7 @@ describe('Phone', () => {
     expect(screen.getByTestId('set-mobile-blocked').textContent).toBe('unavailable');
     expect(within(problem).getByText('Tailscale on this Mac does not let Svall share this fleet')).toBeTruthy();
     expect(within(problem).getByText('Run once: sudo tailscale set --operator=$USER').className).toBe('set-note');
-    expect(problem.querySelector('details')!.textContent).toBe('detailsAccess denied: serve config denied');
+    expect(problem.querySelector('details')!.textContent).toBe('DetailsAccess denied: serve config denied');
     // under the rows, as the pane's last word
     expect(problem.closest('.rows')!.lastElementChild).toBe(problem);
   });
@@ -1230,7 +1230,7 @@ describe('Machines', () => {
     act(() => store.getState().setMachines([], 'svall host list exited 1: ssh: connect to host'));
     const error = screen.getByTestId('machines-error');
     expect(within(error).getByText("This Mac's list of machines could not be read")).toBeTruthy();
-    expect(error.querySelector('details')!.textContent).toBe('detailssvall host list exited 1: ssh: connect to host');
+    expect(error.querySelector('details')!.textContent).toBe('Detailssvall host list exited 1: ssh: connect to host');
     expect(error.lastElementChild!.contains(screen.getByTestId('machines-reload'))).toBe(true);
     // a list that could not be read says nothing of there being no other machine
     expect(screen.queryByTestId('machines-empty')).toBeNull();
@@ -1347,7 +1347,7 @@ test('the pane\'s ticks go to this Mac\'s daemon, and the copy to the home, nami
     await waitFor(() => expect(screen.getByTestId('setup-tick-claude:mcp:linear').getAttribute('aria-checked')).toBe('true'));
     expect(call).toHaveBeenCalledWith('home.setupConsent', { item: 'claude:mcp:linear', fields: ['env.KEY'], on: true });
     const copy = screen.getByTestId('setup-copy');
-    expect(copy.closest('.row')!.firstChild!.textContent).toBe('this Mac → studio');
+    expect(copy.closest('.row')!.firstChild!.textContent).toBe('This Mac → studio');
     expect(copy.textContent).toBe('Copy now');
     fireEvent.click(copy);
     expect(call).toHaveBeenCalledWith('machines.copySetupFrom', { machine: FAR_ME });

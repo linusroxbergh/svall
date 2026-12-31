@@ -163,7 +163,7 @@ function Verdict({ run, asking }: { run: HostRun; asking?: boolean }) {
       {tone && <span className="host-verdict-mark"><Mark status={tone} /></span>}
       <div>
         {o.text}
-        {o.raw && <details className="modal-more"><summary><Caret dir="right" />details</summary><div className="modal-more-body mono">{o.raw}</div></details>}
+        {o.raw && <details className="modal-more"><summary><Caret dir="right" />Details</summary><div className="modal-more-body mono">{o.raw}</div></details>}
       </div>
     </div>
   );
@@ -363,7 +363,7 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
         )}
         {(action || fix.runs || more.length > 0) && (
           <details className="modal-more" data-testid={`host-details-${row.step}`}>
-            <summary><Caret dir="right" />details</summary>
+            <summary><Caret dir="right" />Details</summary>
             <div className="modal-more-body">
               {action && <span data-testid={`host-action-${row.step}`} className={action === row.run ? 'host-cmd' : undefined}>{action}</span>}
               {fix.runs && <code className="host-cmd" data-testid={`host-command-${row.step}`}>{fix.runs}</code>}

@@ -75,7 +75,7 @@ test('an add that did not go through says where it stopped and asks again with i
   expect([said.className, said.querySelector('.host-name')?.textContent, said.querySelector('.modal-sub')?.textContent])
     .toEqual(['host-step', 'Login', 'run ssh ada@studio once in a terminal and answer what it asks']);
   // the login's fix runs on this Mac, and a terminal on studio would need the login it lacks
-  expect(said.textContent).toBe('Loginthis Mac cannot log in to studiorun ssh ada@studio once in a terminal and answer what it asksdetailsPermission denied (publickey).');
+  expect(said.textContent).toBe('Loginthis Mac cannot log in to studiorun ssh ada@studio once in a terminal and answer what it asksDetailsPermission denied (publickey).');
   expect(screen.queryByTestId('host-terminal-ssh')).toBeNull();
   expect(screen.queryByTestId('machine-more')).toBeNull();
   expect(screen.getByTestId('host-verdict').textContent).toBe('Add machine did not finish');
@@ -360,11 +360,11 @@ test('a running check shows what needs the person as found and the step under wa
   // the command its terminal types is behind details
   expect(screen.getByTestId('host-step-linger').querySelector('.host-said > span')!.textContent).toBe('off: the fleet stops when you log out');
   // the terminal opens the ssh, so details hold only what to run there
-  expect(screen.getByTestId('host-details-linger').textContent).toBe('detailssudo loginctl enable-linger ada');
+  expect(screen.getByTestId('host-details-linger').textContent).toBe('Detailssudo loginctl enable-linger ada');
   expect(screen.getByTestId('host-terminal-linger').textContent).toBe('Enable linger');
   // an agent the fleet does not run, and a warning nobody can act on, are notes
   expect(screen.getByTestId('host-step-opencode').querySelector('.host-said > span')!.textContent).toBe('opencode v2.1.4, not signed in');
-  expect(screen.getByTestId('host-details-opencode').textContent).toBe('detailsopencode auth login');
+  expect(screen.getByTestId('host-details-opencode').textContent).toBe('Detailsopencode auth login');
   expect(screen.getByTestId('host-fine').textContent).toBe('3 checks fine');
   fireEvent.click(screen.getByTestId('host-fine'));
   // the fine checks under the sections they belong to, the only headings; a section of one row that bears its name has none
@@ -410,7 +410,7 @@ test('a run ends in one line and its foot, Done last in every verdict: primary o
 
   // stopped part way, it says so, with its exit behind details
   act(() => store.getState().hostDone('doctor', 143));
-  expect(screen.getByTestId('host-verdict').textContent).toBe('Check ended without saying whydetailsexit 143');
+  expect(screen.getByTestId('host-verdict').textContent).toBe('Check ended without saying whyDetailsexit 143');
 
   // an upgrade that did not finish closes; one of a name the list does not hold did not finish rather than leave things to fix
   act(() => {
@@ -726,7 +726,7 @@ test('a tick the worker did not take says why on its row, and the rows are read 
   await act(async () => { fireEvent.click(screen.getByTestId('host-tick-mirror:claude:mcp:linear')); });
   const said = screen.getByTestId('host-tick-failed-mirror:claude:mcp:linear');
   expect([said.querySelector('.said > div > span')!.textContent, said.querySelector('details')!.textContent])
-    .toEqual(['the change is saved, but trift did not take it', 'detailsssh: connect to host trift port 22: refused']);
+    .toEqual(['the change is saved, but trift did not take it', 'Detailsssh: connect to host trift port 22: refused']);
 });
 
 test('a tick under way keeps the box where focus is, showing what was asked, and takes no second change', async () => {
@@ -797,7 +797,7 @@ test('a check row whose fix is an agent update runs it there from the row and ch
   expect(screen.getByTestId('host-update-versions').textContent).toBe('Updating…');
 
   await act(async () => finish(new Error('codex update exited 1: no network')));
-  expect(screen.getByTestId('host-tick-failed-versions').textContent).toBe('codex updatedetailsexited 1: no network');
+  expect(screen.getByTestId('host-tick-failed-versions').textContent).toBe('codex updateDetailsexited 1: no network');
   expect(screen.getByTestId('host-update-versions').textContent).toBe('Update');
   expect(sent.filter((m) => m.type === 'host.start')).toEqual([]);
 
@@ -1312,7 +1312,7 @@ test('a check row keeps how it stands in its sentence and puts the command behin
     store.getState().hostDone('doctor', 0);
   });
   expect(screen.getByTestId('host-step-linger').querySelector('.host-said')?.firstChild?.textContent).toBe('off for ada: the fleet stops when you log out');
-  expect(screen.getByTestId('host-details-linger').textContent).toBe('detailssudo loginctl enable-linger ada');
+  expect(screen.getByTestId('host-details-linger').textContent).toBe('Detailssudo loginctl enable-linger ada');
 });
 
 test('a machine on a newer release than this Mac is not offered an upgrade there', () => {
@@ -1503,7 +1503,7 @@ describe('a terminal for a far worker, wherever it is opened from', () => {
     expect(screen.getByTestId('host-machine').textContent).toBe(title);
     expect(screen.getByTestId('host-terminal-note').firstElementChild!.textContent).toBe(`${note} Click a link to open it in your browser.`);
     const command = screen.getByTestId('host-terminal-note').querySelector('details')!;
-    expect([command.querySelector('summary')!.textContent, command.querySelector('code')!.textContent, command.hasAttribute('open')]).toEqual(['details', typed, false]);
+    expect([command.querySelector('summary')!.textContent, command.querySelector('code')!.textContent, command.hasAttribute('open')]).toEqual(['Details', typed, false]);
   });
 
   test('none typed is a shell on the worker', () => {

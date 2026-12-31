@@ -507,7 +507,7 @@ test('every check a move failed shows at once, each with its own button, and one
     },
   }];
   await open(VAULT);
-  expect(screen.getByTestId('move-refusal').textContent).toBe('linus-vault runs 0.20.0, this Mac 0.21.0detailswait for it');
+  expect(screen.getByTestId('move-refusal').textContent).toBe('linus-vault runs 0.20.0, this Mac 0.21.0Detailswait for it');
   expect(screen.getByTestId('move-refusal-1').textContent).toBe('linus-vault runs claude 1.2.3, this Mac 1.2.4');
   expect(screen.getByTestId('move-refusal-2').textContent).toBe('ada is on a detached HEADcheck out a branch first');
   expect([...document.querySelectorAll('.modal button.btn')].map((b) => b.textContent)).toEqual(['Upgrade linus-vault', 'Update Claude Code', 'Cancel', 'Check again']);

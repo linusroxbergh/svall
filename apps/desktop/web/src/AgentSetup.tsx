@@ -197,7 +197,7 @@ export function AgentSetup() {
       <Group name="Copy from this Mac"
         info={<Info id="setup-copy">Sends what changed on this Mac since the last copy; nothing is removed on {home} except keys you switch off. The first copy replaces same-named files there and keeps the old ones in {home}&apos;s backup folder.</Info>}>
         <div className="row">
-          <span>this Mac → {home}</span>
+          <span>This Mac → {home}</span>
           <b><button className="btn sm" data-testid="setup-copy" disabled={!!off || busy} data-tip={off ?? `One copy, now, of what is on this Mac; ${home} stays the source after it`}
             onClick={copy}>{busy ? 'Copying…' : 'Copy now'}</button></b>
         </div>
