@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.js';
+import { expect, settle, test } from './fixtures.js';
 
 test('a narrow window lays the side card over the work under the bar and folds the islands to the rail, both back as it widens', async ({ page, svall }) => {
   test.setTimeout(120_000);
@@ -60,7 +60,7 @@ test('a split never leaves a pane narrower than it can be read: a half card too 
   await expect(card).toHaveAttribute('data-size', 'full');
   // in a card that holds two panes the divider stops where the left one would get too narrow
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(card).toHaveAttribute('data-settled', 'true', { timeout: 15_000 });
+  await settle(card);
   const divider = (await card.getByTestId('pane-divider').boundingBox())!;
   await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2);
   await page.mouse.down();
@@ -156,8 +156,7 @@ test('a split keeps both panes readable as the window narrows, shows one when tw
   await page.getByTestId('card-size').click();
   await expect(card).toHaveAttribute('data-size', 'half');
   // the card eases to its half size, and a press taken before it lands would fall on the board, which closes the card
-  const gripAt = () => page.getByTestId('card-grip').evaluate((el) => { const r = el.getBoundingClientRect(); return `${r.x},${r.y},${r.width},${r.height}`; });
-  await expect.poll(async () => { const a = await gripAt(); await page.waitForTimeout(300); return a === await gripAt(); }, { timeout: 30_000 }).toBe(true);
+  await settle(card);
   const grip = (await page.getByTestId('card-grip').boundingBox())!;
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();

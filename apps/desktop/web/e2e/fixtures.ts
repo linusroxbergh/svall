@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { defaultColumns, type Cell } from '@svall/protocol';
 import { NodeClient } from './client.js';
 import { ROOT, readInfo, startDaemon, stopDaemon, type DaemonInfo } from './daemon.js';
 import type { FromShell, ToShell } from '../src/bridge.js';
 import { DEFAULT_SETTINGS } from '../src/settings.js';
 import { HALF_KEY, SETTINGS_KEY, TOUR_KEY } from '../src/store/index.js';
+import { DBL_CLICK_MS } from '../src/map/interactions.js';
 
 export const FAKE_CLAUDE = `node ${path.join(ROOT, 'packages/svalld/test/fixtures/fake-claude.mjs')}`;
 
@@ -84,9 +85,10 @@ export const test = base.extend<{ svall: Svall }>({
           }, HALF_KEY);
         }
         await page.goto(`/?port=${info.port}&token=${info.token}&view=${view}`);
-        await expect(page.getByTestId(view)).toBeVisible();
-        // the world's layout lands a frame after the view; window.__map appears with it
-        if (view === 'map') await page.waitForFunction(() => '__map' in window);
+        // a loaded machine can take a while to serve the dev modules and connect
+        await expect(page.getByTestId(view)).toBeVisible({ timeout: 15_000 });
+        // the world's layout lands a frame after the view; window.__map appears with it, and the fit eases on from there
+        if (view === 'map') { await page.waitForFunction(() => '__map' in window); await settleMap(page); }
       },
       nativeShell: () => nativeShell(page, { port: svall.port, token: svall.token }),
       stopDaemon: async () => { svall.api.close(); await stopDaemon(home); },
@@ -134,13 +136,23 @@ export async function nativeShell(page: Page, reply: Reply): Promise<NativeShell
 }
 
 // the fit ease keeps shifting the layout for a few frames after the view opens, a move, or a panel taking width, so
-// the layout is read a beat apart until two reads agree (waitForFunction would take the returned promise as a pass)
-export const settleMap = (page: Page) => expect.poll(() => page.evaluate(() => {
+// the layout is read a beat apart until two reads agree (waitForFunction would take the returned promise as a pass);
+// the beat outlasts the refit a panel holds back while a press may still turn into a double click
+export const settleMap = (page: Page) => expect.poll(() => page.evaluate((hold) => {
   const m = window.__map!;
   const before = JSON.stringify(m.layout());
   // a frame can lag past the wait, so the layout is read again two frames on
-  return new Promise<boolean>((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => done(before === JSON.stringify(m.layout())))), 100));
-}), { intervals: [50] }).toBe(true);
+  return new Promise<boolean>((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => done(before === JSON.stringify(m.layout())))), hold));
+}, DBL_CLICK_MS), { intervals: [50], timeout: 15_000 }).toBe(true);
+
+// an element is settled once no CSS transition runs on it or inside it and its box reads the same a beat apart, so a
+// press aimed from that box lands where it was aimed
+export const settle = (el: Locator) => expect.poll(() => el.evaluate((node) => {
+  const box = () => JSON.stringify(node.getBoundingClientRect());
+  const before = box();
+  const easing = () => node.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition && a.playState === 'running');
+  return new Promise<boolean>((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => done(before === box() && !easing()))), 100));
+}), { intervals: [50], timeout: 15_000 }).toBe(true);
 
 // the viewport that leaves the map `w` px wide beside whatever panels are open
 export async function setMapWidth(page: Page, w: number): Promise<void> {
