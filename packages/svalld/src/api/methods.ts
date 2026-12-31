@@ -42,7 +42,7 @@ import { WorkspaceError } from '../workspace/errors.js';
 import type { Workspace } from '../workspace/workspace.js';
 import { classification } from './classify.js';
 
-export type Ctx = { store: Store; fleet: Fleet; fleets: Fleets; systemInfo: () => Promise<SystemInfo>; diagnostics?: () => Promise<string>; terminals: TerminalHub; workspace: Workspace; usage: FetchUsage; spend?: FetchSpend; load: () => Promise<LoadMachine>; mobile: Mobile; push: PushStore; vapidPublicKey: string; viewer: Viewer; claude: ClaudePaths; codex?: CodexPaths; docs?: string; router?: Router; placement?: Placement; links?: Pick<HomeLinks, 'refresh' | 'call' | 'connectedWorkers' | 'for' | 'pushSnapshot'>; mirror?: Mirror; drops?: Drops; fleetFlag?: (machine: MachineId) => string; mutations?: WorkerMutations; remoteWatches?: RemoteWatches; retro?: Retro; apps?: AppWindows; signal?: AbortSignal;
+export type Ctx = { store: Store; fleet: Fleet; fleets: Fleets; systemInfo: () => Promise<SystemInfo>; diagnostics?: () => Promise<string>; terminals: TerminalHub; workspace: Workspace; usage: FetchUsage; spend?: FetchSpend; load: () => Promise<LoadMachine>; mobile: Mobile; push: PushStore; vapidPublicKey: string; viewer: Viewer; claude: ClaudePaths; codex?: CodexPaths; docs?: string; router?: Router; placement?: Placement; links?: Pick<HomeLinks, 'refresh' | 'call' | 'connectedWorkers' | 'for' | 'pushSnapshot' | 'forget'>; mirror?: Mirror; drops?: Drops; fleetFlag?: (machine: MachineId) => string; mutations?: WorkerMutations; remoteWatches?: RemoteWatches; retro?: Retro; apps?: AppWindows; signal?: AbortSignal;
   // the home's: each worker's phone link
   phone?: PhoneFallbacks;
   // on Linux: what this fleet may use of this machine
@@ -66,7 +66,7 @@ const LANDS_MS = 10_000;
 const SPEND_ASK_MS = 30_000;
 
 // what starts launchd agents and names fleets stays with the Mac, and so does what its window shows
-const DESKTOP_ONLY = new Set<string>(['robot.leadership.set', 'fleets.list', 'fleets.create', 'fleets.start', 'fleet.rename', 'fleet.stop', 'machines.setup', 'machines.consent', 'machines.updateAgents', 'machines.setVar', 'machines.limits', 'machines.setLimits', 'machines.copySetupFrom', 'machines.holdsSetup', 'home.setup', 'home.setupConsent', 'app.show', 'feedback.preview', 'drop.part', 'robot.drop', 'fleet.home', 'home.connection', 'home.fallback', 'fleet.config', 'workspace.clones', 'fleet.freeze', 'fleet.thaw', 'fleet.homeCheck', 'fleet.homeMove'] satisfies MethodName[]);
+const DESKTOP_ONLY = new Set<string>(['robot.leadership.set', 'fleets.list', 'fleets.create', 'fleets.start', 'fleet.rename', 'fleet.stop', 'machines.forget', 'machines.setup', 'machines.consent', 'machines.updateAgents', 'machines.setVar', 'machines.limits', 'machines.setLimits', 'machines.copySetupFrom', 'machines.holdsSetup', 'home.setup', 'home.setupConsent', 'app.show', 'feedback.preview', 'drop.part', 'robot.drop', 'fleet.home', 'home.connection', 'home.fallback', 'fleet.config', 'workspace.clones', 'fleet.freeze', 'fleet.thaw', 'fleet.homeCheck', 'fleet.homeMove'] satisfies MethodName[]);
 // what hands over the home's token never leaves this machine, whatever node.json's host says
 const LOOPBACK_ONLY = new Set<string>(['home.connection', 'fleet.homeMove', 'fleet.freeze', 'fleet.thaw'] satisfies MethodName[]);
 // the fleets beside this one are a Mac's: a Linux daemon has no launchd to start them with
@@ -229,6 +229,22 @@ const handlers: Handlers = {
     }, ...workers] };
   },
   'machines.refresh': (_p, { links, rejoinsAgain }) => { links?.refresh(); rejoinsAgain?.(); return {}; },
+  // a robot still recorded there would name a machine the fleet no longer has, and one the registry lists would link again
+  'machines.forget': (p, { store, links, registered, fleetHome }) => {
+    if (!links) throw new ApiError('not_on_worker', 'only the fleet\'s home forgets a machine');
+    const name = store.state.machines?.[p.machine]?.name;
+    if (name === undefined) return {};
+    if (p.machine === fleetHome?.().machine) throw new Invalid(`${name} is this fleet's home`);
+    if (registered?.().has(p.machine)) throw new Invalid(`${name} is still listed on this machine; svall host remove ${name} takes it off`);
+    const placed = Object.values(store.state.robots).filter((r) => r.machine === p.machine || r.moving?.to === p.machine);
+    if (placed.length) {
+      const n = placed.length;
+      throw new Invalid(`${n === 1 ? '1 robot is' : `${n} robots are`} recorded on ${name}: ${placed.map((r) => r.name).join(', ')}; delete ${n === 1 ? 'it' : 'them'} first`);
+    }
+    links.forget(p.machine);
+    store.update((d) => { delete d.machines![p.machine]; });
+    return {};
+  },
   'machines.setup': (p, ctx) => setupOf(ctx, p.machine, p.waitMs ?? 0, p.robot, true),
   // the push goes after any under way and carries only what changed; one that fails leaves the tick saved for the next
   'machines.consent': async (p, ctx) => {

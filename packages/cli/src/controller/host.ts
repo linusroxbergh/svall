@@ -84,6 +84,10 @@ export type HostDeps = {
   consent(machine: MachineId, item: string, fields: string[], on: boolean): Promise<SetupRow[]>;
   /** why the re-enrol this fleet's daemon owes the machine has not landed yet, '' before it says, and when its last try ended; undefined once it owes none */
   joining(machine: MachineId): Promise<{ why: string; tried?: number } | undefined>;
+  /** a worker this fleet's daemon records by that name or id; undefined when it records none or cannot be asked */
+  recorded(name: string): Promise<{ id: MachineId; name: string } | undefined>;
+  /** has this fleet's daemon drop its record of a machine the registry no longer lists; rejects with why it keeps it */
+  forgetRecord(machine: MachineId): Promise<void>;
 };
 
 export type AddOptions = { name: string; ssh: string; release?: string; allowUnsigned?: boolean; asHome?: boolean } & LimitsChoice;
@@ -1312,9 +1316,11 @@ const GONE = 'for f in "$1" "$2"/svall-*.service; do [ -e "$f" ] && exit 1; done
 
 /**
  * `svall host remove`: the remote uninstall first, and the route only after it, or only on --forget; then what the
- * uninstall did with the keys the mirror copied there.
+ * uninstall did with the keys the mirror copied there. A worker the fleet records and the registry does not is forgotten.
  */
-export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): Promise<HostOutcome> {
+export async function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): Promise<HostOutcome> {
+  const unlisted = d.registry.get(name) ? undefined : await d.recorded(name);
+  if (unlisted) return forgetRecorded(unlisted, d);
   // held from before anything there changes until its token is gone
   let unlock: (() => void) | undefined;
   const lock = machineLock();
@@ -1377,6 +1383,8 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
       } finally { for (const let_go of siblings) let_go(); }
       d.registry.update((r) => { if (r.get(entry.id)) r.remove(entry.id); });
       if (!ssh) await d.refreshLinks();
+      // a robot still recorded there keeps the record, which its row then offers to forget
+      await d.forgetRecord(entry.id).catch(() => undefined);
       const ticks = unread.length ? `; ${unread.join(' and ')} cannot be read and may still hold its ticks under ${entry.id}` : '';
       return ({ value: undefined, detail: `${uninstalled ? 'no longer listed' : 'forgotten; left as it is'}${ticks}` });
     });
@@ -1388,6 +1396,27 @@ export function removeHost(name: string, o: { forget?: boolean }, d: HostDeps): 
       ...(left ? { status: 'warn' as const, detail: `copied keys left in ${files(left)}`, action: onThere(ssh!, 'remove them by hand') } : { detail: `copied keys removed from ${files(uninstalled.length)}` }),
     }));
   }).finally(() => { unlock?.(); lock.free(); });
+}
+
+/** Drops the fleet's record of a worker no registry here lists, as one removed by hand, and its token; nothing there changes. */
+function forgetRecorded(m: { id: MachineId; name: string }, d: HostDeps): Promise<HostOutcome> {
+  return flow(d.emit, async (run) => {
+    await run.step('machine', () => Promise.resolve({ value: undefined, detail: `${m.name} is recorded by this fleet, with no way to reach it from here` }));
+    await run.step('uninstall', () => Promise.resolve({ value: undefined, status: 'skip' as const, detail: `left as it is; Svall stays on ${m.name} if it is still there` }));
+    await run.step('registry', async () => {
+      const paths = resolvePaths(d.fleet.home);
+      const unlock = await heldEnrol(paths);
+      try {
+        await d.forgetRecord(m.id).catch((e: Error) => {
+          const [detail, action] = e.message.split(/; (.*)/s);
+          throw new StepError(detail, action);
+        });
+        dropHeld(paths, m.id);
+        clearConsent(paths.mirrorConsent, m.id);
+      } finally { unlock(); }
+      return { value: undefined, detail: 'forgotten; left as it is' };
+    });
+  });
 }
 
 function readFleet(file: string): FleetConfig {

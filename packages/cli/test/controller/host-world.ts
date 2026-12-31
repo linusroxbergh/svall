@@ -93,6 +93,8 @@ export function deps(o: Partial<HostDeps> = {}): HostDeps {
     setupRows: () => Promise.resolve([]),
     consent: () => Promise.resolve([]),
     joining: () => Promise.resolve(undefined),
+    recorded: () => Promise.resolve(undefined),
+    forgetRecord: () => Promise.resolve(),
     ...o,
   };
 }

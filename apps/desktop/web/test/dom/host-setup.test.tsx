@@ -481,8 +481,13 @@ test('the confirm stands in for the list while it asks, its buttons at the foot'
   expect(screen.getByTestId('host-steps')).toBeTruthy();
   expect(screen.getByTestId('host-machine').textContent).toBe('Check trift');
   act(() => store.getState().confirmHost({ name: 'trift', forget: true }));
-  expect(screen.getByTestId('host-confirm').textContent).toBe('Forget drops trift from this list. Nothing on it changes.');
+  expect(screen.getByTestId('host-confirm').textContent).toBe('Forget drops trift from this fleet and takes back its access. Nothing on it changes.');
   expect(screen.getByTestId('host-confirm-yes').textContent).toBe('Forget trift');
+  // the robots recorded there stay, and the archived ones from there wait for it to come back
+  const ada = { id: 'c_ada', name: 'ada', machine: 'm1' };
+  act(() => store.getState().setFleet({ ...store.getState().fleet, robots: { c_ada: ada, c_bo: { ...ada, id: 'c_bo', name: 'bo' } }, archived: { c_old: { id: 'c_old', machine: 'm1' } } } as never));
+  expect(screen.getByTestId('host-confirm').textContent).toBe('Forget drops trift from this fleet and takes back its access. Nothing on it changes.'
+    + ' The 2 robots recorded there stay on the board, not reachable, until you delete them. 1 archived robot there cannot be restored until it is added again.');
 });
 
 const MACHINE = '5d4d0b1c-2d3e-4f50-8617-9a0b1c2d3e4f';

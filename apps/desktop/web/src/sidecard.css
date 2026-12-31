@@ -177,7 +177,7 @@
 .set-group > .kicker .set-info > .ib { margin-left: 0; }
 /* the first group's name sits on the baseline of the first pane's name in the nav, whose larger type rides lower in its line */
 .set-group:first-child > .kicker { padding-top: calc(var(--sp-sm) / 2); }
-.set-group > .kicker > .btn { margin: calc(-1 * var(--sp-xs)) 0 calc(-1 * var(--sp-xs)) auto; height: var(--ctl-sm); text-transform: none; letter-spacing: normal; }
+.set-group > .kicker > .btn { margin: calc(-1 * var(--sp-xs)) 0 0 auto; height: var(--ctl-sm); text-transform: none; letter-spacing: normal; }
 .set-win .rows { border-top: 0; padding: var(--sp-2xs) var(--sp-xl); border-radius: var(--r-md); background: var(--fill-1); }
 .set-win .rows > * + :is(.row, div:has(> .row:first-child)) { box-shadow: inset 0 1px var(--line-soft); }
 .set-win .rows > .set-note { padding-block: var(--sp-sm); }

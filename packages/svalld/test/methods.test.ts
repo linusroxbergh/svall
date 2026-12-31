@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, MachineId, type SetupRow } from '@svall/protocol';
@@ -330,6 +331,41 @@ describe('machines.refresh', () => {
     expect(await dispatch({ id: 1, method: 'machines.refresh' }, ctx)).toEqual({ id: 1, result: {} });
     expect(refreshed).toBe(1);
     expect(await dispatch({ id: 2, method: 'machines.refresh' }, { ...ctx, links: undefined })).toEqual({ id: 2, result: {} });
+  });
+});
+
+describe('machines.forget', () => {
+  const W = MachineId.parse('22222222-2222-4222-8222-222222222222');
+  const forgetting = (o: { robots?: object; listed?: boolean } = {}) => {
+    const store = Store.load(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'svall-forget-')), 'state.json'), () => {});
+    store.update((d) => { d.machines = { [W]: { name: 'vault', reachable: false, since: 1 } }; Object.assign(d.robots, o.robots ?? {}); });
+    const forget = vi.fn();
+    const ctx = { viewer: { kind: 'app' }, store, links: { forget }, registered: () => new Map(o.listed ? [[W, {}]] : []) } as unknown as Ctx;
+    return { store, forget, ctx };
+  };
+
+  it("drops the record of a worker the registry no longer lists, and ends its link", async () => {
+    const { store, forget, ctx } = forgetting();
+    expect(await dispatch({ id: 1, method: 'machines.forget', params: { machine: W } }, ctx)).toEqual({ id: 1, result: {} });
+    expect(store.state.machines?.[W]).toBeUndefined();
+    expect(forget).toHaveBeenCalledWith(W);
+    expect(await dispatch({ id: 2, method: 'machines.forget', params: { machine: W } }, ctx)).toEqual({ id: 2, result: {} });
+  });
+
+  it('keeps a machine the registry lists, or that robots are recorded on, and names them', async () => {
+    const listed = forgetting({ listed: true });
+    expect(await dispatch({ id: 1, method: 'machines.forget', params: { machine: W } }, listed.ctx)).toMatchObject({ error: { code: 'invalid', message: 'vault is still listed on this machine; svall host remove vault takes it off' } });
+    const ada = { id: 'c_a', islandId: 'i_1', cell: { x: 0, y: 0 }, name: 'ada', portrait: 'fox', note: '', cwd: '/tmp', context: [], shell: { lastOutputAt: 0 }, unread: false, machine: W, placement: { generation: 1 } };
+    const robots = { c_a: ada, c_b: { ...ada, id: 'c_b', name: 'bo', cell: { x: 1, y: 0 }, machine: undefined, placement: undefined, moving: { id: 'mv_0123456789', to: W, phase: 'bundle' } } };
+    const placed = forgetting({ robots });
+    expect(await dispatch({ id: 2, method: 'machines.forget', params: { machine: W } }, placed.ctx)).toMatchObject({ error: { code: 'invalid', message: '2 robots are recorded on vault: ada, bo; delete them first' } });
+    expect(placed.store.state.machines?.[W]).toBeDefined();
+    expect(placed.forget).not.toHaveBeenCalled();
+  });
+
+  it('is the home\'s alone', async () => {
+    const { ctx } = forgetting();
+    expect(await dispatch({ id: 1, method: 'machines.forget', params: { machine: W } }, { ...ctx, links: undefined })).toMatchObject({ error: { code: 'not_on_worker' } });
   });
 });
 

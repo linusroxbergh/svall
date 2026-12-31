@@ -456,6 +456,38 @@ describe('host remove', () => {
     expect(gatewayOf(mine)).toBe(REMOTE);
   });
 
+  it("has the fleet's daemon drop its record of a removed machine, and goes on when it keeps it", async () => {
+    ssh.reply(['uninstall'], { stdout: 'removed\n' });
+    const forgetRecord = vi.fn(() => Promise.reject(new Error('1 robot is recorded on trift: ada; delete it first')));
+    expect((await removeHost('trift', {}, deps({ registry: registered('trift.test'), forgetRecord }))).result).toBe('ready');
+    expect(forgetRecord).toHaveBeenCalledWith(REMOTE);
+  });
+
+  it('forgets a worker the fleet records and no registry here lists, with its token, and touches nothing there', async () => {
+    const registry = MachineRegistry.load(path.join(work, 'config'));
+    const paths = resolvePaths(fleet);
+    issueToken(paths, REMOTE);
+    const recorded = vi.fn(() => Promise.resolve({ id: REMOTE, name: 'vault' }));
+    const forgetRecord = vi.fn(() => Promise.resolve());
+    expect(await removeHost('vault', {}, deps({ registry, recorded, forgetRecord }))).toEqual({ result: 'ready', actions: [] });
+    expect(recorded).toHaveBeenCalledWith('vault');
+    expect(forgetRecord).toHaveBeenCalledWith(REMOTE);
+    expect(tokenFor(paths, REMOTE)).toBeUndefined();
+    expect(ssh.calls()).toEqual([]);
+    expect(step('registry').at(-1)).toMatchObject({ status: 'ok', detail: 'forgotten; left as it is' });
+  });
+
+  it("keeps a recorded worker the fleet's daemon refuses to forget, its token too, and says why", async () => {
+    const registry = MachineRegistry.load(path.join(work, 'config'));
+    const paths = resolvePaths(fleet);
+    issueToken(paths, REMOTE);
+    const recorded = () => Promise.resolve({ id: REMOTE, name: 'vault' });
+    const forgetRecord = () => Promise.reject(new Error('2 robots are recorded on vault: ada, bo; delete them first'));
+    expect((await removeHost('vault', { forget: true }, deps({ registry, recorded, forgetRecord }))).result).toBe('actions');
+    expect(step('registry').at(-1)).toMatchObject({ status: 'fail', detail: '2 robots are recorded on vault: ada, bo', action: 'delete them first' });
+    expect(tokenFor(paths, REMOTE)).toBeDefined();
+  });
+
   it('forgets an unreachable machine and says the remote was left alone', async () => {
     const registry = registered('refused.test');
     const out = await removeHost('trift', { forget: true }, deps({ registry }));

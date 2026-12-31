@@ -86,6 +86,9 @@ function realDeps(emit: (e: StepEvent) => void, dir: string, fleet: Target): Hos
     setupRows: (machine, waitMs) => withClient(() => Client.connect(fleet.home), (c) => c.call('machines.setup', { machine, waitMs })).then((r) => r.rows),
     consent: (machine, item, fields, on) => withClient(() => Client.connect(fleet.home), (c) => c.call('machines.consent', { machine, item, fields, on })).then((r) => r.rows),
     joining: (machine) => withClient(() => Client.connect(fleet.home), (c) => c.call('machines.list', {})).then((r) => joiningOf(r.machines, machine), () => undefined),
+    recorded: (name) => withClient(() => Client.connect(fleet.home), (c) => c.call('machines.list', {}))
+      .then((r) => r.machines.find((m) => m.role === 'worker' && (m.id === name || m.name === name)), () => undefined),
+    forgetRecord: (machine) => withClient(() => Client.connect(fleet.home), (c) => c.call('machines.forget', { machine })).then(() => undefined),
   };
 }
 

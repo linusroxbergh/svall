@@ -360,6 +360,8 @@ export const methods = {
   },
   // links each machine `svall host add` or `host upgrade` enrolled while the daemon ran, and tries each link that is down again now
   'machines.refresh': { params: z.object({}), result: z.object({}) },
+  // drops the record of a worker of this fleet that this machine's registry no longer lists, as one that is gone
+  'machines.forget': { params: z.object({ machine: MachineId }), result: z.object({}) },
   // the setup rows of a machine's agent configuration, once its link is up or waitMs has passed; with robot, those its agents use
   'machines.setup': {
     params: z.object({ machine: MachineId, waitMs: z.number().int().min(0).max(60_000).optional(), robot: z.string().optional() }),
