@@ -75,7 +75,7 @@
 .kc[data-selected="true"] { border-color: color-mix(in srgb, var(--sel) 85%, transparent); box-shadow: var(--ring); }
 .kc[data-arrived="true"] { animation: kc-arrive var(--dur-arrive) var(--ease-out); }
 @keyframes kc-arrive {
-  0%, 35% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sand) 55%, transparent), 0 0 22px color-mix(in srgb, var(--sand) 30%, transparent); }
+  0%, 35% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sand) 55%, transparent); }
 }
 .kc[data-drop-hover="true"] { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--sel) 95%, transparent); }
 /* the place a dragged card leaves, and the copy that follows the pointer */

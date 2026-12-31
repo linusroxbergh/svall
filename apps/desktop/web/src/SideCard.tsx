@@ -150,7 +150,7 @@ export function SideCard({ id }: { id: string }) {
         {c.handover && <HandoverLine c={{ ...c, handover: c.handover }} refuse={refuse} />}
         {c.repo && (
           <div className="side-branch" data-testid="side-branch">
-            <button className="copy mono" data-testid="side-branch-copy" data-tip={`Copy ${c.repo.branch}`} onClick={() => void copyAndSay(deps(), c.repo!.branch)}>{c.repo.branch}</button>{c.repo.isWorktree && <span className="badge">worktree</span>}
+            <button className="copy mono" data-testid="side-branch-copy" data-tip={`Copy ${c.repo.branch}`} onClick={() => void copyAndSay(deps(), c.repo!.branch)}>{c.repo.branch}</button>{c.repo.isWorktree && <span className="badge">Worktree</span>}
           </div>
         )}
         {(c.hint || status === 'blocked' || isUnread(c)) && <div className="side-hint" data-testid="side-hint" data-unread={!c.hint && status !== 'blocked' || undefined}>

@@ -31,7 +31,7 @@ export function HoverCard({ c, x, y, flip, compact = false, room, ref, body }: P
         )}
         <div className="rows">
           <div className="row">Context used<b className="tnum">{pct === undefined ? '—' : `${Math.round(pct)}%`}</b></div>
-          <div className="row">Branch<b>{c.repo ? <><span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">worktree</span>}</> : '—'}</b></div>
+          <div className="row">Branch<b>{c.repo ? <><span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">Worktree</span>}</> : '—'}</b></div>
           <div className="row">Last activity<b className="tnum">{ago(at)} ago</b></div>
         </div>
         {c.context.length > 0 && (

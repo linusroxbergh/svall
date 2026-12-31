@@ -194,7 +194,7 @@ export function chainOf(sources: ResourceSource[], f: FleetState, s: Omit<Resour
   const repo: Chip[] = repos.length === 0 ? [] : repos.length === 1 ? [chip(repos[0])] : [{ tier: 'repo', label: `${repos.length} repos`, rootIds: repos.map((r) => r.rootId) }];
   const islandSource = s.tier === 'island' ? s : sources.find((x) => x.tier === 'island' && x.islandIds[0] === island?.id);
   return {
-    heading: s.tier === 'robot' ? `${s.name} reads, in order` : 'a robot here reads',
+    heading: s.tier === 'robot' ? `${s.name} reads, in order` : 'A robot here reads',
     chips: [...(global ? [chip(global)] : []), ...(ours ? [chip(ours)] : []), ...repo, ...(islandSource ? [chip(islandSource)] : []), ...(s.tier === 'robot' ? [chip(s)] : [])],
   };
 }

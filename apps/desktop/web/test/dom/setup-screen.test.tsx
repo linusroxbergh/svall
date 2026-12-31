@@ -276,8 +276,8 @@ describe('the first run forks three ways', () => {
     expect(screen.getByRole('heading', { name: 'Where should your fleet run?' })).toBeTruthy();
     expect(screen.getByText('The machine that runs the fleet is its home. You can change it later in Settings → Machines.')).toBeTruthy();
     expect(screen.getByTestId('fork-here').textContent).toBe('This MacRobots run here and pause while this Mac sleeps.');
-    expect(screen.getByTestId('fork-server').textContent).toBe('A server, set up nowrecommendedSvall installs itself on a Linux server over ssh. The fleet runs all day; this Mac connects to it.');
-    expect(screen.getByTestId('fork-server').querySelector('.badge')?.textContent).toBe('recommended');
+    expect(screen.getByTestId('fork-server').textContent).toBe('A server, set up nowRecommendedSvall installs itself on a Linux server over ssh. The fleet runs all day; this Mac connects to it.');
+    expect(screen.getByTestId('fork-server').querySelector('.badge')?.textContent).toBe('Recommended');
     expect(screen.getByTestId('fork-join').textContent).toBe('A server that already runs your fleetThis Mac joins it.');
     expect(sent.some((m) => m.type === 'setup.run')).toBe(false);
   });

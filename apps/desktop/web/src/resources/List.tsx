@@ -62,7 +62,7 @@ function CardRow({ kind, item }: { kind: Kind; item: CardItem }) {
         onClick={(e) => { if (link) followLink(link.link, link.robotId, { x: e.clientX, y: e.clientY }); else void chooseResource(deps(), item); }}>
         <b>
           {link && <i className="lg"><LinkIcon item={link.link} /></i>}{item.name}
-          {link?.link.pinned && <em>pinned</em>}
+          {link?.link.pinned && <em>Pinned</em>}
         </b>
         {item.detail && <span>{item.detail}</span>}
       </button>
@@ -88,7 +88,7 @@ function FileRow({ kind, item, rootId, far, away }: { kind: Kind; item: Resource
           aria-disabled={idle || undefined} data-tip={idle ? `${item.reveal} (on ${away})` : o || away ? item.reveal : `${item.reveal} (opens in Finder)`}
           onClick={() => { void chooseResource(deps(), item, rootId); }}>
           <b>
-            {item.name}{unsaved && <i className="res-unsaved" aria-label="unsaved" />}{item.off && <em>off</em>}{!o && !away && <em>Finder</em>}
+            {item.name}{unsaved && <i className="res-unsaved" aria-label="unsaved" />}{item.off && <em>Off</em>}{!o && !away && <em>Finder</em>}
             {item.tag && <em className="res-tag" data-testid={`resources-tag-${kind}-${item.name}`}>{item.tag}</em>}
             {badge && <em className="res-bdg" data-kind={badge} data-testid={`resources-badge-${kind}-${item.name}`}>{badge}</em>}
           </b>
