@@ -8,7 +8,7 @@ import { useApp, useCopied } from './hooks.js';
 import { startHost } from './hostRun.js';
 import { machineNames, onThisMac, plainStep, splitRaw } from './host.js';
 import { copiedAt, machineOf, myMachine } from './placement.js';
-import { askFleetUpgrade, upgradable } from './fleetUpgrade.js';
+import { askFleetUpgrade, elsewhere, upgradable } from './fleetUpgrade.js';
 import { fleetAdvice, fleetGaps } from './releases.js';
 import { Fix } from './Said.js';
 
@@ -202,7 +202,8 @@ export function ReleaseBanner() {
   const many = useApp((s) => upgradable(s).length > 1);
   const fleetRun = useApp((s) => s.fleetUpgrade);
   useEffect(() => { if (key !== '[]') app.bridge.send({ type: 'host.list' }); }, [key]);
-  if (!mine || !gaps.length) return null;
+  // the fleet's upgrade has a banner of its own while it runs, and once it stopped
+  if (!mine || !gaps.length || (fleetRun && fleetRun.state !== 'asking')) return null;
   const running = run?.running === true;
   const failed = running ? undefined : run?.steps.filter((x) => x.status === 'fail').at(-1);
   const newer = gaps.some((g) => g.advice?.do === 'update-here');
@@ -214,32 +215,55 @@ export function ReleaseBanner() {
   const todo = newer ? (older ? 'Update Svall on this Mac first.' : update ? undefined : 'Update Svall on this Mac.')
     : [own.length ? `Update Svall on ${new Intl.ListFormat('en').format(own)}.` : '',
       first?.home && !many && gaps.some((g) => g.advice?.do === 'after-home') ? `Upgrade ${first.name} first: its workers take its release.` : ''].filter(Boolean).join(' ') || undefined;
-  // the fleet's upgrade under way, or where it stopped and what it left as it was
-  const at = fleetRun && fleetRun.state !== 'asking' ? fleetRun.machines[fleetRun.at] : undefined;
-  const left = fleetRun ? fleetRun.machines.slice(fleetRun.at + 1).map((m) => m.name) : [];
-  const fleetRunning = fleetRun?.state === 'running';
-  const progress = !at ? undefined : fleetRunning ? `Upgrading the fleet: ${at.name}, ${fleetRun!.at + 1} of ${fleetRun!.machines.length}.`
-    : `The fleet's upgrade stopped at ${at.name}${fleetRun!.why ? `: ${fleetRun!.why.replace(/\.$/, '')}` : ''}.${left.length ? ` ${new Intl.ListFormat('en').format(left)} ${left.length === 1 ? 'stays as it was' : 'stay as they were'}.` : ''}`;
+
   const upgrade = () => { app.store.getState().toggleHost(true, first!.name); startHost('upgrade', { name: first!.name, id: first!.id }); };
   return (
-    <Banner tone="warn" busy={running || fleetRunning} testid="release-banner" state={newer ? 'newer' : 'older'}>
+    <Banner tone="warn" busy={running} testid="release-banner" state={newer ? 'newer' : 'older'}>
       <span>
         <b>{fact}</b>
         {' '}
         <span className="banner-sub" data-testid="release-detail">{todo ? `${there} ${todo}` : there}</span>
-        {progress ? <>{' '}<span className="banner-sub" data-testid="release-progress">{progress}</span></>
-          : failed && <>{' '}<Failed step={failed} alone testid="release-failed" /></>}
+        {failed && <>{' '}<Failed step={failed} alone testid="release-failed" /></>}
       </span>
       {newer && update && <button className="btn sm pri" data-testid="release-update" onClick={() => app.bridge.send({ type: 'update.install' })}>Update to {update}</button>}
       {!newer && many && (
-        <button className="btn sm pri" data-testid="release-upgrade-all" disabled={busy} data-tip={busy && !fleetRunning ? 'Another machine run is under way' : undefined}
-          onClick={() => askFleetUpgrade(app.store)}>{fleetRunning ? 'Upgrading…' : 'Upgrade all…'}</button>
+        <button className="btn sm pri" data-testid="release-upgrade-all" disabled={busy} data-tip={busy ? 'Another machine run is under way' : undefined}
+          onClick={() => askFleetUpgrade(app.store)}>Upgrade all…</button>
       )}
       {!newer && !many && first && route && (
         <button className="btn sm pri" data-testid="release-upgrade" disabled={busy} data-tip={busy && !running ? 'Another machine run is under way' : `Install ${first.advice?.do === 'upgrade' ? first.advice.target : mine} on ${first.name}`} onClick={upgrade}>
           {running ? `Upgrading ${first.name}…` : `Upgrade ${first.name}`}
         </button>
       )}
+    </Banner>
+  );
+}
+
+/** The fleet's upgrade while it runs, in this window or another, and how it ended short of done: where it stopped and why, or
+ *  that the window running it went, with what it upgraded and what it left; shown whether or not the home answers meanwhile. */
+export function FleetUpgradeBanner() {
+  const u = useApp((s) => (s.fleetUpgrade?.state !== 'asking' ? s.fleetUpgrade : undefined));
+  const again = useApp((s) => upgradable(s).length > 0 && !s.host?.running);
+  if (!u) return null;
+  const list = (ns: string[]) => new Intl.ListFormat('en').format(ns);
+  const at = u.machines[u.at];
+  const prev = u.machines[u.at - 1];
+  const left = u.machines.slice(u.at + 1).map((m) => m.name);
+  const done = u.done ?? [];
+  const going = u.state === 'running' || u.state === 'waiting';
+  const fact = elsewhere(u) ? `Another window is upgrading the fleet to ${u.release}.`
+    : going ? `Upgrading the fleet to ${u.release}.`
+      : u.state === 'interrupted' ? `The fleet's upgrade was cut short at ${at.name}.` : `The fleet's upgrade stopped at ${at.name}.`;
+  const sub = going ? (u.state === 'waiting' && prev ? `${prev.name} is upgraded; waiting for it to answer on ${u.release} before ${at.name}.` : `${at.name}, ${u.at + 1} of ${u.machines.length}.`)
+    : [u.state === 'interrupted' ? `The window running it closed or reloaded while ${at.name} was upgrading, which may still be finishing.` : `${u.why?.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}.`,
+      done.length ? `${list(done)} ${done.length === 1 ? 'runs' : 'run'} ${u.release}.` : '',
+      left.length ? `${list(left)} ${left.length === 1 ? 'was' : 'were'} not started.` : ''].filter(Boolean).join(' ');
+  const dismiss = () => app.store.getState().setFleetUpgrade(undefined);
+  return (
+    <Banner tone={going ? 'info' : 'warn'} busy={going} testid="fleet-upgrade-banner" state={elsewhere(u) ? 'elsewhere' : u.state}>
+      <span><b>{fact}</b>{' '}<span className="banner-sub" data-testid="fleet-upgrade-said">{sub}</span></span>
+      {!going && again && <button className="btn sm pri" data-testid="fleet-upgrade-again" onClick={() => askFleetUpgrade(app.store)}>Upgrade all…</button>}
+      {!going && <button className="btn sm" data-testid="fleet-upgrade-dismiss" onClick={dismiss}>Dismiss</button>}
     </Banner>
   );
 }

@@ -305,6 +305,7 @@ function Machines() {
   const advice = useMemo(() => new Map(JSON.parse(adviceKey) as [string, ReleaseAdvice][]), [adviceKey]);
   // one upgrade takes every machine behind this Mac, home first
   const behind = useApp((s) => upgradable(s).length);
+  const fleetRun = useApp((s) => s.fleetUpgrade && s.fleetUpgrade.state !== 'asking');
   const [fleetRows, setFleetRows] = useState<FleetMachine[]>();
   const [asks, setAsks] = useState(0);
   const [listFailed, setListFailed] = useState<string>();
@@ -363,7 +364,7 @@ function Machines() {
       end={(!via || via.online) && !empty && add('btn sm', 'machine-add', 'Add machine…')}>
       <div data-testid="machines">
         {reading && <div className="set-note" data-testid="machines-reading"><span className="move-spin" />Reading the machines…</div>}
-        {!reading && behind > 1 && (
+        {!reading && behind > 1 && !fleetRun && (
           <div className="row" data-testid="machines-upgrade-all">
             <span>{behind} machines run an older release than this Mac</span>
             <b><button className="btn sm" disabled={!!busy} data-tip={busy} onClick={() => askFleetUpgrade(app.store)}>Upgrade all…</button></b>

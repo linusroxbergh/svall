@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MachineId } from '@svall/protocol';
 import type { HomeLink } from '../../src/store/fleet.js';
 import { bridge, call, freshStore, retryHome, sent, store } from './harness.js';
-import { HomeBanner, ReleaseBanner } from '../../src/HomeBanner.js';
+import { FleetUpgradeBanner, HomeBanner, ReleaseBanner } from '../../src/HomeBanner.js';
 import { TerminalArea } from '../../src/TerminalArea.js';
 import { FleetUpgradeSheet } from '../../src/FleetUpgrade.js';
 import { followFleetUpgrade } from '../../src/fleetUpgrade.js';
@@ -221,9 +221,16 @@ describe('the banner of machines on another release than this Mac', () => {
     store.getState().setMachines([{ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux-x64' }, { name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64', far: true }]);
     online();
     const unfollow = followFleetUpgrade({ store, bridge });
-    render(<><ReleaseBanner /><FleetUpgradeSheet /></>);
+    render(<><ReleaseBanner /><FleetUpgradeBanner /><FleetUpgradeSheet /></>);
     await waitFor(() => expect(screen.getByTestId('release-banner').textContent)
       .toBe('2 machines run an older Svall than this Mac. studio on v1.5.0 and vault on v1.7.0; v1.8.0 here.Upgrade all…'));
+    // Esc lets the ask go, and the focus back to Upgrade all
+    screen.getByTestId('release-upgrade-all').focus();
+    fireEvent.click(screen.getByTestId('release-upgrade-all'));
+    fireEvent.keyDown(screen.getByTestId('fleet-upgrade').querySelector('.modal')!, { key: 'Escape' });
+    expect(screen.queryByTestId('fleet-upgrade')).toBeNull();
+    expect(store.getState().fleetUpgrade).toBeUndefined();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('release-upgrade-all')));
     fireEvent.click(screen.getByTestId('release-upgrade-all'));
     expect(screen.getByTestId('fleet-upgrade').querySelector('.modal-title')!.textContent).toBe('Upgrade the fleet to v1.8.0');
     expect(screen.getByTestId('fleet-upgrade-order').textContent).toBe("studio and vault get this Mac's release, one at a time, studio first as its workers take its release. Robots keep running through each upgrade.");
@@ -231,11 +238,21 @@ describe('the banner of machines on another release than this Mac', () => {
     fireEvent.click(screen.getByTestId('fleet-upgrade-go'));
     expect(screen.queryByTestId('fleet-upgrade')).toBeNull();
     expect(sent.filter((m) => m.type === 'host.start')).toEqual([{ type: 'host.start', op: 'upgrade', args: { name: HOME } }]);
-    expect(screen.getByTestId('release-progress').textContent).toBe('Upgrading the fleet: studio, 1 of 2.');
-    act(() => store.getState().hostDone('upgrade', 0));
+    expect(screen.queryByTestId('release-banner')).toBeNull();
+    expect(screen.getByTestId('fleet-upgrade-banner').textContent).toBe('Upgrading the fleet to v1.8.0. studio, 1 of 2.');
+    // the home restarts on its new release: the run's banner stays while the window has lost it
+    act(() => { store.getState().setVia(VIA); store.getState().hostStep('upgrade', { step: 'probe', status: 'ok', detail: 'answers' }); store.getState().hostDone('upgrade', 0); });
+    await waitFor(() => expect(screen.getByTestId('fleet-upgrade-banner').textContent).toBe('Upgrading the fleet to v1.8.0. studio is upgraded; waiting for it to answer on v1.8.0 before vault.'));
+    act(() => { store.getState().setVia({ ...VIA, online: true }); store.getState().setHome({ name: 'studio', state: 'connected', release: 'v1.8.0' }); });
     await waitFor(() => expect(sent.filter((m) => m.type === 'host.start').at(-1)).toEqual({ type: 'host.start', op: 'upgrade', args: { name: W } }));
-    act(() => { store.getState().hostStep('upgrade', { step: 'probe', status: 'fail', detail: 'does not answer' }); store.getState().hostDone('upgrade', 1); });
-    expect(screen.getByTestId('release-progress').textContent).toBe("The fleet's upgrade stopped at vault: does not answer.");
+    act(() => {
+      store.getState().hostStep('upgrade', { step: 'probe', status: 'warn', detail: 'does not answer' });
+      store.getState().hostStep('upgrade', { step: 'rollback', status: 'ok', detail: 'back on v1.7.0' });
+      store.getState().hostDone('upgrade', 1);
+    });
+    expect(screen.getByTestId('fleet-upgrade-banner').textContent).toBe("The fleet's upgrade stopped at vault. Does not answer; back on v1.7.0. studio runs v1.8.0.Upgrade all…Dismiss");
+    fireEvent.click(screen.getByTestId('fleet-upgrade-dismiss'));
+    expect(screen.queryByTestId('fleet-upgrade-banner')).toBeNull();
     unfollow();
     // a home this window cannot follow is the home banner's alone
     act(() => store.getState().setVia(VIA));

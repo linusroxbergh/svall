@@ -43,8 +43,13 @@ export type HostState = {
 
 export type HomeSheetAsk = { to: MachineId; name: string; back: boolean };
 
-/** One upgrade of the fleet's machines to `release`, home first, one at a time: asked, under way at `at`, or stopped there with why. */
-export type FleetUpgrade = { release: string; machines: { id: string; name: string; home: boolean }[]; at: number; state: 'asking' | 'running' | 'stopped'; why?: string };
+/** One upgrade of the fleet's machines to `release`, home first, one at a time: asked; running at `at`; waiting for the machine
+ *  before `at` to answer on it; stopped at `at` with why; or interrupted there, as the window that ran it went. `done`: the
+ *  machines on `release` so far; `owner`: the window running it, which marks `beat` while it lives. */
+export type FleetUpgrade = {
+  release: string; machines: { id: string; name: string; home: boolean }[]; at: number; state: 'asking' | 'running' | 'waiting' | 'stopped' | 'interrupted';
+  why?: string; done?: string[]; owner?: string; beat?: number; since?: number;
+};
 
 export type HostActions = {
   toggleHost(open?: boolean, machine?: string, robot?: string): void;

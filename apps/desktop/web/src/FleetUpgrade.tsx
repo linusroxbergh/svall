@@ -18,7 +18,7 @@ export function FleetUpgradeSheet() {
         {names(u.machines.map((m) => m.name))} {n === 1 ? 'gets' : 'get'} this Mac&apos;s release{n > 1 && ', one at a time'}{home && n > 1 && `, ${home.name} first as its workers take its release`}.
         {' '}Robots keep running through each upgrade.
       </p>
-      <p className="modal-note">A machine whose upgrade does not go through goes back to the release it ran, and the upgrade stops there; the machines after it stay as they are.</p>
+      <p className="modal-note">Where a machine&apos;s upgrade does not go through, Svall tries to put back the release it ran, and the upgrade stops there; the machines after it stay as they are.</p>
       <div className="acts">
         <button className="btn" data-testid="fleet-upgrade-cancel" onClick={cancel}>Cancel</button>
         <button className="btn pri" data-testid="fleet-upgrade-go" autoFocus onClick={() => upgradeAt(app, { ...u, at: 0 })}>{n === 1 ? `Upgrade ${u.machines[0].name}` : `Upgrade ${n} machines`}</button>

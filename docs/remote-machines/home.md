@@ -120,8 +120,12 @@ marks each release that differs from this machine's, and `svall doctor` warns of
 
 Where more than one machine is behind this Mac, **Upgrade all…**, in the banner and at the top of Settings → Machines, upgrades
 them to this Mac's release in one go, after asking: the home first, then each worker, one at a time, each with the steps and
-rollback of **Upgrade**. Robots keep running through each upgrade. The first machine whose upgrade does not go through goes back
-to the release it ran, the run stops there, and the banner names it and the machines after it, which stay as they were. The app
+rollback of **Upgrade**. Robots keep running through each upgrade. Where a machine's upgrade does not go through, Svall tries to put
+back the release it ran, and the run stops there; the banner names the machine, what its upgrade and rollback said, and the
+machines after it, which stay as they were. Stop ends the run too. Each machine goes only once the one before answers on the new release, and
+while the window follows the fleet. A window that closes or reloads mid-run ends it: the banner then says which machine it was
+cut short at, which may still be finishing, and which were not started, and **Upgrade all…** starts it again. While one window
+runs it, another shows it and starts none of its own. The app
 upgrades nothing by itself; after Svall on this Mac updates, the banner offers the upgrade as the window next connects.
 
 ## Your agent setup

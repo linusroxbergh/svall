@@ -7,6 +7,7 @@ import type { MachineId } from '@svall/protocol';
 import { dockFlag, followDockFlag } from '../../src/dockFlag.js';
 import { fleet } from '../fixtures.js';
 import { bridge, call, freshStore, sent, shell, store } from './harness.js';
+import { FleetUpgradeSheet } from '../../src/FleetUpgrade.js';
 
 call.mockImplementation(() => Promise.resolve({ serving: false, logins: [], phones: [] }));
 bridge.present = true;
@@ -1144,6 +1145,16 @@ describe('Machines', () => {
     expect(all.textContent).toBe('2 machines run an older release than this MacUpgrade all…');
     fireEvent.click(within(all).getByRole('button'));
     expect(store.getState().fleetUpgrade).toMatchObject({ release: 'v1.8.0', state: 'asking', machines: [{ name: 'vault' }, { name: 'box' }] });
+    // the ask from Machines goes with Esc, the focus back on its button
+    within(all).getByRole('button').focus();
+    const { unmount } = render(<FleetUpgradeSheet />);
+    fireEvent.keyDown(screen.getByTestId('fleet-upgrade').querySelector('.modal')!, { key: 'Escape' });
+    expect(store.getState().fleetUpgrade).toBeUndefined();
+    await waitFor(() => expect(document.activeElement).toBe(within(screen.getByTestId('machines-upgrade-all')).getByRole('button')));
+    unmount();
+    // while it runs, the banner has it, and Machines offers none of its own
+    act(() => store.getState().setFleetUpgrade({ release: 'v1.8.0', machines: [{ id: W, name: 'vault', home: false }], at: 0, state: 'running' }));
+    expect(screen.queryByTestId('machines-upgrade-all')).toBeNull();
   });
 
   test('a newer worker on another protocol reads as newer, with no Upgrade, which would take it back', async () => {
