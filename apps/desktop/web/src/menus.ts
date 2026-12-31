@@ -106,7 +106,7 @@ function folderEntry(id: string): MenuEntry | undefined {
   if (!placed) return { title: 'Show in Finder', key: 'folder', tip: `Reveal ${c.cwd} in Finder`, run: () => openFolder(app.bridge, c.cwd, robotMachine(c, s)) };
   if (!hasRoute(s, placed)) return undefined;
   const away = awayLine(s.fleet, c, s.via, s.home);
-  return { title: `Shell on ${placed}`, key: 'folder', tip: away ?? `A shell on ${placed} in ${c.cwd}`, run: away ? undefined : () => terminalOn(placed, cdLine(c.cwd)) };
+  return { title: `Terminal on ${placed}`, key: 'folder', tip: away ?? `A terminal on ${placed} in ${c.cwd}`, run: away ? undefined : () => terminalOn(placed, cdLine(c.cwd)) };
 }
 
 // read at the press, not when the menu opened: a robot mid-turn in either terminal, working or waiting on the user, would lose

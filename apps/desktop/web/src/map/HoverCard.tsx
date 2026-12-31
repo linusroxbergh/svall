@@ -27,9 +27,9 @@ export function HoverCard({ c, x, y, flip, compact = false }: Props) {
         <div className="meter"><i style={{ width: `${Math.min(100, Math.max(0, pct))}%`, background: accent(status) }} /></div>
       )}
       <div className="rows">
-        <div className="row">context<b className="tnum">{pct === undefined ? '—' : `${Math.round(pct)}%`}</b></div>
-        <div className="row">branch<b>{c.repo ? <><span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">wt</span>}</> : '—'}</b></div>
-        <div className="row">last activity<b className="tnum">{ago(at)} ago</b></div>
+        <div className="row">Context used<b className="tnum">{pct === undefined ? '—' : `${Math.round(pct)}%`}</b></div>
+        <div className="row">Branch<b>{c.repo ? <><span className="mono">{c.repo.branch}</span>{c.repo.isWorktree && <span className="badge">worktree</span>}</> : '—'}</b></div>
+        <div className="row">Last activity<b className="tnum">{ago(at)} ago</b></div>
       </div>
       {c.context.length > 0 && (
         <div className="pills">

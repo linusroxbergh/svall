@@ -86,7 +86,7 @@ describe('awakeHold', () => {
   it('holds a shell left running for the window in either mode, and a wait or a phone only while set to need you', () => {
     const until = T0 + AWAKE_WINDOW_MS;
     expect(awakeHold(need({ shells: 1, since: T0 }), { mode: 'working', now: T0 })).toEqual({ reason: '1 agent with a shell running', until });
-    expect(awakeHold(need({ waiting: 2, shells: 1, phones: 1, since: T0 }), { mode: 'needs', now: T0 })).toEqual({ reason: '2 robots waiting on you', until });
+    expect(awakeHold(need({ waiting: 2, shells: 1, phones: 1, since: T0 }), { mode: 'needs', now: T0 })).toEqual({ reason: '2 robots need you', until });
     expect(awakeHold(need({ phones: 1, since: T0 }), { mode: 'needs', now: T0 })).toEqual({ reason: '1 phone connected', until });
     expect(awakeHold(need({ waiting: 1, phones: 1, since: T0 }), { mode: 'working', now: T0 })).toBeUndefined();
     expect(awakeHold(need({ since: T0 }), { mode: 'needs', now: T0 })).toBeUndefined();
@@ -140,11 +140,11 @@ describe('followAwake', () => {
     const reloaded = setup(done);
     reloaded.store.getState().setStatus('online');
     vi.advanceTimersByTime(10 * 60_000 - 1);
-    expect(holds()).toEqual([null, '1 agent working', '1 robot waiting on you']);
-    expect(reloaded.holds()).toEqual([null, '1 robot waiting on you']);
+    expect(holds()).toEqual([null, '1 agent working', '1 robot needs you']);
+    expect(reloaded.holds()).toEqual([null, '1 robot needs you']);
     vi.advanceTimersByTime(1);
-    expect(holds()).toEqual([null, '1 agent working', '1 robot waiting on you', null]);
-    expect(reloaded.holds()).toEqual([null, '1 robot waiting on you', null]);
+    expect(holds()).toEqual([null, '1 agent working', '1 robot needs you', null]);
+    expect(reloaded.holds()).toEqual([null, '1 robot needs you', null]);
     stop();
     reloaded.stop();
   });
@@ -165,9 +165,9 @@ describe('followAwake', () => {
     const { store, holds, stop } = setup(patch(fleet(), 'c0', { agent: agent('blocked', { lastActivityAt: T0 }) }));
     store.getState().setStatus('online');
     vi.setSystemTime(T0 + AWAKE_WINDOW_MS + 60 * 60_000);
-    expect(holds()).toEqual([null, '1 robot waiting on you']);
+    expect(holds()).toEqual([null, '1 robot needs you']);
     vi.advanceTimersByTime(60_000);
-    expect(holds()).toEqual([null, '1 robot waiting on you', null]);
+    expect(holds()).toEqual([null, '1 robot needs you', null]);
     stop();
   });
 });

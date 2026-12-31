@@ -21,7 +21,7 @@ const NONE: string[] = [];
 function NameField({ testid, initial, onCommit, onDone }: { testid: string; initial: string; onCommit(v: string): void; onDone(): void }) {
   const [v, setV] = useState(initial);
   return (
-    <input className="fld res-find res-name" data-testid={testid} autoFocus placeholder="name" aria-label="Doc name" value={v} {...AS_TYPED}
+    <input className="fld res-find res-name" data-testid={testid} autoFocus placeholder="Name" aria-label="Doc name" value={v} {...AS_TYPED}
       onChange={(e) => setV(e.target.value)} onBlur={onDone}
       onKeyDown={(e) => { if (e.key === 'Enter') { onCommit(v); onDone(); } if (e.key === 'Escape') { e.stopPropagation(); onDone(); } }} />
   );

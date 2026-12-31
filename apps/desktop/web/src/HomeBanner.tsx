@@ -46,8 +46,8 @@ export function HomeMoveBanner() {
   const failed = running ? undefined : run?.steps.filter((s) => s.status === 'fail').at(-1);
   const { name } = moving;
   // the fact, where the machine taking the fleet says the move stands, and what that means here
-  const [fact, stands, rest] = moving.unmarked ? ['A move to this Mac did not take hold.', undefined, `${moving.from ?? 'Its old home'} is still the home.`]
-    : moving.phase === 'unreachable' ? [`${name} is not answering.`, `The move to ${name} waits for it; this Mac takes no changes until then.`, undefined]
+  const [fact, stands, rest] = moving.unmarked ? ['The move to this Mac did not finish.', undefined, `${moving.from ?? 'Its old home'} is still the home.`]
+    : moving.phase === 'unreachable' ? [`${name} is not reachable.`, `The move to ${name} waits for it; this Mac takes no changes until then.`, undefined]
       : [`The fleet is moving to ${here ? 'this Mac' : name}.`, moving.phase && homeMoveStands(moving.phase, name),
         `${here ? moving.from ?? 'Its old home' : 'This Mac'} takes no changes until the move ends; robots keep running.`];
   return (
@@ -65,8 +65,8 @@ export function HomeMoveBanner() {
         )}
       </span>
       {!moving.unmarked && <button className="btn sm pri" data-testid="home-move-retry" disabled={running || !online} data-tip={online ? undefined : OFFLINE} onClick={() => startHost('home-retry', { name: '' })}>{run?.op === 'home-retry' && running ? 'Finishing…' : 'Finish the move'}</button>}
-      <button className={moving.unmarked ? 'btn sm pri' : 'btn sm'} data-testid="home-move-abort" disabled={running || !online} data-tip={!online ? OFFLINE : moving.unmarked ? undefined : `Can be called off only while ${here ? 'this Mac has' : `${name} answers and has`} not taken the fleet`} onClick={() => startHost('home-abort', { name: '' })}>
-        {run?.op === 'home-abort' && running ? (moving.unmarked ? 'Clearing it…' : 'Calling it off…') : moving.unmarked ? 'Clear it' : 'Call it off'}
+      <button className={moving.unmarked ? 'btn sm pri' : 'btn sm'} data-testid="home-move-abort" disabled={running || !online} data-tip={!online ? OFFLINE : moving.unmarked ? undefined : `Can be cancelled only while ${here ? 'this Mac has' : `${name} is reachable and has`} not taken the fleet`} onClick={() => startHost('home-abort', { name: '' })}>
+        {run?.op === 'home-abort' && running ? (moving.unmarked ? 'Dismissing…' : 'Cancelling the move…') : moving.unmarked ? 'Dismiss' : 'Cancel the move'}
       </button>
     </Banner>
   );

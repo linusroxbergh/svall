@@ -161,7 +161,7 @@ export function AgentSetup() {
   useEffect(() => { if (follows) void reloadResources(deps()); }, [follows]);
   const tick = (r: SetupRow, fields: string[], on: boolean) => {
     setPending((n) => n + 1);
-    app.api().call('home.setupConsent', { item: r.tick!.item, fields, on }).then(show, fail('The key switched was not saved')).finally(() => setPending((n) => n - 1));
+    app.api().call('home.setupConsent', { item: r.tick!.item, fields, on }).then(show, fail('Your choice was not saved')).finally(() => setPending((n) => n - 1));
   };
   // why a copy cannot go now, as its button's tip says
   const off = !follows ? (dialed ? `This window has no route to ${home}` : `${home} is not reachable`)

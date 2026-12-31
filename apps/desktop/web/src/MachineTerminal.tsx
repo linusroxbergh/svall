@@ -65,7 +65,7 @@ export function MachineTerminal({ name, on = name, ssh, run, asked, why, forward
             {!run ? `A shell on ${on}.` : !asked ? `Press Return to open a shell on ${on}.` : dir !== undefined ? `Press Return to open a shell on ${on} in ${dir}.`
               : why ? `Press Return to ${why} on ${on}.`
               : <>Press Return to run {asked.length > SHORT ? 'the command' : <code>{asked}</code>} on {on}.</>}
-            {forward && ` Its sign-in comes back through port ${forward} on this Mac.`}
+            {forward && ` Its login comes back through port ${forward} on this Mac.`}
             {' Click a link to open it in your browser.'}
           </span>
           {run && (

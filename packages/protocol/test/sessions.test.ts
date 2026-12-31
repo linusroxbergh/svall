@@ -83,19 +83,21 @@ describe('archiveProblem', () => {
 
   it('takes a finished conversation, and none that cannot resume', () => {
     for (const status of ['idle', 'done']) expect(problem(c({}, { status }))).toBeUndefined();
-    expect(problem(c({}, { transcriptPath: undefined }))).toContain('no resumable');
-    expect(problem(c({ revive: undefined }))).toContain('no resumable');
+    expect(problem(c({}, { transcriptPath: undefined }))).toContain("can't be resumed");
+    expect(problem(c({ revive: undefined }))).toContain("can't be resumed");
   });
 
   it.each([
-    { moving: { id: 'm' } }, { report: { to: 'c_b' } }, { inbox: [{}] }, { asks: { sent: { delivery: 'queued' } } },
-  ])('waits for %j', (extra) => { expect(problem(c(extra))).toContain('pending work'); });
+    [{ moving: { id: 'm' } }, 'Moving'], [{ handover: {} }, 'Handing over'], [{ report: { to: 'c_b' } }, 'messages still to deliver'],
+    [{ inbox: [{}] }, 'messages still to deliver'], [{ asks: { sent: { delivery: 'queued' } } }, 'messages still to deliver'],
+  ])('waits for %j', (extra, why) => { expect(problem(c(extra))).toContain(why); });
 
   it.each([
-    { status: 'working' }, { status: 'blocked' }, { background: true }, { monitors: ['m'] }, { subagents: ['s'] },
-  ])('waits for an agent with %j, in either terminal', (own) => {
-    expect(problem(c({}, own))).toContain('pending work');
-    expect(problem(c({ second: { agent: { ...agent, ...own } } }))).toContain('pending work');
+    [{ status: 'working' }, 'Still working'], [{ status: 'blocked' }, 'your answer'], [{ background: true }, 'background work'],
+    [{ monitors: ['m'] }, 'background work'], [{ subagents: ['s'] }, 'background work'],
+  ])('waits for an agent with %j, in either terminal', (own, why) => {
+    expect(problem(c({}, own))).toContain(why);
+    expect(problem(c({ second: { agent: { ...agent, ...own } } }))).toContain(why);
   });
 
   it('waits for a report another robot owes it', () => {

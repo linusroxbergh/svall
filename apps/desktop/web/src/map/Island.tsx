@@ -77,7 +77,7 @@ export const Island = memoByValue(function Island({
       <svg className="waterline" width={bw} height={bh} viewBox={`0 0 ${bw} ${bh}`}><Waterline sand={sand} /></svg>
       {/* a hidden island leaves the map; the sidebar is where it comes back */}
       <div className="ilabel" data-testid={`island-label-${island.id}`} style={{ top: pad - LABEL_OFFSET }} {...label} {...hold}>
-        <button className="ib xs itog" data-testid={`island-toggle-${island.id}`} data-tip="Hide island" aria-label={`Hide ${island.name}`}
+        <button className="ib xs itog" data-testid={`island-toggle-${island.id}`} data-tip="Collapse island" aria-label={`Collapse ${island.name}`}
           onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onClick={onToggle}><Caret dir="up" /></button>
         {/* the pointer picks the island through the label, the keys through its name */}
         <b {...(onSelect && { tabIndex: 0, role: 'button', 'aria-label': `Select ${island.name}`, 'data-testid': `island-pick-${island.id}`,

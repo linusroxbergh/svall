@@ -105,7 +105,7 @@ export function BrowserArea({ id, aside }: { id: string; aside?: boolean }) {
         <button className="ib bar" data-testid="browser-back" aria-label="Back" data-tip="Back" disabled={!view?.canGoBack} onClick={() => active && app.browser().go(active, 'back')}><Caret dir="left" /></button>
         <button className="ib bar" data-testid="browser-forward" aria-label="Forward" data-tip="Forward" disabled={!view?.canGoForward} onClick={() => active && app.browser().go(active, 'forward')}><Caret dir="right" /></button>
         <button className="ib bar" data-testid="browser-reload" aria-label={view?.loading ? 'Stop' : 'Reload'} data-tip={view?.loading ? 'Stop' : 'Reload'} disabled={!active} onClick={() => active && app.browser().go(active, view?.loading ? 'stop' : 'reload')}>{view?.loading ? <Close /> : <Reload />}</button>
-        <input ref={input} data-testid="browser-address" className="fld mono" value={shown} placeholder="Search or enter a url"
+        <input ref={input} data-testid="browser-address" className="fld mono" value={shown} placeholder="Search or enter a URL"
           {...AS_TYPED} onChange={(e) => setDraft(e.target.value)} onFocus={(e) => e.target.select()}
           onKeyDown={(e) => {
             if (e.key === 'Enter') submit();
@@ -121,7 +121,7 @@ export function BrowserArea({ id, aside }: { id: string; aside?: boolean }) {
           {!app.bridge.present && <span>browser · {tabs.find((t) => t.id === active)?.url}</span>}
         </div>
       ) : (
-        <div className="bsurface browser-empty" data-testid="browser-empty"><span>No tabs. Type a url above.</span></div>
+        <div className="bsurface browser-empty" data-testid="browser-empty"><span>No tabs. Type a URL above.</span></div>
       )}
     </div>
   );

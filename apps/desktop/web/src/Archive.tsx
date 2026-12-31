@@ -127,7 +127,7 @@ function ArchiveActions({ a }: { a: Archived }) {
   return <>
     <div className="ar-restore">
       <button className="btn pri" disabled={busy || offline} data-testid="archive-restore"
-        data-tip={offline ? 'Reconnect the original machine to restore' : 'Stays asleep until you open the terminal'}
+        data-tip={offline ? 'Its machine is not reachable. Restore when it is back.' : 'Stays asleep until you open the terminal'}
         onClick={() => original ? void restore(original.id) : setChooser(true)}>{original ? `Restore to ${original.name}` : 'Restore…'}</button>
       {original && <button className="btn pri" disabled={busy || offline} data-tip="Restore to another island" aria-label="Restore to another island"
         onClick={() => setChooser(true)}><Caret dir="down" /></button>}
@@ -163,7 +163,7 @@ function Summary({ a, onEdit }: { a: Archived; onEdit(on: boolean): void }) {
   return <section>
     <div className="ar-line">
       <span className="kicker">Summary</span>
-      {a.source === 'scribe' ? 'By Scribe' : a.source === 'manual' ? 'Edited by you' : a.summary ? 'From robot note' : null}
+      {a.source === 'scribe' ? 'By the scribe' : a.source === 'manual' ? 'Edited by you' : a.summary ? 'From robot note' : null}
       {draft === undefined && <button className="btn ghost" onClick={() => edit(a.summary)}><Edit />Edit</button>}
     </div>
     {draft === undefined ? <p>{a.summary || 'No summary yet.'}</p> : <>
@@ -215,7 +215,7 @@ function Reader({ a, query, onEdit }: { a: Archived; query: string; onEdit(on: b
       <div className="ar-title">
         <div className="kicker"><ArchiveBox size="sm" /> Archived {date(a.at, true)}</div>
         <h1>{a.name}</h1>
-        <div className="ar-meta"><Isles />From {a.origin.name} · {AGENT_LABEL[a.kind]} · {machine ?? 'This Mac'}{offline && ' · Offline'}</div>
+        <div className="ar-meta"><Isles />From {a.origin.name} · {AGENT_LABEL[a.kind]} · {machine ?? 'This Mac'}{offline && ' · Not reachable'}</div>
       </div>
       <div className="ar-actions"><ArchiveActions a={a} /></div>
     </header>

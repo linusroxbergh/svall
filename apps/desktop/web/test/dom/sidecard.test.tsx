@@ -111,7 +111,7 @@ test('a robot names the robot that started it and lists those it started, each s
   const f = store.getState().fleet;
   store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, startedBy: 'c1' }, c2: { ...f.robots.c2!, startedBy: 'c0', report: { to: 'c0' }, agent: { kind: 'claude', sessionId: 's', status: 'working', lastActivityAt: 0 } } } });
   render(<Side />);
-  expect(screen.getByTestId('side-started-by').textContent).toBe('started by c1');
+  expect(screen.getByTestId('side-started-by').textContent).toBe('Started by c1');
   expect(screen.getByTestId('side-started').textContent).toBe('c2working · reports back');
   fireEvent.click(screen.getByRole('button', { name: 'c2' }));
   expect(store.getState().selectedId).toBe('c2');
@@ -123,8 +123,8 @@ test('robot messages held for the user show as blocked, let in or dropped from t
   const f = store.getState().fleet;
   store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: { kind: 'claude', sessionId: 's', status: 'idle', lastActivityAt: 0 }, relayed: { n: 200, held: 'h1' } } } });
   render(<Side />);
-  expect(screen.getByTestId('side-card').querySelector('.side-state')!.textContent).toBe('Blocked');
-  expect(screen.getByTestId('side-held').textContent).toContain('200 robot messages since your last prompt; the next waits on you');
+  expect(screen.getByTestId('side-card').querySelector('.side-state')!.textContent).toBe('Needs you');
+  expect(screen.getByTestId('side-held').textContent).toContain('200 messages from other robots since your last prompt. The next one waits for you.');
   await act(async () => { fireEvent.click(screen.getByTestId('side-held-let')); });
   await act(async () => { fireEvent.click(screen.getByTestId('side-held-drop')); });
   expect(calls().filter(([m]) => m === 'robot.answer').map(([, p]) => p)).toEqual([{ id: 'c0', answer: 'approve', promptId: 'h1' }, { id: 'c0', answer: 'deny', promptId: 'h1' }]);
@@ -624,8 +624,8 @@ test('a placed robot wears its machine, moves back to this Mac, and its folder b
   bridge.present = true;
   try { fireEvent.click(screen.getByTestId('side-cwd')); } finally { bridge.present = false; }
   expect(sent).toContainEqual({ type: 'copy', text: 'linus-vault:/home/ada/svall' });
-  expect(row('folder')!.textContent).toBe('Shell on linus-vault');
-  expect(row('folder')!.dataset.tip).toBe('A shell on linus-vault in /home/ada/svall');
+  expect(row('folder')!.textContent).toBe('Terminal on linus-vault');
+  expect(row('folder')!.dataset.tip).toBe('A terminal on linus-vault in /home/ada/svall');
   pick('folder');
   expect(sent).toContainEqual({ type: 'host.list' });
   expect(store.getState().hostTerminal).toEqual({ run: "cd '/home/ada/svall'" });
@@ -820,7 +820,7 @@ describe('what a robot offers by where it runs', () => {
     onFar({ cwd: '/home/linus/app' });
     await act(async () => { render(<Side />); });
     expect(screen.getByTestId('side-machine').textContent).toBe('Runs on studio');
-    expect(folder()).toBe('Shell on studio');
+    expect(folder()).toBe('Terminal on studio');
     await finder();
     expect(shownInFinder()).toEqual([]);
     expect(store.getState().hostMachine).toBe('studio');
@@ -839,7 +839,7 @@ describe('what a robot offers by where it runs', () => {
     onFar({ machine: LAPTOP }, { [LAPTOP]: { name: 'ada-laptop', reachable: true, since: 0 } });
     await act(async () => { render(<Side />); });
     expect(sent).toContainEqual({ type: 'host.list' });
-    expect(folder()).toBe('Shell on ada-laptop');
+    expect(folder()).toBe('Terminal on ada-laptop');
     act(() => store.getState().setMachines([{ name: 'studio', id: STUDIO, ssh: 'linus@studio', platform: 'linux' }, { name: 'ada-laptop', id: LAPTOP, platform: 'darwin' }]));
     expect(folder()).toBeNull();
     expect(screen.getByTestId('side-machine').textContent).toBe('Runs on ada-laptop');
@@ -915,7 +915,7 @@ describe('what a robot offers by where it runs', () => {
     onFar({ machine: LAPTOP }, { [LAPTOP]: { name: 'ada-laptop', reachable: true, since: 0 } });
     act(() => store.getState().setMachines([], 'svall host list exited with code 1'));
     await act(async () => { render(<Side />); });
-    expect(folder()).toBe('Shell on ada-laptop');
+    expect(folder()).toBe('Terminal on ada-laptop');
   });
 
   test('a machine missing from the list is asked for once more, and offers its terminal once it is there', async () => {
@@ -925,7 +925,7 @@ describe('what a robot offers by where it runs', () => {
     expect(folder()).toBeNull();
     expect(sent.filter((m) => m.type === 'host.list')).toHaveLength(1);
     act(() => store.getState().setMachines([{ name: 'added', id: LAPTOP, ssh: 'linus@added', platform: 'linux' }]));
-    expect(folder()).toBe('Shell on added');
+    expect(folder()).toBe('Terminal on added');
     expect(sent.filter((m) => m.type === 'host.list')).toHaveLength(1);
   });
 
@@ -971,8 +971,8 @@ test('the fleet summary lists the robots that want you with why, ends in New rob
   act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, unread: true, asks: { next: 3, open: [{ n: 1, label: 'a', text: 'a', at: 1 }, { n: 2, label: 'b', text: 'b', at: 1 }], settled: [] } } } }));
   render(<><FleetSummary /><ContextMenu /></>);
   expect(foot()).toEqual(['New robot', 'New island', '']);
-  expect(screen.getByTestId('fleet-needs-title').textContent).toBe('1 robot wants you');
-  expect(screen.getByTestId('fleet-need-c0').textContent).toBe(`${f.robots.c0!.name}finished a turn · 2 open asks`);
+  expect(screen.getByTestId('fleet-needs-title').textContent).toBe('1 robot needs you');
+  expect(screen.getByTestId('fleet-need-c0').textContent).toBe(`${f.robots.c0!.name}finished a turn · 2 open questions`);
   fireEvent.click(screen.getByTestId('fleet-need-c0'));
   expect(store.getState().selectedId).toBe('c0');
   act(() => store.getState().select(undefined));
@@ -993,11 +993,11 @@ test('the state reads under the name with how long ago, a PR in review and open 
     asks: { open: [{ id: 'a1', text: 'which?', at: 0 }, { id: 'a2', text: 'and?', at: 0 }] } as never } } }));
   render(<Side />);
   const line = screen.getByTestId('side-status');
-  expect(line.querySelector('.side-state')!.textContent).toBe('Blocked');
+  expect(line.querySelector('.side-state')!.textContent).toBe('Needs you');
   expect(line.querySelector('.side-ago')!.textContent).toBe('5m ago');
   expect(screen.getByTestId('side-pr').textContent).toBe('PR #41 in review');
-  expect(screen.getByTestId('side-asks').textContent).toBe('2 asks');
-  expect(screen.getByTestId('side-hint').textContent).toBe('Waiting on you in its terminal');
+  expect(screen.getByTestId('side-asks').textContent).toBe('2 questions');
+  expect(screen.getByTestId('side-hint').textContent).toBe('Answer it in its terminal');
   // the name, then the state, as the card is read
   expect(screen.getByTestId('side-name').compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
@@ -1084,7 +1084,7 @@ test('the time on the state line is the terminal\'s that gives the state, said w
   act(() => store.getState().setFleet({ ...f, robots: { ...f.robots, c0: { ...f.robots.c0!, agent: agent('idle', 1), tmux: { windowId: '@1', paneId: '%1' },
     second: { cwd: '/tmp', unread: false, agent: agent('blocked', 7), tmux: { windowId: '@2', paneId: '%2' } } } } }));
   render(<Side />);
-  expect(screen.getByTestId('side-status').querySelector('.side-state')!.textContent).toBe('Blocked');
+  expect(screen.getByTestId('side-status').querySelector('.side-state')!.textContent).toBe('Needs you');
   expect(screen.getByTestId('side-status').querySelector('.side-ago')!.textContent).toBe('7m ago · second terminal');
 });
 
@@ -1185,7 +1185,7 @@ test('a reading from the machine a robot has left does not grey its Sleep', () =
 
 test('without a Load reading Sleep is offered, and a sleep the machine refuses says why as information, no dialog left open', async () => {
   const { ApiError } = await import('../../src/api.js');
-  const refusal = "c0 can't be put to sleep: its agent is not running or its session can't resume";
+  const refusal = "c0 can't be put to sleep: its agent is not running or its conversation can't resume";
   call.mockImplementation((m: string) => (m === 'robot.sleep' ? Promise.reject(new ApiError('invalid', refusal)) : Promise.resolve({})));
   try {
     setC0({ agent: awake('working') });

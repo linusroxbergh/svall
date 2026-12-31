@@ -61,7 +61,7 @@ describe('the first copy of an agent setup onto a far home', () => {
     await waitFor(() => expect(rows).toBeDefined());
     rows({ rows: [KEY] });
     fireEvent.click(await screen.findByTestId('setup-tick-claude:mcp:a'));
-    expect([copy.hasAttribute('disabled'), copy.getAttribute('data-tip')]).toEqual([true, 'Waits for your ticks to save']);
+    expect([copy.hasAttribute('disabled'), copy.getAttribute('data-tip')]).toEqual([true, 'Waits for your choices to save']);
     saved({ rows: [KEY] });
     await waitFor(() => expect(copy.hasAttribute('disabled')).toBe(false));
     expect(copy.hasAttribute('data-tip')).toBe(false);
@@ -81,7 +81,7 @@ describe('the first copy of an agent setup onto a far home', () => {
     render(<SeedSheet />);
     await screen.findByTestId('setup-tick-claude:mcp:a');
     const row = document.querySelector('.modal .rows .row')!;
-    expect([row.firstElementChild!.firstChild!.textContent, row.querySelector('b')!.textContent]).toEqual(['copies', 'CLAUDE.md, settings, skills, rules, plugins']);
+    expect([row.firstElementChild!.firstChild!.textContent, row.querySelector('b')!.textContent]).toEqual(['Copies', 'CLAUDE.md, settings, skills, rules, plugins']);
     const picks = [...document.querySelectorAll('label.move-pick')];
     expect(picks.map((l) => [l.querySelector('span')!.firstChild!.textContent, l.querySelector('.modal-sub.mono')?.textContent])).toEqual([
       ["a's A", 'a_…90'], ["github's GH_TOKEN", 'ghp_…4f'], ["github's GH_HOST", 'gh…om'], ['rb, whole, keys included', undefined],

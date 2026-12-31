@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Robot } from '@svall/protocol';
-import { ago, hintLabel, hintText, linkText, statusWord } from '../src/map/tokenText.js';
+import { ago, hintText, linkText, statusWord } from '../src/map/tokenText.js';
 
 describe('linkText', () => {
   it('shows a file or folder by its last segment', () => {
@@ -34,8 +34,6 @@ describe('hintText', () => {
     const c = { hint: 'codex-silent', codexDaemon: true } as Robot;
     expect(hintText(c)).toContain('codex --no-daemon');
     expect(hintText(c)).not.toContain('/hooks');
-    expect(hintLabel(c)).toBe('--no-daemon');
-    expect(hintLabel({ hint: 'codex-silent' } as Robot)).toBe('/hooks');
   });
 });
 
@@ -43,7 +41,7 @@ describe('hintText', () => {
 describe('statusWord', () => {
   it('names only the loud statuses', () => {
     expect(statusWord('working')).toBe('working');
-    expect(statusWord('blocked')).toBe('blocked');
+    expect(statusWord('blocked')).toBe('needs you');
     expect(statusWord('done')).toBe('done');
     expect(statusWord('moving')).toBe('moving');
     expect(statusWord('unknown')).toBe('not reachable');

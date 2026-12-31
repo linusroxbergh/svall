@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { emptyState, type ContextItem, type MachineId } from '@svall/protocol';
-import { arrowFrom, boardColumns, placesOf, robotsByPriority, robotsOf, contextPctOf, countsByStatus, DISPLAY_STATUSES, firstOfNextIsland, homeIsland, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, isVeiled, mainPr, neighbor, placingAsking, resumeErrorOf, scribePlaces, selectedOf, slotStatus, statusOf, stripOrder, subagentCount, waitsOnPhone, wantsUser } from '../src/selectors.js';
+import { arrowFrom, boardColumns, placesOf, robotsByPriority, robotsOf, contextPctOf, countsByStatus, DISPLAY_STATUSES, firstOfNextIsland, homeIsland, inReview, isMonitoring, islandStatus, islandsSorted, isUnread, isVeiled, mainPr, needYou, neighbor, placingAsking, resumeErrorOf, scribePlaces, selectedOf, slotStatus, statusOf, stripOrder, subagentCount, waitsOnPhone, wantsUser } from '../src/selectors.js';
 import { chr, fleet } from './fixtures.js';
 
 describe('selectors', () => {
+  it('says how many need you, one in the singular', () => {
+    expect([needYou(1), needYou(2)]).toEqual(['1 needs you', '2 need you']);
+  });
+
   it('orders islands by name and robots by slot', () => {
     expect(islandsSorted(fleet()).map((i) => i.id)).toEqual(['i_a', 'i_b', 'i_e', 'home']);
     expect(robotsOf(fleet(), 'i_b').map((c) => c.id)).toEqual(['c0', 'c1']);

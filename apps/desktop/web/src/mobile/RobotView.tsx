@@ -7,7 +7,7 @@ import { useApp, useFitHeight } from '../hooks.js';
 import { Arrow, Backspace, Caret, Enter, Keyboard, More, ShiftTab, Tab } from '../icons.js';
 import { MachineLine } from '../indicators.js';
 import { awayLine, elsewhere, machineOf } from '../placement.js';
-import { statusOf, waitsOnPhone } from '../selectors.js';
+import { needYou, statusOf, waitsOnPhone } from '../selectors.js';
 import { useAnswer } from './answer.js';
 import { phone } from './boot.js';
 import { readDraft, writeDraft } from './draft.js';
@@ -282,9 +282,9 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
   return (
     <div className="robot">
       <header className="top robot-top">
-        <button type="button" className="ib touch" aria-label={`Back to ${backTo}`} onClick={onBack}><Caret dir="left" size="lg" /></button>
+        <button type="button" className="ib touch" aria-label={`Back to ${backTo === 'waiting' ? 'Needs you' : backTo}`} onClick={onBack}><Caret dir="left" size="lg" /></button>
         <span className="title">{robot?.name ?? 'gone'}</span>
-        <button type="button" className="ib touch" aria-label="Context" aria-haspopup="dialog" onClick={() => setMenu(true)}><More size="lg" /></button>
+        <button type="button" className="ib touch" aria-label="Details" aria-haspopup="dialog" onClick={() => setMenu(true)}><More size="lg" /></button>
         <span className="meta">
           {/* without svalld the robot's status is stale, so the header says so instead */}
           <span className="state" data-status={!online ? status : robotStatus ?? 'gone'}>
@@ -292,7 +292,7 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
           </span>
           {island && <span className="meta-island">{island.name}</span>}
           {on && <MachineLine name={on} short className="title-on" testid="phone-machine" />}
-          {next && <button type="button" className="waiting-open" aria-label={`Next waiting: ${next.name}`} onClick={() => onNext(next.id)}>{others} waiting<Caret dir="right" size="sm" /></button>}
+          {next && <button type="button" className="waiting-open" aria-label={`Next that needs you: ${next.name}`} onClick={() => onNext(next.id)}>{needYou(others)}<Caret dir="right" size="sm" /></button>}
         </span>
       </header>
       <div className="stage">
@@ -315,7 +315,7 @@ export function RobotView({ id, backTo, onBack, onNext }: { id: string; backTo: 
             <p>{failed}</p>
             <span>
               {robot && !robot.tmux && (
-                <button type="button" className="pri" onClick={() => { phone.api().call('robot.revive', { id }).then(() => setAttempt((n) => n + 1), (e: Error) => setFailed(e.message)); }}>Revive</button>
+                <button type="button" className="pri" onClick={() => { phone.api().call('robot.revive', { id }).then(() => setAttempt((n) => n + 1), (e: Error) => setFailed(e.message)); }}>Wake</button>
               )}
               <button type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
             </span>

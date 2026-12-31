@@ -10,7 +10,7 @@ import { countsByStatus, DISPLAY_STATUSES, islandsSorted, isUnread, robotsByPrio
 
 // why a robot wants the user, in the words of what is waiting
 const reasonOf = (c: Robot, status: DisplayStatus): string =>
-  [status === 'blocked' && 'waiting on you', isUnread(c) && 'finished a turn', !!c.asks?.open.length && asksText(c.asks.open.length)].filter(Boolean).join(' · ');
+  [status === 'blocked' && 'needs you', isUnread(c) && 'finished a turn', !!c.asks?.open.length && asksText(c.asks.open.length)].filter(Boolean).join(' · ');
 
 /** The card while nothing is selected: the robots that want you, most pressing first, then the fleet in one line of states. */
 export function FleetSummary() {
@@ -27,7 +27,7 @@ export function FleetSummary() {
   return (
     <aside className="side" style={width} data-testid="fleet-summary">
       <div className="kicker">The fleet</div>
-      <h2 className="h2" data-testid="fleet-needs-title">{needs.length ? `${needs.length} ${needs.length === 1 ? 'robot wants' : 'robots want'} you` : 'Nothing needs you'}</h2>
+      <h2 className="h2" data-testid="fleet-needs-title">{needs.length ? `${needs.length} ${needs.length === 1 ? 'robot needs' : 'robots need'} you` : 'Nothing needs you'}</h2>
       <div className="desc">{robots.length} {robots.length === 1 ? 'robot' : 'robots'} on {islands.length} {islands.length === 1 ? 'island' : 'islands'}</div>
       <div className="side-secs">
         {needs.length > 0 && (

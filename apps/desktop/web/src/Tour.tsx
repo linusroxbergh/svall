@@ -23,7 +23,7 @@ const STEPS: Step[] = [
     at: ({ id, cardOpen }) => (id && cardOpen ? { sel: `[data-testid="sb-robot-${id}"]`, side: 'right' }
       : { sel: id ? `[data-testid="token-${id}"]` : '[data-testid^="island-new-"]', side: 'bottom' }),
     title: 'Your first robot',
-    body: (k, cwd, agent) => <>{agent}, started in <code>{cwd}</code>. Its card shows whether it is working, waiting on you or done. Double-click it or press Enter to talk to it.{k('newRobot', 'makes another.')}</>,
+    body: (k, cwd, agent) => <>{agent}, started in <code>{cwd}</code>. Its card shows whether it is working, needs you or is done. Double-click it or press Enter to talk to it.{k('newRobot', 'makes another.')}</>,
   },
   {
     at: () => ({ sel: '[data-testid="side-card"]', side: 'left' }),

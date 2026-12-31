@@ -389,7 +389,7 @@ describe('an edit that never reached the fleet', () => {
       const store = createAppStore(undefined);
       save({ api, store });
       await new Promise((r) => setTimeout(r, 0));
-      expect(store.getState().toast).toMatchObject({ text: 'svalld offline', action: { label: 'Retry' } });
+      expect(store.getState().toast).toMatchObject({ text: 'svalld offline', action: { label: 'Try again' } });
       online = true;
       store.getState().runToastAction();
       expect(sent).toHaveLength(2);
@@ -424,7 +424,7 @@ describe('an edit that never reached the fleet', () => {
     const api = { call: () => Promise.reject(new ApiError(code, 'studio is not reachable')) } as unknown as Api;
     const store = createAppStore(undefined);
     expect(await saveRobot({ api, store }, 'c0', { note: 'half a thought' })).toBe(true);
-    expect(store.getState().toast).toMatchObject({ text: 'studio is not reachable', action: { label: 'Retry' } });
+    expect(store.getState().toast).toMatchObject({ text: 'studio is not reachable', action: { label: 'Try again' } });
   });
 
   it.each(['frozen', 'invalid', 'invalid_params', 'not_found', 'moving'])('is put back when the fleet refused it as %s', async (code) => {

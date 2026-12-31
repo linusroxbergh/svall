@@ -58,7 +58,7 @@ export function Waiting({ onOpen, onBack }: { onOpen(id: string): void; onBack()
     <div className="fleet waiting">
       <header className="top">
         <button type="button" className="ib touch" aria-label="Back to fleet" onClick={onBack}><Caret dir="left" size="lg" /></button>
-        <h1>Waiting</h1>
+        <h1>Needs you</h1>
         {status !== 'online' && <span className="conn" data-status={status}>{status}</span>}
       </header>
       {loaded && asks.length === 0 && unread.length === 0 && <p className="empty">Nothing waits on you.</p>}

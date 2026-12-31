@@ -265,7 +265,7 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
           <>
             <fieldset className="setup-fields" aria-busy={busy}>
               <label className="setup-field">
-                <span className="kicker">server</span>
+                <span className="kicker">Server</span>
                 <input {...AS_TYPED} className="fld mono" data-testid="fork-ssh" value={ssh} placeholder="you@studio" onChange={(e) => setSsh(e.target.value)} />
                 <span className="setup-hint">What you type after ssh, such as you@studio.</span>
               </label>
@@ -358,7 +358,7 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
               </div>
             ))}
           </div>
-          <p className="setup-hint">The main agent also runs mission control and the note updates. Uncheck an agent to leave it alone.</p>
+          <p className="setup-hint">The main agent also runs mission control and the scribe. Uncheck an agent to leave it alone.</p>
         </section>}
         </>}
         {step === 2 && <>
@@ -382,7 +382,7 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
           <div className="setup-list setup-preferences">
             {[
               { ...NOTIFY, value: notify, set: setNotify },
-              { title: 'Automatically update robot notes', text: "When an agent finishes, Svall asks your main agent for a short summary and updates the robot’s name and note. Each update uses a little of your plan or API credit.", value: scribe, set: setScribe },
+              { title: 'Let the scribe keep robot names and notes up to date', text: "When an agent finishes, the scribe asks your main agent for a short summary and updates the robot’s name and note. Each update uses a little of your plan or API credit.", value: scribe, set: setScribe },
               { ...PERMISSIONS, value: permissions, set: setPermissions },
             ].map((p) => <Preference key={p.title} {...p} />)}
             <div className="setup-preference"><label className="setup-new">New robots start<select className="fld" aria-label="New robots start" value={newRobots} onChange={(e) => setNewRobots(e.target.value as 'agent' | 'shell')}><option value="agent">Your main agent</option><option value="shell">A shell</option></select></label><small>What ⌘T opens.</small></div>
@@ -403,7 +403,7 @@ function SetupScreen({ bridge }: { bridge: Bridge }) {
   );
 }
 
-const NOTIFY = { title: 'Notify me when an agent needs me', text: 'A banner with Approve and Deny when an agent asks for permission, and one when it finishes.' };
+const NOTIFY = { title: 'Notify me when a robot needs me', text: 'A banner with Approve and Deny when an agent asks for permission, and one when it finishes.' };
 const PERMISSIONS = { title: 'Let robots run svall without asking', text: 'Claude Code and Codex, in a robot or not, and OpenCode robots can save questions for you, start, message, change and move robots, change islands, and run the scribe and retros without a permission prompt.' };
 
 const Preference = ({ title, text, value, set }: { title: string; text: string; value: boolean; set: (on: boolean) => void }) => (
@@ -424,7 +424,7 @@ const Review = ({ writes }: { writes: { what: string; path: string }[] }) => (
 );
 
 const FORKS: { to: Fork; title: ReactNode; says: string }[] = [
-  { to: 'here', title: 'This Mac', says: 'Robots run here and rest while this Mac sleeps.' },
+  { to: 'here', title: 'This Mac', says: 'Robots run here and pause while this Mac sleeps.' },
   { to: 'server', title: <span>A server, set up now<span className="badge">recommended</span></span>, says: 'Svall installs itself on a Linux server over ssh. The fleet runs all day; this Mac connects to it.' },
   { to: 'join', title: 'A server that already runs your fleet', says: 'This Mac joins it.' },
 ];
@@ -500,7 +500,7 @@ function FarSteps({ rows, running, code, stopped, bridge, server }: { rows: FarR
           )}
         </ol>
       )}
-      {short && <div role="alert" data-testid="fork-ended">{stopped ? <Said line="Stopped" /> : <Said line="Setup stopped without saying why" raw={`exit ${code}`} />}</div>}
+      {short && <div role="alert" data-testid="fork-ended">{stopped ? <Said line="Stopped" /> : <Said line="Setup stopped. Try again, or copy the details for a report." raw={`exit ${code}`} />}</div>}
       {notes.length > 0 && (
         <button type="button" className="sec-fold host-fine" data-testid="fork-notes" aria-expanded={open.notes} onClick={() => setOpen({ ...open, notes: !open.notes })}>
           <Caret dir={open.notes ? 'down' : 'right'} />{plural(notes.length, 'note')}

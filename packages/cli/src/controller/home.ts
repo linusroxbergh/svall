@@ -804,18 +804,18 @@ export function abortHome(d: MoveDeps): Promise<HostOutcome> {
       const old = (owed && oldHomeName(resolvePaths(d.target.home), owed.id)) ?? 'the old home';
       const back = await abortBack(d);
       if (back?.status === 'not-adopted') return { value: undefined, detail: back.told ? `the move is off, and ${old} takes writes again` : `the move is off; ${old} thaws once ${thisMachine()} reaches it` };
-      if (back?.status === 'pending') throw new StepError(`the move is still under way here: ${back.said}`, `${svallOf(farProfile(d.target), 'fleet home abort')} again in a moment`, undefined, 'Call it off again in a moment', back.raw);
+      if (back?.status === 'pending') throw new StepError(`the move is still under way here: ${back.said}`, `${svallOf(farProfile(d.target), 'fleet home abort')} again in a moment`, undefined, 'Cancel the move again in a moment', back.raw);
       if (back) throw new StepError('the move has gone through here, so it cannot be called off');
       if (!(await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'status' }))).moving) throw new StepError(`no move of the fleet waits on ${thisMachine()}`, 'one still running stops with the command or sheet that runs it');
       const { moving } = await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'abort' }));
       if (!moving) return { value: undefined, detail: 'the move is off, and this home takes writes again' };
-      if (!moving.asks) throw new StepError(`${moving.name} holds this move, and tells ${thisMachine()} how it ended`, `${svallOf(workerProfile(resolvePaths(d.target.home), moving.to) ?? farProfile(d.target), 'fleet home abort')} on ${moving.name}`, undefined, `Call it off on ${moving.name}`);
+      if (!moving.asks) throw new StepError(`${moving.name} holds this move, and tells ${thisMachine()} how it ended`, `${svallOf(workerProfile(resolvePaths(d.target.home), moving.to) ?? farProfile(d.target), 'fleet home abort')} on ${moving.name}`, undefined, `Cancel the move on ${moving.name}`);
       if (moving.phase === 'adopted' || moving.phase === 'done') throw new StepError(`${moving.name} has taken the fleet, so the move cannot be called off`, svallOf(farProfile(d.target), 'fleet home retry'), undefined, 'Finish the move');
       // the last answer is a word for where the move stands there, or what stopped the asking, which goes behind
       const answer = moving.answer;
       const word = answer !== undefined && /^[a-z-]+$/.test(answer);
       throw new StepError(`${moving.name} has not let go of it: ${word ? homeMoveStands(answer, moving.name).replace(/\.$/, '') : answer ? 'it did not answer' : 'no answer yet'}`,
-        `${svallOf(farProfile(d.target), 'fleet home abort')} again once it answers, or ${svallOf(farProfile(d.target), 'fleet home retry')}`, undefined, 'Call it off again once it answers, or finish the move', word ? undefined : answer);
+        `${svallOf(farProfile(d.target), 'fleet home abort')} again once it answers, or ${svallOf(farProfile(d.target), 'fleet home retry')}`, undefined, 'Cancel the move again once it answers, or finish the move', word ? undefined : answer);
     });
   });
 }

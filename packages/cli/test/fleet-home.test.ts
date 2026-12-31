@@ -1176,7 +1176,7 @@ describe('fleet home set local', () => {
       events = [];
       const told = outDeps(none, { abort: { moving: { id: 'hm_abcdefghij', to: STUDIO, name: 'studio', asks: false } } });
       await abortHome(told.deps);
-      expect(failed()).toMatchObject({ step: 'abort', detail: `studio holds this move, and tells ${thisMachine()} how it ended`, action: 'svall fleet home abort on studio', say: 'Call it off on studio' });
+      expect(failed()).toMatchObject({ step: 'abort', detail: `studio holds this move, and tells ${thisMachine()} how it ended`, action: 'svall fleet home abort on studio', say: 'Cancel the move on studio' });
       events = [];
       const held = outDeps(none, { abort: { moving: { id: 'hm_abcdefghij', to: STUDIO, name: 'studio', asks: true, answer: 'staged', phase: 'staged' } } });
       await abortHome(held.deps);

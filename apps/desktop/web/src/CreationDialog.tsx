@@ -226,7 +226,7 @@ function NamingDialog({ generation }: { generation: number }) {
           {via && away && <div data-testid={`${prefix}-away`}><Said line={`${homeName({ machines }, via)} is not reachable`} fix={island ? 'Pick a folder on this Mac.' : 'This robot starts on this Mac.'} mark="warn" /></div>}
           <span className="modal-label" id={`${prefix}-where`} data-testid={`${prefix}-where`}>Folder on {where}</span>
           {island && via && on === via.machine && (
-            <span className="new-folder-quiet">Robots on other machines will also use this path. Use ~/ for a folder under each machine’s home directory.</span>
+            <span className="new-folder-quiet">Robots on other machines will also use this path. Use ~/ for a folder under each machine’s home folder.</span>
           )}
           {listed === undefined ? (
             <div className="fld new-folder-at" aria-busy data-testid={`${prefix}-reading`}><span className="new-folder-quiet"><span className="move-spin" aria-hidden />Reading {where}'s folders…</span></div>
@@ -243,7 +243,7 @@ function NamingDialog({ generation }: { generation: number }) {
           )}
           {refused && <div role="alert" id={`${prefix}-refused`} data-testid={`${prefix}-refused`}><Said line={refused} /></div>}
           {listed === null && <span className="new-folder-quiet"><Said line={`${where === 'this Mac' ? 'This Mac' : where} did not list its folders`} mark="warn" /></span>}
-          {listed && !folders.length && !folder && <span className="new-folder-quiet" data-testid={`${prefix}-none`}>{!via || via.online ? `No clone or robot folder on ${where} yet.` : 'No clone listed here; type a path inside one.'}</span>}
+          {listed && !folders.length && !folder && <span className="new-folder-quiet" data-testid={`${prefix}-none`}>{!via || via.online ? `No repository or robot folder on ${where} yet.` : 'No repository listed here; type a path inside one.'}</span>}
           {showList && (
             <div className="new-folder-list" ref={list} id={`${prefix}-folders`} role="listbox" aria-labelledby={`${prefix}-where`} data-testid={`${prefix}-folders`}
               data-more={below || undefined} onKeyDown={walk} onScroll={measure}>
@@ -260,11 +260,11 @@ function NamingDialog({ generation }: { generation: number }) {
         <input type="checkbox" aria-label="Leader" aria-describedby="new-leader-hint" checked={leader} disabled={busy}
           onChange={(e) => setLeader(e.target.checked)} />
         <span><Crown />Leader</span>
-        <span id="new-leader-hint" className="modal-sub">Let this robot start, archive and delete its own workers. Workers can use your agent quota.</span>
+        <span id="new-leader-hint" className="modal-sub">Let this robot start, archive and delete its own robots. Robots it starts use your agent quota.</span>
       </label>}
       {!island && (
         <button type="button" className="sec-fold modal-fold" data-testid="new-robot-more" aria-expanded={more} onClick={() => setMore(!more)}>
-          <Caret dir={more ? 'down' : 'right'} />Add a note and links
+          <Caret dir={more ? 'down' : 'right'} />Add a note, links and files
         </button>
       )}
       {!island && more && (
@@ -274,7 +274,7 @@ function NamingDialog({ generation }: { generation: number }) {
             <textarea className="fld desc" value={note} maxLength={ROBOT_NOTE_MAX} data-testid="new-robot-note" onChange={(e) => setNote(e.target.value)} />
           </label>
           <label className="modal-field">
-            <span className="modal-label">Links</span>
+            <span className="modal-label">Links and files</span>
             <textarea className="fld" placeholder="Links or paths, one per line" value={links} data-testid="new-robot-links" {...AS_TYPED}
               onChange={(e) => setLinks(e.target.value)} />
           </label>

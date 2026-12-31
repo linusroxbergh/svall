@@ -57,9 +57,9 @@ test('removes and adds context as the whole list', () => {
   expect(updates().at(-1)).toEqual({ id: 'c0', context: [plan], removed: [pr.ref] });
   fireEvent.click(screen.getByRole('button', { name: 'Remove plan.md' }));
   expect(updates().at(-1)).toEqual({ id: 'c0', context: [pr], removed: [plan.ref] });
-  expect(['autocapitalize', 'autocorrect', 'spellcheck', 'autocomplete'].map((a) => screen.getByLabelText('Add a url or path').getAttribute(a))).toEqual(['off', 'off', 'false', 'off']);
-  fireEvent.change(screen.getByLabelText('Add a url or path'), { target: { value: ' https://herdr.dev/docs ' } });
-  fireEvent.submit(screen.getByLabelText('Add a url or path').closest('form')!);
+  expect(['autocapitalize', 'autocorrect', 'spellcheck', 'autocomplete'].map((a) => screen.getByLabelText('Add a URL or path').getAttribute(a))).toEqual(['off', 'off', 'false', 'off']);
+  fireEvent.change(screen.getByLabelText('Add a URL or path'), { target: { value: ' https://herdr.dev/docs ' } });
+  fireEvent.submit(screen.getByLabelText('Add a URL or path').closest('form')!);
   expect(updates().at(-1)).toEqual({ id: 'c0', context: [pr, plan, { kind: 'other', ref: 'https://herdr.dev/docs', label: '', source: 'manual' }] });
 });
 
@@ -107,8 +107,8 @@ test('a refused edit says why beside it, and a refused ref goes back in the fiel
   refuse = 'fleet is read-only';
   open();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Remove the PR' })); });
-  expect(screen.getByText('fleet is read-only').closest('.m-sec')!.querySelector('h4')!.textContent).toBe('Context');
-  const field = screen.getByLabelText('Add a url or path') as HTMLInputElement;
+  expect(screen.getByText('fleet is read-only').closest('.m-sec')!.querySelector('h4')!.textContent).toBe('Links and files');
+  const field = screen.getByLabelText('Add a URL or path') as HTMLInputElement;
   fireEvent.change(field, { target: { value: 'herdr.dev' } });
   await act(async () => { fireEvent.submit(field.closest('form')!); });
   expect(field.value).toBe('herdr.dev');
@@ -117,7 +117,7 @@ test('a refused edit says why beside it, and a refused ref goes back in the fiel
 test("reads the prompts the user sent, newest first, without other robots' messages or svalld's lines, and steps back through them", async () => {
   await act(async () => { open({ agent: { kind: 'claude', status: 'idle', sessionId: 's1', lastActivityAt: 0 } as never }); });
   expect(screen.getByText('second ask')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Earlier command' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Earlier prompt' }));
   expect(screen.getByText('first ask')).toBeTruthy();
   expect(screen.getByText('2/2')).toBeTruthy();
 });
@@ -126,7 +126,7 @@ test("keeps the command being read as a newer one comes in among other robots' m
   prompts = ['third ask', 'second ask', 'first ask'];
   const agent = { kind: 'claude', status: 'idle', sessionId: 's1', lastActivityAt: 0 };
   await act(async () => { open({ agent: agent as never }); });
-  fireEvent.click(screen.getByRole('button', { name: 'Earlier command' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Earlier prompt' }));
   expect(screen.getByText('2/3')).toBeTruthy();
   prompts = ['fourth ask', `${header}\nreview it`, 'third ask', 'second ask', 'first ask'];
   await act(async () => {
@@ -161,7 +161,7 @@ test('through a worker, a robot running elsewhere shows its links and note to re
   await act(async () => { open(); });
   expect(screen.getByText('the PR')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Remove the PR' })).toBeNull();
-  expect(screen.queryByLabelText('Add a url or path')).toBeNull();
+  expect(screen.queryByLabelText('Add a URL or path')).toBeNull();
   expect(screen.getByText('old note')).toBeTruthy();
   expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull();
 });

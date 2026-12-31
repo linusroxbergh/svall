@@ -112,7 +112,7 @@ export function AsksPane({ id, aside }: Props) {
           <div className="asks-said me" data-testid="asks-sent">
             <span className="asks-meta">
               You, {clock(sent.at)} · {sent.delivery === 'queued'
-                ? <>queued, goes in when its prompt line frees · <button className="asks-link" data-testid="asks-take-back" onClick={takeBack}>take back</button></>
+                ? <>queued, goes in when its prompt line frees · <button className="asks-link" data-testid="asks-take-back" onClick={takeBack}>Take back</button></>
                 : `delivered ${clock(sent.deliveredAt ?? sent.at)}`}
             </span>
             <span>{sent.text}</span>
@@ -128,7 +128,7 @@ export function AsksPane({ id, aside }: Props) {
       {boxed && (
         <div className="asks-box">
           {error && <div className="banner dan" data-testid="asks-refused"><span>Not sent: {error}</span></div>}
-          <div className="asks-meta">{open ? <>To <b>{c.name}</b>, typed into its terminal</> : 'No open asks to answer.'}</div>
+          <div className="asks-meta">{open ? <>To <b>{c.name}</b>, typed into its terminal</> : 'No open questions.'}</div>
           <div className="asks-row">
             <textarea ref={box} className="fld" data-testid="asks-box" data-send-chord="cmd+enter" rows={3} value={draft} placeholder={`Message ${c.name}`}
               onChange={(e) => setDraft(e.target.value)}

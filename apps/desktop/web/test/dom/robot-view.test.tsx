@@ -204,7 +204,7 @@ test('a wake the fleet refuses says why beside the revive button', async () => {
   await act(async () => {});
   expect(open).not.toHaveBeenCalled();
   expect(screen.getByText('its directory is gone')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Revive' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Wake' })).toBeTruthy();
 });
 
 test('a terminal that closes while open offers the revive button', async () => {
@@ -215,7 +215,7 @@ test('a terminal that closes while open offers the revive button', async () => {
   const f = fleet();
   delete f.robots.c2.tmux;
   act(() => store.getState().setFleet(f));
-  expect(screen.getByRole('button', { name: 'Revive' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Wake' })).toBeTruthy();
 });
 
 test('the header says the phone has lost svalld rather than what the robot is doing', () => {
@@ -261,7 +261,7 @@ test('the reason a prompt was not sent goes once svalld is back', async () => {
 test('the context button opens the robot\'s card', () => {
   store.getState().setFleet(fleet());
   render(<RobotView id="c0" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Context' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   expect(screen.getByRole('dialog', { name: 'c0' })).toBeTruthy();
 });
 
@@ -269,7 +269,7 @@ test('a note being typed is saved when the back gesture takes the view away', ()
   history.replaceState(null, '', '/robot/c0');
   store.getState().setFleet(fleet());
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: 'Context' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   const note = screen.getByLabelText('Note');
   note.focus();
   fireEvent.change(note, { target: { value: 'new note' } });
@@ -460,14 +460,14 @@ test('a robot closed from its own menu goes back once, to the page it was opened
   call.mockImplementationOnce(() => new Promise((r) => { replied = () => r({}); }));
   try {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Context' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete robot' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete c0' }));
     // the robot leaves the fleet before the close replies
     const f = fleet();
     delete f.robots.c0;
     act(() => store.getState().setFleet(f));
-    expect(screen.getByRole('heading', { name: 'Waiting' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Needs you' })).toBeTruthy();
     await act(async () => { replied(); await Promise.resolve(); });
     expect(back).toHaveBeenCalledOnce();
   } finally {
@@ -521,7 +521,7 @@ test('a terminal that comes back under a new window shows it, not the closed mes
   f.robots.c2.tmux = { windowId: '@2', paneId: '%2' };
   act(() => store.getState().setFleet(f));
   expect(screen.queryByText('The terminal closed.')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Revive' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Wake' })).toBeNull();
 });
 
 const HOME = '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f' as MachineId;
@@ -573,7 +573,7 @@ test('a turn that ends under the robot\'s card is read once the card is closed',
   store.getState().setFleet(fleet());
   store.getState().setStatus('online');
   render(<RobotView id="c0" backTo="fleet" onBack={() => {}} onNext={() => {}} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Context' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }));
   fire.mockClear();
   act(() => { store.getState().applyPatch([{ op: 'replace', path: '/robots/c0/unread', value: true }]); });
   expect(fire).not.toHaveBeenCalledWith('robot.seen', expect.anything());
@@ -706,13 +706,13 @@ test('next opens the robot after this one that waits on the user in its place, a
   render(<App />);
   const depth = history.length;
   // the count is of the others that wait, not of this one
-  expect(screen.getByRole('button', { name: 'Next waiting: c2' }).textContent).toBe('1 waiting');
-  fireEvent.click(screen.getByRole('button', { name: 'Next waiting: c2' }));
+  expect(screen.getByRole('button', { name: 'Next that needs you: c2' }).textContent).toBe('1 needs you');
+  fireEvent.click(screen.getByRole('button', { name: 'Next that needs you: c2' }));
   expect(location.pathname).toBe('/robot/c2');
   expect(history.length).toBe(depth);
   expect(history.state).toEqual({ pushed: true });
   expect(screen.getByRole('status').textContent).toContain('Run rm -rf?');
-  expect(screen.queryByRole('button', { name: /^Next waiting/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Next that needs you/ })).toBeNull();
 });
 
 test('a prompt that fails once its view is gone waits in the draft, unless a newer one does', async () => {

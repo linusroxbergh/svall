@@ -26,7 +26,7 @@ export function VarField({ machine, name, varName, here, take, failed, testid }:
   };
   return (
     <form className="var-field" data-testid={testid} onSubmit={(e) => { e.preventDefault(); if (value) send({ value }); }}>
-      <input type="password" className="fld" {...AS_TYPED} data-testid={`${testid}-value`} aria-label={`value for ${varName} on ${name}`} placeholder={`value for ${varName}`}
+      <input type="password" className="fld" {...AS_TYPED} data-testid={`${testid}-value`} aria-label={`Value for ${varName} on ${name}`} placeholder={`Value for ${varName}`}
         value={value} disabled={busy} onChange={(e) => setValue(e.target.value)} />
       <button type="submit" className="btn sm" data-testid={`${testid}-set`} disabled={busy || !value} data-tip={`Sets ${varName} in the fleet's .env on ${name}; robots started there from then on have it`}>
         Set on {name}

@@ -15,12 +15,15 @@ export const isPushStatus = (s: AgentStatus | undefined): s is PushStatus => (PU
 
 /** The same guard in the menu, on the home, and just before a worker ends the live agent. */
 export function archiveProblem(c: Robot, robots: Record<string, Robot>): string | undefined {
-  if (!c.agent?.transcriptPath || (!c.tmux && !c.revive?.command)) return 'This robot has no resumable conversation.';
+  if (!c.agent?.transcriptPath || (!c.tmux && !c.revive?.command)) return "Nothing to archive: its conversation can't be resumed. Delete it instead.";
   if (Object.values(robots).some(r => r.report?.to === c.id)) return 'Another robot still has to report to this one.';
-  if (c.moving || c.handover || c.report || c.inbox?.length || c.asks?.sent?.delivery === 'queued'
-    || [c, c.second].some(t => t?.agent && (t.agent.status === 'working' || t.agent.status === 'blocked'
-      || t.agent.background || t.agent.monitors?.length || t.agent.subagents?.length)))
-    return 'Archive a finished or idle conversation after pending work has settled.';
+  const agents = [c, c.second].flatMap(t => (t?.agent ? [t.agent] : []));
+  if (c.moving) return 'Moving to another machine.';
+  if (c.handover) return 'Handing over.';
+  if (agents.some(a => a.status === 'blocked')) return 'Waiting on your answer.';
+  if (agents.some(a => a.status === 'working')) return 'Still working. Archive it when it is idle or done.';
+  if (agents.some(a => a.background || a.monitors?.length || a.subagents?.length)) return 'Has background work running.';
+  if (c.report || c.inbox?.length || c.asks?.sent?.delivery === 'queued') return 'Has messages still to deliver.';
 }
 
 // one agent session: a robot's main terminal, or its second one, keyed as above; held, its agent shows the question robot

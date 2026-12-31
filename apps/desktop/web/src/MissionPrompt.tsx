@@ -36,7 +36,7 @@ export function MissionPrompt() {
   return (
     <Dialog testid="mission-prompt" title="Mission control" onClose={close} onBack={close}
       onKeyDown={(e) => { if (e.key !== 'Enter') dialogKeys(close)(e); }}>
-      <textarea ref={field} className="fld mission" placeholder="what should the fleet do?" aria-label="Prompt"
+      <textarea ref={field} className="fld mission" placeholder="What should the fleet do?" aria-label="Prompt"
         value={text} data-testid="mission-prompt-text" onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
       <div className="acts">

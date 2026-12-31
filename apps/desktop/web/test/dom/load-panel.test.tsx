@@ -71,7 +71,7 @@ test('Sleep puts an idle robot to sleep at once, and asks first of a working one
   fireEvent.click(screen.getByTestId('load-sleep-c1'));
   expect(calls()).not.toContainEqual(['robot.sleep', { id: 'c1' }]);
   expect(store.getState().sleepingRobot).toBe('c1');
-  expect(screen.getByText('c1 is working. Sleep anyway?')).toBeTruthy();
+  expect(screen.getByText('c1 is working and will lose its current turn.')).toBeTruthy();
   // a reflex Enter keeps it
   expect(document.activeElement).toBe(screen.getByTestId('confirm-sleep-cancel'));
   fireEvent.click(screen.getByTestId('confirm-sleep-sleep'), { detail: 1 });
@@ -92,7 +92,7 @@ test('Sleep asks first of a robot mid-turn in either terminal, a blocked one inc
   act(() => store.getState().setSleepingRobot(undefined));
   fireEvent.click(screen.getByTestId('load-sleep-c0'));
   expect(store.getState().sleepingRobot).toBe('c0');
-  expect(screen.getByText('c0 is working. Sleep anyway?')).toBeTruthy();
+  expect(screen.getByText('c0 is working and will lose its current turn.')).toBeTruthy();
   expect(calls().filter(([m]) => m === 'robot.sleep')).toEqual([]);
 });
 
@@ -169,7 +169,7 @@ test('each machine has a group of its own, named, with the robots it runs, and o
   expect((await col(GPU)).getByTestId('load-row-c1')).toBeTruthy();
   expect((await col(GPU)).getByTestId('load-total-cpu').textContent).toBe('0.61 of 32 cores');
   expect((await col(VAULT)).getByText('vault')).toBeTruthy();
-  expect((await col(VAULT)).getByText('out of reach')).toBeTruthy();
+  expect((await col(VAULT)).getByText('not reachable')).toBeTruthy();
   expect((await col(OLD)).getByText('runs a different build; upgrade it under Machines')).toBeTruthy();
 });
 

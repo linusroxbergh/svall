@@ -76,7 +76,7 @@ export function Home({
     app.store.getState().openMenu({ x: r.left, y: r.bottom + 4, up: r.top, items: [
       { title: 'New robot', key: 'new', run: onNew },
       { title: 'New island', key: 'new island', run: onNewIsland },
-      ...config.actions.map((a, i) => ({ title: a.label, key: `action-${a.label}`, sep: i === 0, tip: actionTip(a), ...(busy === undefined && { run: () => press(a) }) })),
+      ...config.actions.map((a, i) => ({ title: a.label.charAt(0).toUpperCase() + a.label.slice(1), key: `action-${a.label}`, sep: i === 0, tip: actionTip(a), ...(busy === undefined && { run: () => press(a) }) })),
     ] });
   };
   const { cell, pad } = theme;
@@ -127,8 +127,8 @@ export function Home({
       )}
       <div className="hrow" data-testid="home-row"
         style={{ bottom: collapsed ? theme.home.bar : theme.home.visible * scale + theme.home.rowGap, '--map-w': `${mapW}px`, '--home-shift': `${rowShift}px` } as React.CSSProperties}>
-        <button className="htog" data-testid="home-toggle" data-tip={collapsed ? 'Show island' : 'Hide island'}
-          aria-label={collapsed ? 'Show island' : 'Hide island'} aria-expanded={!collapsed} onPointerDown={stop} onClick={onToggle}>
+        <button className="htog" data-testid="home-toggle" data-tip={collapsed ? 'Expand island' : 'Collapse island'}
+          aria-label={collapsed ? 'Expand island' : 'Collapse island'} aria-expanded={!collapsed} onPointerDown={stop} onClick={onToggle}>
           <Caret dir={collapsed ? 'up' : 'down'} />
         </button>
         <div className="ilabel" data-testid="island-label-home" {...label} onContextMenu={(e) => islandMenu(e, island.id)}>
@@ -140,7 +140,7 @@ export function Home({
           onPointerDown={stop} onClick={menu}><More size="sm" /></button>}
         {!compact && config.actions.map((a, i) => (
           <button key={`${a.label}-${i}`} className="hact dim" data-testid={`home-action-${a.label}`} disabled={busy !== undefined}
-            data-tip={actionTip(a)} onPointerDown={stop} onClick={() => press(a)}>{a.label}</button>
+            data-tip={actionTip(a)} onPointerDown={stop} onClick={() => press(a)}>{a.label.charAt(0).toUpperCase() + a.label.slice(1)}</button>
         ))}
         {!compact && <div className="home-create">
           <button className="hact dim" data-testid="home-new-island" data-tip="Adds an empty island to the map" onPointerDown={stop} onClick={onNewIsland}><Plus size="xs" />New island</button>
