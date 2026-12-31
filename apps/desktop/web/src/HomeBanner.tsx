@@ -196,7 +196,7 @@ export function ReleaseBanner() {
   // the route this Mac's registry gives it, none known until the list is read
   const route = useApp((s) => !!first && !!s.machines?.find((m) => m.id === first.id)?.ssh);
   const away = useApp((s) => {
-    const how = first && noRoute(s, first.advice, first.id, first.name);
+    const how = first && noRoute(s, first.advice, first.id);
     return how && `This Mac has no ssh route to ${first.name}, so ${how}${s.via ? '.' : ' in Settings.'}`;
   });
   const run = useApp((s) => (s.host?.op === 'upgrade' && first && (s.host.args.id === first.id || s.host.args.name === first.name) ? s.host : undefined));

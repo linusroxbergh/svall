@@ -114,7 +114,9 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
       ...(above ? { bottom: h - at.top + 4 } : { top: at.bottom + 4 }) });
   });
   const store = () => app.store.getState();
-  const far = row?.far ? { id: row.id } : {};
+  // a far home's machine, and the home this Mac dials, which the registry may hold another machine's name for, go by id
+  const viaHome = useApp((s) => s.via?.home);
+  const far = row?.far || (row && row.id === viaHome) ? { id: row.id } : {};
   const run = (op: HostOp) => { store().toggleHost(true, name); startHost(op, { name, ...far }); };
   const ask = (forget: boolean) => { store().toggleHost(true, name); store().confirmHost({ name, forget, ...far }); };
   const item = (fn: () => void) => () => { close(); fn(); };

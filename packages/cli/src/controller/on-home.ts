@@ -29,7 +29,12 @@ export function farHomeOf(fleetHome: string): FarHome | undefined {
 export function relayFor(fleetHome: string, registry: MachineRegistry, name?: string): FarHome | undefined {
   const home = farHomeOf(fleetHome);
   if (!home || name === undefined) return home;
-  const id = registry.get(name)?.id ?? (name === home.name ? home.machine : name);
+  const listed = registry.get(name);
+  // a name worker.json gives the home and the registry another machine, while the registry has lost the home, names either
+  if (listed && name === home.name && listed.id !== home.machine && !registry.get(home.machine)) {
+    throw new Error(`${name} names both this fleet's home (${home.machine}) and another machine in this list (${listed.id}); name the machine by its id`);
+  }
+  const id = listed?.id ?? (name === home.name ? home.machine : name);
   return id === home.machine || id === registry.localId ? undefined : home;
 }
 

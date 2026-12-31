@@ -301,6 +301,7 @@ function Machines() {
   const busy = useApp(busyLine);
   const ask = useApp((s) => s.settingsAsk);
   const mine = useApp((s) => s.release);
+  const shell = useApp((s) => s.shell);
   const adviceKey = useApp((s) => JSON.stringify([...fleetAdvice(s)]));
   const advice = useMemo(() => new Map(JSON.parse(adviceKey) as [string, ReleaseAdvice][]), [adviceKey]);
   // one upgrade takes every machine behind this Mac, home first
@@ -387,7 +388,7 @@ function Machines() {
             : rel ? 'upgrade' : 'ok';
           // what an upgrade from here would install, as the advice gives it: this Mac's release, or the home's where it is ahead
           const into = rel?.do === 'upgrade' || rel?.do === 'self' ? `${rel.target}, ${rel.target === mine ? "this Mac's" : `${home}'s`} release` : undefined;
-          const away = noRoute({ via, machines, machinesError: error }, rel, m.id, m.name);
+          const away = noRoute({ via, machines, machinesError: error, shell }, rel, m.id);
           const robots = m.robots ? plural(m.robots, 'robot') : '';
           const release = m.release && `release ${m.release}`;
           const meta = (m.dialsIn ? [`connects out to ${home}`, robots, release] : [m.ssh, robots, release]).filter(Boolean).join(' · ');
