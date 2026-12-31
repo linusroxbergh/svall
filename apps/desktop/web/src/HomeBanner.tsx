@@ -8,6 +8,7 @@ import { useApp, useCopied } from './hooks.js';
 import { startHost } from './hostRun.js';
 import { machineNames, onThisMac, plainStep, splitRaw } from './host.js';
 import { copiedAt, machineOf, myMachine } from './placement.js';
+import { askFleetUpgrade, dismissFleetUpgrade, elsewhere, upgradable } from './fleetUpgrade.js';
 import { fleetAdvice, fleetGaps } from './releases.js';
 import { Fix } from './Said.js';
 
@@ -197,8 +198,12 @@ export function ReleaseBanner() {
   const run = useApp((s) => (s.host?.op === 'upgrade' && first && (s.host.args.id === first.id || s.host.args.name === first.name) ? s.host : undefined));
   const busy = useApp((s) => s.host?.running === true);
   const update = useApp((s) => s.update);
+  // one upgrade takes every machine an upgrade from here reaches, where there is more than one
+  const many = useApp((s) => upgradable(s).length > 1);
+  const fleetRun = useApp((s) => s.fleetUpgrade);
   useEffect(() => { if (key !== '[]') app.bridge.send({ type: 'host.list' }); }, [key]);
-  if (!mine || !gaps.length) return null;
+  // the fleet's upgrade has a banner of its own while it runs, and once it stopped
+  if (!mine || !gaps.length || (fleetRun && fleetRun.state !== 'asking')) return null;
   const running = run?.running === true;
   const failed = running ? undefined : run?.steps.filter((x) => x.status === 'fail').at(-1);
   const newer = gaps.some((g) => g.advice?.do === 'update-here');
@@ -209,7 +214,8 @@ export function ReleaseBanner() {
   const there = only ? `${only.release} there, ${mine} here.` : `${new Intl.ListFormat('en').format(gaps.map((g) => `${g.name} on ${g.release}`))}; ${mine} here.`;
   const todo = newer ? (older ? 'Update Svall on this Mac first.' : update ? undefined : 'Update Svall on this Mac.')
     : [own.length ? `Update Svall on ${new Intl.ListFormat('en').format(own)}.` : '',
-      first?.home && gaps.some((g) => g.advice?.do === 'after-home') ? `Upgrade ${first.name} first: its workers take its release.` : ''].filter(Boolean).join(' ') || undefined;
+      first?.home && !many && gaps.some((g) => g.advice?.do === 'after-home') ? `Upgrade ${first.name} first: its workers take its release.` : ''].filter(Boolean).join(' ') || undefined;
+
   const upgrade = () => { app.store.getState().toggleHost(true, first!.name); startHost('upgrade', { name: first!.name, id: first!.id }); };
   return (
     <Banner tone="warn" busy={running} testid="release-banner" state={newer ? 'newer' : 'older'}>
@@ -220,11 +226,46 @@ export function ReleaseBanner() {
         {failed && <>{' '}<Failed step={failed} alone testid="release-failed" /></>}
       </span>
       {newer && update && <button className="btn sm pri" data-testid="release-update" onClick={() => app.bridge.send({ type: 'update.install' })}>Update to {update}</button>}
-      {!newer && first && route && (
+      {!newer && many && (
+        <button className="btn sm pri" data-testid="release-upgrade-all" disabled={busy} data-tip={busy ? 'Another machine run is under way' : undefined}
+          onClick={() => askFleetUpgrade(app.store)}>Upgrade all…</button>
+      )}
+      {!newer && !many && first && route && (
         <button className="btn sm pri" data-testid="release-upgrade" disabled={busy} data-tip={busy && !running ? 'Another machine run is under way' : `Install ${first.advice?.do === 'upgrade' ? first.advice.target : mine} on ${first.name}`} onClick={upgrade}>
           {running ? `Upgrading ${first.name}…` : `Upgrade ${first.name}`}
         </button>
       )}
+    </Banner>
+  );
+}
+
+/** The fleet's upgrade while it runs, in this window or another, and how it ended short of done: where it stopped and why, or
+ *  that the window running it went, with what it upgraded and what it left; shown whether or not the home answers meanwhile. */
+export function FleetUpgradeBanner() {
+  const u = useApp((s) => (s.fleetUpgrade?.state !== 'asking' ? s.fleetUpgrade : undefined));
+  const again = useApp((s) => upgradable(s).length > 0 && !s.host?.running);
+  // a record another window wrote may hold anything: one that names no machine shows nothing
+  const at = u?.machines[u.at];
+  if (!u || !at) return null;
+  const list = (ns: string[]) => new Intl.ListFormat('en').format(ns);
+  const left = u.machines.slice(u.at + 1).map((m) => m.name);
+  const done = u.done ?? [];
+  const going = u.state === 'running' || u.state === 'waiting';
+  const other = elsewhere(app.store, u);
+  const fact = other ? `Another window is upgrading the fleet to ${u.release}.` : going ? `Upgrading the fleet to ${u.release}.`
+    : u.state === 'interrupted' ? `The fleet's upgrade was cut short at ${at.name}.` : `The fleet's upgrade stopped at ${at.name}.`;
+  const how = u.state === 'waiting' ? `${at.name} is upgraded; waiting for it to answer on ${u.release}${left.length ? ` before ${left[0]}` : ''}.`
+    : `${at.name}, ${u.at + 1} of ${u.machines.length}.`;
+  const sub = going ? how
+    : [u.state === 'interrupted' ? `The window running it closed or reloaded ${u.was === 'waiting' ? `while waiting for ${at.name} to answer on ${u.release}` : `while ${at.name} was upgrading, which may still be finishing`}.`
+      : `${(u.why ?? 'it stopped').replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}.`,
+    done.length ? `${list(done)} ${done.length === 1 ? 'runs' : 'run'} ${u.release}.` : '',
+    left.length ? `${list(left)} ${left.length === 1 ? 'was' : 'were'} not started.` : ''].filter(Boolean).join(' ');
+  return (
+    <Banner tone={going ? 'info' : 'warn'} busy={going} testid="fleet-upgrade-banner" state={other ? 'elsewhere' : u.state}>
+      <span><b>{fact}</b>{' '}<span className="banner-sub" data-testid="fleet-upgrade-said">{sub}</span></span>
+      {!going && again && <button className="btn sm pri" data-testid="fleet-upgrade-again" onClick={() => askFleetUpgrade(app.store)}>Upgrade all…</button>}
+      {!going && <button className="btn sm" data-testid="fleet-upgrade-dismiss" onClick={() => void dismissFleetUpgrade(app.store)}>Dismiss</button>}
     </Banner>
   );
 }

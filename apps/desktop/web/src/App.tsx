@@ -21,6 +21,7 @@ import { LinkAsk } from './LinkAsk.js';
 import { Map } from './map/Map.js';
 import { OVERLAY_BELOW, RAIL_BELOW, sideCardStep, useNarrower } from './narrow.js';
 import { MissionPrompt } from './MissionPrompt.js';
+import { FleetUpgradeSheet } from './FleetUpgradeSheet.js';
 import { HomeSheet } from './HomeSheet.js';
 import { SeedSheet } from './SeedSheet.js';
 import { MoveSheet } from './MoveSheet.js';
@@ -33,7 +34,7 @@ import { Starting } from './Starting.js';
 import { State } from './State.js';
 import { Sidebar } from './Sidebar.js';
 import { Tips } from './Tips.js';
-import { CrewAwayBanner, HomeBanner, HomeMoveBanner, ReleaseBanner } from './HomeBanner.js';
+import { CrewAwayBanner, FleetUpgradeBanner, HomeBanner, HomeMoveBanner, ReleaseBanner } from './HomeBanner.js';
 import { Tour } from './Tour.js';
 import { UtilityDock } from './UtilityDock.js';
 import { theme } from './theme.js';
@@ -133,6 +134,7 @@ function Screen() {
       {status !== 'online' && <Banner tone="dan" busy={status !== 'outdated'} testid="offline-banner"><span><b>{lost[0]}</b> <span className="banner-sub">{lost[1]}</span></span></Banner>}
       <HomeBanner />
       <ReleaseBanner />
+      <FleetUpgradeBanner />
       <HomeMoveBanner />
       <CrewAwayBanner />
       {configErrors.length > 0 && (
@@ -175,6 +177,7 @@ function Screen() {
       <ConfirmDeleteIsland />
       <MoveSheet />
       <HomeSheet />
+      <FleetUpgradeSheet />
       <SeedSheet />
       <ConfirmDeleteColumn />
       <ScribeAsk />

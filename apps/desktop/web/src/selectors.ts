@@ -220,9 +220,9 @@ export const OPACITY_PANE = 'machine';
 // the shell draws terminals and browser tabs above the page, so anything the page spreads over one
 // only reads as on top once that surface is hidden. An overlay that covers a rect takes a cutout instead. The settings sheet
 // veils them but on the pane whose sliders set their opacity, which has to be seen to be set, and there it takes a cutout
-export const isVeiled = (s: { settingsOpen?: boolean; settingsPane?: string; homeSheet?: unknown; seedAsk?: true; view?: View; namingRobot: boolean; namingIsland?: unknown; missionPrompt: boolean; palette: boolean; archivingRobot?: string; closingRobot?: string; sleepingRobot?: string; deletingIsland?: string; deletingColumn?: string; fleetPicker?: string; moveSheet?: unknown; resourcesOpen: boolean; hostOpen: boolean; fleet: FleetState; via?: Via }): boolean =>
+export const isVeiled = (s: { settingsOpen?: boolean; settingsPane?: string; homeSheet?: unknown; seedAsk?: true; view?: View; namingRobot: boolean; namingIsland?: unknown; missionPrompt: boolean; palette: boolean; archivingRobot?: string; closingRobot?: string; sleepingRobot?: string; deletingIsland?: string; deletingColumn?: string; fleetPicker?: string; moveSheet?: unknown; resourcesOpen: boolean; hostOpen: boolean; fleetUpgrade?: { state: string }; fleet: FleetState; via?: Via }): boolean =>
   s.namingRobot || !!s.namingIsland || s.missionPrompt || s.palette || s.archivingRobot !== undefined || s.closingRobot !== undefined || s.sleepingRobot !== undefined || s.deletingIsland !== undefined || s.deletingColumn !== undefined || s.fleetPicker !== undefined
-  || s.moveSheet !== undefined || s.homeSheet !== undefined || s.seedAsk === true || s.resourcesOpen || s.hostOpen || scribeAsking(s) || placingAsking(s)
+  || s.moveSheet !== undefined || s.homeSheet !== undefined || s.seedAsk === true || s.resourcesOpen || s.hostOpen || s.fleetUpgrade?.state === 'asking' || scribeAsking(s) || placingAsking(s)
   || (s.settingsOpen === true && s.settingsPane !== OPACITY_PANE);
 
 // the name a fleet's home directory gives it: ~/.svall (or ~/.svall-dev) is the private fleet, ~/.svall-work is work
