@@ -11,8 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     private var uninstalling = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // opened in the disk image's window, Svall runs the copy dragged to Applications, never itself
-        if SvallHome.bare, InstalledCopy.handOver() { return }
+        // opened in the disk image's window, Svall runs the copy dragged to Applications, never itself, and a fleet's window
+        // runs from the copy that runs its daemon
+        if InstalledCopy.handOver() { return }
         guard SvallHome.claim() else { NSApp.terminate(nil); return }
         let runtime: GhosttyRuntime
         do { runtime = try GhosttyRuntime() } catch {

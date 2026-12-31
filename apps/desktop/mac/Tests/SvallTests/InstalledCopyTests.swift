@@ -57,4 +57,48 @@ final class InstalledCopyTests: XCTestCase {
         XCTAssertNil(InstalledCopy.runner(plist: try plist(running: ["/usr/bin/true", "packages/svalld/src/bin.ts"]), me: other))
         XCTAssertNil(InstalledCopy.runner(plist: dir.appendingPathComponent("none.plist").path, me: other))
     }
+
+    // by path: a file URL made from a path differs from one built by appending, though both name the app
+    private func goes(_ me: URL, bare: Bool = true, job: String?, image: [URL] = [], installed: URL? = nil, rejected: [URL] = []) -> String {
+        let among = { (apps: [URL], app: URL) in apps.contains { $0.path == app.path } }
+        switch InstalledCopy.destination(me: me, bare: bare, plist: job, readOnly: { among(image, $0) }, installed: { _ in installed },
+                                         alike: { copy, _ in !among(rejected, copy) }) {
+        case .here: return "here"
+        case .drag: return "drag"
+        case .copy(let copy): return copy.path
+        }
+    }
+
+    func testAnotherCopyOpensTheOneThatRunsTheFleetWhichThenStays() throws {
+        let (installed, other) = (try app("Applications"), try app("elsewhere"))
+        let job = try plist(running: daemon(of: installed))
+        XCTAssertEqual(goes(other, job: job), installed.path)
+        XCTAssertEqual(goes(installed, job: job), "here")
+    }
+
+    func testANamedFleetsWindowGoesToTheCopyThatRunsThatFleet() throws {
+        let (installed, older) = (try app("Applications"), try app("older"))
+        let named = try plist(running: daemon(of: older))
+        XCTAssertEqual(goes(installed, bare: false, job: named), older.path)
+        XCTAssertEqual(goes(older, bare: false, job: named), "here")
+    }
+
+    func testACopySignedByAnotherIsNotOpened() throws {
+        let (installed, other) = (try app("Applications"), try app("elsewhere"))
+        XCTAssertEqual(goes(other, job: try plist(running: daemon(of: installed)), rejected: [installed]), "here")
+    }
+
+    func testAJobLeftOnADiskImageNeverTakesTheInstalledCopyThere() throws {
+        let (installed, image) = (try app("Applications"), try app("image"))
+        let job = try plist(running: daemon(of: image))
+        XCTAssertEqual(goes(installed, job: job, image: [image]), "here")
+        XCTAssertEqual(goes(installed, bare: false, job: job, image: [image]), "here")
+        // whichever build is newer, the image's own launch ends in Applications or at the drag, never back at the image
+        XCTAssertEqual(goes(image, job: job, image: [image], installed: installed), installed.path)
+        XCTAssertEqual(goes(image, job: job, image: [image]), "drag")
+    }
+
+    func testAFleetWithNoJobOpensWhereItIs() throws {
+        XCTAssertEqual(goes(try app("elsewhere"), bare: false, job: nil), "here")
+    }
 }

@@ -12,7 +12,7 @@ enum FleetDaemon {
     /// A first run that chose a server has not joined it yet: setup's `--joining` marks the fleet home, and the join's end clears it.
     static func joining(_ home: String) -> Bool { FileManager.default.fileExists(atPath: home + "/joining") }
 
-    private static var plist: String? {
+    static var plist: String? {
         guard let label else { return nil }
         let file = plistPath(label: label)
         return FileManager.default.fileExists(atPath: file) ? file : nil
