@@ -88,19 +88,21 @@ export function ContextMenu() {
   const open = (i: number, keys: boolean) => { setSub(i); setSubActive(keys ? step(items[i]?.items ?? [], -1, 1, any) : -1); };
   const press = (i: number, keys = false) => { const it = items[i]; if (it?.items) open(i, keys); else if (it) pick(it); };
 
-  // the menu opens down and right of the pointer, and flips where the window has no room; one taller than the room on
-  // either side takes the larger and scrolls. Placed before the cutout measures it
+  // the menu opens down and right of the pointer, and flips where the window has no room; one taller than either side
+  // slides up to fit the window, and one taller than the window takes the larger side and scrolls. Placed before the cutout measures it
   useLayoutEffect(() => {
     const el = box.current;
     if (!menu || !el) return;
     el.style.maxHeight = '';
     // a ⋯ button's menu that rises goes up from the button's top
     const up = menu.up ?? menu.y;
-    const m = theme.menu.margin, w = el.offsetWidth, below = window.innerHeight - menu.y - m, above = up - m;
-    const down = el.offsetHeight <= below || below >= above;
-    el.style.maxHeight = `${Math.max(0, down ? below : above)}px`;
-    const h = Math.min(el.offsetHeight, down ? below : above);
-    const left = Math.max(m, Math.min(menu.x, window.innerWidth - w - m)), top = Math.max(m, down ? menu.y : up - h);
+    const m = theme.menu.margin, w = el.offsetWidth, tall = el.offsetHeight, below = window.innerHeight - menu.y - m, above = up - m;
+    const fits = tall <= window.innerHeight - 2 * m, down = tall <= below || (tall > above && below >= above);
+    const room = fits ? tall : Math.max(0, down ? below : above);
+    el.style.maxHeight = `${room}px`;
+    const h = Math.min(tall, room);
+    const top = Math.max(m, down ? Math.min(menu.y, window.innerHeight - m - h) : up - h);
+    const left = Math.max(m, Math.min(menu.x, window.innerWidth - w - m));
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     el.style.setProperty('--origin', `${menu.x - left}px ${menu.y - top}px`);

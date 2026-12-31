@@ -6,6 +6,7 @@ import { Plus } from './icons.js';
 import { asksText } from './indicators.js';
 import { fleetActions, showRobot } from './menus.js';
 import { MoreButton } from './MoreButton.js';
+import { SideSecs } from './Section.js';
 import { countsByStatus, DISPLAY_STATUSES, islandsSorted, isUnread, robotsByPriority, statusName, statusOf, wantsUser, type DisplayStatus } from './selectors.js';
 
 // why a robot wants the user, in the words of what is waiting
@@ -29,7 +30,7 @@ export function FleetSummary() {
       <div className="kicker">The fleet</div>
       <h2 className="h2" data-testid="fleet-needs-title">{needs.length ? `${needs.length} ${needs.length === 1 ? 'robot needs' : 'robots need'} you` : 'Nothing needs you'}</h2>
       <div className="desc">{robots.length} {robots.length === 1 ? 'robot' : 'robots'} on {islands.length} {islands.length === 1 ? 'island' : 'islands'}</div>
-      <div className="side-secs">
+      <SideSecs>
         {needs.length > 0 && (
           <div className="rows">
             {needs.map((c) => {
@@ -50,7 +51,7 @@ export function FleetSummary() {
             </button>
           ))}
         </div>
-      </div>
+      </SideSecs>
       <div className="acts">
         <button className="btn sm pri" data-testid="fleet-new-robot" onClick={() => app.store.getState().setNamingRobot(true)}><Plus size="xs" />New robot</button>
         <button className="btn sm" data-testid="fleet-new-island" onClick={() => newIsland(deps())}>New island</button>

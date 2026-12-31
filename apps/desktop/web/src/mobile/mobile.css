@@ -325,10 +325,10 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 .m-rows .mono { font: var(--text-md)/var(--lh) var(--mono); text-align: left; }
 /* a path breaks at its slashes before a dash inside a name */
 .m-rows .seg { display: inline-block; max-width: 100%; }
-/* what deletes the robot stays at the foot of its sheet */
+/* what deletes the robot stays at the foot of its sheet, ruled off from the rows that scroll under it */
 .m-acts {
   position: sticky; bottom: calc(-1 * (var(--sp-2xl) + var(--safe-b))); margin: var(--sp-3xl) 0 calc(-1 * (var(--sp-2xl) + var(--safe-b)));
-  padding: var(--sp-lg) 0 calc(var(--sp-2xl) + var(--safe-b)); background: var(--surface-2);
+  padding: var(--sp-xl) 0 calc(var(--sp-2xl) + var(--safe-b)); border-top: 1px solid var(--line); background: var(--surface-2);
 }
 
 /* a key in the sheet: the cap, then what it does */

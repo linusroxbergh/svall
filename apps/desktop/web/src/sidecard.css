@@ -7,13 +7,14 @@
 /* the head and the foot stay put and the sections between them scroll as one column, each as tall as what it holds */
 .side > .side-secs { flex: 1 1 0; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: var(--sp-2xl);
   margin-inline: calc(-1 * var(--sp-xl)); padding-inline: var(--sp-xl); scrollbar-width: thin; scrollbar-color: var(--fill-3) transparent; }
+.side > .side-secs[data-more="true"] { mask-image: linear-gradient(var(--ink) calc(100% - var(--sp-3xl)), transparent); -webkit-mask-image: linear-gradient(var(--ink) calc(100% - var(--sp-3xl)), transparent); }
 .sec-body { display: flex; flex-direction: column; gap: var(--sp-sm); }
 .sec-body:empty { display: none; }
 /* a section the user opens drops its contents in; one open as its card appears shows them at once */
 .sec-body[data-opened] { transition: opacity var(--dur) var(--ease-out), translate var(--dur) var(--ease-out); }
 @starting-style { .sec-body[data-opened] { opacity: 0; translate: 0 -4px; } }
-/* its rows tall, or its text when longer, up to a screenful, past which it scrolls inside */
-.sec-body > textarea.desc { box-sizing: border-box; min-height: calc(var(--rows) * 1lh + 2 * var(--sp-md) + 2px); max-height: calc(14 * 1lh + 2 * var(--sp-md) + 2px); resize: none; field-sizing: content; }
+/* its rows tall, or as tall as its text, which the column scrolls rather than the field cutting a line at its border */
+.sec-body > textarea.desc { box-sizing: border-box; min-height: calc(var(--rows) * 1lh + 2 * var(--sp-md) + 2px); resize: none; field-sizing: content; }
 .sec-body > textarea.desc[rows="2"] { --rows: 2; }
 .sec-body > textarea.desc[rows="3"] { --rows: 3; }
 .sec-fold { display: flex; align-items: center; gap: var(--sp-xs); padding: 0; border: 0; border-radius: 0; background: none;

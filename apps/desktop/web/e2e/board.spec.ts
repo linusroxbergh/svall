@@ -710,12 +710,12 @@ test('the Auto-place chip says who places robots and switches it, and places the
   const menu = page.getByTestId('context-menu');
   // with the scribe off, Place now says how to turn it on and Scribe leads there
   const on = 'Turn the scribe on in Settings → Fleet';
-  const offScribe = ['Place now' + on, 'Offyou place robots', 'Scribeoff: turn on in Settings…', 'Scribe settings…'];
+  const offScribe = ['Place now' + on, 'Offyou place robots', 'Scribeoff: turn on in Settings', 'Scribe settings…'];
   const rows = menu.locator('[role^="menuitem"]');
   await expect(rows).toHaveText(offScribe);
   await expect(menu.getByTestId('menu-off').getByTestId('menu-checked')).toBeVisible();
   // the choices are radios that say which is on; the commands around them are plain items
-  await expect(menu.getByRole('menuitemradio')).toHaveText(['Offyou place robots', 'Scribeoff: turn on in Settings…']);
+  await expect(menu.getByRole('menuitemradio')).toHaveText(['Offyou place robots', 'Scribeoff: turn on in Settings']);
   await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveText('Offyou place robots');
   await expect(menu.getByRole('menuitem')).toHaveText(['Place now' + on, 'Scribe settings…']);
   await expect(menu.getByRole('separator')).toHaveCount(2);

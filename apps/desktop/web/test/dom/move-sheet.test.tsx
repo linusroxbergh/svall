@@ -446,7 +446,7 @@ test('a robot on main says its changes move to a new branch, and one asking a qu
   answers = [{ ok: true, sheet: sheet({ credentialFiles: [], stays: ['node_modules is not carried'], question: true, converts: { main: '/Users/ada/svall', branch: 'kanban', changed: 3 } }) }];
   await open(VAULT);
   expect(rows(screen.getByTestId('move-summary')).at(-1)).toBe('Not carried: node_modules');
-  expect(screen.getByTestId('move-converts').textContent).toBe("your 3 changed files in svall's main checkout move to a new branch kanban");
+  expect(screen.getByTestId('move-converts').textContent).toBe("Your 3 changed files in svall's main checkout move to a new branch kanban");
   expect(screen.getByTestId('move-question').textContent).toBe('Its open question is dropped; it asks again.');
 });
 
@@ -582,7 +582,7 @@ test('a robot sharing a main checkout gets its own worktree in the one sheet, wh
   await open(VAULT);
   expect(checks()).toEqual([{ id: 'c0', machine: VAULT }, { id: 'c0', machine: VAULT, ownWorktree: true }]);
   expect(screen.queryByTestId('move-refusal')).toBeNull();
-  expect(screen.getByTestId('move-converts').textContent).toBe("it leaves svall's main checkout for a new branch ada; the checkout keeps its 3 changed files");
+  expect(screen.getByTestId('move-converts').textContent).toBe("It leaves svall's main checkout for a new branch ada; the checkout keeps its 3 changed files");
   expect((screen.getByLabelText(/^Give it its own worktree/) as HTMLInputElement).checked).toBe(true);
   await act(async () => fireEvent.click(screen.getByTestId('move-go')));
   expect(call).toHaveBeenCalledWith('robot.moveTo', { id: 'c0', machine: VAULT, ownWorktree: true });

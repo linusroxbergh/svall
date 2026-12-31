@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { lastActive, type Robot } from '@svall/protocol';
 import { useApp } from '../hooks.js';
 import { contextPctOf, isUnread, statusName, statusOf } from '../selectors.js';
@@ -6,18 +7,18 @@ import { ago, linkText } from './tokenText.js';
 
 const accent = (status: string): string => `var(--${status})`;
 
-// compact: the board's, beside a card that already shows the name, status and island
-type Props = { c: Robot; x: number; y: number; flip: boolean; compact?: boolean };
+// compact: the board's, beside a card that already shows the name, status and island; `room` the most height it may take
+type Props = { c: Robot; x: number; y: number; flip: boolean; compact?: boolean; room?: number; ref?: Ref<HTMLDivElement> };
 
 const LINKS = 3;
 
-export function HoverCard({ c, x, y, flip, compact = false }: Props) {
+export function HoverCard({ c, x, y, flip, compact = false, room, ref }: Props) {
   const status = useApp((s) => statusOf(c, s.fleet, s.via));
   const pct = contextPctOf(c);
   const at = c.agent ? lastActive(c.agent) : c.shell.lastOutputAt;
   return (
-    <div className="hover-card panel" data-testid="hover-card" data-status={status} data-flip={flip} data-compact={compact || undefined}
-      style={{ left: x, top: y, width: theme.hoverCardWidth, ...(compact && { maxHeight: theme.hoverCardMaxH }) }}>
+    <div ref={ref} className="hover-card panel" data-testid="hover-card" data-status={status} data-flip={flip} data-compact={compact || undefined} data-cut={room !== undefined || undefined}
+      style={{ left: x, top: y, width: theme.hoverCardWidth, ...(compact ? { maxHeight: theme.hoverCardMaxH } : room !== undefined && { maxHeight: room }) }}>
       <div className="top">
         <span className="hname">{c.name}</span>
         {!compact && <span className="hst" style={{ color: accent(status) }}>{statusName(status)}{isUnread(c) ? ' · unread' : ''}</span>}

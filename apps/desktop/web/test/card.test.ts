@@ -23,6 +23,12 @@ describe('cardRect', () => {
     expect(cardRect({ size: 'half', win, top: 52 })).toEqual({ x: 36, y: 60, width: 1128, height: 708 });
     expect(cardRect({ size: 'half', win, top: 52, half: { w: 0.5, h: 0.5 } })).toEqual({ x: 300, y: 200, width: 600, height: 400 });
   });
+  it('keeps off the strip the dock rail lies over: full starts past it, half stays centred where it clears it', () => {
+    expect(cardRect({ size: 'full', win, left: 44 })).toEqual({ x: 44, y: 0, width: 1156, height: 800 });
+    expect(cardRect({ size: 'half', win, left: 44 })).toMatchObject({ x: 44, width: 1128 });
+    expect(cardRect({ size: 'half', win, left: 44, half: { w: 0.5, h: 0.5 } })).toMatchObject({ x: 300, width: 600 });
+    expect(cardRect({ size: 'half', win: { w: 600, h: 700 }, left: 44 })).toMatchObject({ x: 44, width: 556 });
+  });
 });
 
 describe('halfCardBy', () => {

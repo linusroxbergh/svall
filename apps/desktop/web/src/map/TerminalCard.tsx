@@ -10,16 +10,16 @@ import { clampHalf, HALF_CARD_RANGE } from '../store/index.js';
 import { theme } from '../theme.js';
 import { cardRect } from './card.js';
 
-type Props = { id: string; host: { w: number; h: number }; top?: number };
+type Props = { id: string; host: { w: number; h: number }; top?: number; left?: number };
 
-export function TerminalCard({ id, host, top = 0 }: Props) {
+export function TerminalCard({ id, host, top = 0, left = 0 }: Props) {
   const c = useApp((s) => s.fleet.robots[id]);
   const machines = useApp((s) => s.fleet.machines);
   const via = useApp((s) => s.via);
   const size = useApp((s) => s.cardSize);
   const half = useApp((s) => s.halfCard);
   const opacity = useApp((s) => (size === 'full' ? s.settings.fullOpacity : s.settings.cardOpacity));
-  const rect = cardRect({ size, win: host, half, top });
+  const rect = cardRect({ size, win: host, half, top, left });
   const ref = useRef<HTMLDivElement>(null);
   const [settled, setSettled] = useState(true);
   const { resizing, grip } = useHalfGrip(() => app.store.getState().halfCard, (v, persist) => app.store.getState().setHalfCard(v, persist), () => host);
@@ -54,7 +54,7 @@ export function TerminalCard({ id, host, top = 0 }: Props) {
       onWheel={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}>
       <div className="card-body">
-        <RobotPanes key={id} id={id} opacity={opacity} width={rect.width - 2} room={host.w - 2}
+        <RobotPanes key={id} id={id} opacity={opacity} width={rect.width - 2} room={host.w - left - 2}
           lead={<span className="tname-row"><i className="sdot" data-status={status} /><span className="tname">{c.leader && <Crown />}{c.name}</span></span>}
           trail={
             <span className="tctl">

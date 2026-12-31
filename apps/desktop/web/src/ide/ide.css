@@ -6,6 +6,7 @@
 .ide-where { display: flex; align-items: center; gap: var(--sp-xs); padding-right: var(--sp-md); }
 .ide-crumbs { flex: 1; min-width: 0; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; text-overflow: clip; }
 .ide-crumbs::-webkit-scrollbar { display: none; }
+.ide-crumbs[data-cut="true"] { mask-image: linear-gradient(to right, transparent, var(--ink) var(--sp-3xl)); -webkit-mask-image: linear-gradient(to right, transparent, var(--ink) var(--sp-3xl)); }
 .ide-crumb { flex: none; padding: var(--sp-2xs) var(--sp-xs); border-radius: var(--r-sm); background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
 .ide-crumb:hover { background: var(--fill-2); color: var(--ink); }
 .ide-crumb[aria-current="true"] { background: none; color: var(--ink); cursor: default; }

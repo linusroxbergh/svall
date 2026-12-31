@@ -18,6 +18,8 @@
 .kb-cols { display: flex; gap: var(--sp-lg); align-items: stretch; height: 100%; box-sizing: border-box; padding: calc(var(--sp-xl) + var(--sp-2xs)) var(--sp-2xl);
   overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--fill-3) transparent; user-select: none; -webkit-user-select: none; }
 .kb-cols[data-dragging="true"] { cursor: grabbing; }
+/* the dock rail lies over the board's left edge while the sidebar is folded */
+.main:has(> .use[data-collapsed="true"]) .kb-cols { padding-left: calc(var(--cell) + var(--sp-lg)); }
 
 .kb-col { position: relative; flex: 1 1 0; min-width: 200px; max-width: clamp(300px, 16vw, 360px); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-sm);
   padding: var(--sp-xs) var(--sp-sm) var(--sp-sm); border-radius: var(--r-lg); background: color-mix(in srgb, var(--fill-1) 50%, transparent); }
@@ -35,7 +37,8 @@
 /* out of flow, so the name keeps the room until the pointer or the keys come to the column */
 .kb-col-act { position: absolute; right: var(--sp-xs); display: flex; gap: var(--sp-2xs); padding: var(--sp-2xs); border-radius: var(--r-md); background: var(--surface-2);
   opacity: 0; transition: opacity var(--dur) var(--ease); }
-.kb-col:is(:hover, :focus-within) .kb-col-act { opacity: 1; }
+/* in flow while shown, so the name gives way and the count and badge stay in sight */
+.kb-col:is(:hover, :focus-within) .kb-col-act { position: static; flex: none; margin: 0 calc(var(--sp-xs) - var(--sp-sm)) 0 auto; opacity: 1; }
 .kb-grip { cursor: grab; }
 .kb-ren { flex: 1; min-width: 0; height: 26px; box-sizing: border-box; padding: 0 var(--sp-md); border-radius: var(--r-sm); background: var(--fill-2); border: 1px solid var(--sand);
   font: inherit; font-size: var(--text-md); font-weight: var(--w-semibold); color: var(--ink); outline: none; user-select: text; -webkit-user-select: text; }

@@ -10,7 +10,7 @@ import { islandActions, islandRepo } from './menus.js';
 import { MoreButton } from './MoreButton.js';
 import { DocsList } from './resources/DocsList.js';
 import { ResourcesButton } from './ResourcesButton.js';
-import { Section } from './Section.js';
+import { Section, SideSecs } from './Section.js';
 import { shortPath } from './paths.js';
 import { readOnlyLine } from './placement.js';
 import { islandCwd, robotsOf } from './selectors.js';
@@ -36,7 +36,7 @@ export function IslandCard({ id }: { id: string }) {
           {...fieldTry(refuse)} onSave={(v) => { const name = v.trim(); if (!name || name === i.name) return false; return save({ name }); }} />
       </div>
       {readLine && <div className="side-read-only" data-testid="side-read-only">{readLine}</div>}
-      <div className="side-secs">
+      <SideSecs>
         <Section name="island.description" title="Description">
           <FollowTextarea className="fld desc" rows={2} placeholder="What this island is for" key={`description-${id}`} value={i.description} data-testid="side-island-description" {...fieldTry(refuse)}
             onSave={(v) => (v !== i.description ? save({ description: v }) : undefined)} />
@@ -57,7 +57,7 @@ export function IslandCard({ id }: { id: string }) {
           {!refuse && <AddLink id={id} ids={{ ref: 'island-context-ref', add: 'island-context-add' }} onAdd={(item) => saveContext([...i.context, item])} />}
         </Section>
         <DocsList tier="island" id={id} />
-      </div>
+      </SideSecs>
       <div className="acts">
         <button className="btn sm pri" data-testid="side-island-new" {...buttonTry(refuse)} onClick={() => newRobotOn(deps(), id)}><Plus size="xs" />New robot</button>
         <ResourcesButton {...islandRepo(robots)} testid="side-island-resources" />

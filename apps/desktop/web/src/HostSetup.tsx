@@ -525,11 +525,14 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
       {unlisted && <span className="modal-sub" data-testid="host-unlisted">Check again to list {name} here; Update and the copy boxes work after that.</span>}
       {plan.length > 0 && (
         <ol className="host-plan" data-testid="host-plan">
-          {plan.map((p) => <li key={p.label} data-state={p.state}><span className="host-mark">{p.state === 'now' ? <span className="move-spin" /> : <Mark status={p.state === 'done' ? 'ok' : p.state === 'fail' ? 'fail' : 'todo'} />}</span>{p.label}</li>)}
+          {plan.map((p) => (
+            <li key={p.label} data-state={p.state}><span className="host-mark">{p.state === 'now' ? <span className="move-spin" /> : <Mark status={p.state === 'done' ? 'ok' : p.state === 'fail' ? 'fail' : 'todo'} />}</span>{p.label}
+              {p.state === 'now' && now && <span className="host-plan-step" data-testid="host-now">{stepLabel(now.step)}…</span>}</li>
+          ))}
         </ol>
       )}
       {todo.length > 0 && <div className="host-phase">{!flow && <div className="kicker" data-testid="host-todo">To fix</div>}{todo.map(row)}</div>}
-      {now && (
+      {now && !plan.some((p) => p.state === 'now') && (
         <div className="host-step host-now" data-testid="host-now">
           <span className="host-mark"><span className="move-spin" /></span><span className="host-said">{stepLabel(now.step)}…</span>
         </div>

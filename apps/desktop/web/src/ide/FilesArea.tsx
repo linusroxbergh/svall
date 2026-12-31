@@ -31,12 +31,13 @@ function Crumbs({ id, root, top }: { id: string; root: string; top: string }) {
   const home = accountHome(root);
   const chain: string[] = [];
   for (let d = absOf(top, root); ; d = parent(d)) { chain.unshift(d); if (d === home || d === '/') break; }
-  // a long chain keeps its end, the folder the tree shows, in view
-  useLayoutEffect(() => { if (nav.current) nav.current.scrollLeft = nav.current.scrollWidth; }, [root, top]);
+  // a long chain keeps its end, the folder the tree shows, in view, and fades out where folders lie past its start
+  const fade = () => { if (nav.current) nav.current.dataset.cut = String(nav.current.scrollLeft > 0); };
+  useLayoutEffect(() => { if (nav.current) { nav.current.scrollLeft = nav.current.scrollWidth; fade(); } }, [root, top]);
   const go = (d: string) => app.store.getState().setTop(id, placeOf(d, root));
   return (
     <div className="ide-where">
-      <nav className="ide-root ide-crumbs" ref={nav} aria-label="Folder">
+      <nav className="ide-root ide-crumbs" ref={nav} aria-label="Folder" onScroll={fade}>
         {chain.map((d, i) => (
           <Fragment key={d}>
             {i > 0 && <span className="ide-sep"><Caret dir="right" /></span>}

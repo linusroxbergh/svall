@@ -28,7 +28,7 @@
 .res-files .tree-row[data-active="true"] { background: var(--fill-2); box-shadow: inset 2px 0 var(--sel); }
 /* one pick a column: bright in the column that has the keys, plain in one the walk came through */
 .res-tree:focus-within .res-node[aria-pressed="true"], .res-list:focus-within .res-item[data-active="true"] { background: var(--fill-2); }
-.res-kinds { flex: none; display: flex; gap: var(--sp-xs); margin: 0 0 var(--sp-md); overflow-x: auto; }
+.res-kinds { flex: none; display: flex; flex-wrap: wrap; gap: var(--sp-xs); margin: 0 0 var(--sp-md); }
 .res-kinds > * { flex: none; }
 .res-chip i { font-style: normal; color: var(--ink-3); }
 .res-chip[data-none="true"] { opacity: var(--disabled); }
@@ -72,8 +72,8 @@ em.res-bdg[data-kind="lookup"] { border: 1px solid var(--line); color: var(--ink
   border-bottom: 1px solid var(--line-soft); font-size: var(--text-sm); color: var(--ink-3); }
 .res-desc { flex: none; display: flex; flex-direction: column; gap: var(--sp-xs); padding: var(--sp-md) var(--sp-xl); border-bottom: 1px solid var(--line-soft); }
 .res-desc span { font-size: var(--text-xs); color: var(--ink-3); }
-/* the crumbs before the file give way first, so the file's own name stays */
-.res-crumb { flex: 1; min-width: 0; display: flex; font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
+/* the file's own name goes under the crumbs before it where the line has no room for both */
+.res-crumb { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
 .res-crumb > span:not(.res-crumb-last) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .res-crumb-last { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .res-crumb b { font-size: var(--text-xs); font-weight: var(--w-semibold); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--ink-3); }
@@ -91,8 +91,8 @@ em.res-bdg[data-kind="lookup"] { border: 1px solid var(--line); color: var(--ink
   font: var(--w-regular) var(--text-xs) var(--sans); color: var(--ink-3); }
 .res-foot:has(.card-grip) { padding-right: var(--sp-3xl); }
 .res-path { flex: 1; min-width: 12ch; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
-/* what the picked source's robot or island reads, a row under the crumbs, scrolled across rather than wrapped */
-.res-chain { flex: none; display: flex; align-items: center; gap: var(--sp-xs); padding: var(--sp-sm) var(--sp-xl); overflow-x: auto; white-space: nowrap;
+/* what the picked source's robot or island reads, a row under the crumbs that wraps where it is narrow */
+.res-chain { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-xs); padding: var(--sp-sm) var(--sp-xl); white-space: nowrap;
   border-bottom: 1px solid var(--line-soft); }
 .res-chain > * { flex: none; }
 .res-chain-h { margin-right: var(--sp-xs); font-size: var(--text-xs); color: var(--ink-3); }

@@ -16,6 +16,7 @@ import { destinationName, homeName } from './placement.js';
 import { Said } from './Said.js';
 
 const store = () => app.store.getState();
+const sentence = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 // a credential file's box says whether it stays
 const staying = (w: What): What => ({ ...w, stays: w.stays.filter((x) => !w.credentialFiles.some((f) => x === `${f} stays here`)) });
@@ -272,7 +273,7 @@ function Sheet({ id, to }: { id: string; to?: MachineId }) {
           </div>
           {(laid.converts || laid.question) && (
             <div className="host-note" data-testid="move-notes">
-              {laid.converts && <span className="modal-sub" data-testid="move-converts">{convertLine(laid.converts)}</span>}
+              {laid.converts && <span className="modal-sub" data-testid="move-converts">{sentence(convertLine(laid.converts))}</span>}
               {laid.question && <span className="modal-sub" data-testid="move-question">Its open question is dropped; it asks again.</span>}
             </div>
           )}

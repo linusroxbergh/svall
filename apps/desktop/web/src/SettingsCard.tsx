@@ -304,6 +304,8 @@ function Machines() {
   // Try again, until each list it asked for answers
   const [listing, setListing] = useState(false);
   const [asking, setAsking] = useState(false);
+  // an open limits editor's Save is the pane's one primary, so a row's Check gives way while it stands
+  const [editingLimits, setEditingLimits] = useState<string>();
   const trying = listing || asking;
   const list = () => { app.bridge.send({ type: 'host.list' }); };
   useEffect(list, []);
@@ -379,11 +381,12 @@ function Machines() {
                 <b>{label === 'this Mac' ? 'This Mac' : label}</b>
                 {(m.role === 'home' || m.role === 'worker') && <span className={m.role === 'home' ? 'badge' : 'badge quiet'} data-tip={ROLE_TIP[m.role]}>{m.role}</span>}
               </span>
-              {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} urgent={dot === 'off'} />}
+              {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} urgent={dot === 'off' && !editingLimits} />}
               {meta && <span className="machine-meta" data-tip={m.dialsIn ? `${label === 'this Mac' ? 'This Mac' : label} connects to ${home}; nothing connects in.` : undefined}>{meta}</span>}
               {/* a Linux machine of this fleet that answers; a Mac has no such setting */}
               {limits && m.platform === 'linux' && m.role !== undefined && m.joining === undefined && m.reachable !== false && (
-                <MachineLimits id={m.id as MachineId} name={m.name} ask={ask?.limits === m.id ? ask : undefined} />
+                <MachineLimits id={m.id as MachineId} name={m.name} ask={ask?.limits === m.id ? ask : undefined}
+                  editing={(on) => setEditingLimits((was) => (on ? m.id : was === m.id ? undefined : was))} />
               )}
               {run && runsOn(m) ? <div className="machine-said"><span>{under(run, m.name)}</span></div> : m.joining !== undefined ? (
                 <div className="machine-said" data-testid={`machine-joining-${m.name}`}>

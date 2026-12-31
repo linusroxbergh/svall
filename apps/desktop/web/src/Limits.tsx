@@ -121,8 +121,9 @@ export function LimitsAskRow({ offer, from, set, waits }: { offer: LimitsOffer; 
   );
 }
 
-/** A Linux machine's limits row in Settings → Machines, its editor opened by Change or by `ask`, a new object each time. */
-export function MachineLimits({ id, name, ask }: { id: MachineId; name: string; ask?: object }) {
+/** A Linux machine's limits row in Settings → Machines, its editor opened by Change or by `ask`, a new object each time;
+ * `editing` told as the editor opens and closes. */
+export function MachineLimits({ id, name, ask, editing: told }: { id: MachineId; name: string; ask?: object; editing?(on: boolean): void }) {
   const [report, setReport] = useState<LimitsReport>();
   const [error, setError] = useState<string>();
   const [reads, setReads] = useState(0);
@@ -139,6 +140,10 @@ export function MachineLimits({ id, name, ask }: { id: MachineId; name: string; 
   useEffect(() => {
     if (ask) setEditing(true);
   }, [ask]);
+  useEffect(() => {
+    told?.(editing);
+    return () => told?.(false);
+  }, [editing]);
   useEffect(() => {
     if (!ask || !report || scrolled.current === ask) return;
     scrolled.current = ask;
@@ -194,7 +199,7 @@ function LimitsEditor({ id, name, report, done, cancel }: { id: MachineId; name:
   const part = (p: 'cores' | 'memory', o: { label: string; max: number; step: number }) => (
     <>
       <div className="row">
-        <span>{p}</span>
+        <span>{p === 'cores' ? 'Cores' : 'Memory'}</span>
         <b className="set-pair">{wrong?.part !== p && <span className="limits-range">{range[p]}</span>}{field(p, o)}</b>
       </div>
       {wrong?.part === p && <div className="set-note limits-wrong" data-testid="limits-wrong">{wrong.says}</div>}
