@@ -108,6 +108,8 @@ test('a card dropped on a shrunk mission control lands in the slot under the poi
   const drawn = async () => (await page.getByTestId('island-home').boundingBox())!;
   // home shrinks a frame after the map takes its width
   await expect.poll(async () => (await drawn()).width / (17 * theme.cell + 2 * theme.pad)).toBeLessThan(0.75);
+  // the map's fit eases on after home has shrunk, carrying the card from under a press measured too soon
+  await settleMap(page);
   const land = await drawn(), s = land.width / (17 * theme.cell + 2 * theme.pad);
   // the middle of slot 1, on land drawn at s and standing on the map's bottom edge
   const slot = { x: land.x + (theme.pad + 1.5 * theme.cell) * s, y: map.y + map.height - (theme.home.visible - 1.5 * theme.cell) * s };
