@@ -325,7 +325,7 @@ async function farAnswer(master: SshMaster, o: { svallBase: string; fleetHome: s
 }
 
 // what the machine taking the fleet says of the move, as a sentence on `name`; a word for where it stands never shows bare
-const standing = (a: AdoptAnswer, name: string): string => (a.status === 'not-adopted' ? `${name} called the move off` : homeMoveStands(a.status === 'pending' ? a.phase : a.status, name).replace(/\.$/, ''));
+const standing = (a: AdoptAnswer, name: string): string => (a.status === 'not-adopted' ? `${name} cancelled the move` : homeMoveStands(a.status === 'pending' ? a.phase : a.status, name).replace(/\.$/, ''));
 // a sentence that opens on this machine says This
 const opening = (s: string): string => s.replace(/^this /, 'This ');
 // what it said beside the phase, which goes to raw
@@ -803,12 +803,12 @@ export function abortHome(d: MoveDeps): Promise<HostOutcome> {
       const owed = readOwed(resolvePaths(d.target.home));
       const old = (owed && oldHomeName(resolvePaths(d.target.home), owed.id)) ?? 'the old home';
       const back = await abortBack(d);
-      if (back?.status === 'not-adopted') return { value: undefined, detail: back.told ? `the move is off, and ${old} takes writes again` : `the move is off; ${old} thaws once ${thisMachine()} reaches it` };
+      if (back?.status === 'not-adopted') return { value: undefined, detail: back.told ? `the move is cancelled, and ${old} takes writes again` : `the move is cancelled; ${old} thaws once ${thisMachine()} reaches it` };
       if (back?.status === 'pending') throw new StepError(`the move is still under way here: ${back.said}`, `${svallOf(farProfile(d.target), 'fleet home abort')} again in a moment`, undefined, 'Cancel the move again in a moment', back.raw);
       if (back) throw new StepError('the move has gone through here, so it cannot be cancelled');
       if (!(await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'status' }))).moving) throw new StepError(`no move of the fleet waits on ${thisMachine()}`, 'one still running stops with the command or sheet that runs it');
       const { moving } = await withClient(d.client, (c) => c.call('fleet.homeMove', { op: 'abort' }));
-      if (!moving) return { value: undefined, detail: 'the move is off, and this home takes writes again' };
+      if (!moving) return { value: undefined, detail: 'the move is cancelled, and this home takes writes again' };
       if (!moving.asks) throw new StepError(`${moving.name} holds this move, and tells ${thisMachine()} how it ended`, `${svallOf(workerProfile(resolvePaths(d.target.home), moving.to) ?? farProfile(d.target), 'fleet home abort')} on ${moving.name}`, undefined, `Cancel the move on ${moving.name}`);
       if (moving.phase === 'adopted' || moving.phase === 'done') throw new StepError(`${moving.name} has taken the fleet, so the move cannot be cancelled`, svallOf(farProfile(d.target), 'fleet home retry'), undefined, 'Finish the move');
       // the last answer is a word for where the move stands there, or what stopped the asking, which goes behind
