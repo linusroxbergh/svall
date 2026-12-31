@@ -21,7 +21,7 @@ OUT="$ROOT/vendor/tmux/$TMUX-libevent-$LIBEVENT-utf8proc-$UTF8PROC"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fetch() { # url sha256 file
-  curl -fsSL -o "$TMP/$3" "$1"
+  curl -fsSL --retry 4 --retry-all-errors --connect-timeout 30 -o "$TMP/$3" "$1"
   sum="$(if command -v sha256sum >/dev/null; then sha256sum "$TMP/$3"; else shasum -a 256 "$TMP/$3"; fi)"
   [ "${sum%% *}" = "$2" ] || { echo "$3 does not match its pinned sha256" >&2; exit 1; }
   tar -xzf "$TMP/$3" -C "$TMP"
@@ -60,7 +60,7 @@ build() { # jobs, libevent's extra configure arguments
 # Ubuntu 22.04's ncurses lacks tiparm_s, without which 24.04's libtinfo expands no capability with a string parameter:
 # no Ms for an OSC 52 copy, no Hls for a link. This one reads the system's terminfo
 ncurses() { # jobs
-  fetch "https://ftp.gnu.org/gnu/ncurses/ncurses-$NCURSES.tar.gz" "$NCURSES_SHA256" ncurses.tar.gz
+  fetch "https://ftpmirror.gnu.org/gnu/ncurses/ncurses-$NCURSES.tar.gz" "$NCURSES_SHA256" ncurses.tar.gz
   (cd "$TMP/ncurses-$NCURSES" &&
     ./configure --prefix="$TMP/deps" --without-shared --with-termlib --disable-widec --without-cxx --without-cxx-binding \
       --without-ada --without-progs --without-tests --without-manpages --disable-db-install --enable-pc-files \
