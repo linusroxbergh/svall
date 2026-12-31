@@ -1,0 +1,8 @@
+- When a machine runs a different release from this Mac, a banner names it and shows both releases. Settings → Machines offers Upgrade for older machines this Mac can reach over SSH. Update a worker that dials in on the worker itself. If a machine runs a newer release, update this Mac first.
+- When this Mac can upgrade more than one machine, Upgrade all… asks first, then upgrades them one at a time, starting with the home if it needs an upgrade. Robots keep running. If an upgrade fails, Svall tries to restore the previous release and stops there. Closing or reloading the window interrupts the run.
+- `svall host list` shows each machine's last known release and marks older and newer releases. `svall doctor` warns when releases differ.
+- Settings → Machines now offers Forget for an unreachable worker even if it has disappeared from this Mac's list. From the terminal, run `svall host remove <name> --forget`. Files and copied keys stay on the worker. The fleet keeps its record while robots are there or moving there.
+- A selected row shows by its fill alone; the blue bar at its edge is gone. Banners carry a quiet tint in place of a stripe.
+- Section labels and badges lose the spaced-out capitals.
+- The selected card on the map and a card arriving on the board keep their ring and lose their glow.
+- If you run robots on another machine, update both machines.
