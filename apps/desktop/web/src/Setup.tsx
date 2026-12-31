@@ -425,7 +425,7 @@ const Review = ({ writes }: { writes: { what: string; path: string }[] }) => (
 
 const FORKS: { to: Fork; title: ReactNode; says: string }[] = [
   { to: 'here', title: 'This Mac', says: 'Robots run here and pause while this Mac sleeps.' },
-  { to: 'server', title: <span>A server, set up now<span className="badge">recommended</span></span>, says: 'Svall installs itself on a Linux server over ssh. The fleet runs all day; this Mac connects to it.' },
+  { to: 'server', title: <span>A server, set up now<span className="badge">Recommended</span></span>, says: 'Svall installs itself on a Linux server over ssh. The fleet runs all day; this Mac connects to it.' },
   { to: 'join', title: 'A server that already runs your fleet', says: 'This Mac joins it.' },
 ];
 

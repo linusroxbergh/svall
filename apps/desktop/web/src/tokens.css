@@ -85,7 +85,7 @@
 
   /* type: every size in the app is one of these rungs */
   --text-2xs: 9.5px;    /* badges, link glyphs */
-  --text-xs: 10.5px;    /* uppercase eyebrows and pills */
+  --text-xs: 10.5px;    /* section labels and pills */
   --text-sm: 11.5px;    /* secondary rows and meta */
   --text-md: 12.5px;    /* buttons and tabs */
   --text-lg: 13.5px;    /* body */

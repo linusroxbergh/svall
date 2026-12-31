@@ -222,7 +222,7 @@ describe('chainOf', () => {
   });
   it('names an island’s one repository, counts them when its crew differ, and drops the slot when it has no crew', () => {
     const one = chainOf(all, f, all[5]);
-    expect(one?.heading).toBe('a robot here reads');
+    expect(one?.heading).toBe('A robot here reads');
     expect(labels(one)).toEqual([['global', 'Claude'], ['repo', 'atlas'], ['island', 'ATLAS']]);
     const two = chainOf(all, f, all[6]);
     expect(labels(two)).toEqual([['global', 'Claude'], ['repo', '2 repos'], ['island', 'mobile']]);
