@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MachineId } from '@svall/protocol';
 import type { HomeLink } from '../../src/store/fleet.js';
 import { bridge, call, freshStore, retryHome, sent, store } from './harness.js';
-import { HomeBanner } from '../../src/HomeBanner.js';
+import { HomeBanner, ReleaseBanner } from '../../src/HomeBanner.js';
 import { TerminalArea } from '../../src/TerminalArea.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
@@ -169,5 +169,73 @@ describe('the fallback view of a far robot', () => {
     expect(screen.getByText('studio is not reachable')).toBeTruthy();
     rerender(<TerminalArea id="c1" />);
     expect(screen.queryByText('studio is not reachable')).toBeNull();
+  });
+});
+
+describe('the banner of machines on another release than this Mac', () => {
+  const W = 'cccccccc-0000-4000-8000-000000000000' as MachineId;
+  const B = 'dddddddd-0000-4000-8000-000000000000' as MachineId;
+  const workers = (machines: Record<string, object>) => store.getState().setFleet({ ...store.getState().fleet, machines: machines as never });
+  const online = (release = 'v1.8.0') => {
+    call.mockImplementation((m: string) => Promise.resolve(m === 'system.info' ? { release } : {}));
+    store.getState().setStatus('online');
+  };
+
+  it('says nothing while every machine that answers runs this Mac\'s release, or this Mac runs a development build', async () => {
+    workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.8.0' }, [B]: { name: 'gone', reachable: false, since: 0, release: 'v0.27.0' } });
+    online();
+    const { container } = render(<ReleaseBanner />);
+    await waitFor(() => expect(store.getState().release).toBe('v1.8.0'));
+    expect(container.textContent).toBe('');
+    act(() => { store.getState().setRelease('dev'); workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.5.0' } }); });
+    expect(container.textContent).toBe('');
+  });
+
+  it('names a worker behind this Mac with both releases, and its Upgrade opens the machine and runs host upgrade', async () => {
+    workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.5.0' } });
+    online();
+    render(<ReleaseBanner />);
+    await waitFor(() => expect(screen.getByTestId('release-banner').textContent).toBe('vault runs an older Svall than this Mac. v1.5.0 there, v1.8.0 here.Upgrade vault'));
+    expect(screen.getByTestId('release-banner').dataset.state).toBe('older');
+    fireEvent.click(screen.getByTestId('release-upgrade'));
+    expect(sent).toContainEqual({ type: 'host.start', op: 'upgrade', args: { name: W } });
+    expect(store.getState().hostOpen).toBe(true);
+    expect(screen.getByTestId('release-upgrade').textContent).toBe('Upgrading vault…');
+    store.getState().hostStep('upgrade', { step: 'release', status: 'fail', detail: 'this build publishes no companion for linux-x64' } as never);
+    store.getState().hostDone('upgrade', 1);
+    await waitFor(() => expect(screen.getByTestId('release-failed').textContent).toBe('this build publishes no companion for linux-x64.'));
+  });
+
+  it('is one banner for several, the far home first as its workers take its release', async () => {
+    store.getState().setVia({ ...VIA, online: true });
+    store.getState().setHome({ name: 'studio', state: 'connected', release: 'v1.5.0' });
+    workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.7.0' }, [ME]: { name: 'mac', reachable: true, since: 0, release: 'v1.8.0' } });
+    online();
+    render(<ReleaseBanner />);
+    await waitFor(() => expect(screen.getByTestId('release-banner').textContent)
+      .toBe('2 machines run an older Svall than this Mac. studio on v1.5.0 and vault on v1.7.0; v1.8.0 here. Upgrade studio first: its workers take its release.Upgrade studio'));
+    // a home this window cannot follow is the home banner's alone
+    act(() => store.getState().setVia(VIA));
+    expect(screen.queryByTestId('release-banner')).toBeNull();
+  });
+
+  it('reads a newer machine as this Mac\'s to update, with the update offered once there is one', async () => {
+    workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.9.0' }, [B]: { name: 'box', reachable: true, since: 0, release: 'v1.5.0' } });
+    online();
+    render(<ReleaseBanner />);
+    await waitFor(() => expect(screen.getByTestId('release-banner').textContent).toBe('vault runs a newer Svall than this Mac. v1.9.0 there, v1.8.0 here. Update Svall on this Mac.'));
+    expect(screen.queryByTestId('release-upgrade')).toBeNull();
+    act(() => store.getState().setUpdate('1.9.0'));
+    fireEvent.click(screen.getByTestId('release-update'));
+    expect(sent).toContainEqual({ type: 'update.install' });
+  });
+
+  it('asks a worker that dials in to update itself, with no upgrade from here', async () => {
+    workers({ [W]: { name: 'laptop', reachable: true, since: 0, release: 'v1.5.0' } });
+    store.getState().setMachines([{ name: 'laptop', id: W, platform: 'darwin-arm64' }]);
+    online();
+    render(<ReleaseBanner />);
+    await waitFor(() => expect(screen.getByTestId('release-detail').textContent).toBe('v1.5.0 there, v1.8.0 here. Update Svall on laptop.'));
+    expect(screen.queryByTestId('release-upgrade')).toBeNull();
   });
 });

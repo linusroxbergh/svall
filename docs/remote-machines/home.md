@@ -110,6 +110,12 @@ The app and the server speak one protocol, with no window between releases.
   you asking. While the two differ, the window works on this Mac's copy, and this Mac's link to studio holds off as any worker's does.
 - **studio runs a newer Svall than this Mac (0.23, here 0.22); update Svall on this Mac**: nothing passes until then.
 
+A release apart on the same protocol links as usual, and the window says so too while it follows the fleet: one banner names
+every machine on another release than this Mac, home or worker, with both releases. For older ones it offers **Upgrade** of the
+first, the home before its workers, as a worker takes its home's release; a worker that dials in updates as a Mac does. For a
+newer one it asks you to update Svall on this Mac. In Settings → Machines such a row is marked as needing an upgrade, with
+**Upgrade** on the row. `svall host list` marks each release that differs from this machine's, and `svall doctor` warns of them.
+
 ## Your agent setup
 
 Your agent setup lives where the fleet lives. studio is the source, and every worker takes it from there, this Mac included: each time

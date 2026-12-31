@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentsInUse, FleetConfig, FleetId, MachineId, MachineRecord, NodeConfig, tierOf, type FleetAgents } from '../src/index.js';
+import { agentsInUse, FleetConfig, FleetId, MachineId, MachineRecord, NodeConfig, releaseGap, releaseGaps, tierOf, type FleetAgents } from '../src/index.js';
 
 const UUID_A = '42aa0b1c-2d3e-4f50-8617-9a0b1c2d3e4f';
 const UUID_B = '9b4d0b1c-2d3e-4f50-8617-9a0b1c2d3e4f';
@@ -115,5 +115,25 @@ describe('tierOf', () => {
 
   it('the agent setup\'s rows are never a thing to do', () => {
     expect([tier('mirror:claude:mcp:linear', 'warn'), tier('mirror:claude:mcp:linear', 'warn', true), tier('mirror:phone', 'ok')]).toEqual(['note', 'note', 'fine']);
+  });
+});
+
+describe('releaseGap and releaseGaps', () => {
+  it('reads an older or a newer release, and nothing for the same, a development build or what is no release', () => {
+    expect([releaseGap('v1.5.0', 'v1.8.0'), releaseGap('1.10.0', '1.9.3'), releaseGap('v1.8.0', '1.8.0')]).toEqual(['older', 'newer', undefined]);
+    expect([releaseGap('dev', '1.8.0'), releaseGap('1.8.0', 'dev'), releaseGap(undefined, '1.8.0'), releaseGap('nightly', '1.8.0')]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('lists the machines on another release, the home first', () => {
+    const machines = [
+      { id: 'w', name: 'box', role: 'worker', release: 'v1.9.0' },
+      { id: 's', name: 'same', role: 'worker', release: 'v1.8.0' },
+      { id: 'h', name: 'vault', role: 'home', release: 'v1.5.0' },
+      { id: 'u', name: 'unknown', role: 'worker' },
+    ];
+    expect(releaseGaps(machines, 'v1.8.0')).toEqual([
+      { id: 'h', name: 'vault', home: true, release: 'v1.5.0', gap: 'older' },
+      { id: 'w', name: 'box', home: false, release: 'v1.9.0', gap: 'newer' },
+    ]);
   });
 });

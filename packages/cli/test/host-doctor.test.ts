@@ -542,4 +542,25 @@ describe('host list', () => {
     // nor one whose last check failed, though it warned of nothing
     expect(machineRows(registry, { [REMOTE]: { ...check, warned: 0, failed: 1 } }, undefined, '1.2.3')[1]).not.toHaveProperty('current');
   });
+
+  it("gives each machine's release as the fleet's daemon heard it, else as its last check found it, and says which differ from this machine's", async () => {
+    const { releasedRows, releaseLines } = await import('../src/commands/host.js');
+    const rows = [
+      { name: 'mac', id: 'm', platform: 'darwin-arm64' },
+      { name: 'vault', id: 'v', platform: 'linux-x64', check: { at: 1, failed: 0, warned: 0, release: 'v1.2.0' } },
+      { name: 'box', id: 'b', platform: 'linux-x64', check: { at: 1, failed: 0, warned: 0, release: 'v1.8.0' } },
+      { name: 'new', id: 'n', platform: 'linux-x64' },
+    ];
+    const out = releasedRows(rows, [{ id: 'm', release: 'v1.8.0' }, { id: 'v', release: 'v1.5.0' }, { id: 'n', release: 'v1.9.0' }], 'v1.8.0');
+    expect(out.map((r) => [r.name, r.release, r.gap])).toEqual([['mac', 'v1.8.0', undefined], ['vault', 'v1.5.0', 'older'], ['box', 'v1.8.0', undefined], ['new', 'v1.9.0', 'newer']]);
+    expect(releaseLines(out, 'v1.8.0', 'svall')).toEqual([
+      "vault runs an older release than this machine's v1.8.0: svall host upgrade vault",
+      "new runs a newer release than this machine's v1.8.0: update Svall here",
+    ]);
+    expect(releaseLines(releasedRows(rows, [{ id: 'v', release: 'v1.5.0' }, { id: 'b', release: 'v1.7.0' }], 'v1.8.0'), 'v1.8.0', 'svall -p work')).toEqual([
+      "vault and box run older releases than this machine's v1.8.0: svall -p work host upgrade <name>, the home first, then each worker",
+    ]);
+    // a development build takes any release for its own
+    expect(releasedRows(rows, [{ id: 'v', release: 'v1.5.0' }], 'dev').some((r) => r.gap)).toBe(false);
+  });
 });

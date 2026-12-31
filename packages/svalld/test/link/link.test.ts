@@ -152,6 +152,8 @@ describe('the link', () => {
     // the token worker.json holds is answered
     const { got, stream } = await open({ t: 'hello', token: tokenFor(w.homePaths, W)!, ...HELLO });
     await until(() => expect(got.map((f) => f.t)).toEqual(['hello', 'inventory']));
+    // the home's release is kept on its entry, where machines.list reads it
+    expect(w.store.state.machines?.[H]).toMatchObject({ name: 'mac', release: '1.2.3' });
     stream.close();
   });
 
@@ -199,6 +201,8 @@ describe('the link', () => {
 
     await until(() => expect(w.seen).toContain('snapshot taken: named at home'));
     expect(w.seen).toEqual([
+      // the home's release, kept as it greets
+      'snapshot taken: stale',
       'report /w/2',
       'report /w/3',
       'inventory from vault last 3 acked 1 robots /w/now',

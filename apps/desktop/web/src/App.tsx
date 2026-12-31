@@ -33,7 +33,7 @@ import { Starting } from './Starting.js';
 import { State } from './State.js';
 import { Sidebar } from './Sidebar.js';
 import { Tips } from './Tips.js';
-import { CrewAwayBanner, HomeBanner, HomeMoveBanner } from './HomeBanner.js';
+import { CrewAwayBanner, HomeBanner, HomeMoveBanner, ReleaseBanner } from './HomeBanner.js';
 import { Tour } from './Tour.js';
 import { UtilityDock } from './UtilityDock.js';
 import { theme } from './theme.js';
@@ -132,6 +132,7 @@ function Screen() {
     <div className="app">
       {status !== 'online' && <Banner tone="dan" busy={status !== 'outdated'} testid="offline-banner"><span><b>{lost[0]}</b> <span className="banner-sub">{lost[1]}</span></span></Banner>}
       <HomeBanner />
+      <ReleaseBanner />
       <HomeMoveBanner />
       <CrewAwayBanner />
       {configErrors.length > 0 && (

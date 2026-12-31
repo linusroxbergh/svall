@@ -112,6 +112,7 @@ and adds what only this Mac can check. For this machine or a worker that dials i
 | `machine id` | both | `~/.config/svall/machine.json` was made on this machine's hardware (the Mac's IOPlatformUUID, Linux's `/etc/machine-id`, both kept as a hash). It warns of one copied from another machine, which gives this one that machine's id. `svall doctor --rebind`, at a terminal outside any fleet's panes, binds the file to this machine after its own hardware changed. |
 | `master` | host doctor | The ssh control connection to the machine. One that does not open is the report's one row, in the words a home with no one at its ssh uses ("<home> cannot log in to <destination>" or "cannot reach"), so a run relayed for a Mac ends on it. |
 | `svalld` | both | The fleet's daemon runs and answers. |
+| `releases` | both | Every machine of the fleet runs this machine's release, as the fleet's daemon last heard each. It warns of one older or newer, with `svall host upgrade <name>` for an older one, the home first, or an update of Svall here for a newer one. Left out of `svall host doctor`, which checks the machine alone. |
 | `hook receiver` | both | The daemon's hook socket answers. |
 | `hooks` | both | Claude Code's settings hold Svall's hooks. |
 | `codex hooks` | both | Codex's hooks are installed, current and trusted. |

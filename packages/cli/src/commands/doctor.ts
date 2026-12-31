@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { z } from 'zod';
-import { FleetConfig, NodeConfig, type AgentKind, type LimitsReport } from '@svall/protocol';
+import { FleetConfig, NodeConfig, releaseGaps, type AgentKind, type LimitsReport } from '@svall/protocol';
+import { releaseVersion } from '@svall/svalld/release';
 import { claudeHooksCurrent, codexHooksCurrent, codexInstalled, hooksInstalled } from '@svall/svalld/agent-hooks';
 import { AGENTS, AGENT_KINDS, findAgents } from '@svall/svalld/agents';
 import { BWRAP_COMMAND, BWRAP_DENIED, BWRAP_PROFILE, USERNS_RESTRICTED, codexPaths, type CodexPaths } from '@svall/svalld/codex/install';
@@ -63,6 +64,9 @@ export type DoctorDeps = PreflightDeps & {
   limits?(t: Target): Promise<LimitsReport>;
   // what the controller that asks calls this machine, which host doctor hands over as SVALL_HOME_WORD
   called?: string;
+  // the release installed here, and the fleet's machines as its daemon last heard them
+  release?: string;
+  fleetMachines?(t: Target): Promise<{ id: string; name: string; role: string; release?: string }[]>;
 };
 const LOG_LINES = 20;
 
@@ -316,6 +320,19 @@ async function limits(t: Target, d: DoctorDeps): Promise<Check[]> {
   }
 }
 
+// a person at this machine is told of the fleet's other releases; a controller's check of it is about the machine alone
+async function releases(t: Target, d: DoctorDeps): Promise<Check[]> {
+  if (!d.fleetMachines || !d.release || d.called !== undefined) return [];
+  const machines = await d.fleetMachines(t).catch(() => []);
+  if (machines.length < 2 || d.release === 'dev') return [];
+  const gaps = releaseGaps(machines, d.release);
+  if (!gaps.length) return [{ name: 'releases', status: 'ok', detail: `every machine of the fleet runs ${d.release}` }];
+  const older = gaps.filter((g) => g.gap === 'older');
+  const action = older.length < gaps.length ? 'update Svall on this machine'
+    : `${SHIM} host upgrade ${older[0].name}${older.length > 1 ? ', then each other one' : ''}, on the Mac or the fleet's home`;
+  return [{ name: 'releases', status: 'warn', detail: `${gaps.map((g) => `${g.name} runs ${g.release}, ${g.gap}`).join('; ')}; this machine runs ${d.release}`, action }];
+}
+
 function hooks(d: DoctorDeps): Check {
   if (d.integrations && !d.integrations.includes('claude')) return { name: 'hooks', status: 'skip', detail: 'turned off in setup' };
   if (!d.found.includes('claude') && !d.exists(path.dirname(d.settingsPath))) return { name: 'hooks', status: 'skip', detail: 'Claude Code is not installed' };
@@ -412,6 +429,7 @@ export async function doctor(t: Target, d: DoctorDeps): Promise<Report> {
     config(t, d),
     machine(d),
     await svalld(t, d),
+    ...await releases(t, d),
     await hookReceiver(t, d),
     ...(linux
       ? [await systemd(t, d), daemonEnv(t, d), unitDaemonPath(t, d), await linger(d), ...await limits(t, d)]
@@ -507,6 +525,8 @@ export function doctorActions(target: () => Target, json: () => boolean, platfor
           .catch(() => readLimits({ fleet: t.name, home: t.home, unitDir: unitDirOf(os.homedir()), run: realRun })),
       }),
       ...(process.env.SVALL_HOME_WORD && { called: process.env.SVALL_HOME_WORD }),
+      release: releaseVersion(),
+      fleetMachines: (t: Target) => withClient(() => Client.connect(t.home), (c) => c.call('machines.list', {})).then((r) => r.machines),
       daemon: ownRuntime().daemon,
       user: os.userInfo().username,
       machine: { file: path.join(configDir(), 'machine.json'), hardwareId: hardwareId() },

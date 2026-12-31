@@ -14,7 +14,7 @@ import { mergeSnapshot, ownedReport, Snapshot, type Inventory, type RobotSync } 
 import { SILENT_MS } from './home.js';
 import { answerCall, LinkStream, MAX_LINE, PART_REPLY } from './stream.js';
 
-const HomeHello = z.object({ t: z.literal('hello'), token: z.string(), schema: z.number().optional(), protocol: z.number().optional() });
+const HomeHello = z.object({ t: z.literal('hello'), token: z.string(), release: z.string().optional(), schema: z.number().optional(), protocol: z.number().optional() });
 
 type Handlers = Record<string, (params: unknown) => Promise<unknown>>;
 type Held = { at: Record<string, unknown>; key: string; text: string };
@@ -191,6 +191,16 @@ export class HomeConnection {
     if (held?.reachable) this.o.store.update((d) => { d.machines![homeId] = { ...held, reachable: false, since: Date.now() }; });
   }
 
+  // the home's entry keeps the release it greeted with, which a snapshot carries over, as the home holds no entry of its own
+  private heardRelease(release?: string): void {
+    const homeId = this.o.worker.homeMachineId;
+    if (!release || this.o.store.state.machines?.[homeId]?.release === release) return;
+    this.o.store.update((d) => {
+      const held = d.machines?.[homeId] ?? { name: this.o.worker.homeName, reachable: false, since: Date.now() };
+      (d.machines ??= {})[homeId] = { ...held, release };
+    });
+  }
+
   private accept(socket: net.Socket): void {
     const stream: LinkStream = new LinkStream(socket, {
       // a home gone without closing its stream, as a Mac asleep on a half-open connection
@@ -219,6 +229,7 @@ export class HomeConnection {
       return;
     }
     const { schema, protocol } = this.o.versions ?? { schema: STATE_SCHEMA_VERSION, protocol: PROTOCOL_VERSION };
+    this.heardRelease(hello.data.release);
     const mismatch = hello.data.schema !== schema || hello.data.protocol !== protocol;
     const older = this.link;
     this.link = { stream, live: false, mismatch };

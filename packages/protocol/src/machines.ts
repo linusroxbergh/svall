@@ -177,3 +177,21 @@ export function tierOf(row: { step: string; status: string }, fleet: FleetAgents
   const agent = AgentKind.safeParse(row.step);
   return agent.success && (!fleet || agentsInUse(fleet).has(agent.data)) ? 'todo' : 'note';
 }
+
+/** Whether a machine on release `there` runs an older or a newer one than `here`; nothing when they match, either is a
+ *  development build, or one cannot be read. */
+export function releaseGap(there: string | undefined, here: string | undefined): 'older' | 'newer' | undefined {
+  if (!there || !here || there === here || there === 'dev' || here === 'dev') return undefined;
+  const [a, b] = [there, here].map((r) => /(\d+)\.(\d+)\.(\d+)/.exec(r)?.slice(1).map(Number));
+  const d = a && b ? a.map((n, i) => n - b[i]).find((n) => n !== 0) : undefined;
+  return d === undefined ? undefined : d < 0 ? 'older' : 'newer';
+}
+
+export type ReleaseGap = { id: string; name: string; home: boolean; release: string; gap: 'older' | 'newer' };
+
+/** The machines on another release than `here`, the home first, as its workers take the home's release. */
+export const releaseGaps = (machines: { id: string; name: string; role?: string; release?: string }[], here: string | undefined): ReleaseGap[] =>
+  machines.flatMap((m) => {
+    const gap = releaseGap(m.release, here);
+    return gap ? [{ id: m.id, name: m.name, home: m.role === 'home', release: m.release!, gap }] : [];
+  }).sort((x, y) => Number(y.home) - Number(x.home));

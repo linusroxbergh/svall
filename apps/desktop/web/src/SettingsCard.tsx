@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AGENT_LABEL, AGENT_LOGIN, AgentKind, CONTEXT_NOTICE_PCT, DORMANT_AFTER_HOURS, MODELS, fleetNameProblem, placingOn, type MachineId, type PushStatus, type Result } from '@svall/protocol';
+import { AGENT_LABEL, AGENT_LOGIN, AgentKind, CONTEXT_NOTICE_PCT, DORMANT_AFTER_HOURS, MODELS, fleetNameProblem, placingOn, releaseGap, type MachineId, type PushStatus, type Result } from '@svall/protocol';
 import { AgentSetup } from './AgentSetup.js';
 import { loadMobileStatus, renameFleet, setContextNotice, setDormancy, setMainAgent, setModel, setPlacing, setScribe, setScribeAgent, setWorktrees } from './actions.js';
 import { app, deps } from './boot.js';
@@ -282,7 +282,7 @@ function FleetName() {
 const when = (at: number): string => new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const found = (c: NonNullable<MachineRow['check']>): string | undefined => (c.failed ? `${plural(c.failed, 'check')} failed` : c.warned ? plural(c.warned, 'warning') : undefined);
 // a join's why says its fix after `; `; what ssh or the far svall said comes on the row, or after the sentence from a home that keeps it there
-const DOT = { ok: 'reachable', off: 'not reachable', upgrade: 'needs an upgrade' } as const;
+const DOT = { ok: 'reachable', off: 'not reachable', upgrade: 'needs an upgrade', newer: 'runs a newer release' } as const;
 const UNREAD = "This Mac's list of machines could not be read";
 const ROLE_TIP = { home: 'Holds the fleet and starts new robots.', worker: 'Runs robots moved to it.' } as const;
 
@@ -298,6 +298,7 @@ function Machines() {
   const run = useApp((s) => (s.host?.running ? s.host : undefined));
   const busy = useApp(busyLine);
   const ask = useApp((s) => s.settingsAsk);
+  const mine = useApp((s) => s.release);
   const [fleetRows, setFleetRows] = useState<FleetMachine[]>();
   const [asks, setAsks] = useState(0);
   const [listFailed, setListFailed] = useState<string>();
@@ -362,14 +363,18 @@ function Machines() {
             {add('btn pri', 'machine-add', 'Add a machine…')}
           </div>
         )}
-        {!reading && shown.map((m) => {
+        {/* a worker takes its home's release, so while the home is behind this Mac it upgrades first */}
+        {!reading && shown.map((m, _i, all) => {
+          const homeFirst = m.role === 'worker' ? all.find((h) => h.role === 'home' && releaseGap(h.release, mine) === 'older') : undefined;
           const label = m.id === via?.machine || (m.role === 'home' && !via) ? 'this Mac' : m.name;
           const acts = !!m.ssh && (via ? m.role === 'home' || !!registered.get(m.id)?.far : m.role !== 'home');
           const mismatch = !!links?.[m.id as MachineId]?.mismatch;
           // a machine not in this fleet, or not joined yet, has no link to say anything of
-          const dot = m.role === undefined || m.joining !== undefined ? undefined : mismatch ? 'upgrade' : m.reachable ? 'ok' : 'off';
+          const gap = releaseGap(m.release, mine);
+          const dot = m.role === undefined || m.joining !== undefined ? undefined : mismatch ? 'upgrade' : !m.reachable ? 'off' : gap === 'older' ? 'upgrade' : gap ?? 'ok';
           const robots = m.robots ? plural(m.robots, 'robot') : '';
-          const meta = (m.dialsIn ? [`connects out to ${home}`, robots] : [m.ssh, robots, m.release && `release ${m.release}`]).filter(Boolean).join(' · ');
+          const release = m.release && `release ${m.release}`;
+          const meta = (m.dialsIn ? [`connects out to ${home}`, robots, release] : [m.ssh, robots, release]).filter(Boolean).join(' · ');
           const joining = m.joining ? splitSaid(m.joining, m.joinRaw) : undefined;
           // what a check found waits in the Check sheet, which lists it by checking again; the home says nothing while all is well
           const told = m.check && found(m.check);
@@ -381,7 +386,7 @@ function Machines() {
                 <b>{label === 'this Mac' ? 'This Mac' : label}</b>
                 {(m.role === 'home' || m.role === 'worker') && <span className={m.role === 'home' ? 'badge' : 'badge quiet'} data-tip={ROLE_TIP[m.role]}>{m.role}</span>}
               </span>
-              {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} urgent={dot === 'off' && !editingLimits} />}
+              {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} urgent={dot === 'off' && !editingLimits} upgrade={dot === 'upgrade' && !homeFirst} />}
               {meta && <span className="machine-meta" data-tip={m.dialsIn ? `${label === 'this Mac' ? 'This Mac' : label} connects to ${home}; nothing connects in.` : undefined}>{meta}</span>}
               {/* a Linux machine of this fleet that answers; a Mac has no such setting */}
               {limits && m.platform === 'linux' && m.role !== undefined && m.joining === undefined && m.reachable !== false && (
@@ -405,7 +410,8 @@ function Machines() {
                     </span>
                   )}
                 </div>
-              ) : mismatch ? <div className="machine-said">needs an upgrade</div>
+              ) : dot === 'upgrade' ? <div className="machine-said" data-testid={`machine-release-${m.name}`}>{homeFirst ? `needs an upgrade, once ${homeFirst.name} has one` : gap === 'older' && mine ? `needs an upgrade to ${mine}, this Mac's release` : 'needs an upgrade'}</div>
+                : dot === 'newer' ? <div className="machine-said" data-testid={`machine-release-${m.name}`}>runs a newer release than this Mac&apos;s {mine}; update Svall here</div>
                 : m.check && (told || m.role !== 'home') ? (
                   <div className="machine-said" data-testid={`machine-checked-${m.name}`} data-state={m.check.failed ? 'fail' : told ? 'warn' : undefined}>
                     <span>checked {when(m.check.at)} · {told && acts ? (

@@ -41,8 +41,8 @@ export const staysWhy = (row?: MachineRow): string | undefined => (row?.dialedBy
 
 /** What can be done to a machine in the registry, each on that machine and in the panel that follows it. `id`: the machine's,
  * where the row knows it, as a far home names itself otherwise than the registry; the registry's name is what svall takes.
- * `urgent`: the machine does not answer, so Check is the row's way on. */
-export function MachineActions({ id: rowId, name: shown, home = false, worker = false, menuOnly = false, urgent = false }: { id?: string; name: string; home?: boolean; worker?: boolean; menuOnly?: boolean; urgent?: boolean }) {
+ * `urgent`: the machine does not answer, so Check is the row's way on; `upgrade`: it runs another release, so Upgrade is. */
+export function MachineActions({ id: rowId, name: shown, home = false, worker = false, menuOnly = false, urgent = false, upgrade = false }: { id?: string; name: string; home?: boolean; worker?: boolean; menuOnly?: boolean; urgent?: boolean; upgrade?: boolean }) {
   const busy = useApp(busyLine);
   const running = !!busy;
   const row = useApp((s) => s.machines?.find((m) => (rowId ? m.id === rowId : m.name === shown)));
@@ -117,7 +117,8 @@ export function MachineActions({ id: rowId, name: shown, home = false, worker = 
   const item = (fn: () => void) => () => { close(); fn(); };
   return (
     <span className="machine-acts" ref={box}>
-      {!menuOnly && <button className={urgent ? 'btn sm pri' : 'btn sm'} data-testid="machine-doctor" disabled={running} data-tip={busy ?? 'What to fix on the machine and what will not work there yet, checked now'} onClick={() => run('doctor')}>Check</button>}
+      {!menuOnly && upgrade && <button className="btn sm pri" data-testid="machine-upgrade-now" disabled={running} data-tip={busy ?? `Install ${release} release there`} onClick={() => run('upgrade')}>Upgrade</button>}
+      {!menuOnly && <button className={urgent && !upgrade ? 'btn sm pri' : 'btn sm'} data-testid="machine-doctor" disabled={running} data-tip={busy ?? 'What to fix on the machine and what will not work there yet, checked now'} onClick={() => run('doctor')}>Check</button>}
       <button ref={more} className={menuOnly ? 'ib' : 'btn sm'} data-testid="machine-more" aria-haspopup="menu" aria-expanded={open} aria-label={menuOnly ? `More for ${name}` : 'More for this machine'}
         onClick={() => setOpen(!open)}><More /></button>
       {open && (

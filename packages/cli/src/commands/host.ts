@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Command } from 'commander';
-import { ApiError, aside, asideLine, checksAgain, ellipsis, keyLabel, keyMask, notNeeded, PROTOCOL_VERSION, tierOf, toTick, wayOn, type FleetAgents, type LimitsReport, type MachineId, type SetupRow } from '@svall/protocol';
+import { ApiError, aside, asideLine, checksAgain, ellipsis, keyLabel, keyMask, notNeeded, PROTOCOL_VERSION, releaseGap, tierOf, toTick, wayOn, type FleetAgents, type LimitsReport, type MachineId, type SetupRow } from '@svall/protocol';
 import { configDir, machineId } from '@svall/svalld/machine';
 import { realDeps as realMobileDeps, resolveTailscale, tailnetSelf } from '@svall/svalld/mobile';
 import { resolvePaths } from '@svall/svalld/paths';
@@ -257,7 +257,8 @@ export const runCheck = (steps: Map<string, string>, release: string, controller
 /** One machine as `host list --json` gives it: no ssh for this one, and its last check. */
 // worker: holds this fleet's token here, as a Mac asks of its far home; far: a machine of that home, its `ssh` as that home reaches it
 // joining: a move left this fleet owing it an enrolment, and why the last try failed; current: its last check found it on this release, with nothing to fix
-export type MachineRow = { name: string; id: string; ssh?: string; platform: string; dialedBy?: string; unreadWorker?: string; check?: LastCheck; current?: true; worker?: true; far?: true; joining?: string };
+// release: what it runs as the fleet's daemon last heard, else as its last check found; gap: how that stands to this machine's
+export type MachineRow = { name: string; id: string; ssh?: string; platform: string; dialedBy?: string; unreadWorker?: string; check?: LastCheck; current?: true; worker?: true; far?: true; joining?: string; release?: string; gap?: 'older' | 'newer' };
 
 const dialRow = (d: ReturnType<typeof dialingFleet>): Pick<MachineRow, 'dialedBy' | 'unreadWorker'> =>
   (!d ? {} : d.unreadable ? { unreadWorker: resolvePaths(d.home).workerFile } : { dialedBy: d.home });
@@ -268,6 +269,24 @@ export function machineRows(registry: MachineRegistry, checks: Record<string, La
     // a machine on this release may still want an upgrade to become this fleet's worker, which its check says
     ...(release && checks[id]?.release === release && !checks[id].failed && !checks[id].warned && { current: true as const }),
   }));
+}
+
+/** Each row with its release as the fleet's daemon last heard it, else as its last check found it, and how that stands to `here`. */
+export const releasedRows = (rows: MachineRow[], fleet: { id: string; release?: string }[], here: string): MachineRow[] => rows.map((r) => {
+  const release = fleet.find((f) => f.id === r.id)?.release ?? r.check?.release;
+  const gap = releaseGap(release, here);
+  return { ...r, ...(release && { release }), ...(gap && { gap }) };
+});
+
+/** What the table's foot says of the machines on another release than `here`, and what to run. */
+export function releaseLines(rows: MachineRow[], here: string, svall: string): string[] {
+  const names = (rs: MachineRow[]) => new Intl.ListFormat('en').format(rs.map((r) => r.name));
+  const older = rows.filter((r) => r.gap === 'older');
+  const newer = rows.filter((r) => r.gap === 'newer');
+  return [
+    ...(older.length ? [`${names(older)} ${older.length === 1 ? 'runs an older release' : 'run older releases'} than this machine's ${here}: ${svall} host upgrade ${older.length === 1 ? older[0].name : '<name>, the home first, then each worker'}`] : []),
+    ...(newer.length ? [`${names(newer)} ${newer.length === 1 ? 'runs a newer release' : 'run newer releases'} than this machine's ${here}: update Svall here`] : []),
+  ];
 }
 
 const checkedLine = (c: LastCheck): string =>
@@ -433,11 +452,13 @@ export function hostActions(json: () => boolean, target: () => Target, dir: () =
       const far = home ? await farRows(home, registry) : [];
       const owed = owedWorkers(resolvePaths(target().home));
       const here = machineRows(registry, lastChecks(dir()), (id) => dialingFleet(id, os.homedir()), releaseVersion()).map((r) => ({ ...r, ...(o.relayed && heldHere(target(), r.id) && { worker: true as const }), ...(owed[r.id] && { joining: owedWhy(owed[r.id], r.name) }) }));
-      const rows = [...here.filter((r) => !far.some((f) => f.id === r.id)), ...far];
-      printResult(rows, json(), () => table(rows.map((r) => ({
+      const fleet = await withClient(() => Client.connect(target().home), (c) => c.call('machines.list', {})).then((r) => r.machines, () => []);
+      const mine = releaseVersion();
+      const rows = releasedRows([...here.filter((r) => !far.some((f) => f.id === r.id)), ...far], fleet, mine);
+      printResult(rows, json(), () => [table(rows.map((r) => ({
         name: r.name, ssh: r.far ? `${r.ssh ?? '(dials in)'} (from ${home!.name})` : r.ssh ?? (r.id === registry.localId ? '(this machine)' : '(dials in)'), platform: r.platform,
-        release: r.check?.release ?? '', checked: r.joining !== undefined ? `has not joined yet${r.joining && `: ${r.joining}`}` : r.check ? checkedLine(r.check) : '', id: r.id,
-      }))));
+        release: r.release ? `${r.release}${r.gap ? ` (${r.gap})` : ''}` : '', checked: r.joining !== undefined ? `has not joined yet${r.joining && `: ${r.joining}`}` : r.check ? checkedLine(r.check) : '', id: r.id,
+      }))), ...releaseLines(rows, mine, svallOf(farProfile(target())))].join('\n'));
     },
 
     doctor: async (name: string, o: { steps?: boolean; all?: boolean }) => {
