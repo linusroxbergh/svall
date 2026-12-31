@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROTOCOL_VERSION, emptyState } from '@svall/protocol';
+import { ApiError, PROTOCOL_VERSION, emptyState } from '@svall/protocol';
 import { resolvePaths } from '@svall/svalld/paths';
 import { workersOf } from '@svall/svalld/fleet/home-freeze';
 import { issueToken, tokenFor } from '@svall/svalld/placement/workers';
@@ -454,6 +454,91 @@ describe('host remove', () => {
     expect(events.filter((e) => e.status !== 'start').map((e) => e.step)).toEqual(['machine', 'uninstall', 'registry']);
     expect(registry.get('trift')).toBeUndefined();
     expect(gatewayOf(mine)).toBe(REMOTE);
+  });
+
+  it("has the fleet's daemon drop its record of a removed machine, and goes on when it keeps it", async () => {
+    ssh.reply(['uninstall'], { stdout: 'removed\n' });
+    const forgetRecord = vi.fn(() => Promise.reject(new Error('1 robot is recorded on trift: ada; delete it first')));
+    expect((await removeHost('trift', {}, deps({ registry: registered('trift.test'), forgetRecord }))).result).toBe('ready');
+    expect(forgetRecord).toHaveBeenCalledWith(REMOTE);
+  });
+
+  it('forgets a worker the fleet records and no registry here lists, with its token, and touches nothing there', async () => {
+    const registry = MachineRegistry.load(path.join(work, 'config'));
+    const paths = resolvePaths(fleet);
+    issueToken(paths, REMOTE);
+    const recorded = vi.fn(() => Promise.resolve({ id: REMOTE, name: 'vault' }));
+    const forgetRecord = vi.fn(() => Promise.resolve());
+    expect(await removeHost('vault', {}, deps({ registry, recorded, forgetRecord }))).toEqual({ result: 'ready', actions: [] });
+    expect(recorded).toHaveBeenCalledWith('vault');
+    expect(forgetRecord.mock.calls).toEqual([[REMOTE, true], [REMOTE, false]]);
+    expect(tokenFor(paths, REMOTE)).toBeUndefined();
+    expect(ssh.calls()).toEqual([]);
+    expect(step('registry').at(-1)).toMatchObject({ status: 'ok', detail: 'forgotten; left as it is' });
+  });
+
+  it("asks the fleet's daemon first, so a recorded worker it keeps, as one a robot is moving to, keeps its token, ticks and record", async () => {
+    const registry = MachineRegistry.load(path.join(work, 'config'));
+    const paths = resolvePaths(fleet);
+    issueToken(paths, REMOTE);
+    fs.writeFileSync(paths.mirrorConsent, JSON.stringify({ [REMOTE]: ['claude:settings#env.A'] }));
+    const forgetRecord = vi.fn((_m: string, check?: boolean) => Promise.reject(new Error(`1 robot is recorded on vault: ada; delete it first${check ? '' : ' (late)'}`)));
+    const out = await removeHost('vault', { forget: true }, deps({ registry, recorded: () => Promise.resolve({ id: REMOTE, name: 'vault' }), forgetRecord }));
+    expect(out.result).toBe('actions');
+    expect(step('machine').at(-1)).toMatchObject({ status: 'fail', detail: '1 robot is recorded on vault: ada', action: 'delete it first' });
+    expect(forgetRecord.mock.calls).toEqual([[REMOTE, true]]);
+    expect(tokenFor(paths, REMOTE)).toBeDefined();
+    expect(JSON.parse(fs.readFileSync(paths.mirrorConsent, 'utf8'))).toEqual({ [REMOTE]: ['claude:settings#env.A'] });
+  });
+
+  it('keeps the record of a recorded worker until its token and ticks are taken back, and forgets it on a retry once they can be', async () => {
+    const registry = MachineRegistry.load(path.join(work, 'config'));
+    const paths = resolvePaths(fleet);
+    issueToken(paths, REMOTE);
+    const forgetRecord = vi.fn((_m: string, _check?: boolean) => Promise.resolve());
+    const forgot = () => forgetRecord.mock.calls.filter(([, check]) => !check);
+    const run = () => removeHost('vault', {}, deps({ registry, recorded: () => Promise.resolve({ id: REMOTE, name: 'vault' }), forgetRecord }));
+
+    fs.chmodSync(paths.workersFile, 0o000);
+    expect((await run()).result).toBe('actions');
+    expect(step('registry').at(-1)).toMatchObject({ status: 'fail', detail: `its access could not be taken back: ${paths.workersFile} cannot be changed`, action: 'fix it, then forget vault again' });
+    expect(forgot()).toEqual([]);
+    fs.chmodSync(paths.workersFile, 0o600);
+
+    fs.writeFileSync(paths.mirrorConsent, '{ not json');
+    events.length = 0;
+    expect((await run()).result).toBe('actions');
+    expect(step('registry').at(-1)).toMatchObject({ status: 'fail', detail: `its ticks could not be taken back: ${paths.mirrorConsent} cannot be read` });
+    expect(tokenFor(paths, REMOTE)).toBeUndefined();
+    expect(forgot()).toEqual([]);
+
+    fs.writeFileSync(paths.mirrorConsent, JSON.stringify({ [REMOTE]: ['claude:settings#env.A'] }));
+    events.length = 0;
+    expect(await run()).toEqual({ result: 'ready', actions: [] });
+    expect(forgot()).toEqual([[REMOTE, false]]);
+    expect(JSON.parse(fs.readFileSync(paths.mirrorConsent, 'utf8'))).toEqual({});
+  });
+
+  it("says to upgrade a fleet's daemon too old to forget a machine, before anything is taken back", async () => {
+    const registry = MachineRegistry.load(path.join(work, 'config'));
+    const paths = resolvePaths(fleet);
+    issueToken(paths, REMOTE);
+    const older = () => Promise.reject(new ApiError('unknown_method', 'unknown method machines.forget'));
+    expect((await removeHost('vault', {}, deps({ registry, recorded: () => Promise.resolve({ id: REMOTE, name: 'vault' }), forgetRecord: older }))).result).toBe('actions');
+    expect(step('machine').at(-1)).toMatchObject({ status: 'fail', detail: "this fleet's daemon runs an older Svall, which cannot forget a machine", action: 'upgrade it to this release, then forget vault again' });
+    expect(tokenFor(paths, REMOTE)).toBeDefined();
+  });
+
+  it('leaves the record of a removed machine whose token here could not be taken back', async () => {
+    ssh.reply(['uninstall'], { stdout: 'removed\n' });
+    const paths = resolvePaths(fleet);
+    issueToken(paths, REMOTE);
+    fs.chmodSync(paths.workersFile, 0o000);
+    const forgetRecord = vi.fn(() => Promise.resolve());
+    try {
+      await removeHost('trift', {}, deps({ registry: registered('trift.test'), forgetRecord }));
+    } finally { fs.chmodSync(paths.workersFile, 0o600); }
+    expect(forgetRecord).not.toHaveBeenCalled();
   });
 
   it('forgets an unreachable machine and says the remote was left alone', async () => {
