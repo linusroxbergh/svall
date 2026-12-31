@@ -659,10 +659,9 @@ function HostPanel({ embedded }: { embedded: boolean }) {
   const named = useApp((s) => s.machines?.find((m) => m.id === s.host?.args.name)?.name);
   const run = useMemo(() => (host && named ? { ...host, args: { ...host.args, name: named, id: host.args.name } } : host), [host, named]);
   const confirm = useApp((s) => s.hostConfirm);
-  const archived = useApp((s) => {
-    const at = s.hostConfirm?.id ?? s.machines?.find((m) => m.name === s.hostConfirm?.name)?.id;
-    return at ? Object.values(s.fleet.archived ?? {}).filter((a) => a.machine === at).length : 0;
-  });
+  const confirmedId = useApp((s) => s.hostConfirm?.id ?? s.machines?.find((m) => m.name === s.hostConfirm?.name)?.id);
+  const archived = useApp((s) => (confirmedId ? Object.values(s.fleet.archived ?? {}).filter((a) => a.machine === confirmedId).length : 0));
+  const placed = useApp((s) => (confirmedId ? Object.values(s.fleet.robots).filter((r) => r.machine === confirmedId || r.moving?.to === confirmedId).length : 0));
   const machine = useApp((s) => s.hostMachine);
   const known = useApp((s) => !!s.machines?.some((m) => m.name === s.hostMachine));
   // what the machine is to this fleet, as its row in Settings says: the far home this window follows, or a worker of this Mac's home it reaches
@@ -747,7 +746,8 @@ function HostPanel({ embedded }: { embedded: boolean }) {
         <>
           <div className="host-body">
             <div className="host-note" data-testid="host-confirm" data-op={confirm.forget ? 'forget' : 'remove'}>
-              {confirm.forget ? `Forget drops ${confirm.name} from this list. Nothing on it changes.` : `Remove uninstalls Svall on ${confirm.name}. Its fleets and files stay there.`}
+              {confirm.forget ? `Forget drops ${confirm.name} from this fleet and takes back its access. Nothing on it changes.` : `Remove uninstalls Svall on ${confirm.name}. Its fleets and files stay there.`}
+              {confirm.forget && placed > 0 && ` ${placed === 1 ? 'The robot recorded there stays' : `The ${placed} robots recorded there stay`} on the board, not reachable, until you delete ${placed === 1 ? 'it' : 'them'}.`}
               {archived > 0 && ` ${archived} archived ${archived === 1 ? 'robot' : 'robots'} there cannot be restored until it is added again.`}
             </div>
           </div>

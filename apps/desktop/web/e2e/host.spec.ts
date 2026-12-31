@@ -485,7 +485,7 @@ test('a machine is only removed or forgotten once the page has asked', async ({ 
   await row.getByTestId('machine-more').click();
   await row.getByTestId('machine-forget').click();
   await expect(page.getByTestId('host-confirm')).toHaveAttribute('data-op', 'forget');
-  await expect(page.getByTestId('host-confirm')).toHaveText('Forget drops studio from this list. Nothing on it changes.');
+  await expect(page.getByTestId('host-confirm')).toHaveText('Forget drops studio from this fleet and takes back its access. Nothing on it changes.');
   expect(await starts()).toHaveLength(1);
   await page.getByTestId('host-confirm-yes').click();
   expect((await sent(page)).at(-1)).toEqual({ type: 'host.start', op: 'remove', args: { name: 'studio', forget: true } });
@@ -537,4 +537,24 @@ test('an empty Machines tab says what a machine can do; a machine has Check and 
   await receive(page, { type: 'host.machines', machines: [{ name: 'linus-vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }] });
   await row.getByTestId('machine-more').click();
   await expect(row.getByTestId('machine-remove')).toHaveAttribute('data-tip', '1 robot runs there; move it back first');
+});
+
+test('a worker the fleet still records and no registry here lists is offered Forget, by its id, and goes once the home drops it', async ({ page, svall }) => {
+  await rewrite(svall, (s) => { s.machines = { [VAULT]: { name: 'linus-vault2', reachable: false, since: Date.now(), release: '0.27.0' } }; });
+  await fakeShell(page, svall.port, svall.token);
+  await svall.open();
+  await page.getByTestId('settings-open').click();
+  await page.getByTestId('settings-tab-machines').click();
+  await receive(page, { type: 'host.machines', machines: [] });
+  const row = page.getByTestId('machine-linus-vault2');
+  await expect(row.locator('.machine-meta')).toHaveText('release 0.27.0');
+  await expect(row.getByTestId('machine-more')).toHaveCount(0);
+  await row.getByTestId('machine-forget-linus-vault2').click();
+  await expect(page.getByTestId('host-confirm')).toHaveText('Forget drops linus-vault2 from this fleet and takes back its access. Nothing on it changes.');
+  await page.getByTestId('host-confirm-yes').click();
+  expect((await sent(page)).at(-1)).toEqual({ type: 'host.start', op: 'remove', args: { name: VAULT, forget: true } });
+  await expect(page.getByTestId('host-running')).toHaveText('Forgetting linus-vault2…');
+  // what `svall host remove` has the home do
+  await svall.api.call('machines.forget', { machine: VAULT });
+  await expect(row).toHaveCount(0);
 });

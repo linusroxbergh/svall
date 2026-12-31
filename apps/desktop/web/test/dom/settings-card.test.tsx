@@ -1179,6 +1179,26 @@ describe('Machines', () => {
     expect(store.getState().hostConfirm).toBeUndefined();
   });
 
+  test('a gone worker with no ssh route, one only the fleet records or one that dialled in, is offered Forget, by its id where no registry lists it', async () => {
+    const M = 'dddddddd-0000-4000-8000-000000000000';
+    await open([
+      { id: HOME, name: 'mac', role: 'home', reachable: true, robots: 2 },
+      { id: W, name: 'vault', role: 'worker', reachable: false, since: 1, release: '0.27.0', robots: 0 },
+      { id: M, name: 'laptop', role: 'worker', dialsIn: true, reachable: false, since: 1, robots: 0 },
+    ], [{ name: 'laptop', id: M, platform: 'darwin' }]);
+    expect(within(screen.getByTestId('machine-vault')).queryByTestId('machine-more')).toBeNull();
+    fireEvent.click(screen.getByTestId('machine-forget-vault'));
+    expect(store.getState().hostConfirm).toEqual({ name: 'vault', forget: true, id: W });
+    fireEvent.click(screen.getByTestId('machine-forget-laptop'));
+    expect(store.getState().hostConfirm).toEqual({ name: 'laptop', forget: true });
+  });
+
+  test('a worker only the fleet records keeps Forget off while robots are recorded there', async () => {
+    await open([{ id: HOME, name: 'mac', role: 'home', reachable: true, robots: 0 }, { id: W, name: 'vault', role: 'worker', reachable: false, robots: 2 }], []);
+    const forget = screen.getByTestId('machine-forget-vault') as HTMLButtonElement;
+    expect([forget.disabled, forget.dataset.tip]).toEqual([true, '2 robots are recorded there; delete them first']);
+  });
+
   test('a token in what a worker\'s join try said is masked behind details', async () => {
     await open([
       { id: HOME, name: 'mac', role: 'home', reachable: true, robots: 2 },
