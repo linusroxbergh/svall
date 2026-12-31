@@ -90,6 +90,16 @@ describe('a machine\'s limits in Settings → Machines', () => {
     expect([change('vault').disabled, check().className]).toEqual([false, 'btn sm pri']);
     fireEvent.click(change('vault'));
     expect([change('studio').disabled, check().className]).toEqual([true, 'btn sm']);
+    // a memory-limit toast for studio leaves vault's editor open as typed and says on studio's row which to finish first
+    fireEvent.change(field('cores'), { target: { value: '7' } });
+    render(<Toast />);
+    act(() => limitHit(store, { machine: STUDIO, name: 'studio', hits: 1, at: Date.now() }));
+    act(() => screen.getByTestId('toast-action').click());
+    expect(screen.getAllByTestId('limits-edit')).toHaveLength(1);
+    expect([row('vault')!.contains(screen.getByTestId('limits-edit')), field('cores').value, check().className]).toEqual([true, '7', 'btn sm']);
+    expect(within(row('studio')!).getByTestId('limits-waits').textContent).toBe("Save or cancel vault's limits first, then Change these.");
+    fireEvent.click(screen.getByTestId('limits-cancel'));
+    expect([screen.queryAllByTestId('limits-edit'), screen.queryAllByTestId('limits-waits'), change('studio').disabled, check().className]).toEqual([[], [], false, 'btn sm pri']);
   });
 
   test('no limit, part of one, and a machine not joined or not reachable, which is not asked', async () => {

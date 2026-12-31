@@ -121,13 +121,18 @@ export function LimitsAskRow({ offer, from, set, waits }: { offer: LimitsOffer; 
   );
 }
 
-/** A Linux machine's limits row in Settings → Machines, its editor opened by Change or by `ask`, a new object each time;
- * `editing` told as the editor opens and closes, and `other` the machine whose editor is open, which holds Change here off. */
-export function MachineLimits({ id, name, ask, editing: told, other }: { id: MachineId; name: string; ask?: object; editing?(on: boolean): void; other?: string }) {
+/**
+ * A Linux machine's limits row in Settings → Machines, its editor open while `editing` and asked open by Change or by `ask`, a new
+ * object each time, through `open`; `other` names the machine whose editor stands open, which keeps this one shut and says so.
+ */
+export function MachineLimits({ id, name, ask, editing, open, other }: {
+  id: MachineId; name: string; ask?: object; editing: boolean; open(on: boolean): void; other?: string;
+}) {
   const [report, setReport] = useState<LimitsReport>();
   const [error, setError] = useState<string>();
   const [reads, setReads] = useState(0);
-  const [editing, setEditing] = useState(false);
+  // an ask that came while another editor stood open, said on this row until that one closes
+  const [waits, setWaits] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let left = false;
@@ -138,12 +143,12 @@ export function MachineLimits({ id, name, ask, editing: told, other }: { id: Mac
   // the row an ask opened scrolls into view once, when it holds its limits
   const scrolled = useRef<object>(undefined);
   useEffect(() => {
-    if (ask) setEditing(true);
+    if (!ask) return;
+    setWaits(!!other);
+    if (!other) open(true);
   }, [ask]);
-  useEffect(() => {
-    told?.(editing);
-    return () => told?.(false);
-  }, [editing]);
+  // a row that goes, its machine out of reach, takes its editor with it
+  useEffect(() => () => open(false), []);
   useEffect(() => {
     if (!ask || !report || scrolled.current === ask) return;
     scrolled.current = ask;
@@ -174,11 +179,12 @@ export function MachineLimits({ id, name, ask, editing: told, other }: { id: Mac
         <b className="set-pair">
           <span data-testid="limits-value">{limitsValue(report)}</span>
           <button className="btn sm" data-testid="limits-change" aria-expanded={editing} disabled={editing || !!other}
-            data-tip={other && !editing ? `Save or cancel ${other}'s limits first` : undefined} onClick={() => setEditing(true)}>Change</button>
+            data-tip={other && !editing ? `Save or cancel ${other}'s limits first` : undefined} onClick={() => open(true)}>Change</button>
         </b>
       </div>
+      {waits && other && <div className="set-note" data-testid="limits-waits">Save or cancel {other}&apos;s limits first, then Change these.</div>}
       {said && <div className="set-said" data-testid="limits-said"><Said {...said} settings mark="warn" /></div>}
-      {editing && <LimitsEditor id={id} name={name} report={report} done={(r) => { setReport(r); setEditing(false); }} cancel={() => setEditing(false)} />}
+      {editing && <LimitsEditor id={id} name={name} report={report} done={(r) => { setReport(r); open(false); }} cancel={() => open(false)} />}
     </div>
   );
 }

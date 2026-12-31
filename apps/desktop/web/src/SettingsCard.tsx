@@ -304,7 +304,7 @@ function Machines() {
   // Try again, until each list it asked for answers
   const [listing, setListing] = useState(false);
   const [asking, setAsking] = useState(false);
-  // an open limits editor's Save is the pane's one primary, so a row's Check gives way while it stands, and the others wait
+  // one limits editor at a time, whose Save is the pane's one primary: a row's Check gives way while it stands, and the others wait
   const [editingLimits, setEditingLimits] = useState<string>();
   const trying = listing || asking;
   const list = () => { app.bridge.send({ type: 'host.list' }); };
@@ -386,7 +386,7 @@ function Machines() {
               {/* a Linux machine of this fleet that answers; a Mac has no such setting */}
               {limits && m.platform === 'linux' && m.role !== undefined && m.joining === undefined && m.reachable !== false && (
                 <MachineLimits id={m.id as MachineId} name={m.name} ask={ask?.limits === m.id ? ask : undefined}
-                  editing={(on) => setEditingLimits((was) => (on ? m.id : was === m.id ? undefined : was))}
+                  editing={editingLimits === m.id} open={(on) => setEditingLimits((was) => (on ? was ?? m.id : was === m.id ? undefined : was))}
                   other={editingLimits && editingLimits !== m.id ? shown.find((o) => o.id === editingLimits)?.name : undefined} />
               )}
               {run && runsOn(m) ? <div className="machine-said"><span>{under(run, m.name)}</span></div> : m.joining !== undefined ? (
