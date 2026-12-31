@@ -118,6 +118,12 @@ Settings → Machines such a row is marked: an older one as needing an upgrade t
 home is ahead of this Mac, with **Upgrade** on the row; a newer one with no upgrade, which would take it back. `svall host list`
 marks each release that differs from this machine's, and `svall doctor` warns of them.
 
+Where more than one machine is behind this Mac, **Upgrade all…**, in the banner and at the top of Settings → Machines, upgrades
+them to this Mac's release in one go, after asking: the home first, then each worker, one at a time, each with the steps and
+rollback of **Upgrade**. Robots keep running through each upgrade. The first machine whose upgrade does not go through goes back
+to the release it ran, the run stops there, and the banner names it and the machines after it, which stay as they were. The app
+upgrades nothing by itself; after Svall on this Mac updates, the banner offers the upgrade as the window next connects.
+
 ## Your agent setup
 
 Your agent setup lives where the fleet lives. studio is the source, and every worker takes it from there, this Mac included: each time

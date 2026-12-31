@@ -21,6 +21,7 @@ import { LinkAsk } from './LinkAsk.js';
 import { Map } from './map/Map.js';
 import { OVERLAY_BELOW, RAIL_BELOW, sideCardStep, useNarrower } from './narrow.js';
 import { MissionPrompt } from './MissionPrompt.js';
+import { FleetUpgradeSheet } from './FleetUpgrade.js';
 import { HomeSheet } from './HomeSheet.js';
 import { SeedSheet } from './SeedSheet.js';
 import { MoveSheet } from './MoveSheet.js';
@@ -175,6 +176,7 @@ function Screen() {
       <ConfirmDeleteIsland />
       <MoveSheet />
       <HomeSheet />
+      <FleetUpgradeSheet />
       <SeedSheet />
       <ConfirmDeleteColumn />
       <ScribeAsk />

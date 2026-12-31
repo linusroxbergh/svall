@@ -11,6 +11,7 @@ import { AS_TYPED } from './Field.js';
 import { dialogKeys, useApp, useMore } from './hooks.js';
 import { busyLine, plural, runningLine, splitRaw, splitSaid, withoutTokens, type HostRun } from './host.js';
 import { startHost } from './hostRun.js';
+import { askFleetUpgrade, upgradable } from './fleetUpgrade.js';
 import { HostSetup, MachineActions, staysWhy } from './HostSetup.js';
 import { CloseX } from './CloseX.js';
 import { Copy, Minus, Plus } from './icons.js';
@@ -302,6 +303,8 @@ function Machines() {
   const mine = useApp((s) => s.release);
   const adviceKey = useApp((s) => JSON.stringify([...fleetAdvice(s)]));
   const advice = useMemo(() => new Map(JSON.parse(adviceKey) as [string, ReleaseAdvice][]), [adviceKey]);
+  // one upgrade takes every machine behind this Mac, home first
+  const behind = useApp((s) => upgradable(s).length);
   const [fleetRows, setFleetRows] = useState<FleetMachine[]>();
   const [asks, setAsks] = useState(0);
   const [listFailed, setListFailed] = useState<string>();
@@ -360,6 +363,12 @@ function Machines() {
       end={(!via || via.online) && !empty && add('btn sm', 'machine-add', 'Add machine…')}>
       <div data-testid="machines">
         {reading && <div className="set-note" data-testid="machines-reading"><span className="move-spin" />Reading the machines…</div>}
+        {!reading && behind > 1 && (
+          <div className="row" data-testid="machines-upgrade-all">
+            <span>{behind} machines run an older release than this Mac</span>
+            <b><button className="btn sm" disabled={!!busy} data-tip={busy} onClick={() => askFleetUpgrade(app.store)}>Upgrade all…</button></b>
+          </div>
+        )}
         {!reading && machines && !shown.length && !error && !unread && (
           <div className="machines-empty" data-testid="machines-empty">
             <span>No other machine yet. A Linux machine can run this fleet&apos;s robots while this Mac sleeps, or run the whole fleet.</span>

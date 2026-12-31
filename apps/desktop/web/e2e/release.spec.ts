@@ -60,3 +60,44 @@ test('a far home on an older release than this Mac is named in a banner with bot
     await local.close();
   }
 });
+
+test('Upgrade all asks first, saying robots keep running, then upgrades the home and each worker in turn, and stops at one that does not go through', async ({ page }) => {
+  const BOX = '44444444-4444-4444-8444-444444444444';
+  const state = { ...emptyState(), scribeAsk: undefined, placingAsk: undefined, machines: {
+    [ME]: { name: 'mac', reachable: true, since: 0, release: 'v1.8.0' }, [VAULT]: { name: 'vault', reachable: true, since: 0, release: 'v1.7.0' },
+    [BOX]: { name: 'box', reachable: true, since: 0, release: 'v1.6.0' },
+  } };
+  const home = await daemon((m) => (m === 'state.get' ? state : undefined));
+  const local = await daemon((m) => (m === 'fleet.home' ? { machine: STUDIO, name: 'studio', mine: false, me: ME }
+    : m === 'home.connection' ? { machine: STUDIO, name: 'studio', state: 'connected', ssh: 'linus@studio', controlSocket: '/tmp/m', port: home.port, token: 't', release: 'v1.5.0' }
+    : m === 'system.info' ? { release: 'v1.8.0' } : m === 'state.get' ? state : undefined));
+  try {
+    await nativeShell(page, { port: local.port, token: 't', info: { type: 'shell.info', home: '/tmp/fleet-x', log: [], op: false } });
+    await page.addInitScript(({ key, value }) => {
+      try { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); } catch { /* seeded where there is a store */ }
+    }, { key: SETTINGS_KEY, value: JSON.stringify(DEFAULT_SETTINGS) });
+    await page.goto(`/?port=${local.port}&token=t&view=board`);
+    await receive(page, { type: 'host.machines', machines: [{ name: 'studio', id: STUDIO, ssh: 'linus@studio', platform: 'linux-x64' },
+      { name: 'vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64', far: true }, { name: 'box', id: BOX, ssh: 'linus@box', platform: 'linux-x64', far: true }] });
+    const starts = async () => (await sent(page)).filter((m) => m.type === 'host.start').map((m) => (m as { args: { name: string } }).args.name);
+
+    await page.getByTestId('release-upgrade-all').click();
+    await expect(page.getByTestId('fleet-upgrade-order')).toHaveText("studio, vault, and box get this Mac's release, one at a time, studio first as its workers take its release. Robots keep running through each upgrade.");
+    expect(await starts()).toEqual([]);
+    await page.getByTestId('fleet-upgrade-go').click();
+    await expect(page.getByTestId('fleet-upgrade')).toHaveCount(0);
+    expect(await starts()).toEqual([STUDIO]);
+    await expect(page.getByTestId('release-progress')).toHaveText('Upgrading the fleet: studio, 1 of 3.');
+
+    await receive(page, { type: 'host.done', op: 'upgrade', code: 0 });
+    await expect.poll(starts).toEqual([STUDIO, VAULT]);
+    await receive(page, { type: 'host.step', op: 'upgrade', event: { step: 'probe', status: 'fail', detail: 'does not answer' } });
+    await receive(page, { type: 'host.step', op: 'upgrade', event: { step: 'rollback', status: 'ok', detail: 'back on v1.7.0' } });
+    await receive(page, { type: 'host.done', op: 'upgrade', code: 1 });
+    await expect(page.getByTestId('release-progress')).toHaveText("The fleet's upgrade stopped at vault: does not answer. box stays as it was.");
+    expect(await starts()).toEqual([STUDIO, VAULT]);
+  } finally {
+    await home.close();
+    await local.close();
+  }
+});

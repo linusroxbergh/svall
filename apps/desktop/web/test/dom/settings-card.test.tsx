@@ -1132,6 +1132,20 @@ describe('Machines', () => {
     expect(sent).toContainEqual({ type: 'host.start', op: 'upgrade', args: { name: 'vault' } });
   });
 
+  test('offers one upgrade of every machine behind this Mac it reaches, once there is more than one', async () => {
+    const B = 'dddddddd-0000-4000-8000-000000000000';
+    act(() => { store.getState().setRelease('v1.8.0'); store.getState().setFleet({ ...store.getState().fleet, machines: { [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.5.0' } } } as never); });
+    const rows = [{ name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64' }, { name: 'box', id: B, ssh: 'ada@box', platform: 'linux-x64' }];
+    await open([{ id: HOME, name: 'mac', role: 'home', reachable: true, robots: 0, release: 'v1.8.0' }, { id: W, name: 'vault', role: 'worker', reachable: true, robots: 0, release: 'v1.5.0' },
+      { id: B, name: 'box', role: 'worker', reachable: true, robots: 0, release: 'v1.7.0' }], rows);
+    expect(screen.queryByTestId('machines-upgrade-all')).toBeNull();
+    act(() => store.getState().setFleet({ ...store.getState().fleet, machines: { [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.5.0' }, [B]: { name: 'box', reachable: true, since: 0, release: 'v1.7.0' } } } as never));
+    const all = screen.getByTestId('machines-upgrade-all');
+    expect(all.textContent).toBe('2 machines run an older release than this MacUpgrade all…');
+    fireEvent.click(within(all).getByRole('button'));
+    expect(store.getState().fleetUpgrade).toMatchObject({ release: 'v1.8.0', state: 'asking', machines: [{ name: 'vault' }, { name: 'box' }] });
+  });
+
   test('a newer worker on another protocol reads as newer, with no Upgrade, which would take it back', async () => {
     act(() => { store.getState().setRelease('v1.8.0'); store.getState().setFleet({ ...store.getState().fleet, machines: { [W]: { name: 'vault', reachable: false, since: 0, mismatch: true, release: 'v1.9.0' } } } as never); });
     await open([{ id: HOME, name: 'mac', role: 'home', reachable: true, robots: 0, release: 'v1.8.0' }, { id: W, name: 'vault', role: 'worker', reachable: false, robots: 0, release: 'v1.9.0' }],

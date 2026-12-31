@@ -357,7 +357,8 @@ then](placement.md#while-the-home-is-away).
 Settings → Machines lists every machine with its ssh destination and the release and result of its last check, add,
 upgrade or rollback, each with **Check** and a ⋯ menu: **Upgrade to this Mac's release**, **Open terminal**,
 **Remove**, which waits while robots are placed there, and **Forget**, offered only while the machine cannot be
-reached. With no machine, it says what a machine is.
+reached. With more than one machine behind this Mac, **Upgrade all…** upgrades them in turn, the home first (see
+[Another release on studio](home.md#another-release-on-studio)). With no machine, it says what a machine is.
 
 | Command | In the app | What it does |
 | --- | --- | --- |

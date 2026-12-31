@@ -9,6 +9,7 @@ import { setAppStore } from './hooks.js';
 import { dropBuffers } from './ide/buffers.js';
 import { createRepoWatch, type RepoWatch } from './ide/watch.js';
 import { followBindings, installKeyHandlers } from './keyboard.js';
+import { followFleetUpgrade } from './fleetUpgrade.js';
 import { followLandings, logToasts } from './landings.js';
 import { followLimitsAsk, limitHit } from './limitsAsk.js';
 import { followMenu } from './menu.js';
@@ -101,6 +102,7 @@ function createApp(): AppContext {
 
   installDropHandlers({ bridge, store, api: () => api });
   followLandings({ store, api: () => api, bridge });
+  followFleetUpgrade({ store, bridge });
   logToasts({ store, bridge });
   followLimitsAsk(store);
   applyZoom(bridge, store.getState().settings.zoom);

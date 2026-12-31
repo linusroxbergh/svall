@@ -6,6 +6,8 @@ import type { HomeLink } from '../../src/store/fleet.js';
 import { bridge, call, freshStore, retryHome, sent, store } from './harness.js';
 import { HomeBanner, ReleaseBanner } from '../../src/HomeBanner.js';
 import { TerminalArea } from '../../src/TerminalArea.js';
+import { FleetUpgradeSheet } from '../../src/FleetUpgrade.js';
+import { followFleetUpgrade } from '../../src/fleetUpgrade.js';
 
 vi.mock('../../src/boot.js', async () => (await import('./harness.js')).bootModule());
 
@@ -212,15 +214,29 @@ describe('the banner of machines on another release than this Mac', () => {
     await waitFor(() => expect(screen.getByTestId('release-failed').textContent).toBe('this build publishes no companion for linux-x64.'));
   });
 
-  it('is one banner for several, the far home first as its workers take its release', async () => {
+  it('is one banner for several, the far home first, whose Upgrade all asks, says robots keep running, and upgrades them in turn', async () => {
     store.getState().setVia({ ...VIA, online: true });
     store.getState().setHome({ name: 'studio', state: 'connected', release: 'v1.5.0' });
     workers({ [W]: { name: 'vault', reachable: true, since: 0, release: 'v1.7.0' }, [ME]: { name: 'mac', reachable: true, since: 0, release: 'v1.8.0' } });
-    store.getState().setMachines([{ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux-x64' }]);
+    store.getState().setMachines([{ name: 'studio', id: HOME, ssh: 'ada@studio', platform: 'linux-x64' }, { name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64', far: true }]);
     online();
-    render(<ReleaseBanner />);
+    const unfollow = followFleetUpgrade({ store, bridge });
+    render(<><ReleaseBanner /><FleetUpgradeSheet /></>);
     await waitFor(() => expect(screen.getByTestId('release-banner').textContent)
-      .toBe('2 machines run an older Svall than this Mac. studio on v1.5.0 and vault on v1.7.0; v1.8.0 here. Upgrade studio first: its workers take its release.Upgrade studio'));
+      .toBe('2 machines run an older Svall than this Mac. studio on v1.5.0 and vault on v1.7.0; v1.8.0 here.Upgrade all…'));
+    fireEvent.click(screen.getByTestId('release-upgrade-all'));
+    expect(screen.getByTestId('fleet-upgrade').querySelector('.modal-title')!.textContent).toBe('Upgrade the fleet to v1.8.0');
+    expect(screen.getByTestId('fleet-upgrade-order').textContent).toBe("studio and vault get this Mac's release, one at a time, studio first as its workers take its release. Robots keep running through each upgrade.");
+    expect(sent.filter((m) => m.type === 'host.start')).toEqual([]);
+    fireEvent.click(screen.getByTestId('fleet-upgrade-go'));
+    expect(screen.queryByTestId('fleet-upgrade')).toBeNull();
+    expect(sent.filter((m) => m.type === 'host.start')).toEqual([{ type: 'host.start', op: 'upgrade', args: { name: HOME } }]);
+    expect(screen.getByTestId('release-progress').textContent).toBe('Upgrading the fleet: studio, 1 of 2.');
+    act(() => store.getState().hostDone('upgrade', 0));
+    await waitFor(() => expect(sent.filter((m) => m.type === 'host.start').at(-1)).toEqual({ type: 'host.start', op: 'upgrade', args: { name: W } }));
+    act(() => { store.getState().hostStep('upgrade', { step: 'probe', status: 'fail', detail: 'does not answer' }); store.getState().hostDone('upgrade', 1); });
+    expect(screen.getByTestId('release-progress').textContent).toBe("The fleet's upgrade stopped at vault: does not answer.");
+    unfollow();
     // a home this window cannot follow is the home banner's alone
     act(() => store.getState().setVia(VIA));
     expect(screen.queryByTestId('release-banner')).toBeNull();
