@@ -994,6 +994,7 @@ test('the state reads under the name with how long ago, a PR in review and open 
   render(<Side />);
   const line = screen.getByTestId('side-status');
   expect(line.querySelector('.side-state')!.textContent).toBe('Needs you');
+  expect(screen.getByTestId('set-info-robot-note').getAttribute('aria-label')).toBe('About Note');
   expect(line.querySelector('.side-ago')!.textContent).toBe('5m ago');
   expect(screen.getByTestId('side-pr').textContent).toBe('PR #41 in review');
   expect(screen.getByTestId('side-asks').textContent).toBe('2 questions');

@@ -777,6 +777,7 @@ test('an Info says what a control is for in two sentences at most', async () => 
   render(<SettingsCard />);
   expect(tipOf('keep-awake')).toBe('Stops idle sleep while robots work, so they keep running and your phone reaches the fleet. The screen still dims and locks, and nothing is held on battery.');
   show('fleet');
+  expect(screen.getByTestId('set-info-dormancy').getAttribute('aria-label')).toBe('About Sleep idle robots after');
   expect(tipOf('dormancy')).toBe('Frees memory. Opening the terminal wakes it and resumes the conversation; robots with background work stay up.');
   expect(tipOf('scribe')).toBe('Updates names, notes and links after an agent stops. Each pass is one headless Claude Code call.');
   expect(tipOf('placing')).toBe("Each scribe pass also picks the robot's board column. A robot moved by hand is left alone.");
