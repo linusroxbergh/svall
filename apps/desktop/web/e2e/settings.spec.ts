@@ -377,7 +377,7 @@ test('the sheet stands at one size in the middle of the window with no grip, and
     const side = document.querySelector('.set-win .side')!;
     const right = side.getBoundingClientRect().left + side.clientWidth - parseFloat(getComputedStyle(side).paddingRight);
     return {
-      nav: baseline(document.querySelector('.set-nav [role="tab"]')!), kicker: baseline(document.querySelector('.set-win .side .set-group > .kicker')!),
+      nav: baseline(document.querySelector('.set-nav [role="tab"]')!), kicker: baseline(document.querySelector('.set-win .side :is(.set-group > .kicker, .key-scope)')!),
       x: document.querySelector('.set-win > .modal-head .side-x svg path')!.getBoundingClientRect().right, right,
       rows: [...new Set([...document.querySelectorAll('.set-win .side .row')].map((r) => r.getBoundingClientRect().height))],
     };
@@ -385,7 +385,7 @@ test('the sheet stands at one size in the middle of the window with no grip, and
   for (const tab of await page.getByRole('tab').all()) {
     await tab.click();
     const m = await lines();
-    expect(Math.abs(m.kicker - m.nav), await tab.textContent() ?? '').toBeLessThan(0.5);
+    expect(Math.abs(m.kicker - m.nav), `${await tab.textContent()} ${m.kicker - m.nav}`).toBeLessThan(0.5);
     expect(m.right - m.x).toBeGreaterThanOrEqual(0);
     expect(m.right - m.x).toBeLessThan(1.5);
     expect(m.rows.every((h) => h === 30), `${await tab.textContent()} rows ${m.rows}`).toBe(true);

@@ -168,16 +168,17 @@ export function MachineLimits({ id, name, ask }: { id: MachineId; name: string; 
         {label}
         <b className="set-pair">
           <span data-testid="limits-value">{limitsValue(report)}</span>
-          <button className="btn sm limits-change" data-testid="limits-change" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Cancel' : 'Change'}</button>
+          <button className="btn sm" data-testid="limits-change" aria-expanded={editing} disabled={editing} onClick={() => setEditing(true)}>Change</button>
         </b>
       </div>
       {said && <div className="set-said" data-testid="limits-said"><Said {...said} settings mark="warn" /></div>}
-      {editing && <LimitsEditor id={id} name={name} report={report} done={(r) => { setReport(r); setEditing(false); }} />}
+      {editing && <LimitsEditor id={id} name={name} report={report} done={(r) => { setReport(r); setEditing(false); }} cancel={() => setEditing(false)} />}
     </div>
   );
 }
 
-function LimitsEditor({ id, name, report, done }: { id: MachineId; name: string; report: LimitsReport; done(r: LimitsReport): void }) {
+/** The editor under a limits row; its foot holds Cancel and Save together, the opener above keeping its own word. */
+function LimitsEditor({ id, name, report, done, cancel }: { id: MachineId; name: string; report: LimitsReport; done(r: LimitsReport): void; cancel(): void }) {
   const set = report.limits.cpus || report.limits.memoryMb;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -208,7 +209,10 @@ function LimitsEditor({ id, name, report, done }: { id: MachineId; name: string;
       {error && <div className="set-said" data-testid="limits-error"><Said {...splitSaid(error)} settings mark="warn" /></div>}
       <div className="row">
         <span className="set-note">Robots keep running; the limits take hold now</span>
-        <b><button className="btn sm" data-testid="limits-save" disabled={busy || !!wrong} data-tip={wrong?.says} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></b>
+        <b className="set-pair">
+          <button className="btn sm" data-testid="limits-cancel" disabled={busy} onClick={cancel}>Cancel</button>
+          <button className="btn sm pri" data-testid="limits-save" disabled={busy || !!wrong} data-tip={wrong?.says} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+        </b>
       </div>
     </div>
   );

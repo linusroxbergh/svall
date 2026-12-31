@@ -2,8 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
   applyStep, beginRun, busyLine, endRun, groupSteps, loginForward, machineName, outcomeOf, overHome,
-  plainStep, replaceRows, rowControl, rowToStep, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, withoutTokens, type HostRun,
-} from '../src/host.js';
+  plainStep, replaceRows, rowControl, rowToStep, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, withoutTokens, type HostRun, planOf } from '../src/host.js';
 import { fleet } from './fixtures.js';
 import type { HostStep } from '../src/bridge.js';
 
@@ -414,5 +413,26 @@ describe('a sentence and what a tool said after it', () => {
     expect(splitRaw('GET /?token=abc123 failed: Command failed: svall status --token def456'))
       .toEqual({ line: 'GET /?token=… failed', raw: 'Command failed: svall status --token …' });
     expect(splitRaw('SVALL_TOKEN=abc123 svall status')).toEqual({ line: 'SVALL_TOKEN=… svall status' });
+  });
+});
+
+describe('planOf', () => {
+  const at = (steps: HostStep[]) => planOf({ ...beginRun('doctor', { name: 'trift' }), steps }, 'trift').map((p) => `${p.label}:${p.state}`);
+  it('follows a check in the order svall runs it, a part done only once reported and a later one has begun', () => {
+    expect(at([])).toEqual(['Connection:now', 'Svall on trift:next', 'Agents on trift:next', 'System:next']);
+    expect(at([{ step: 'master', status: 'ok' }, { step: 'doctor', status: 'start' }])).toEqual(['Connection:done', 'Svall on trift:now', 'Agents on trift:next', 'System:next']);
+    // a failed doctor leaves its part under way while release runs, and failed once the agents begin
+    const failed: HostStep[] = [{ step: 'master', status: 'ok' }, { step: 'doctor', status: 'fail' }, { step: 'release', status: 'start' }];
+    expect(at(failed)).toEqual(['Connection:done', 'Svall on trift:now', 'Agents on trift:next', 'System:next']);
+    const later: HostStep[] = [...failed.slice(0, 2), { step: 'release', status: 'ok' }, { step: 'versions', status: 'ok' }, { step: 'space', status: 'start' }];
+    expect(at(later)).toEqual(['Connection:done', 'Svall on trift:fail', 'Agents on trift:done', 'System:now']);
+  });
+  it('waits for a part\'s own first step, though the machine\'s doctor reports one of its rows early', () => {
+    expect(at([{ step: 'master', status: 'ok' }, { step: 'doctor', status: 'start' }, { step: 'linger', status: 'warn' }])).toEqual(['Connection:done', 'Svall on trift:now', 'Agents on trift:next', 'System:next']);
+  });
+  it('has nothing for another run or one that ended', () => {
+    expect(planOf(beginRun('upgrade', { name: 'trift' }), 'trift')).toEqual([]);
+    expect(planOf({ ...beginRun('doctor', { name: 'trift' }), running: false }, 'trift')).toEqual([]);
+    expect(planOf(beginRun('add', { name: 'trift' }), 'trift').map((p) => p.state)).toEqual(['now', 'next', 'next', 'next', 'next']);
   });
 });

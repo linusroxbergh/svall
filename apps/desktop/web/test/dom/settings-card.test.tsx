@@ -126,7 +126,7 @@ const checked = (id: string) => screen.getByTestId(id).getAttribute('aria-checke
 
 test('the notifications switch asks macOS the first time, and reads on once macOS allows it', () => {
   render(<SettingsCard />);
-  show('notifications');
+  show('machine');
   expect(checked('set-notify')).toBe('false');
   fireEvent.click(screen.getByTestId('set-notify'));
   expect(sent).toContainEqual({ type: 'notify.enable' });
@@ -141,7 +141,7 @@ test('sound and the two events are switched one by one', () => {
   store.getState().setNotifyPermission('granted');
   store.getState().setSettings({ notifications: { on: true, sound: true, statuses: ['blocked', 'done'] } });
   render(<SettingsCard />);
-  show('notifications');
+  show('machine');
   fireEvent.click(screen.getByTestId('set-notify-done'));
   expect(store.getState().settings.notifications.statuses).toEqual(['blocked']);
   fireEvent.click(screen.getByTestId('set-notify-sound'));
@@ -155,7 +155,7 @@ test('sound and the two events are switched one by one', () => {
 test('turned off in System Settings, the switch is off and says why, and the card\'s button goes there', () => {
   store.getState().setNotifyPermission('denied');
   render(<SettingsCard />);
-  show('notifications');
+  show('machine');
   expect(screen.getByTestId('set-notify-denied')).toBeTruthy();
   const sw = screen.getByTestId('set-notify') as HTMLButtonElement;
   expect([sw.disabled, sw.dataset.tip]).toEqual([true, 'macOS has them off for Svall; turn them on in System Settings']);
@@ -170,7 +170,7 @@ test('outside the app there is no shell to post banners or hold the Mac awake, s
   bridge.present = false;
   try {
     render(<SettingsCard />);
-    expect(screen.queryByTestId('settings-tab-notifications')).toBeNull();
+    expect(screen.queryByTestId('set-notify')).toBeNull();
     expect(screen.queryByTestId('set-keep-awake')).toBeNull();
   } finally {
     bridge.present = true;
@@ -222,20 +222,25 @@ test('the worktree switch reads the fleet and flips it', () => {
   expect(call).toHaveBeenCalledWith('worktrees.set', { enabled: true });
 });
 
-test('context reminders default to 60% and can be changed or disabled across the fleet', () => {
+test('context reminders default to 60% and step by five across the fleet, down to off', () => {
   call.mockClear();
   render(<SettingsCard />);
   show('fleet');
-  const select = screen.getByLabelText('Context reminder') as HTMLSelectElement;
-  expect(select.value).toBe('60');
-  fireEvent.change(select, { target: { value: '75' } });
-  expect(call).toHaveBeenCalledWith('contextNotice.set', { pct: 75 });
+  const level = () => screen.getByTestId('context-notice-level').textContent;
+  expect(level()).toBe('60%');
+  fireEvent.click(screen.getByTestId('context-notice-more'));
+  expect(call).toHaveBeenCalledWith('contextNotice.set', { pct: 65 });
+  // a share set off the steps moves to the nearest step either side
   act(() => store.getState().setFleet({ ...fleet(), contextNoticePct: 73 }));
-  expect(select.value).toBe('73');
-  fireEvent.change(select, { target: { value: '0' } });
+  expect(level()).toBe('73%');
+  fireEvent.click(screen.getByTestId('context-notice-less'));
+  expect(call).toHaveBeenCalledWith('contextNotice.set', { pct: 70 });
+  act(() => store.getState().setFleet({ ...fleet(), contextNoticePct: 5 }));
+  fireEvent.click(screen.getByTestId('context-notice-less'));
   expect(call).toHaveBeenCalledWith('contextNotice.set', { pct: 0 });
   act(() => store.getState().setFleet({ ...fleet(), contextNoticePct: 0 }));
-  expect(select.value).toBe('0');
+  expect(level()).toBe('off');
+  expect((screen.getByTestId('context-notice-less') as HTMLButtonElement).disabled).toBe(true);
 });
 
 test('dormancy steps two hours at a time from 2 to 48, then never', () => {
@@ -339,18 +344,19 @@ test('main agent disables a CLI svalld does not find', () => {
   expect(codex.textContent).toBe('Codex (not found: install it, then svall-dev setup)');
 });
 
-test('the updates pane is listed only while an update waits, its button asks the shell to install, and its going shows the first pane', () => {
+test('an update that waits leads the General pane with its version and a primary button, and its nav entry wears a dot', () => {
   render(<SettingsCard />);
-  expect(screen.queryByTestId('settings-tab-updates')).toBeNull();
+  expect(screen.queryByTestId('set-update')).toBeNull();
   act(() => store.getState().setUpdate('0.2.1'));
-  show('updates');
-  expect(screen.getByRole('tabpanel').textContent).toContain('Svall 0.2.1 is out');
-  fireEvent.click(screen.getByTestId('set-update'));
+  expect(screen.getByRole('tabpanel').textContent).toContain('Svall 0.2.1 is available');
+  expect(screen.getByTestId('settings-tab-machine').querySelector('i')).not.toBeNull();
+  const update = screen.getByTestId('set-update');
+  expect([update.textContent, update.classList.contains('pri')]).toEqual(['Update to 0.2.1', true]);
+  fireEvent.click(update);
   expect(sent).toContainEqual({ type: 'update.install' });
   act(() => store.getState().setUpdate(undefined));
-  expect(screen.queryByTestId('settings-tab-updates')).toBeNull();
-  expect(screen.getByTestId('settings-tab-machine').getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByTestId('set-robot-motion')).toBeTruthy();
+  expect(screen.queryByTestId('set-update')).toBeNull();
+  expect(screen.getByTestId('settings-tab-machine').querySelector('i')).toBeNull();
 });
 
 test('the keyboard pane lists the shortcuts in place, and leaving it while a row waits stops the listening', () => {
@@ -658,8 +664,9 @@ test('each pane is groups of rows under their names, and an action is a row with
   store.getState().setNotifyPermission('denied');
   store.getState().setUpdate('0.2.1');
   render(<SettingsCard />);
-  expect(kickers()).toEqual(['Display', 'Map', 'Power', 'Config files']);
-  expect([...document.querySelectorAll('.set-group')[1].querySelectorAll('.row > span')].map((r) => r.firstChild!.textContent))
+  // the update and the notifications are groups of General, not panes of a row each
+  expect(kickers()).toEqual(['Update', 'Display', 'Map', 'Notifications', 'Power', 'Config files']);
+  expect([...document.querySelectorAll('.set-group')[2].querySelectorAll('.row > span')].map((r) => r.firstChild!.textContent))
     .toEqual(['arrange on its own', 'links on cards', 'robot motion', 'usage meter']);
   for (const [id, label, info] of [['settings-ghostty', 'Ghostty config', 'Terminal font, colours and cursor.'], ['settings-fleet', 'fleet config', 'Mission control, fleet defaults, scribe and phone logins.']]) {
     const open = screen.getByTestId(id);
@@ -675,10 +682,14 @@ test('each pane is groups of rows under their names, and an action is a row with
   act(() => store.getState().setShell({ home: '/Users/ada/.svall', log: [], op: true }));
   expect(screen.queryByTestId('set-1password-needs')).toBeNull();
   show('keyboard');
-  expect(kickers()).toEqual(['Shortcuts']);
-  expect(document.querySelector('.set-group .set-note')!.textContent).toContain('Unlisted ⌘ chords go to the terminal.');
-  show('notifications');
-  expect(kickers()).toEqual(['Notifications']);
+  // the shortcuts by what they act on, under what they reach, which is said first
+  expect(kickers()).toEqual(['Robots', 'Islands and views', 'Panes', 'Browser', 'Window']);
+  expect(document.querySelector('.key-scope + .set-group')).not.toBeNull();
+  expect(document.querySelector('.key-scope')!.textContent).toContain('Unlisted ⌘ chords go to the terminal.');
+  // a chord is a keycap each for ⌘, ⇧ and its key, which still reads as one chord
+  const arrange = screen.getByTestId('key-arrange');
+  expect([[...arrange.querySelectorAll('kbd')].map((k) => k.textContent), arrange.textContent]).toEqual([['⌘', '⇧', 'A'], '⌘⇧A']);
+  show('machine');
   const denied = screen.getByTestId('set-notify-denied');
   expect([denied.className, denied.firstChild!.textContent, denied.querySelector('b')!.firstChild!.textContent]).toEqual(['row', 'macOS', 'off for Svall']);
   expect(within(denied).getByTestId('set-notify-settings').textContent).toBe('Open System Settings');
@@ -686,8 +697,6 @@ test('each pane is groups of rows under their names, and an action is a row with
   expect(kickers()).toEqual(['Fleet', 'Dock flag', 'New robots', 'Scribe', 'Idle agents']);
   const permissions = screen.getByRole('switch', { name: 'Let robots run svall without asking' });
   expect(permissions.closest('.row')!.firstChild!.firstChild!.textContent).toBe('run svall without asking');
-  show('updates');
-  expect(kickers()).toEqual(['Updates']);
   expect(document.querySelector('.set-win .desc, .set-win .opens')).toBeNull();
 });
 
@@ -695,7 +704,7 @@ test('Keyboard\'s rows read in the window\'s lowercase, a name keeping its capit
   render(<SettingsCard />);
   show('keyboard');
   const labels = [...document.querySelectorAll('.set-group .row > span:first-child')].map((r) => r.textContent);
-  expect(labels.slice(0, 3)).toEqual(['new robot…', 'ask mission control…', 'arrange islands']);
+  expect(labels.slice(0, 3)).toEqual(['new robot…', 'ask mission control…', 'close']);
   expect(labels).toContain('quit Svall');
 });
 
@@ -1042,8 +1051,12 @@ describe('Machines', () => {
     expect(tipOf('machines')).toBe('The home holds the fleet and starts new robots. A worker runs robots moved to it.');
     expect(kicker.contains(screen.getByTestId('machine-add'))).toBe(true);
     act(() => store.getState().setMachines([]));
+    // with none yet, adding one is the pane's one action, under what a machine is for
     const empty = screen.getByTestId('machines-empty');
-    expect([empty.className, empty.textContent]).toEqual(['set-note', "No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet."]);
+    expect(empty.firstChild!.textContent).toBe("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.");
+    const add = within(empty).getByTestId('machine-add');
+    expect([add.textContent, add.className]).toEqual(['Add a machine', 'btn pri']);
+    expect(kicker.querySelector('[data-testid="machine-add"]')).toBeNull();
     expect(screen.queryByText('another machine')).toBeNull();
   });
 
@@ -1059,7 +1072,12 @@ describe('Machines', () => {
     // a machine on this Mac's list but not in this fleet has no link to tell of
     expect(dot('spare')).toBeNull();
     const at = new Date(since).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-    expect(said('vault')).toBe(`not reachable since ${at}Removed it by hand? Forget, under ⋯, drops it from this list.`);
+    expect(said('vault')).toBe(`not reachable since ${at}Removed it by hand?Forget`);
+    // the machine that does not answer has Check as its way on, and a Forget of its own
+    expect(within(screen.getByTestId('machine-vault')).getByTestId('machine-doctor').className).toBe('btn sm pri');
+    expect(within(screen.getByTestId('machine-box')).getByTestId('machine-doctor').className).toBe('btn sm');
+    fireEvent.click(screen.getByTestId('machine-forget-vault'));
+    expect(store.getState().hostConfirm).toMatchObject({ name: 'vault', forget: true });
     expect(said('box')).toBe(`checked ${at} · 1 warning`);
     expect(screen.getByTestId('machine-box').querySelector('.machine-meta')!.textContent).toBe('ada@box · release 0.9.4');
     expect(said('spare')).toBe('not checked yet');
@@ -1068,6 +1086,14 @@ describe('Machines', () => {
     act(() => store.getState().setFleet({ ...store.getState().fleet, machines: { [W]: { name: 'vault', reachable: false, since, mismatch: true } } } as never));
     await waitFor(() => expect(dot('vault')!.getAttribute('aria-label')).toBe('needs an upgrade'));
     expect(said('vault')).toBe('needs an upgrade');
+  });
+
+  test('Forget on a machine that does not answer keeps the refusals of the ⋯ menu, saying why', async () => {
+    await open([{ id: W, name: 'vault', role: 'worker', reachable: false, robots: 0 }], [{ name: 'vault', id: W, ssh: 'ada@vault', platform: 'linux-x64', unreadWorker: 'worker.json' }]);
+    const forget = screen.getByTestId('machine-forget-vault') as HTMLButtonElement;
+    expect([forget.disabled, forget.dataset.tip]).toEqual([true, 'Cannot read worker.json, which may name this machine; fix it']);
+    fireEvent.click(forget);
+    expect(store.getState().hostConfirm).toBeUndefined();
   });
 
   test('a token in what a worker\'s join try said is masked behind details', async () => {
@@ -1690,4 +1716,20 @@ describe('Fleet config', () => {
     fireEvent.click(button());
     expect(sent.filter((m) => m.type === 'openConfig')).toEqual([]);
   });
+});
+
+test('the sheet takes the keys as it opens, on the tab of the pane it shows', () => {
+  act(() => store.getState().setSettingsPane('fleet'));
+  render(<SettingsCard />);
+  expect(document.activeElement).toBe(screen.getByTestId('settings-tab-fleet'));
+});
+
+test('after an unbind or a reset the keys stay on the row\'s chord, so the next key reaches it', () => {
+  render(<SettingsCard />);
+  show('keyboard');
+  const chord = screen.getByTestId('key-toggleSideCard');
+  fireEvent.click(screen.getByTestId('key-clear-toggleSideCard'));
+  expect(document.activeElement).toBe(chord);
+  fireEvent.click(screen.getByTestId('key-reset-toggleSideCard'));
+  expect(document.activeElement).toBe(chord);
 });

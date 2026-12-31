@@ -64,14 +64,14 @@ test('the machines panel reads the list as it opens, and reports every step', as
     await receive(page, { type: 'host.step', op: 'add', event });
   }
   await receive(page, { type: 'host.done', op: 'add', code: 1 });
-  // listed, it is the machine's sheet: what needs the person flat, a warning nobody can act on a note, the rest fine
+  // listed, it is the machine's sheet: what needs the person, then a warning nobody can act on under Good to know, the rest fine
   await expect(panel.getByTestId('host-machine')).toHaveText('studio');
-  await expect(page.locator('[data-testid^="host-step-"]')).toHaveCount(2);
+  await expect(page.locator('[data-testid^="host-step-"]')).toHaveCount(3);
   await expect(page.getByTestId('host-step-claude')).toContainText('Claude Code1.2.3, not logged in');
   // an agent update waits, saying why, until this Mac's list names the machine
   await expect(page.getByTestId('host-update-versions')).toBeDisabled();
   await expect(page.getByTestId('host-unlisted')).toHaveText('Check again to list studio here; Update and the copy boxes work after that.');
-  await expect(page.getByTestId('host-notes')).toHaveText('1 note');
+  await expect(page.getByTestId('host-notes')).toHaveText('Good to know');
   await expect(page.getByTestId('host-fine')).toHaveText('4 checks fine');
   await expect(page.getByTestId('host-verdict')).toHaveText('studio has 2 things to fix');
   await expect(page.getByTestId('host-outcome')).toHaveText('DoneCheck again');
@@ -103,7 +103,7 @@ test('a check says ready, or how many things are left, and Check runs it once mo
   await receive(page, { type: 'host.step', op: 'doctor', event: { step: 'codex', status: 'skip', detail: 'not installed' } });
   await receive(page, { type: 'host.step', op: 'doctor', event: { step: 'gh', status: 'warn', detail: 'not logged in' } });
   await receive(page, { type: 'host.done', op: 'doctor', code: 0 });
-  await expect(page.getByTestId('host-notes')).toHaveText('1 note');
+  await expect(page.getByTestId('host-notes')).toHaveText('Good to know');
   await expect(page.getByTestId('host-fine')).toHaveText('3 checks fine');
   await page.getByTestId('host-fine').click();
   // a section of one row, Agents here, goes first with no heading
@@ -500,7 +500,7 @@ test('an empty Machines tab says what a machine can do; a machine has Check and 
   await page.getByTestId('settings-open').click();
   await page.getByTestId('settings-tab-machines').click();
   await receive(page, { type: 'host.machines', machines: [] });
-  await expect(page.getByTestId('machines-empty')).toHaveText("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.");
+  await expect(page.getByTestId('machines-empty')).toHaveText("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.Add a machine");
 
   await receive(page, { type: 'host.machines', machines: [{ name: 'linus-vault', id: VAULT, ssh: 'linus@vault', platform: 'linux-x64' }] });
   // the home's row is named for the machine running the specs, which may be linus-vault too

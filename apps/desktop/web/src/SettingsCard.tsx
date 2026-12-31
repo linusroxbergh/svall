@@ -11,7 +11,7 @@ import { AS_TYPED } from './Field.js';
 import { dialogKeys, useApp, useMore } from './hooks.js';
 import { busyLine, plural, runningLine, splitRaw, splitSaid, withoutTokens, type HostRun } from './host.js';
 import { startHost } from './hostRun.js';
-import { HostSetup, MachineActions } from './HostSetup.js';
+import { HostSetup, MachineActions, staysWhy } from './HostSetup.js';
 import { CloseX } from './CloseX.js';
 import { Copy, Minus, Plus } from './icons.js';
 import { Group, Info } from './Info.js';
@@ -115,15 +115,21 @@ const DORMANCY = [...Array.from({ length: 24 }, (_, n) => 2 * (n + 1)), 0];
 const dormancyLabel = (h: number) => (h === 0 ? 'never' : h % 24 ? `${h} hours` : h === 24 ? '1 day' : `${h / 24} days`);
 const rank = (h: number) => (h === 0 ? Infinity : h);
 
+// off, then every fifth percent; a share set off the steps moves to the nearest step either side
+const NOTICE = [0, ...Array.from({ length: 20 }, (_, n) => 5 * (n + 1))];
+
 function ContextNotice() {
   const pct = useApp((s) => s.fleet.contextNoticePct ?? CONTEXT_NOTICE_PCT);
+  const less = NOTICE.filter((n) => n < pct).at(-1);
+  const more = NOTICE.find((n) => n > pct);
   return (
     <div className="row">
       <span>context reminder<Info id="context-notice">Remind each robot in its first terminal once per session when it uses this much context. The agent decides when to hand over. Idle robots stay idle.</Info></span>
-      <b><select className="fld inline" aria-label="Context reminder" value={pct} onChange={(e) => setContextNotice(deps(), Number(e.target.value))}>
-        <option value={0}>off</option>
-        {Array.from({ length: 100 }, (_, i) => i + 1).filter((n) => n % 5 === 0 || n === pct).map((n) => <option key={n} value={n}>{n}%</option>)}
-      </select></b>
+      <b className="set-zoom">
+        <button className="ib filled" data-testid="context-notice-less" aria-label="Sooner" disabled={less === undefined} onClick={() => setContextNotice(deps(), less!)}><Minus /></button>
+        <span className="tnum" data-testid="context-notice-level">{pct ? `${pct}%` : 'off'}</span>
+        <button className="ib filled" data-testid="context-notice-more" aria-label="Later" disabled={more === undefined} onClick={() => setContextNotice(deps(), more!)}><Plus /></button>
+      </b>
     </div>
   );
 }
@@ -223,7 +229,7 @@ function DockFlag() {
   const custom = !colours.some((c) => c.value === colour);
   const automatic = settings.dockInitials === undefined && settings.dockColour === undefined;
   return (
-    <Group name="Dock flag" info={<Info id="dock-flag">On this Mac, the first two parts of the fleet name give the initials (work-server → WS). With multiple fleets, the unnamed private fleet gets P. Enter up to two letters or digits, or clear the field to hide the flag.</Info>}
+    <Group name="Dock flag" info={<Info id="dock-flag">Two letters on the Dock icon, by default the fleet name's initials. Leave it empty to hide the flag.</Info>}
       end={<button className="btn ghost" disabled={automatic} onClick={() => set({ dockInitials: undefined, dockColour: undefined })}>Reset to automatic</button>}>
       <div className="row">
         <span>initials</span>
@@ -337,15 +343,22 @@ function Machines() {
   const runsOn = (m: { id: string; name: string }) => !!run && !run.op.startsWith('home') && (run.args.id ? run.args.id === m.id : run.args.name === m.name || run.args.name === m.id);
   const under = (r: HostRun, name: string) => <button className="machine-found" data-testid="machine-running" onClick={() => app.store.getState().toggleHost(true, name)}>{runningLine({ ...r, args: { ...r.args, name } })}</button>;
   const reading = (machines === undefined && !error && app.bridge.present) || (online && fleetRows === undefined && !unread);
+  // with no machine yet, adding one is the pane's one action, under what it says, not in its heading
+  const empty = !reading && !!machines && !shown.length && !error && !unread;
+  const add = (cls: string, testid: string, label: string) => (
+    <button className={cls} data-testid={testid} disabled={!!error} data-tip={error ? UNREAD : undefined}
+      onClick={() => app.store.getState().toggleHost(true, run?.op === 'add' ? run.args.name : undefined)}>{label}</button>
+  );
   return (
     <Group name="Machines" info={<Info id="machines">The home holds the fleet and starts new robots. A worker runs robots moved to it.</Info>}
-      end={(!via || via.online) && (
-        <button className="btn sm" data-testid="machine-add" disabled={!!error} data-tip={error ? UNREAD : undefined} onClick={() => app.store.getState().toggleHost(true, run?.op === 'add' ? run.args.name : undefined)}>Add machine</button>
-      )}>
+      end={(!via || via.online) && !empty && add('btn sm', 'machine-add', 'Add machine')}>
       <div data-testid="machines">
         {reading && <div className="set-note" data-testid="machines-reading"><span className="move-spin" />Reading the machines…</div>}
         {!reading && machines && !shown.length && !error && !unread && (
-          <div className="set-note" data-testid="machines-empty">No other machine yet. A Linux machine can run this fleet&apos;s robots while this Mac sleeps, or run the whole fleet.</div>
+          <div className="machines-empty" data-testid="machines-empty">
+            <span>No other machine yet. A Linux machine can run this fleet&apos;s robots while this Mac sleeps, or run the whole fleet.</span>
+            {add('btn pri', 'machine-add', 'Add a machine')}
+          </div>
         )}
         {!reading && shown.map((m) => {
           const label = m.id === via?.machine || (m.role === 'home' && !via) ? 'this Mac' : m.name;
@@ -366,7 +379,7 @@ function Machines() {
                 <b>{label}</b>
                 {(m.role === 'home' || m.role === 'worker') && <span className={m.role === 'home' ? 'badge' : 'badge quiet'} data-tip={ROLE_TIP[m.role]}>{m.role}</span>}
               </span>
-              {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} />}
+              {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} urgent={dot === 'off'} />}
               {meta && <span className="machine-meta" data-tip={m.dialsIn ? `${label === 'this Mac' ? 'This Mac' : label} connects to ${home}; nothing connects in.` : undefined}>{meta}</span>}
               {/* a Linux machine of this fleet that answers; a Mac has no such setting */}
               {limits && m.platform === 'linux' && m.role !== undefined && m.joining === undefined && m.reachable !== false && (
@@ -378,13 +391,19 @@ function Machines() {
                   {joining && <Said {...joining} settings mark="warn" />}
                 </div>
               ) : dot === 'off' ? (
-                <div className="machine-said">
+                <div className="machine-said" data-state="off">
                   <span>{m.since ? `not reachable since ${when(m.since)}` : 'not reachable'}</span>
-                  {acts && m.role === 'worker' && <span className="set-note">Removed it by hand? Forget, under ⋯, drops it from this list.</span>}
+                  {acts && m.role === 'worker' && (
+                    <span className="machine-gone">Removed it by hand?
+                      <button className="btn sm" data-testid={`machine-forget-${m.name}`} disabled={!!busy || !!staysWhy(registered.get(m.id))}
+                        data-tip={busy ?? staysWhy(registered.get(m.id)) ?? 'Take it off this list; nothing on it changes'}
+                        onClick={() => { const s = app.store.getState(); s.toggleHost(true, m.name); s.confirmHost({ name: m.name, forget: true, ...(registered.get(m.id)?.far && { id: m.id }) }); }}>Forget</button>
+                    </span>
+                  )}
                 </div>
               ) : mismatch ? <div className="machine-said">needs an upgrade</div>
                 : m.check && (told || m.role !== 'home') ? (
-                  <div className="machine-said" data-testid={`machine-checked-${m.name}`}>
+                  <div className="machine-said" data-testid={`machine-checked-${m.name}`} data-state={m.check.failed ? 'fail' : told ? 'warn' : undefined}>
                     <span>checked {when(m.check.at)} · {told && acts ? (
                       <button className="machine-found" disabled={!!busy} data-tip={busy ?? `Check ${m.name} again and list them`}
                         onClick={recheck}>{told}</button>
@@ -422,7 +441,7 @@ function RobotPreferences() {
   };
   return <>
     <div className="row"><span>new robots start</span><b><select className="fld inline" aria-label="New robots start" value={start} onChange={(e) => set({ newRobotStart: e.target.value as 'agent' | 'shell' })}><option value="agent">Your main agent</option><option value="shell">A shell</option></select></b></div>
-    <div className="row"><span>run svall without asking<Info id="svall-permissions">Claude Code and Codex, in a robot or not, and OpenCode robots can save questions for you, start, message, change and move robots, change islands, and run the scribe and retros without a permission prompt. New sessions read this choice.</Info></span><b><button className="set-switch" role="switch" aria-label="Let robots run svall without asking" aria-checked={permissions} onClick={() => set({ svallPermissions: !permissions })} /></b></div>
+    <div className="row"><span>run svall without asking<Info id="svall-permissions">Lets agents use the svall command without a permission prompt: starting, messaging and moving robots, saving questions for you, running the scribe.</Info></span><b><button className="set-switch" role="switch" aria-label="Let robots run svall without asking" aria-checked={permissions} onClick={() => set({ svallPermissions: !permissions })} /></b></div>
   </>;
 }
 
@@ -526,7 +545,7 @@ function Notifications() {
   return (
     <Group name="Notifications">
       <div className="row">
-        <span>banners<Info id="notify">macOS banners when a robot needs you or is done. Approve and Deny work from the banner.</Info></span>
+        <span>notifications<Info id="notify">macOS banners when a robot needs you or is done. Approve and Deny work from the banner.</Info></span>
         <b><button className="set-switch" role="switch" aria-checked={shown} aria-label="Notifications" data-testid="set-notify" disabled={permission === 'denied'}
           data-tip={permission === 'denied' ? 'macOS has them off for Svall; turn them on in System Settings' : undefined} onClick={flip} /></b>
       </div>
@@ -554,10 +573,10 @@ function Update() {
   const version = useApp((s) => s.update);
   if (!version) return null;
   return (
-    <Group name="Updates">
+    <Group name="Update">
       <div className="row">
-        <span>Svall {version} is out</span>
-        <b><button className="btn sm" data-testid="set-update" onClick={() => app.bridge.send({ type: 'update.install' })}>Update</button></b>
+        <span>Svall {version} is available</span>
+        <b><button className="btn sm pri" data-testid="set-update" onClick={() => app.bridge.send({ type: 'update.install' })}>Update to {version}</button></b>
       </div>
     </Group>
   );
@@ -577,6 +596,7 @@ function Machine() {
   const home = via && homeName({ machines }, via);
   return (
     <>
+      <Update />
       <Group name="Display">
         <div className="row">
           <span>zoom<Info id="zoom">{zoomOut && zoomIn ? `${zoomOut} and ${zoomIn} scale` : 'Scales'} the map, panels and terminal text.{zoomReset && ` ${zoomReset} sets 100%.`}</Info></span>
@@ -612,6 +632,7 @@ function Machine() {
             onClick={() => { if (usageTab) app.store.getState().toggleUsage(false); set({ usageTab: !usageTab }); }} /></b>
         </div>
       </Group>
+      {shell && <Notifications />}
       {shell && (
         <Group name="Power">
           <div className="row">
@@ -665,10 +686,9 @@ function Browser() {
 }
 
 const PANES = [
-  ['machine', 'This machine', Machine], ['browser', 'Browser', Browser], ['keyboard', 'Keyboard', Keybindings],
-  ['notifications', 'Notifications', Notifications], ['phone', 'Phone', Phone], ['fleet', 'The fleet', Scribe],
-  ['leaders', 'Leaders', LeaderOptions], ['machines', 'Machines', Machines], ['setup', 'Agent setup', AgentSetup],
-  ['updates', 'Updates', Update],
+  ['machine', 'General', Machine], ['browser', 'Browser', Browser], ['keyboard', 'Keyboard shortcuts', Keybindings],
+  ['phone', 'Phone', Phone], ['fleet', 'Fleet', Scribe], ['leaders', 'Leaders', LeaderOptions], ['machines', 'Machines', Machines],
+  ['setup', 'Agent setup', AgentSetup],
 ] as const;
 
 /**
@@ -678,7 +698,6 @@ const PANES = [
 export function SettingsCard() {
   const bindings = useApp((s) => s.settings.bindings);
   const update = useApp((s) => s.update);
-  const shell = app.bridge.present;
   const box = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
   // the pane's cut edge fades while more of it lies below, its rows coming and going as they are read
@@ -695,10 +714,9 @@ export function SettingsCard() {
   const hostTerminal = useApp((s) => !!s.hostTerminal);
   useEffect(() => (box.current && !covered ? holdCutout(app.bridge, box.current) : undefined), [covered]);
   const picked = useApp((s) => s.settingsPane) ?? OPACITY_PANE;
-  // banners need the shell, and Updates stands only while one waits; a pane that goes leaves the first in its place
-  // a window on the home holds its agent setup in the Mac's own folders
+  // a window on the home holds its agent setup in the Mac's own folders; a pane that goes leaves the first in its place
   const far = useApp((st) => !!st.via);
-  const tabs = PANES.filter(([p]) => (p !== 'notifications' || shell) && (p !== 'updates' || update) && (p !== 'setup' || far));
+  const tabs = PANES.filter(([p]) => p !== 'setup' || far);
   const [pane, , Shown] = tabs.find(([p]) => p === picked) ?? tabs[0];
   // the store holds the pane shown, which decides whether the terminals are veiled
   useEffect(() => { if (pane !== picked) app.store.getState().setSettingsPane(pane); }, [pane, picked]);
@@ -708,6 +726,10 @@ export function SettingsCard() {
     if (covered) app.store.getState().toggleHost(false);
     app.store.getState().setSettingsPane(p);
   };
+  // the sheet takes the keys as it opens, on the pane shown, unless something in it has them already
+  useEffect(() => {
+    if (!box.current?.contains(document.activeElement)) nav.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+  }, []);
   const step = (e: React.KeyboardEvent) => {
     const at = tabs.findIndex(([p]) => p === pane);
     const to = ({ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: tabs.length - 1 } as Record<string, number>)[e.key];
@@ -737,7 +759,7 @@ export function SettingsCard() {
         {tabs.map(([p, label]) => (
           <button key={p} id={`set-tab-${p}`} className="list-row" role="tab" aria-selected={p === pane} aria-controls="set-panel" tabIndex={p === pane ? 0 : -1}
             data-testid={`settings-tab-${p}`} onClick={() => pick(p)}>
-            {label}{p === 'updates' && <i aria-hidden="true" />}
+            {label}{p === 'machine' && update && <i aria-hidden="true" />}
           </button>
         ))}
       </nav>
