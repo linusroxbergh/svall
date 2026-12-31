@@ -247,6 +247,7 @@ const handlers: Handlers = {
       const n = placed.length;
       throw new Invalid(`${n === 1 ? '1 robot is' : `${n} robots are`} recorded on ${name}: ${placed.map((r) => r.name).join(', ')}; delete ${n === 1 ? 'it' : 'them'} first`);
     }
+    if (p.check) return {};
     links.forget(p.machine);
     store.update((d) => { delete d.machines![p.machine]; });
     return {};

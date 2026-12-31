@@ -344,8 +344,10 @@ describe('machines.forget', () => {
     return { store, forget, ctx };
   };
 
-  it("drops the record of a worker the registry no longer lists, and ends its link", async () => {
+  it("drops the record of a worker the registry no longer lists, and ends its link, after a check that changes nothing", async () => {
     const { store, forget, ctx } = forgetting();
+    expect(await dispatch({ id: 0, method: 'machines.forget', params: { machine: W, check: true } }, ctx)).toEqual({ id: 0, result: {} });
+    expect([store.state.machines?.[W], forget.mock.calls.length]).toEqual([expect.objectContaining({ name: 'vault' }), 0]);
     expect(await dispatch({ id: 1, method: 'machines.forget', params: { machine: W } }, ctx)).toEqual({ id: 1, result: {} });
     expect(store.state.machines?.[W]).toBeUndefined();
     expect(forget).toHaveBeenCalledWith(W);
@@ -361,6 +363,13 @@ describe('machines.forget', () => {
     expect(await dispatch({ id: 2, method: 'machines.forget', params: { machine: W } }, placed.ctx)).toMatchObject({ error: { code: 'invalid', message: '2 robots are recorded on vault: ada, bo; delete them first' } });
     expect(placed.store.state.machines?.[W]).toBeDefined();
     expect(placed.forget).not.toHaveBeenCalled();
+    // a robot only moving there holds it too, and a check refuses as the forget would
+    const moving = forgetting({ robots: { c_b: robots.c_b } });
+    for (const check of [true, false]) {
+      expect(await dispatch({ id: 3, method: 'machines.forget', params: { machine: W, check } }, moving.ctx)).toMatchObject({ error: { code: 'invalid', message: '1 robot is recorded on vault: bo; delete it first' } });
+    }
+    expect(moving.store.state.machines?.[W]).toBeDefined();
+    expect(moving.forget).not.toHaveBeenCalled();
   });
 
   it('keeps the record and the link where this machine\'s list of machines cannot be read, as it may name the machine', async () => {

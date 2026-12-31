@@ -471,35 +471,38 @@ describe('host remove', () => {
     const forgetRecord = vi.fn(() => Promise.resolve());
     expect(await removeHost('vault', {}, deps({ registry, recorded, forgetRecord }))).toEqual({ result: 'ready', actions: [] });
     expect(recorded).toHaveBeenCalledWith('vault');
-    expect(forgetRecord).toHaveBeenCalledWith(REMOTE);
+    expect(forgetRecord.mock.calls).toEqual([[REMOTE, true], [REMOTE, false]]);
     expect(tokenFor(paths, REMOTE)).toBeUndefined();
     expect(ssh.calls()).toEqual([]);
     expect(step('registry').at(-1)).toMatchObject({ status: 'ok', detail: 'forgotten; left as it is' });
   });
 
-  it('refuses a recorded worker robots are recorded on before anything changes, its token kept', async () => {
+  it("asks the fleet's daemon first, so a recorded worker it keeps, as one a robot is moving to, keeps its token, ticks and record", async () => {
     const registry = MachineRegistry.load(path.join(work, 'config'));
     const paths = resolvePaths(fleet);
     issueToken(paths, REMOTE);
-    const forgetRecord = vi.fn(() => Promise.resolve());
-    const out = await removeHost('vault', { forget: true }, deps({ registry, recorded: () => Promise.resolve({ id: REMOTE, name: 'vault', robots: 2 }), forgetRecord }));
+    fs.writeFileSync(paths.mirrorConsent, JSON.stringify({ [REMOTE]: ['claude:settings#env.A'] }));
+    const forgetRecord = vi.fn((_m: string, check?: boolean) => Promise.reject(new Error(`1 robot is recorded on vault: ada; delete it first${check ? '' : ' (late)'}`)));
+    const out = await removeHost('vault', { forget: true }, deps({ registry, recorded: () => Promise.resolve({ id: REMOTE, name: 'vault' }), forgetRecord }));
     expect(out.result).toBe('actions');
-    expect(step('machine').at(-1)).toMatchObject({ status: 'fail', detail: '2 robots are recorded on vault', action: 'delete them first' });
+    expect(step('machine').at(-1)).toMatchObject({ status: 'fail', detail: '1 robot is recorded on vault: ada', action: 'delete it first' });
+    expect(forgetRecord.mock.calls).toEqual([[REMOTE, true]]);
     expect(tokenFor(paths, REMOTE)).toBeDefined();
-    expect(forgetRecord).not.toHaveBeenCalled();
+    expect(JSON.parse(fs.readFileSync(paths.mirrorConsent, 'utf8'))).toEqual({ [REMOTE]: ['claude:settings#env.A'] });
   });
 
   it('keeps the record of a recorded worker until its token and ticks are taken back, and forgets it on a retry once they can be', async () => {
     const registry = MachineRegistry.load(path.join(work, 'config'));
     const paths = resolvePaths(fleet);
     issueToken(paths, REMOTE);
-    const forgetRecord = vi.fn(() => Promise.resolve());
+    const forgetRecord = vi.fn((_m: string, _check?: boolean) => Promise.resolve());
+    const forgot = () => forgetRecord.mock.calls.filter(([, check]) => !check);
     const run = () => removeHost('vault', {}, deps({ registry, recorded: () => Promise.resolve({ id: REMOTE, name: 'vault' }), forgetRecord }));
 
     fs.chmodSync(paths.workersFile, 0o000);
     expect((await run()).result).toBe('actions');
     expect(step('registry').at(-1)).toMatchObject({ status: 'fail', detail: `its access could not be taken back: ${paths.workersFile} cannot be changed`, action: 'fix it, then forget vault again' });
-    expect(forgetRecord).not.toHaveBeenCalled();
+    expect(forgot()).toEqual([]);
     fs.chmodSync(paths.workersFile, 0o600);
 
     fs.writeFileSync(paths.mirrorConsent, '{ not json');
@@ -507,25 +510,23 @@ describe('host remove', () => {
     expect((await run()).result).toBe('actions');
     expect(step('registry').at(-1)).toMatchObject({ status: 'fail', detail: `its ticks could not be taken back: ${paths.mirrorConsent} cannot be read` });
     expect(tokenFor(paths, REMOTE)).toBeUndefined();
-    expect(forgetRecord).not.toHaveBeenCalled();
+    expect(forgot()).toEqual([]);
 
     fs.writeFileSync(paths.mirrorConsent, JSON.stringify({ [REMOTE]: ['claude:settings#env.A'] }));
     events.length = 0;
     expect(await run()).toEqual({ result: 'ready', actions: [] });
-    expect(forgetRecord).toHaveBeenCalledWith(REMOTE);
+    expect(forgot()).toEqual([[REMOTE, false]]);
     expect(JSON.parse(fs.readFileSync(paths.mirrorConsent, 'utf8'))).toEqual({});
   });
 
-  it("says why the fleet's daemon kept a recorded worker, and to upgrade one too old to forget it", async () => {
+  it("says to upgrade a fleet's daemon too old to forget a machine, before anything is taken back", async () => {
     const registry = MachineRegistry.load(path.join(work, 'config'));
-    const recorded = () => Promise.resolve({ id: REMOTE, name: 'vault' });
-    const refused = () => Promise.reject(new Error('1 robot is recorded on vault: ada; delete it first'));
-    expect((await removeHost('vault', {}, deps({ registry, recorded, forgetRecord: refused }))).result).toBe('actions');
-    expect(step('registry').at(-1)).toMatchObject({ status: 'fail', detail: '1 robot is recorded on vault: ada', action: 'delete it first' });
+    const paths = resolvePaths(fleet);
+    issueToken(paths, REMOTE);
     const older = () => Promise.reject(new ApiError('unknown_method', 'unknown method machines.forget'));
-    events.length = 0;
-    expect((await removeHost('vault', {}, deps({ registry, recorded, forgetRecord: older }))).result).toBe('actions');
-    expect(step('registry').at(-1)).toMatchObject({ status: 'fail', detail: "this fleet's daemon runs an older Svall, which cannot forget a machine", action: 'upgrade it to this release, then forget vault again' });
+    expect((await removeHost('vault', {}, deps({ registry, recorded: () => Promise.resolve({ id: REMOTE, name: 'vault' }), forgetRecord: older }))).result).toBe('actions');
+    expect(step('machine').at(-1)).toMatchObject({ status: 'fail', detail: "this fleet's daemon runs an older Svall, which cannot forget a machine", action: 'upgrade it to this release, then forget vault again' });
+    expect(tokenFor(paths, REMOTE)).toBeDefined();
   });
 
   it('leaves the record of a removed machine whose token here could not be taken back', async () => {

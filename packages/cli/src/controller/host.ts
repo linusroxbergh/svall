@@ -85,9 +85,10 @@ export type HostDeps = {
   /** why the re-enrol this fleet's daemon owes the machine has not landed yet, '' before it says, and when its last try ended; undefined once it owes none */
   joining(machine: MachineId): Promise<{ why: string; tried?: number } | undefined>;
   /** a worker this fleet's daemon records by that name or id; undefined when it records none or cannot be asked */
-  recorded(name: string): Promise<{ id: MachineId; name: string; robots?: number } | undefined>;
-  /** has this fleet's daemon drop its record of a machine the registry no longer lists; rejects with why it keeps it */
-  forgetRecord(machine: MachineId): Promise<void>;
+  recorded(name: string): Promise<{ id: MachineId; name: string } | undefined>;
+  /** has this fleet's daemon drop its record of a machine the registry no longer lists, or with `check` only say whether it
+   *  would; rejects with why it keeps it */
+  forgetRecord(machine: MachineId, check?: boolean): Promise<void>;
 };
 
 export type AddOptions = { name: string; ssh: string; release?: string; allowUnsigned?: boolean; asHome?: boolean } & LimitsChoice;
@@ -1403,15 +1404,20 @@ export async function removeHost(name: string, o: { forget?: boolean }, d: HostD
   }).finally(() => { unlock?.(); lock.free(); });
 }
 
-/** Drops the fleet's record of a worker no registry here lists, as one removed by hand, after its token and ticks; nothing
- *  there changes. A forget that stops short keeps the record, so it can be forgotten again. */
-function forgetRecorded(m: { id: MachineId; name: string; robots?: number }, d: HostDeps): Promise<HostOutcome> {
+/** Drops the fleet's record of a worker no registry here lists, as one removed by hand; nothing there changes. The daemon's
+ *  refusals come before anything is taken back, and the record goes only after its token and ticks, so a forget that stops
+ *  short can run again. */
+function forgetRecorded(m: { id: MachineId; name: string }, d: HostDeps): Promise<HostOutcome> {
   const again = `fix it, then forget ${m.name} again`;
+  const forget = (check: boolean) => d.forgetRecord(m.id, check).catch((e: unknown) => {
+    if (e instanceof ApiError && e.code === 'unknown_method') throw new StepError("this fleet's daemon runs an older Svall, which cannot forget a machine", `upgrade it to this release, then forget ${m.name} again`);
+    const [detail, action] = (e as Error).message.split(/; (.*)/s);
+    throw new StepError(detail, action);
+  });
   return flow(d.emit, async (run) => {
-    await run.step('machine', () => {
-      const n = m.robots ?? 0;
-      if (n) throw new StepError(`${n === 1 ? '1 robot is' : `${n} robots are`} recorded on ${m.name}`, `delete ${n === 1 ? 'it' : 'them'} first`);
-      return Promise.resolve({ value: undefined, detail: `${m.name} is recorded by this fleet, with no way to reach it from here` });
+    await run.step('machine', async () => {
+      await forget(true);
+      return { value: undefined, detail: `${m.name} is recorded by this fleet, with no way to reach it from here` };
     });
     await run.step('uninstall', () => Promise.resolve({ value: undefined, status: 'skip' as const, detail: `left as it is; Svall stays on ${m.name} if it is still there` }));
     await run.step('registry', async () => {
@@ -1426,11 +1432,7 @@ function forgetRecorded(m: { id: MachineId; name: string; robots?: number }, d: 
           throw new StepError(`its ticks could not be taken back: ${paths.mirrorConsent} cannot be changed`, again, undefined, undefined, (e as Error).message);
         }
         if (!cleared) throw new StepError(`its ticks could not be taken back: ${paths.mirrorConsent} cannot be read`, again);
-        await d.forgetRecord(m.id).catch((e: unknown) => {
-          if (e instanceof ApiError && e.code === 'unknown_method') throw new StepError("this fleet's daemon runs an older Svall, which cannot forget a machine", `upgrade it to this release, then forget ${m.name} again`);
-          const [detail, action] = (e as Error).message.split(/; (.*)/s);
-          throw new StepError(detail, action);
-        });
+        await forget(false);
       } finally { unlock(); }
       return { value: undefined, detail: 'forgotten; left as it is' };
     });
