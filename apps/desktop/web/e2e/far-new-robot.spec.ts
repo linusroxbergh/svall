@@ -118,7 +118,8 @@ test('the + beside an island with no robot there asks for the folder when the ho
     await open(page, local.port);
     await expect.poll(() => home.calls.some((c) => c.method === 'state.get')).toBe(true);
     const column = fleet.columns[1]!.id;
-    await page.getByTestId(`col-new-${column}`).click();
+    await page.getByTestId(`col-menu-${column}`).click();
+    await page.getByTestId('context-menu').getByRole('menuitem', { name: 'New robot here' }).click();
     await expect(page.getByTestId('new-robot-where')).toHaveText('Folder on studio');
     expect(home.made()).toEqual(['/home/linus/x']);
     await openList(page);

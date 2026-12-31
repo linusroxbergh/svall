@@ -32,8 +32,10 @@
 .drop-cell[data-free="false"] { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--sel) 45%, transparent); background: color-mix(in srgb, var(--sel) 8%, transparent); }
 .hover-card { position: absolute; z-index: var(--z-hover); padding: var(--sp-2xl); box-sizing: border-box; pointer-events: none; max-height: calc(100% - 24px); overflow: hidden; }
 .hover-card[data-flip="false"] { transform: translateY(-100%); }
-/* a card cut to the room it has fades out where it stops */
-.hover-card[data-cut] { mask-image: linear-gradient(var(--ink) calc(100% - var(--col-fade)), transparent); -webkit-mask-image: linear-gradient(var(--ink) calc(100% - var(--col-fade)), transparent); }
+/* a card taller than the view gives way in its note alone, which scrolls; its details, links and hint stay whole */
+.hover-card[data-cut] { display: flex; flex-direction: column; pointer-events: auto; }
+.hover-card[data-cut] > * { flex: none; }
+.hover-card[data-cut] > .task { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 /* the board's: beside the card, only what the card does not show, its name at the card's own size and its note cut at four lines */
 .hover-card[data-compact] { padding: var(--sp-xl) var(--sp-2xl); }
 .hover-card[data-compact] .hname { font-size: var(--text-lg); letter-spacing: 0; }

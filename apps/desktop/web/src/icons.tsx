@@ -108,13 +108,6 @@ export const More = ({ size }: Props) => (
 /** A window's resize corner: three diagonal strokes, the longest at the corner. */
 export const Corner = ({ size }: Props) => <Svg grid={10} size={size}><path d="M9 3 3 9M9 5.5 5.5 9M9 8l-1 1" /></Svg>;
 
-export const Grip = ({ size }: Props) => (
-  <Svg grid={12} size={size} fill>
-    <circle cx="4" cy="2" r="1.2" /><circle cx="8" cy="2" r="1.2" /><circle cx="4" cy="6" r="1.2" />
-    <circle cx="8" cy="6" r="1.2" /><circle cx="4" cy="10" r="1.2" /><circle cx="8" cy="10" r="1.2" />
-  </Svg>
-);
-
 export const Star = ({ on, size }: Props & { on: boolean }) => (
   <Svg grid={12} size={size}><path fill={on ? 'currentColor' : 'none'} d="M6 1.4 7.18 4.78l3.58.08-2.86 2.16 1.04 3.43L6 8.4l-2.94 2.05 1.04-3.43-2.86-2.16 3.58-.08z" /></Svg>
 );

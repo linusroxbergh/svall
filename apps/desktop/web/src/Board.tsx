@@ -4,7 +4,7 @@ import { addColumn, newRobotOn, newRobotTarget, placeRobot, renameColumn, reorde
 import { app, deps } from './boot.js';
 import { BoardCard, NameInput } from './BoardCard.js';
 import { useApp, useMore } from './hooks.js';
-import { Caret, Grip, More, Place, Plus } from './icons.js';
+import { Caret, More, Place, Plus } from './icons.js';
 import { cardRect } from './map/card.js';
 import { useHover } from './map/hover.js';
 import { HoverCard } from './map/HoverCard.js';
@@ -22,7 +22,7 @@ import { ViewSwitch } from './ViewSwitch.js';
 type Filter = { island?: string; open: boolean; needsYou: boolean };
 // the card a drag carries, where the pointer holds it, and the column under the pointer
 type Lift = { id: string; from: string; x: number; y: number; dx: number; dy: number; w: number; h: number; over?: string };
-// the column a grip drag carries, and the side of the column under the pointer it would land on
+// the column a header drag carries, and the side of the column under the pointer it would land on
 type Shift = { id: string; over?: { id: string; after: boolean } };
 
 // a collapsed column is the page's to remember, not the fleet's
@@ -219,7 +219,7 @@ export function Board() {
     }
   };
   const menu = (e: React.MouseEvent, id: string) =>
-    columnMenu(e, id, { rename: () => setRenaming(id), collapse: () => fold(id, true) });
+    columnMenu(e, id, { add: () => void newIn(id), rename: () => setRenaming(id), collapse: () => fold(id, true) });
 
   const hovered = hov.hover && !lift && !shift && !card ? fleet.robots[hov.hover] : undefined;
   const hoverAt = (() => {
@@ -253,17 +253,14 @@ export function Board() {
     return (
       <section key={id} className="kb-col" aria-label={column.name} data-col={id} data-testid={`col-${id}`}
         data-target={Boolean(target)} data-reorder={reorder} data-moving={shift?.id === id}>
-        <header className="kb-col-h" onContextMenu={(e) => { if (!(e.target as Element).closest('input')) menu(e, id); }}>
+        <header className="kb-col-h" onContextMenu={(e) => { if (!(e.target as Element).closest('input')) menu(e, id); }}
+          onPointerDown={(e) => { if (!(e.target as Element).closest('button, input')) liftColumn(e, id); }}>
           {renaming === id
             ? <NameInput name={column.name} className="kb-ren" testid="col-name-input" onSave={(name) => renameColumn(deps(), id, name)} onDone={() => setRenaming(undefined)} />
             : <span className="kb-col-n" data-testid={`col-name-${id}`} onDoubleClick={() => setRenaming(id)}>{column.name}</span>}
           <span className="kb-col-ct tnum" data-testid={`col-count-${id}`}>{robots.length}</span>
           {attention > 0 && <span className="count tnum" data-tip={needYou(attention)}>{attention}</span>}
-          {renaming !== id && <span className="kb-col-act">
-            <span className="ib kb-grip" data-testid={`col-grip-${id}`} data-tip="Drag to reorder" onPointerDown={(e) => liftColumn(e, id)}><Grip /></span>
-            <button type="button" className="ib" data-testid={`col-new-${id}`} aria-label={`New robot in ${column.name}`} data-tip="New robot here" onClick={() => void newIn(id)}><Plus size="md" /></button>
-            <button type="button" className="ib" data-testid={`col-menu-${id}`} aria-label={`${column.name} column menu`} onClick={(e) => menu(e, id)}><More size="md" /></button>
-          </span>}
+          {renaming !== id && <button type="button" className="ib kb-col-act" data-testid={`col-menu-${id}`} aria-label={`${column.name} column menu`} onClick={(e) => menu(e, id)}><More size="md" /></button>}
         </header>
         <Body onScroll={hov.end}>
           {target && <div className="kb-slot" data-testid="kb-slot" style={{ height: target.h }} />}

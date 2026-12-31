@@ -14,6 +14,11 @@ test('a link asks where it should open, and opening it here puts it in the robot
   const ask = page.getByTestId('link-ask');
   await expect(ask).toBeVisible();
   await expect(ask).toContainText('example.com/docs');
+  // beside the side card, level with the link, so it covers neither the list nor its Add field
+  const box = (await ask.boundingBox())!, side = (await page.getByTestId('side-card').boundingBox())!;
+  const link = (await page.getByTestId('side-context').locator('a').first().boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(side.x);
+  expect(Math.round(box.y)).toBe(Math.round(link.y));
 
   // a click anywhere else puts it away without opening anything
   await page.mouse.click(5, 5);
