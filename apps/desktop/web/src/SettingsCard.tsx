@@ -209,13 +209,13 @@ function ModelPick({ of, agent, model, label }: { of: 'scribe' | 'home'; agent: 
 function HomeModel() {
   const main = useApp((s) => s.fleet.mainAgent ?? 'claude');
   const model = useApp((s) => s.fleet.home.model);
-  return <ModelPick of="home" agent={main} model={model} label="mission control model" />;
+  return <ModelPick of="home" agent={main} model={model} label="Mission control model" />;
 }
 
 function ScribeModel() {
   const agent = useApp((s) => s.fleet.scribeAgent ?? 'claude');
   const model = useApp((s) => s.fleet.scribeModel);
-  return <ModelPick of="scribe" agent={agent} model={model} label="scribe model" />;
+  return <ModelPick of="scribe" agent={agent} model={model} label="Scribe model" />;
 }
 
 function DockFlag() {
@@ -376,7 +376,7 @@ function Machines() {
             <div key={m.id} className="machine" data-testid={`machine-${m.name}`} data-role={m.role}>
               {dot ? <i className="machine-dot" data-state={dot} role="img" aria-label={DOT[dot]} /> : <i />}
               <span className="machine-name">
-                <b>{label}</b>
+                <b>{label === 'this Mac' ? 'This Mac' : label}</b>
                 {(m.role === 'home' || m.role === 'worker') && <span className={m.role === 'home' ? 'badge' : 'badge quiet'} data-tip={ROLE_TIP[m.role]}>{m.role}</span>}
               </span>
               {acts && <MachineActions id={m.id} name={m.name} home={m.role === 'home'} worker={!via && m.role === 'worker' && !m.dialsIn} urgent={dot === 'off'} />}
@@ -601,14 +601,14 @@ function Machine() {
         <div className="row">
           <span>Zoom<Info id="zoom">{zoomOut && zoomIn ? `${zoomOut} and ${zoomIn} scale` : 'Scales'} the map, panels and terminal text.{zoomReset && ` ${zoomReset} sets 100%.`}</Info></span>
           <b className="set-zoom">
-            <button className="ib filled" data-testid="zoom-out" aria-label="Smaller" onClick={() => set({ zoom: zoomBy(zoom, -1) })}><Minus /></button>
+            <button className="ib filled" data-testid="zoom-out" aria-label="Zoom out" onClick={() => set({ zoom: zoomBy(zoom, -1) })}><Minus /></button>
             <span className="tnum" data-testid="zoom-level">{Math.round(zoom * 100)}%</span>
-            <button className="ib filled" data-testid="zoom-in" aria-label="Bigger" onClick={() => set({ zoom: zoomBy(zoom, 1) })}><Plus /></button>
+            <button className="ib filled" data-testid="zoom-in" aria-label="Zoom in" onClick={() => set({ zoom: zoomBy(zoom, 1) })}><Plus /></button>
           </b>
         </div>
-        <Opacity label="terminal card" name="cardOpacity" value={cardOpacity}
+        <Opacity label="Half-size terminal" name="cardOpacity" value={cardOpacity}
           info={<Info id="opacity">How much of the map shows through a terminal.</Info>} />
-        <Opacity label="full screen" name="fullOpacity" value={fullOpacity} />
+        <Opacity label="Full-size terminal" name="fullOpacity" value={fullOpacity} />
       </Group>
       <Group name="Map">
         <div className="row">

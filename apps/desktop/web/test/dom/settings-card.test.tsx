@@ -586,7 +586,7 @@ test('Machines names each machine\'s role from the fleet, the home first and a w
     expect(rows.map((r) => r.getAttribute('data-role'))).toEqual(['home', 'worker', 'worker', 'worker']);
     const line = (name: string, part: string) => screen.getByTestId(`machine-${name}`).querySelector(part)?.textContent;
     expect([line('studio', '.badge'), line('studio', '.machine-meta')]).toEqual(['home', 'ada@studio · 7 robots']);
-    expect([line('mac', 'b'), line('mac', '.badge'), line('mac', '.machine-meta')]).toEqual(['this Mac', 'worker', '3 robots']);
+    expect([line('mac', 'b'), line('mac', '.badge'), line('mac', '.machine-meta')]).toEqual(['This Mac', 'worker', '3 robots']);
     expect(screen.getByTestId('machine-studio').querySelector('.badge')!.getAttribute('data-tip')).toBe('Holds the fleet and starts new robots.');
     expect(screen.getByTestId('machine-mac').querySelector('.badge')!.getAttribute('data-tip')).toBe('Runs robots moved to it.');
     expect(line('laptop', '.machine-meta')).toBe('connects out to studio · 1 robot');
