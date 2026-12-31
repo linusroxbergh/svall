@@ -642,6 +642,12 @@ export class HomeLinks {
     return this.links.get(machine);
   }
 
+  /** Ends the link of a machine the fleet forgets, so nothing it says after marks it again. */
+  forget(machine: MachineId): void {
+    this.links.get(machine)?.stop();
+    this.links.delete(machine);
+  }
+
   // a worker that dials in links once its socket appears, not at the end of a backoff, as after its Mac woke; on a Mac
   // each link polls its own socket instead
   private watchSockets(): void {

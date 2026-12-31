@@ -361,7 +361,7 @@ function Machines() {
   );
   return (
     <Group name="Machines" info={<Info id="machines">The home holds the fleet and starts new robots. A worker runs robots moved to it.</Info>}
-      end={(!via || via.online) && !empty && add('btn sm', 'machine-add', 'Add machine…')}>
+      end={(!via || via.online) && !empty && add('btn sm machine-add', 'machine-add', 'Add machine…')}>
       <div data-testid="machines">
         {reading && <div className="set-note" data-testid="machines-reading"><span className="move-spin" />Reading the machines…</div>}
         {!reading && behind > 1 && !fleetRun && (
@@ -393,6 +393,9 @@ function Machines() {
           const joining = m.joining ? splitSaid(m.joining, m.joinRaw) : undefined;
           // what a check found waits in the Check sheet, which lists it by checking again; the home says nothing while all is well
           const told = m.check && found(m.check);
+          const listed = registered.get(m.id);
+          // a machine only the fleet records keeps its record while a robot is recorded there, which the home refuses to forget
+          const stays = staysWhy(listed) ?? (!listed && m.robots ? `${plural(m.robots, 'robot')} ${m.robots === 1 ? 'is' : 'are'} recorded there; delete ${m.robots === 1 ? 'it' : 'them'} first` : undefined);
           const recheck = () => { app.store.getState().toggleHost(true, m.name); startHost('doctor', { name: m.name, ...(registered.get(m.id)?.far && { id: m.id }) }); };
           return (
             <div key={m.id} className="machine" data-testid={`machine-${m.name}`} data-role={m.role}>
@@ -417,11 +420,11 @@ function Machines() {
               ) : dot === 'off' ? (
                 <div className="machine-said" data-state="off">
                   <span>{m.since ? `not reachable since ${when(m.since)}` : 'not reachable'}</span>
-                  {acts && m.role === 'worker' && (
+                  {(acts || !m.ssh) && m.role === 'worker' && (
                     <span className="machine-gone">Removed it by hand?
-                      <button className="btn sm" data-testid={`machine-forget-${m.name}`} disabled={!!busy || !!staysWhy(registered.get(m.id))}
-                        data-tip={busy ?? staysWhy(registered.get(m.id)) ?? 'Take it off this list; nothing on it changes'}
-                        onClick={() => { const s = app.store.getState(); s.toggleHost(true, m.name); s.confirmHost({ name: m.name, forget: true, ...(registered.get(m.id)?.far && { id: m.id }) }); }}>Forget</button>
+                      <button className="btn sm" data-testid={`machine-forget-${m.name}`} disabled={!!busy || !!stays}
+                        data-tip={busy ?? stays ?? 'Take it off this list; nothing on it changes'}
+                        onClick={() => { const s = app.store.getState(); s.toggleHost(true, m.name); s.confirmHost({ name: m.name, forget: true, ...((!listed || listed.far) && { id: m.id }) }); }}>Forget</button>
                     </span>
                   )}
                 </div>

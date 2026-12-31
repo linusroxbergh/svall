@@ -50,6 +50,7 @@ export const classification: Record<MethodName, 'read' | 'mutation' | 'terminal'
   'robot.moveRetry': 'mutation',
   'machines.list': 'read',
   'machines.refresh': 'read',
+  'machines.forget': 'mutation',
   'machines.setup': 'read',
   'machines.consent': 'mutation',
   'machines.updateAgents': 'mutation',
