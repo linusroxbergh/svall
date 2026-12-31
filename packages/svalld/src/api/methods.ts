@@ -49,6 +49,8 @@ export type Ctx = { store: Store; fleet: Fleet; fleets: Fleets; systemInfo: () =
   limits?: { read(): Promise<LimitsReport>; set(limits: Limits): Promise<LimitsReport> };
   // the fleet's home, what this machine's registry says of each machine, and on a worker, how a window reaches its home
   fleetHome?: () => Result<'fleet.home'>; registered?: () => Map<string, MachineRecord>; homeApi?: Pick<HomeApi, 'answer'>;
+  // this machine's registry as it reads now, throwing where it cannot be read, for what must not take an unread one for empty
+  registry?: () => Map<string, MachineRecord>;
   // the home's: the one copy of a worker's agent setup it takes; a worker's: that setup, and what its first push from the home kept
   setupCopy?: SetupCopy; workerSetup?: WorkerSetup;
   // the home's
@@ -230,12 +232,16 @@ const handlers: Handlers = {
   },
   'machines.refresh': (_p, { links, rejoinsAgain }) => { links?.refresh(); rejoinsAgain?.(); return {}; },
   // a robot still recorded there would name a machine the fleet no longer has, and one the registry lists would link again
-  'machines.forget': (p, { store, links, registered, fleetHome }) => {
-    if (!links) throw new ApiError('not_on_worker', 'only the fleet\'s home forgets a machine');
+  'machines.forget': (p, { store, links, registry, fleetHome }) => {
+    if (!links || !registry) throw new ApiError('not_on_worker', 'only the fleet\'s home forgets a machine');
     const name = store.state.machines?.[p.machine]?.name;
     if (name === undefined) return {};
     if (p.machine === fleetHome?.().machine) throw new Invalid(`${name} is this fleet's home`);
-    if (registered?.().has(p.machine)) throw new Invalid(`${name} is still listed on this machine; svall host remove ${name} takes it off`);
+    let listed: boolean;
+    try { listed = registry().has(p.machine); } catch (e) {
+      throw new Invalid(`this machine's list of machines cannot be read (${(e as Error).message}), and may name ${name}; fix it, then forget ${name} again`);
+    }
+    if (listed) throw new Invalid(`${name} is still listed on this machine; svall host remove ${name} takes it off`);
     const placed = Object.values(store.state.robots).filter((r) => r.machine === p.machine || r.moving?.to === p.machine);
     if (placed.length) {
       const n = placed.length;

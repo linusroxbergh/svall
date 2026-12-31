@@ -353,7 +353,7 @@ function Machines() {
   );
   return (
     <Group name="Machines" info={<Info id="machines">The home holds the fleet and starts new robots. A worker runs robots moved to it.</Info>}
-      end={(!via || via.online) && !empty && add('btn sm', 'machine-add', 'Add machine…')}>
+      end={(!via || via.online) && !empty && add('btn sm machine-add', 'machine-add', 'Add machine…')}>
       <div data-testid="machines">
         {reading && <div className="set-note" data-testid="machines-reading"><span className="move-spin" />Reading the machines…</div>}
         {!reading && machines && !shown.length && !error && !unread && (

@@ -340,7 +340,7 @@ describe('machines.forget', () => {
     const store = Store.load(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'svall-forget-')), 'state.json'), () => {});
     store.update((d) => { d.machines = { [W]: { name: 'vault', reachable: false, since: 1 } }; Object.assign(d.robots, o.robots ?? {}); });
     const forget = vi.fn();
-    const ctx = { viewer: { kind: 'app' }, store, links: { forget }, registered: () => new Map(o.listed ? [[W, {}]] : []) } as unknown as Ctx;
+    const ctx = { viewer: { kind: 'app' }, store, links: { forget }, registry: () => new Map(o.listed ? [[W, {}]] : []) } as unknown as Ctx;
     return { store, forget, ctx };
   };
 
@@ -361,6 +361,15 @@ describe('machines.forget', () => {
     expect(await dispatch({ id: 2, method: 'machines.forget', params: { machine: W } }, placed.ctx)).toMatchObject({ error: { code: 'invalid', message: '2 robots are recorded on vault: ada, bo; delete them first' } });
     expect(placed.store.state.machines?.[W]).toBeDefined();
     expect(placed.forget).not.toHaveBeenCalled();
+  });
+
+  it('keeps the record and the link where this machine\'s list of machines cannot be read, as it may name the machine', async () => {
+    const { store, forget, ctx } = forgetting();
+    const unread = { ...ctx, registry: () => { throw new Error('machines.json: Unexpected end of JSON input'); } } as Ctx;
+    expect(await dispatch({ id: 1, method: 'machines.forget', params: { machine: W } }, unread)).toMatchObject({ error: { code: 'invalid',
+      message: "this machine's list of machines cannot be read (machines.json: Unexpected end of JSON input), and may name vault; fix it, then forget vault again" } });
+    expect(store.state.machines?.[W]).toBeDefined();
+    expect(forget).not.toHaveBeenCalled();
   });
 
   it('is the home\'s alone', async () => {
