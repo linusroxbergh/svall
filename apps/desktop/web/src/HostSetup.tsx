@@ -359,7 +359,7 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
           : <span id={sentence}>{state}{leads && <>: <span className="host-leads">{leads}</span></>}</span>}
         {/* a failure svall names no fix for says so, rather than leave the row without a way on */}
         {row.status === 'fail' && idle && !control && !action && !fix.runs && (
-          <span className="host-nofix" data-testid={`host-nofix-${row.step}`}>{more.length ? 'No fix offered; details say what failed' : 'No fix offered'}</span>
+          <div className="host-nofix" data-testid={`host-nofix-${row.step}`}>{more.length ? 'No fix offered; details say what failed' : 'No fix offered'}</div>
         )}
         {(action || fix.runs || more.length > 0) && (
           <details className="modal-more" data-testid={`host-details-${row.step}`}>

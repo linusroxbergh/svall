@@ -64,9 +64,9 @@ test('the machines panel reads the list as it opens, and reports every step', as
     await receive(page, { type: 'host.step', op: 'add', event });
   }
   await receive(page, { type: 'host.done', op: 'add', code: 1 });
-  // listed, it is the machine's sheet: what needs the person flat, a warning nobody can act on a note, the rest fine
+  // listed, it is the machine's sheet: what needs the person, then a warning nobody can act on under Good to know, the rest fine
   await expect(panel.getByTestId('host-machine')).toHaveText('studio');
-  await expect(page.locator('[data-testid^="host-step-"]')).toHaveCount(2);
+  await expect(page.locator('[data-testid^="host-step-"]')).toHaveCount(3);
   await expect(page.getByTestId('host-step-claude')).toContainText('Claude Code1.2.3, not logged in');
   // an agent update waits, saying why, until this Mac's list names the machine
   await expect(page.getByTestId('host-update-versions')).toBeDisabled();

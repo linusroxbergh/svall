@@ -176,7 +176,7 @@
 .set-group:first-child > .kicker { padding-top: calc(var(--sp-sm) / 2); }
 .set-group > .kicker > .btn { margin: calc(-1 * var(--sp-xs)) 0 calc(-1 * var(--sp-xs)) auto; height: var(--ctl-sm); text-transform: none; letter-spacing: normal; }
 .set-win .rows { border-top: 0; padding: var(--sp-2xs) var(--sp-xl); border-radius: var(--r-md); background: var(--fill-1); }
-.set-win .rows > * + :is(.row, .machine, div:has(> .row:first-child)) { border-top: 1px solid var(--line-soft); }
+.set-win .rows > * + :is(.row, div:has(> .row:first-child)) { box-shadow: inset 0 1px var(--line-soft); }
 .set-win .rows > .set-note { padding-block: var(--sp-sm); }
 .set-win .row { box-sizing: border-box; min-height: calc(var(--ctl-md) + var(--sp-xs)); align-items: center; color: var(--ink); }
 .set-win .row.set-sub { padding-left: var(--sp-2xl); }
@@ -239,7 +239,8 @@
 .key-acts { display: flex; justify-content: flex-end; gap: var(--sp-xs); width: calc(2 * var(--ctl-sm) + var(--sp-xs)); }
 .key-acts > .ib { opacity: 0; }
 .row:is(:hover, :focus-within) .key-acts > .ib { opacity: 1; }
-.key-scope { margin-bottom: var(--sp-lg); }
+/* the pane's first line, on the baseline of the nav's first pane as a first group's name is */
+.key-scope { padding-top: var(--sp-2xs); margin-bottom: var(--sp-lg); }
 .key-chord[data-listening="true"] { background: var(--sand); color: var(--ink-sand); }
 /* the answer to a key that is already spoken for, under the row it belongs to */
 .row.key-ask { padding-top: 0; color: var(--ink-2); font-size: var(--text-sm); font-weight: var(--w-regular); }

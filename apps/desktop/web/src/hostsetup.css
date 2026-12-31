@@ -121,4 +121,4 @@
 .host-plan > li[data-state="done"] .host-mark { color: var(--done); }
 .host-plan > li[data-state="now"] { color: var(--ink); }
 /* a failure that names no fix says so under its sentence */
-.host-nofix { display: block; color: var(--ink-3); }
+.host-nofix { color: var(--ink-3); }
