@@ -277,7 +277,7 @@ export function stepSaid(row: HostStep, machine: string): { line?: string; raw?:
 }
 
 export const OP_TITLE: Record<HostOp, string> = {
-  add: 'Add machine', doctor: 'Check', upgrade: 'Upgrade', rollback: 'Roll back', remove: 'Remove', home: 'Move the home', 'home-retry': 'Finish the move', 'home-abort': 'Call off the move', 'home-crew': 'Bring mission control back', join: 'Join',
+  add: 'Add machine', doctor: 'Check', upgrade: 'Upgrade', rollback: 'Roll back', remove: 'Remove', home: 'Move the home', 'home-retry': 'Finish the move', 'home-abort': 'Cancel the move', 'home-crew': 'Bring mission control back', join: 'Join',
 };
 
 /** A run under way, as the sheet's foot says it: `Checking studio…`. */
@@ -285,7 +285,7 @@ export const runningLine = ({ op, args }: Pick<HostRun, 'op' | 'args'>): string 
   const doing: Record<HostOp, string> = {
     add: `Adding ${args.name}`, doctor: `Checking ${args.name}`, upgrade: `Upgrading ${args.name}`, rollback: `Rolling back ${args.name}`,
     remove: `${args.forget ? 'Forgetting' : 'Removing'} ${args.name}`, home: 'Moving the home', 'home-retry': 'Finishing the move',
-    'home-abort': 'Calling off the move', 'home-crew': 'Bringing mission control back', join: 'Joining',
+    'home-abort': 'Cancelling the move', 'home-crew': 'Bringing mission control back', join: 'Joining',
   };
   return `${doing[op]}…`;
 };

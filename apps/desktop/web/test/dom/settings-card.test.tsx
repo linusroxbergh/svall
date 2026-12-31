@@ -667,8 +667,8 @@ test('each pane is groups of rows under their names, and an action is a row with
   // the update and the notifications are groups of General, not panes of a row each
   expect(kickers()).toEqual(['Update', 'Display', 'Map', 'Notifications', 'Power', 'Config files']);
   expect([...document.querySelectorAll('.set-group')[2].querySelectorAll('.row > span')].map((r) => r.firstChild!.textContent))
-    .toEqual(['arrange on its own', 'links on cards', 'robot motion', 'usage meter']);
-  for (const [id, label, info] of [['settings-ghostty', 'Ghostty config', 'Terminal font, colours and cursor.'], ['settings-fleet', 'fleet config', 'Mission control, fleet defaults, scribe and phone logins.']]) {
+    .toEqual(['Arrange islands on their own', 'Links beside robots', 'Robot motion', 'Usage meter']);
+  for (const [id, label, info] of [['settings-ghostty', 'Ghostty config', 'Terminal font, colours and cursor.'], ['settings-fleet', 'Fleet config', 'Mission control, fleet defaults, scribe and phone logins.']]) {
     const open = screen.getByTestId(id);
     expect([open.textContent, open.className, open.closest('.row')!.firstChild!.firstChild!.textContent]).toEqual(['Open', 'btn sm', label]);
     expect(open.closest('.row')!.querySelector('[role="tooltip"]')!.textContent).toBe(info);
@@ -694,18 +694,18 @@ test('each pane is groups of rows under their names, and an action is a row with
   expect([denied.className, denied.firstChild!.textContent, denied.querySelector('b')!.firstChild!.textContent]).toEqual(['row', 'macOS', 'off for Svall']);
   expect(within(denied).getByTestId('set-notify-settings').textContent).toBe('Open System Settings');
   show('fleet');
-  expect(kickers()).toEqual(['Fleet', 'Dock flag', 'New robots', 'Scribe', 'Idle agents']);
+  expect(kickers()).toEqual(['Fleet', 'Dock flag', 'New robots', 'Scribe', 'Idle robots']);
   const permissions = screen.getByRole('switch', { name: 'Let robots run svall without asking' });
-  expect(permissions.closest('.row')!.firstChild!.firstChild!.textContent).toBe('run svall without asking');
+  expect(permissions.closest('.row')!.firstChild!.firstChild!.textContent).toBe('Run svall without asking');
   expect(document.querySelector('.set-win .desc, .set-win .opens')).toBeNull();
 });
 
-test('Keyboard\'s rows read in the window\'s lowercase, a name keeping its capital', () => {
+test('Keyboard\'s rows read in sentence case, as the palette names them', () => {
   render(<SettingsCard />);
   show('keyboard');
   const labels = [...document.querySelectorAll('.set-group .row > span:first-child')].map((r) => r.textContent);
-  expect(labels.slice(0, 3)).toEqual(['new robot…', 'ask mission control…', 'close']);
-  expect(labels).toContain('quit Svall');
+  expect(labels.slice(0, 3)).toEqual(['New robot…', 'Ask mission control…', 'Close']);
+  expect(labels).toContain('Quit Svall');
 });
 
 test('the pane\'s cut edge fades while more of it lies below, and not once it is scrolled to its end', () => {
@@ -775,9 +775,9 @@ test('an Info tip starts at its mark, kept inside its row, and covers no more th
 
 test('an Info says what a control is for in two sentences at most', async () => {
   render(<SettingsCard />);
-  expect(tipOf('keep-awake')).toBe('Stops idle sleep while agents work, so they keep running and your phone reaches the fleet. The screen still dims and locks, and nothing is held on battery.');
+  expect(tipOf('keep-awake')).toBe('Stops idle sleep while robots work, so they keep running and your phone reaches the fleet. The screen still dims and locks, and nothing is held on battery.');
   show('fleet');
-  expect(tipOf('dormancy')).toBe('Frees memory. Opening the terminal resumes the conversation; agents with background work stay up.');
+  expect(tipOf('dormancy')).toBe('Frees memory. Opening the terminal wakes it and resumes the conversation; robots with background work stay up.');
   expect(tipOf('scribe')).toBe('Updates names, notes and links after an agent stops. Each pass is one headless Claude Code call.');
   expect(tipOf('placing')).toBe("Each scribe pass also picks the robot's board column. A robot moved by hand is left alone.");
   expect(tipOf('main-agent')).toBe('The default for mission control, new robots and the scribe. You can choose a separate agent for the scribe below.');
@@ -931,13 +931,13 @@ describe('Phone', () => {
     show('phone');
     const url = await screen.findByTestId('set-mobile-url');
     expect(kickers()).toEqual(['Phone link']);
-    expect([...document.querySelectorAll('.set-group .row > span')].map((r) => r.firstChild!.textContent)).toEqual(['serve this fleet', 'address', 'connected', 'who can connect']);
+    expect([...document.querySelectorAll('.set-group .row > span')].map((r) => r.firstChild!.textContent)).toEqual(['Phone link', 'Address', 'Connected', 'Who can connect']);
     expect(screen.getByTestId('set-mobile-here').textContent).toBe('nobody');
     expect(screen.getByTestId('set-mobile-logins').textContent).toBe('ada@github');
     // the address shows once: the QR beside its note has no link of its own
     expect(screen.queryByTestId('mobile-url')).toBeNull();
     expect(document.querySelector('.set-qr img.mob-qr')).not.toBeNull();
-    expect(document.querySelector('.set-qr .set-note')!.textContent).toBe('Scan with your phone. Then: Share → Add to Home Screen, and open Svall from the new icon.');
+    expect(document.querySelector('.set-qr .set-note')!.textContent).toBe("Scan the code with your phone's camera, tap Share, then Add to Home Screen, and open Svall from the new icon.");
     vi.useFakeTimers();
     await act(async () => { fireEvent.click(url); });
     expect(sent).toContainEqual({ type: 'copy', text: 'https://mac.ts.net:8443/#p=x' });
@@ -1055,7 +1055,7 @@ describe('Machines', () => {
     const empty = screen.getByTestId('machines-empty');
     expect(empty.firstChild!.textContent).toBe("No other machine yet. A Linux machine can run this fleet's robots while this Mac sleeps, or run the whole fleet.");
     const add = within(empty).getByTestId('machine-add');
-    expect([add.textContent, add.className]).toEqual(['Add a machine', 'btn pri']);
+    expect([add.textContent, add.className]).toEqual(['Add a machine…', 'btn pri']);
     expect(kicker.querySelector('[data-testid="machine-add"]')).toBeNull();
     expect(screen.queryByText('another machine')).toBeNull();
   });

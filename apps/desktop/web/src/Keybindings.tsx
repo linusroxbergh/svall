@@ -9,8 +9,6 @@ import { ACTIONS, actionIds, chordFor, chordLabel, chordOf, chordsOf, holderOf, 
 type Ask = { id: ActionId; chord: Chord; from?: ActionId; ghostty?: string };
 
 const write = (bindings: Bindings) => app.store.getState().setSettings({ bindings });
-// a row's label in the window's lowercase voice; a name, as Svall in Quit Svall, keeps its capital
-const rowLabel = (label: string): string => label[0].toLowerCase() + label.slice(1);
 
 // the shortcuts by what they act on; an action no group names goes last
 const GROUPS: [string, ActionId[]][] = [
@@ -101,7 +99,7 @@ export function Keybindings() {
     return (
       <div key={id}>
         <div className="row">
-          <span>{rowLabel(ACTIONS[id].label)}</span>
+          <span>{ACTIONS[id].label}</span>
           <b className="set-keys">
             <button className="key-chord" data-testid={`key-${id}`} data-listening={capturing === id}
               aria-label={capturing === id ? `Press a key for ${ACTIONS[id].label}` : `Change the key for ${ACTIONS[id].label}, now ${chordLabel(chord)}`}
@@ -120,7 +118,7 @@ export function Keybindings() {
           <div className="row key-ask" role="alert" data-testid={`key-ask-${id}`}>
             <span>{chordLabel(ask.chord)} {ask.from ? `is taken by ${ACTIONS[ask.from].label}` : `is taken by your Ghostty config (${ask.ghostty})`}</span>
             <b className="set-keys">
-              <button className="btn sm" data-testid={`key-take-${id}`} onClick={() => put(id, ask.chord, ask.from)}>Override</button>
+              <button className="btn sm" data-testid={`key-take-${id}`} onClick={() => put(id, ask.chord, ask.from)}>Reassign</button>
               <button className="btn sm" onClick={() => setAsk(undefined)}>Cancel</button>
             </b>
           </div>
@@ -129,7 +127,7 @@ export function Keybindings() {
           <div className="row key-ask" role="alert" data-testid={`key-held-${id}`}>
             <span>{chordLabel(shipped)} is taken by your Ghostty config ({held})</span>
             <b className="set-keys">
-              <button className="btn sm" data-testid={`key-claim-${id}`} onClick={() => claim(id, shipped)}>Take it</button>
+              <button className="btn sm" data-testid={`key-claim-${id}`} onClick={() => claim(id, shipped)}>Use {chordLabel(shipped)}</button>
             </b>
           </div>
         )}

@@ -576,7 +576,7 @@ function AddLimits({ run, answer, answered }: { run: HostRun; answer?: LimitsRep
     <div className="host-form">
       {answer && !changing ? (
         <div className="host-limits" data-testid="limits-done">
-          <span className="modal-sub">limits</span>
+          <span className="modal-sub">Limits</span>
           <div className="host-limits-line">
             <span>{limitsValue(answer)}</span>
             <button className="btn sm limits-change" data-testid="limits-change" onClick={() => setChanging(true)}>Change</button>

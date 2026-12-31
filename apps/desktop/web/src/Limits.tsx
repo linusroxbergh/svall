@@ -20,11 +20,11 @@ export function limitsValue(r: Pick<LimitsReport, 'size' | 'limits'>): string {
 
 // why a limit the machine's unit holds does not hold, in the window's words; a tool's own stay behind details
 const NOT_HELD: Partial<Record<LimitsReport['state'], (name: string) => { line: string; fix?: string; raw?: string }>> = {
-  pending: (n) => ({ line: 'not in force yet', fix: `It takes hold when Svall's background service on ${n} starts.` }),
+  pending: (n) => ({ line: 'not in force yet', fix: `It applies when Svall's background service on ${n} next starts.` }),
   unapplied: () => ({ line: 'not in force', raw: LIMITS_WHY.unapplied }),
   no_cpu: (n) => ({ line: `${n} cannot hold this fleet to a number of cores`, fix: 'Memory can be limited.', raw: LIMITS_WHY.no_cpu }),
   no_memory: (n) => ({ line: `${n} cannot hold this fleet to an amount of memory`, raw: LIMITS_WHY.no_memory }),
-  outside: (n) => ({ line: `robots on ${n} run outside the limit`, fix: "Close every robot there, then restart Svall's background service" }),
+  outside: (n) => ({ line: `robots on ${n} run outside the limit`, fix: "Put every robot there to sleep, then restart Svall's background service" }),
 };
 
 // a time of day today, with its date before
@@ -107,7 +107,7 @@ export function LimitsAskRow({ offer, from, set, waits }: { offer: LimitsOffer; 
   return (
     <>
       <div className="host-limits" data-testid="limits-ask">
-        <span className="modal-sub">limits</span>
+        <span className="modal-sub">Limits</span>
         <div className="host-limits-line">
           {offer.suggested.cpus !== undefined && <>{field('cores', { label: 'Cores', max: offer.size.cores, step: 1 })}<span>of {cores(offer.size.cores)}</span></>}
           {offer.suggested.cpus !== undefined && offer.suggested.memoryMb !== undefined && <span>·</span>}
@@ -145,7 +145,7 @@ export function MachineLimits({ id, name, ask }: { id: MachineId; name: string; 
     box.current?.scrollIntoView({ block: 'nearest' });
   }, [ask, report]);
   const label = (
-    <span>limits<Info id={`limits-${id}`}>The cores and memory this fleet&apos;s robots share on {name}. At the memory limit, {name} stops the robot process holding most.{report && hitsSaid(report)}</Info></span>
+    <span>Limits<Info id={`limits-${id}`}>The cores and memory this fleet&apos;s robots share on {name}. At the memory limit, {name} stops the robot process holding most.{report && hitsSaid(report)}</Info></span>
   );
   if (error && !report) return (
     <div className="machine-rows" data-testid={`machine-limits-${name}`}>
@@ -205,10 +205,10 @@ function LimitsEditor({ id, name, report, done, cancel }: { id: MachineId; name:
       {!set && <div className="set-note" data-testid="limits-suggested">Suggested for {name}&apos;s {cores(report.size.cores)} and {gb(report.size.memoryMb)}</div>}
       {!cpuless && part('cores', { label: 'Cores', max: report.size.cores, step: 1 })}
       {part('memory', { label: 'Memory in GB', max: tenths(report.size.memoryMb), step: 0.5 })}
-      {report.heldMb !== undefined && <div className="row" data-testid="limits-held"><span>memory in use now</span><b>{gb(report.heldMb)}</b></div>}
+      {report.heldMb !== undefined && <div className="row" data-testid="limits-held"><span>Memory in use now</span><b>{gb(report.heldMb)}</b></div>}
       {error && <div className="set-said" data-testid="limits-error"><Said {...splitSaid(error)} settings mark="warn" /></div>}
       <div className="row">
-        <span className="set-note">Robots keep running; the limits take hold now</span>
+        <span className="set-note">Robots keep running; the limits apply now.</span>
         <b className="set-pair">
           <button className="btn sm" data-testid="limits-cancel" disabled={busy} onClick={cancel}>Cancel</button>
           <button className="btn sm pri" data-testid="limits-save" disabled={busy || !!wrong} data-tip={wrong?.says} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
