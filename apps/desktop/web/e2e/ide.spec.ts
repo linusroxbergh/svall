@@ -4,7 +4,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { expect, test } from './fixtures.js';
+import { expect, settle, test } from './fixtures.js';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...args], { cwd, stdio: 'pipe' });
@@ -60,6 +60,7 @@ test('the tree folds away and is dragged wider, and comes back that way after a 
   await expect(page.getByTestId('tree-src')).toBeVisible();
 
   // the edge tab sits on the grip's middle, so the drag takes hold above it
+  await settle(page.getByTestId('terminal-card'));
   const before = await width();
   const grip = (await page.getByTestId('files-tree-drag').boundingBox())!;
   const x = grip.x + grip.width / 2, y = grip.y + grip.height / 4;
@@ -77,7 +78,7 @@ test('the tree folds away and is dragged wider, and comes back that way after a 
   await expect(page.getByTestId('files-tree-show')).toBeVisible();
   await expect(tree).toHaveCount(0);
   await page.getByTestId('files-tree-show').click();
-  expect(await width()).toBeCloseTo(before + 80, -1);
+  await expect.poll(width).toBeCloseTo(before + 80, -1);
 });
 
 test('the Changes list is dragged wider, the Files tree takes the same width, and it stays after a reload', async ({ page, svall }) => {

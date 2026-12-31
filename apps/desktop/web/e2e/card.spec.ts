@@ -1,5 +1,5 @@
 import { spacedCells } from '@svall/protocol';
-import { expect, settleMap, test, type Svall } from './fixtures.js';
+import { expect, settle, settleMap, test, type Svall } from './fixtures.js';
 import type { Page } from '@playwright/test';
 
 // tokens.css --bar-h: the row a card keeps clear for the view switch
@@ -128,6 +128,7 @@ test('an open card follows the selection, from the sidebar and from the map', as
   await expect(card).toHaveAttribute('data-robot', b.id);
 
   const pa = await figurePoint(page, await worldCellOf(svall, island, a.id));
+  await settle(card);
   expect(pa.x).toBeLessThan((await card.boundingBox())!.x);
   await page.mouse.click(pa.x, pa.y);
   await expect(card).toHaveAttribute('data-robot', a.id);
@@ -153,6 +154,7 @@ test('the half card keeps the size it was dragged to, for the next robot too', a
   await page.keyboard.press('Meta+i');
   await expect(page.getByTestId('side-card')).toBeHidden();
   await settleMap(page);
+  await settle(card);
   const before = (await card.boundingBox())!;
   const grip = (await page.getByTestId('card-grip').boundingBox())!;
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);

@@ -1,4 +1,4 @@
-import { FAKE_CLAUDE, expect, setMapWidth, settleMap, test } from './fixtures.js';
+import { FAKE_CLAUDE, expect, setMapWidth, settle, settleMap, test } from './fixtures.js';
 import type { Page } from '@playwright/test';
 import { cardScale, labelScale } from '../src/map/layout.js';
 import { figureOf } from '../src/portraits.js';
@@ -15,13 +15,13 @@ const showLinks = (page: Page) => page.addInitScript(({ key, value }) => localSt
 
 test('the settle wait holds until the map stops moving, however long that takes', async ({ page }) => {
   await page.setContent('<p>map</p>');
-  // a stand-in camera that eases for 600ms, several times one settle window
+  // a stand-in camera that eases for 1500ms, several times one settle window
   await page.evaluate(() => {
     const start = performance.now();
-    (window as unknown as { __map: { layout(): unknown } }).__map = { layout: () => ({ t: Math.min(600, Math.floor(performance.now() - start)) }) };
+    (window as unknown as { __map: { layout(): unknown } }).__map = { layout: () => ({ t: Math.min(1500, Math.floor(performance.now() - start)) }) };
   });
   await settleMap(page);
-  expect(await page.evaluate(() => (window as unknown as { __map: { layout(): { t: number } } }).__map.layout().t)).toBe(600);
+  expect(await page.evaluate(() => (window as unknown as { __map: { layout(): { t: number } } }).__map.layout().t)).toBe(1500);
 });
 
 // the fit centres the islands in the window, so the water to press is the strip above them
@@ -100,6 +100,7 @@ test('a map hover card with a long note and every link goes where it fits whole,
     await expect(hover.locator('.lp')).toHaveCount(3);
     await expect(hover).not.toHaveAttribute('data-cut');
     expect(await hover.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+    await settle(hover);
     const [h, t] = [(await hover.boundingBox())!, (await card.boundingBox())!];
     expect(h.y >= 0 && h.y + h.height <= height, `${height}`).toBe(true);
     // never over the token it is about
@@ -119,6 +120,7 @@ test('a map hover card taller than the view keeps its name and hint, scrolls its
   await token.hover();
   const hover = page.getByTestId('hover-card'), body = hover.locator('.hbody');
   await expect(hover).toHaveAttribute('data-cut', 'true');
+  await settle(hover);
   const h = (await hover.boundingBox())!, hint = (await hover.locator('.hint').boundingBox())!;
   expect(h.y >= 0 && h.y + h.height <= 560).toBe(true);
   expect(hint.y >= h.y && hint.y + hint.height <= h.y + h.height).toBe(true);

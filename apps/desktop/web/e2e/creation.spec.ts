@@ -96,6 +96,7 @@ test('creation controls fit at the minimum sidebar and card widths', async ({ pa
   expect(action.x + action.width).toBeLessThanOrEqual(card.x + card.width);
 
   await page.setViewportSize({ width: 960, height: 720 });
+  await settleMap(page);
   const map = (await page.getByTestId('map').boundingBox())!;
   for (const id of ['home-new-island', 'home-new']) {
     const control = (await page.getByTestId(id).boundingBox())!;

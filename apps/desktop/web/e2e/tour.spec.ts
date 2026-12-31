@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import type { ToShell } from '../src/bridge.js';
 import { ROOT } from './daemon.js';
-import { expect, test } from './fixtures.js';
+import { expect, settleMap, test } from './fixtures.js';
 
 test('the first open starts the tour on the first robot without setup dialogs, and stays done', async ({ page, svall }) => {
   const island = await svall.api.call('island.create', { name: 'storefront' });
@@ -122,6 +122,7 @@ test('a rename and a map drag keep their own Escape while the tour shows', async
   await expect(input).toHaveCount(0);
   await expect(page.getByTestId(`sb-island-${island.id}`)).toContainText(island.name);
   await expect(tour).toBeVisible();
+  await settleMap(page);
   const token = page.getByTestId(`token-${c.id}`), before = (await token.boundingBox())!;
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
   await page.mouse.down();

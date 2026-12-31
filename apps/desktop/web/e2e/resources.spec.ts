@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { ISLET } from '../src/map/resources.js';
 import { RESOURCE_COL_RANGE } from '../src/store/index.js';
 import { theme } from '../src/theme.js';
-import { expect, setMapWidth, test } from './fixtures.js';
+import { expect, setMapWidth, settle, test } from './fixtures.js';
 
 // a five-slot home and the islet fit as a centred pair from 1086px of map; this leaves 1841px past the sidebar
 const WIDE = { width: 2100, height: 1000 };
@@ -81,6 +81,7 @@ test('a narrow map keeps the islet at 0.65 of its size or more, clear of the edg
     await setMapWidth(page, w);
     // the pair takes its place a frame after the map takes its width
     await expect.poll(async () => (await pair()).isletRight).toBeLessThanOrEqual(w);
+    await settle(page.getByTestId('resources-islet'));
     const p = await pair();
     expect(p.scale).toBeGreaterThanOrEqual(0.65 - 1e-3);
     expect(p.homeLeft).toBeGreaterThanOrEqual(0);
@@ -208,6 +209,7 @@ test('a kind says whether it is attached or looked up, and the breadcrumb leads 
 const listWidth = async (page: Page): Promise<number> => (await page.getByTestId('resources-list').boundingBox())!.width;
 
 async function dragList(page: Page, dx: number): Promise<void> {
+  await settle(page.getByTestId('resources-shelf'));
   const grip = (await page.getByTestId('resources-split-list').boundingBox())!;
   const y = grip.y + grip.height / 2;
   await page.mouse.move(grip.x + grip.width / 2, y);
@@ -237,6 +239,7 @@ test('a drag on a narrow map starts from the width on screen', async ({ page, sv
   await dragList(page, 600);
   // narrow, but with room above the list's least width for the drag back
   await page.setViewportSize({ width: 1300, height: 1000 });
+  await settle(page.getByTestId('resources-shelf'));
   const capped = await listWidth(page);
   expect(capped).toBeLessThan(RESOURCE_COL_RANGE.list.max);
   await dragList(page, -60);
@@ -248,6 +251,7 @@ test('the shelf is dragged smaller from its corner, opens at that size again, an
   await svall.open('map');
   await page.getByTestId('resources-pill').click();
   const shelf = page.getByTestId('resources-shelf');
+  await settle(shelf);
   const before = (await shelf.boundingBox())!;
   const grip = (await page.getByTestId('resources-grip').boundingBox())!;
   const from = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
