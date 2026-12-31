@@ -114,3 +114,11 @@
 .modal.host:has(.host-term) { width: min(760px, 92vw); }
 .host-term { display: flex; flex-direction: column; gap: var(--sp-md); }
 .host-term-surface { height: 360px; flex: none; border-radius: var(--r-sm); background: var(--surface-0); }
+/* a check's or an add's phases from the start, each done, under way or still to come */
+.host-plan { display: flex; flex-direction: column; gap: var(--sp-xs); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); line-height: var(--lh); color: var(--ink-3); }
+.host-plan > li { display: flex; gap: var(--sp-md); }
+.host-plan > li[data-state="done"] { color: var(--ink-2); }
+.host-plan > li[data-state="done"] .host-mark { color: var(--done); }
+.host-plan > li[data-state="now"] { color: var(--ink); }
+/* a failure that names no fix says so under its sentence */
+.host-nofix { display: block; color: var(--ink-3); }

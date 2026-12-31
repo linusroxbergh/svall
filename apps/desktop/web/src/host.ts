@@ -107,6 +107,22 @@ const OTHER = { phase: 'other' as const, label: 'Other checks' };
 const MIRROR = 'mirror:';
 const phaseOf = (step: string): Phase => (step.startsWith(MIRROR) ? 'mirror' : PHASES.find((p) => (p.steps as readonly string[]).includes(step))?.phase ?? 'other');
 
+// the phases a check or an add goes through, in order; the agent setup comes after them, on rows of its own
+const PLAN: Partial<Record<HostOp, Phase[]>> = { doctor: ['connect', 'prerequisites', 'svall', 'agents'], add: ['connect', 'prerequisites', 'svall', 'agents', 'probe'] };
+export type PlanStep = { phase: Phase; label: string; state: 'done' | 'now' | 'next' };
+
+/** A running check's or add's phases from the start, each done, under way, or still to come, as far as its steps have got; none for any other run. */
+export function planOf(run: HostRun, machine: string): PlanStep[] {
+  const phases = PLAN[run.op];
+  if (!phases || !run.running) return [];
+  const seen = run.steps.map((s) => phases.indexOf(phaseOf(s.step))).filter((i) => i >= 0);
+  const at = seen.length ? Math.max(...seen) : 0;
+  return phases.map((phase, i) => {
+    const p = PHASES.find((x) => x.phase === phase)!;
+    return { phase, label: 'on' in p ? `${p.label} on ${machine}` : p.label, state: i < at ? 'done' : i === at ? 'now' : 'next' };
+  });
+}
+
 /** Each phase once, in the sheet's order with the unknown checks last, its steps in the order they arrived; `machine` names the sections about it. */
 export function groupSteps(steps: HostStep[], machine: string): PhaseRows[] {
   return [...PHASES, OTHER].flatMap((p) => {

@@ -5,7 +5,7 @@ import type { HostArgs, HostOp, HostStep } from './bridge.js';
 import { Dialog, useFocusBack } from './Dialog.js';
 import { AS_TYPED } from './Field.js';
 import {
-  addedBy, asideStep, busyLine, cdDir, copiesKey, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, PHONE, plainStep, plural, rowControl, rowToStep,
+  addedBy, asideStep, busyLine, cdDir, copiesKey, groupSteps, keyLabel, loginForward, machineName, machineNames, OP_TITLE, outcomeOf, overHome, PHONE, plainStep, planOf, plural, rowControl, rowToStep,
   removedBy, runningLine, splitRaw, type RunOutcome, sshDestination, stepLabel, stepSaid, stepTier, type HostRun, type RowControl,
 } from './host.js';
 import { dialogKeys, useApp, useMeasure } from './hooks.js';
@@ -304,9 +304,11 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
   // what the command a terminal types is for, where the row's state says it; a server's login takes /mcp after it, which its command says
   const purpose = row.step.startsWith('mirror:oauth:') ? undefined
     : /\bnot logged in\b/.test(said ?? '') ? `log in to ${label}` : /\bnot installed\b/.test(said ?? '') ? `install ${label}` : undefined;
+  // the button names what its terminal is for where that is sure: a login, or linger; otherwise what it opens
+  const named = row.step === 'linger' ? 'Enable linger' : purpose?.startsWith('log in') ? `Log in to ${label}` : 'Open terminal';
   const open = (
     <button className="btn sm" data-testid={`host-terminal-${row.step}`} data-tip={`Opens a terminal on ${name} with ${row.run} typed, for you to run`}
-      onClick={() => terminal!(row.run!, row.forward, row.step, purpose)}>Open terminal</button>
+      onClick={() => terminal!(row.run!, row.forward, row.step, purpose)}>{named}</button>
   );
   const box = row.tick && (
     <label className="host-tick" data-tip={id ? busy : undefined}>
@@ -355,6 +357,10 @@ function Row({ row, run, terminal: opener }: { row: HostStep; run: HostRun; term
         {updating ? <span id={sentence} role="status" data-testid={`host-updating-${row.step}`}>updating {updating}…</span>
           : asked !== undefined ? <span id={sentence} data-testid={`host-pushing-${row.step}`}>pushing to {name}…</span>
           : <span id={sentence}>{state}{leads && <>: <span className="host-leads">{leads}</span></>}</span>}
+        {/* a failure svall names no fix for says so, rather than leave the row without a way on */}
+        {row.status === 'fail' && idle && !control && !action && !fix.runs && (
+          <span className="host-nofix" data-testid={`host-nofix-${row.step}`}>{more.length ? 'No fix offered; details say what failed' : 'No fix offered'}</span>
+        )}
         {(action || fix.runs || more.length > 0) && (
           <details className="modal-more" data-testid={`host-details-${row.step}`}>
             <summary><Caret dir="right" />details</summary>
@@ -388,9 +394,9 @@ function besideBox(action: string): Fix {
   return set ? { say: `Set ${set[1]} instead:`, runs: set[2], ...(set[3] && { then: set[3] }) } : { say: `S${rest.slice(1)} instead.` };
 }
 
-// which folded parts of the checklist are open: the notes, the fine checks, the agent setup and its rows already there
-type Open = { notes: boolean; fine: boolean; setup: boolean; there: boolean };
-const SHUT: Open = { notes: false, fine: false, setup: false, there: false };
+// which folded parts of the checklist are open: the fine checks, the agent setup and its rows already there
+type Open = { fine: boolean; setup: boolean; there: boolean };
+const SHUT: Open = { fine: false, setup: false, there: false };
 
 const Fold = ({ open, testid, flip, children }: { open: boolean; testid: string; flip(): void; children: ReactNode }) => (
   <button type="button" className="sec-fold host-fine" data-testid={testid} aria-expanded={open} onClick={flip}><Caret dir={open ? 'down' : 'right'} />{children}</button>
@@ -420,6 +426,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   // the limits a machine was offered are asked under the list, not listed
   const steps = run.steps.filter((s) => !isSetup(s) && !s.offer);
   const now = run.running ? steps.filter((s) => s.status === 'start').at(-1) : undefined;
+  const plan = planOf(run, name);
   // a step still under way when the run ended is where it stopped; while the service is said not to run, its port's missing file
   // (svalld's one warn) only says so again, and any other port row stands
   const down = steps.some((s) => (s.step === 'systemd' || s.step === 'launchd') && s.status === 'fail' && s.detail !== 'could not be read');
@@ -489,6 +496,7 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
   const flip = (k: keyof Open) => () => unfold({ ...open, [k]: !open[k] });
   const setupRows = setup.length > 0 && (
     <div className="host-phase host-setup-rows">
+      <div className="kicker">Agent setup</div>
       <div className="host-fold">
         <Fold open={open.setup} testid="host-setup-fold" flip={flip('setup')}>Your agent setup · {stand}{forRobot}</Fold>
         <Info id="host-setup">None of this stops a move there. Set it up when a robot there needs it.</Info>
@@ -515,7 +523,12 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
           : <div className="set-note" data-testid="host-setup-reading"><span className="move-spin" />Reading {name}&apos;s agent setup…</div>)}
       {robot && setupRows}
       {unlisted && <span className="modal-sub" data-testid="host-unlisted">Check again to list {name} here; Update and the copy boxes work after that.</span>}
-      {todo.length > 0 && <div className="host-phase">{todo.map(row)}</div>}
+      {plan.length > 0 && (
+        <ol className="host-plan" data-testid="host-plan">
+          {plan.map((p) => <li key={p.phase} data-state={p.state}><span className="host-mark">{p.state === 'now' ? <span className="move-spin" /> : <Mark status={p.state === 'done' ? 'ok' : 'todo'} />}</span>{p.label}</li>)}
+        </ol>
+      )}
+      {todo.length > 0 && <div className="host-phase">{!flow && <div className="kicker" data-testid="host-todo">To fix</div>}{todo.map(row)}</div>}
       {now && (
         <div className="host-step host-now" data-testid="host-now">
           <span className="host-mark"><span className="move-spin" /></span><span className="host-said">{stepLabel(now.step)}…</span>
@@ -523,12 +536,13 @@ function Checklist({ run, terminal, open, unfold }: { run: HostRun; terminal?: T
       )}
       {notes.length > 0 && (
         <div className="host-phase host-notes-rows">
-          <Fold open={open.notes} testid="host-notes" flip={flip('notes')}>{plural(notes.length, 'note')}</Fold>
-          {open.notes && <div className="host-folded">{notes.map(row)}</div>}
+          <div className="kicker" data-testid="host-notes">Good to know</div>
+          {notes.map(row)}
         </div>
       )}
       {fine.length > 0 && (
         <div className="host-phase">
+          {!flow && <div className="kicker">Working</div>}
           <Fold open={open.fine} testid="host-fine" flip={flip('fine')}>
             {flow ? `${plural(fine.length - unchecked, 'step')} done` : `${plural(fine.length - unchecked, 'check')} fine`}
             {unchecked > 0 && ` · ${unchecked} not checked`}

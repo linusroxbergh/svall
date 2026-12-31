@@ -2,8 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
   applyStep, beginRun, busyLine, endRun, groupSteps, loginForward, machineName, outcomeOf, overHome,
-  plainStep, replaceRows, rowControl, rowToStep, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, withoutTokens, type HostRun,
-} from '../src/host.js';
+  plainStep, replaceRows, rowControl, rowToStep, runningLine, splitRaw, sshDestination, stepLabel, stepSaid, withoutTokens, type HostRun, planOf } from '../src/host.js';
 import { fleet } from './fixtures.js';
 import type { HostStep } from '../src/bridge.js';
 
@@ -414,5 +413,15 @@ describe('a sentence and what a tool said after it', () => {
     expect(splitRaw('GET /?token=abc123 failed: Command failed: svall status --token def456'))
       .toEqual({ line: 'GET /?token=… failed', raw: 'Command failed: svall status --token …' });
     expect(splitRaw('SVALL_TOKEN=abc123 svall status')).toEqual({ line: 'SVALL_TOKEN=… svall status' });
+  });
+});
+
+describe('planOf', () => {
+  it('lists a running check\'s phases from the start, each done, under way or to come, and nothing for another run or one that ended', () => {
+    const run = { ...beginRun('doctor', { name: 'trift' }), steps: [{ step: 'ssh', status: 'ok' }, { step: 'linger', status: 'start' }] as HostStep[] };
+    expect(planOf(run, 'trift').map((p) => [p.label, p.state])).toEqual([['Connection', 'done'], ['System', 'now'], ['Svall on trift', 'next'], ['Agents on trift', 'next']]);
+    expect(planOf(beginRun('add', { name: 'trift' }), 'trift').map((p) => p.state)).toEqual(['now', 'next', 'next', 'next', 'next']);
+    expect(planOf(beginRun('upgrade', { name: 'trift' }), 'trift')).toEqual([]);
+    expect(planOf({ ...run, running: false }, 'trift')).toEqual([]);
   });
 });

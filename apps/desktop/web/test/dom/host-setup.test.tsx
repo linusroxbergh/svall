@@ -353,18 +353,16 @@ test('a running check shows what needs the person as found and the step under wa
     store.getState().hostDone('doctor', 0);
   });
   expect(screen.queryByTestId('host-now')).toBeNull();
-  // one flat list, with no section headings
-  expect(rows()).toEqual(['host-step-linger']);
+  // what to fix, then what is good to know, each under its heading and neither folded
+  expect(rows()).toEqual(['host-step-linger', 'host-step-opencode', 'host-step-tmux']);
+  expect([screen.getByTestId('host-todo').textContent, screen.getByTestId('host-notes').textContent]).toEqual(['To fix', 'Good to know']);
   expect(screen.queryAllByTestId('host-phase')).toEqual([]);
   // the command its terminal types is behind details
   expect(screen.getByTestId('host-step-linger').querySelector('.host-said > span')!.textContent).toBe('off: the fleet stops when you log out');
   // the terminal opens the ssh, so details hold only what to run there
   expect(screen.getByTestId('host-details-linger').textContent).toBe('detailssudo loginctl enable-linger ada');
-  expect(screen.getByTestId('host-terminal-linger').textContent).toBe('Open terminal');
+  expect(screen.getByTestId('host-terminal-linger').textContent).toBe('Enable linger');
   // an agent the fleet does not run, and a warning nobody can act on, are notes
-  expect(screen.getByTestId('host-notes').textContent).toBe('2 notes');
-  fireEvent.click(screen.getByTestId('host-notes'));
-  expect(rows()).toEqual(['host-step-linger', 'host-step-opencode', 'host-step-tmux']);
   expect(screen.getByTestId('host-step-opencode').querySelector('.host-said > span')!.textContent).toBe('opencode v2.1.4, not signed in');
   expect(screen.getByTestId('host-details-opencode').textContent).toBe('detailsopencode auth login');
   expect(screen.getByTestId('host-fine').textContent).toBe('3 checks fine');
@@ -506,11 +504,11 @@ test('opened on a robot\'s agent setup, the panel leads with that setup unfolded
   const fold = screen.getByTestId('host-setup-fold');
   expect([fold.textContent, fold.getAttribute('aria-expanded')]).toEqual(['Your agent setup · 2 not on trift yet · 1 for c1', 'true']);
   const steps = () => [...document.querySelectorAll('[data-testid="host-steps"] :is([data-testid^="host-step-"], .kicker)')].map((e) => e.getAttribute('data-testid') === 'host-setup-for' || e.getAttribute('data-testid') === 'host-setup-rest' ? e.textContent : e.getAttribute('data-testid'));
-  expect(steps()).toEqual(['For c1', 'host-step-mirror:var:X', 'Other agents and projects', 'host-step-mirror:claude:mcp:linear', 'host-step-linger']);
+  expect(steps()).toEqual([null, 'For c1', 'host-step-mirror:var:X', 'Other agents and projects', 'host-step-mirror:claude:mcp:linear', 'host-todo', 'host-step-linger']);
   await act(async () => store.getState().toggleHost(false));
   await check();
   expect([screen.getByTestId('host-setup-fold').textContent, screen.getByTestId('host-setup-fold').getAttribute('aria-expanded')]).toEqual(['Your agent setup · 2 not on trift yet', 'false']);
-  expect(steps()).toEqual(['host-step-linger']);
+  expect(steps()).toEqual(['host-todo', 'host-step-linger', null]);
 });
 
 describe("a robot's agent setup, opened from the robot", () => {
@@ -542,7 +540,7 @@ describe("a robot's agent setup, opened from the robot", () => {
     expect(screen.getByTestId('host-machine').textContent).toBe('Agent setup on trift');
     expect(screen.getByTestId('host-setup-fold').textContent).toBe('Your agent setup · 3 not on trift yet · 1 for c1');
     expect([...document.querySelectorAll('[data-testid="host-steps"] :is([data-testid^="host-step-"], .kicker)')].map((e) => (e.className === 'kicker' ? e.textContent : e.getAttribute('data-testid'))))
-      .toEqual(['For c1', 'host-step-mirror:var:X', 'Other agents and projects', 'host-step-mirror:claude:mcp:linear', 'host-step-mirror:oauth:claude:mcp:notion']);
+      .toEqual(['Agent setup', 'For c1', 'host-step-mirror:var:X', 'Other agents and projects', 'host-step-mirror:claude:mcp:linear', 'host-step-mirror:oauth:claude:mcp:notion']);
     // no verdict on a machine that was not checked
     expect(screen.getByTestId('host-outcome').textContent).toBe('Check againDone');
     fireEvent.click(screen.getByTestId('machine-doctor'));
@@ -790,7 +788,7 @@ test('a check row whose fix is an agent update runs it there from the row and ch
     store.getState().hostDone('doctor', 1);
   });
   // a login is the user's own, in a terminal there
-  expect(screen.getByTestId('host-terminal-claude').textContent).toBe('Open terminal');
+  expect(screen.getByTestId('host-terminal-claude').textContent).toBe('Log in to Claude Code');
   await act(async () => { fireEvent.click(screen.getByTestId('host-update-versions')); });
   expect(call).toHaveBeenCalledWith('machines.updateAgents', { machine: MACHINE, kinds: ['claude', 'codex'] });
   expect(screen.getByTestId('host-updating-versions').textContent).toBe('updating Claude Code and Codex on trift…');
@@ -1136,7 +1134,7 @@ test("while the background service has failed, its port's own check says nothing
     store.getState().hostStep('doctor', { step: 'systemd', status: 'ok', detail: 'running' });
     store.getState().hostDone('doctor', 0);
   });
-  expect(screen.getByTestId('host-notes').textContent).toBe('1 note');
+  expect(screen.getByTestId('host-notes').textContent).toBe('Good to know');
   // another process on the port is a problem of its own, listed and counted
   act(() => {
     store.getState().hostStarted('doctor', { name: 'trift' });
@@ -1153,7 +1151,7 @@ test("while the background service has failed, its port's own check says nothing
     store.getState().hostStep('doctor', { step: 'systemd', status: 'fail', detail: 'could not be read', raw: 'systemctl: no systemd user services' });
     store.getState().hostDone('doctor', 1);
   });
-  expect(screen.getByTestId('host-notes').textContent).toBe('1 note');
+  expect(screen.getByTestId('host-notes').textContent).toBe('Good to know');
 });
 
 test('the fine checks list a section of one row first, with no heading, and count apart what was not checked', () => {
